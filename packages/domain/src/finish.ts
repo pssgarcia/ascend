@@ -48,7 +48,9 @@ export function finishSession(
       ...s.values,
       rpe: s.rpe,
       completedAt: s.completedAt,
+      ...(s.plannedIndex !== undefined ? { plannedIndex: s.plannedIndex } : {}),
     })),
+    ...(e.plannedIndex !== undefined ? { plannedIndex: e.plannedIndex } : {}),
   }));
 
   const warnings: FinishWarning[] = [];

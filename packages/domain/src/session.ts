@@ -27,6 +27,8 @@ export interface SessionSet {
   warning: boolean;
   /** Routine target, used as placeholder source only. */
   target?: SetTarget;
+  /** Position of the routine set this set came from (absent for sets added during the workout). */
+  plannedIndex?: number;
 }
 
 export interface SessionExercise {
@@ -36,6 +38,8 @@ export interface SessionExercise {
   notes: string;
   supersetGroup?: number;
   sets: SessionSet[];
+  /** Position of the routine exercise this came from (absent for exercises added during the workout). */
+  plannedIndex?: number;
 }
 
 export interface TimeEvent {
@@ -134,7 +138,7 @@ export function startSessionFromRoutine(seed: RoutineSeed, ctx: SessionContext):
     source: "routine",
     routineRef: seed.routine,
     programRef: seed.programRef,
-    exercises: exercises.map((e) => {
+    exercises: exercises.map((e, ei) => {
       const sets = e.sets.slice(0, Math.max(budget, 0));
       budget -= sets.length;
       return {
@@ -143,7 +147,8 @@ export function startSessionFromRoutine(seed: RoutineSeed, ctx: SessionContext):
         restSeconds: e.restSeconds,
         notes: (e.notes ?? "").slice(0, LIMITS.maxExerciseNotes),
         supersetGroup: e.supersetGroup,
-        sets: sets.map((s) => blankSet(ctx, s.type, clone(s.target))),
+        sets: sets.map((s, si) => ({ ...blankSet(ctx, s.type, clone(s.target)), plannedIndex: si })),
+        plannedIndex: ei,
       };
     }),
     timeEvents: [],

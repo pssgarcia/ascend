@@ -268,13 +268,24 @@ export function refreshRoutineFromWorkout(routine: Routine, workout: CompletedWo
   const next = reviseRoutine(
     routine,
     (draft) => {
-      for (const re of draft.exercises) {
-        const occ = seen.get(re.exerciseId) ?? 0;
-        seen.set(re.exerciseId, occ + 1);
-        const done = workout.exercises.filter((e) => e.exercise.exerciseId === re.exerciseId)[occ];
-        if (!done) continue;
+      // Workouts started from a routine remember which routine exercise/set each entry came from; match on that,
+      // so skipped sets never shift values onto the wrong set. Older workouts fall back to position, but only
+      // when nothing could have been skipped (same number of sets).
+      const tracked = workout.exercises.some((e) => e.plannedIndex !== undefined);
+      draft.exercises.forEach((re, ri) => {
+        let done;
+        if (tracked) {
+          done = workout.exercises.find((e) => e.plannedIndex === ri && e.exercise.exerciseId === re.exerciseId);
+        } else {
+          const occ = seen.get(re.exerciseId) ?? 0;
+          seen.set(re.exerciseId, occ + 1);
+          done = workout.exercises.filter((e) => e.exercise.exerciseId === re.exerciseId)[occ];
+        }
+        if (!done) return;
+        const bySet = done.sets.some((s) => s.plannedIndex !== undefined);
+        if (!bySet && done.sets.length !== re.sets.length) return;
         re.sets.forEach((ps, k) => {
-          const actual = done.sets[k];
+          const actual = bySet ? done.sets.find((s) => s.plannedIndex === k) : done.sets[k];
           if (!actual) return;
           const t = ps.target;
           if (actual.weightKg !== undefined && t.weightKg !== actual.weightKg) {
@@ -294,7 +305,7 @@ export function refreshRoutineFromWorkout(routine: Routine, workout: CompletedWo
             changed = true;
           }
         });
-      }
+      });
     },
     ctx,
     "auto_update",

@@ -290,3 +290,46 @@ describe("exercise and routine management", () => {
     expect((await app.profile.save({ weightUnit: "lb" })).weightUnit).toBe("lb");
   });
 });
+
+describe("session edits", () => {
+  it("never loses a value when a cell commit and a checkbox tap run at the same time", async () => {
+    const { app } = setup();
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(BENCH);
+    // Fired together, as on blur + tap: both must land.
+    await Promise.all([app.session.updateValues(0, 0, { weightKg: 100, reps: 5 }), app.session.complete(0, 0, true)]);
+    const { session } = await app.session.current();
+    expect(session!.exercises[0]!.sets[0]).toMatchObject({ completed: true, values: { weightKg: 100, reps: 5 } });
+  });
+});
+
+describe("routine write-back", () => {
+  it("matches sets by their routine position, so a skipped warm-up keeps its weight", async () => {
+    const { app } = setup();
+    const r = await app.routines.create({
+      name: "Bench day",
+      exercises: [
+        {
+          exerciseId: BENCH,
+          restSeconds: 90,
+          notes: "",
+          sets: [
+            { type: "warmup", target: { reps: 10, weightKg: 20 } },
+            { type: "normal", target: { reps: 5, weightKg: 100 } },
+            { type: "normal", target: { reps: 5, weightKg: 100 } },
+          ],
+        },
+      ],
+    });
+    await app.session.start({ kind: "routine", routineId: r.id });
+    // warm-up (set 0) skipped
+    await app.session.updateValues(0, 1, { weightKg: 110, reps: 5 });
+    await app.session.complete(0, 1, true);
+    await app.session.updateValues(0, 2, { weightKg: 110, reps: 4 });
+    await app.session.complete(0, 2, true);
+    const report = await app.session.finish({ acknowledgeLongWorkout: true });
+    expect(report.routineUpdated).toBeDefined();
+    const sets = (await app.routines.get(r.id))!.exercises[0]!.sets.map((s) => s.target);
+    expect(sets).toEqual([{ reps: 10, weightKg: 20 }, { reps: 5, weightKg: 110 }, { reps: 4, weightKg: 110 }]);
+  });
+});

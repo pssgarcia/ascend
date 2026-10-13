@@ -12,6 +12,8 @@ export interface CompletedSet extends SetValues {
   type: SetType;
   rpe?: number;
   completedAt?: EpochMs;
+  /** Routine set position this came from; lets the routine write-back match sets after skipped ones. */
+  plannedIndex?: number;
 }
 
 export interface CompletedExercise {
@@ -20,6 +22,8 @@ export interface CompletedExercise {
   notes: string;
   supersetGroup?: number;
   sets: CompletedSet[];
+  /** Routine exercise position this came from. */
+  plannedIndex?: number;
 }
 
 export interface CompletedWorkout {
