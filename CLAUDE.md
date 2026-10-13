@@ -27,7 +27,7 @@ Regras inegociáveis do projeto:
 | `packages/tutor` | Contexto, regras (dupla progressão, platô/deload, nota após pausa ≥28 dias), guardrails (evidência resolve, limites, catálogo/equipamento), prompt (`response_language`), gateways (`AnthropicGateway`, `RemoteGateway`, `ScriptedGateway`), `CoachService`. `@ascend/tutor/server` é o único lugar com o SDK Anthropic. Mensagens pt/en em `messages.ts`. |
 | `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.ts` ou `src/dev-server.ts`), APP_TOKEN + rate limit. |
 | `apps/mobile` | App Expo SDK 57 / RN 0.86 / React 19.2.3 / expo-router. |
-| `docs/` | SPEC, DECISIONS (D1–D34), PROGRESS, ARCHITECTURE, UI-REFERENCE (observações de layout das capturas do usuário). |
+| `docs/` | SPEC, DECISIONS (D1–D35), PROGRESS, ARCHITECTURE, UI-REFERENCE (observações de layout das capturas do usuário). |
 
 Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada com zod (`output_config`), sem `tool_choice` forçado, sem `temperature`/`thinking` manual.
 
@@ -51,7 +51,7 @@ Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada c
 
 ```bash
 npm install
-npm test                 # todos os workspaces (domain 107, storage 51, app 24, tutor 66, mobile 32)
+npm test                 # todos os workspaces (domain 108, storage 57, app 27, tutor 71, mobile 34)
 npm run typecheck
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)
 # nunca rode "npx expo start" na raiz: o Expo cai em expo/AppEntry e falha com "Unable to resolve ../../App"

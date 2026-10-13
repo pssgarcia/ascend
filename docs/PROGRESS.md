@@ -31,6 +31,22 @@ Legend: [x] done and verified, [~] done, partly verified, [ ] todo, [!] blocked
 
 - Routines from CSV (D28), undo history import (D29), bilingual custom names (D30), feed/sync performance (D31). Checked end to end on the user's real export: undo removes 344 workouts / 37 exercises (381 cloud keys); routines A, B, Upper, Lower created with 12 custom exercises; Upper matches the user's screenshot of the original routine. Not yet run on the phone.
 
+## Code review (2026-10-13)
+A fresh agent ran a high-effort review of the whole codebase. Fixed, each with tests and its own commit:
+session draft edits serialized (lost values); routine write-back matched by planned set position (skipped
+warm-up); backup import never rolls a routine back; completed-workout sync conflicts no longer ping-pong;
+recorded workouts cannot be tombstoned (client guard + `0002_protect_history.sql` trigger, **to be run in
+Supabase**); a different account never syncs another account's data (device owner + Storage.wipe); undo
+import only removes exercises it brought in; editable numbers keep their value with thousands; tutor
+guardrails (projected set index, weight limits on add/create, stable suggestion identity); API rate limit
+keyed on the proxy-set address with an instance ceiling and expiry; CSV imports convert lb/mi, cap sets per
+workout and validate routines before writing; history cache cleared after sync and backup import.
+
+Deferred (low impact, noted by the review, not yet verified): finish-duration thresholds duplicated in the UI;
+a superset can be left with one member after regrouping; live PR checks scan history once per exercise;
+evidence resolution reads history once per reference; live volume in the active workout ignores bodyweight
+and dumbbell rules; weekly charts use their own week bucketing instead of the domain's.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
