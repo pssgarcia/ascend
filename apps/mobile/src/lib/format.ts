@@ -59,29 +59,29 @@ export function formatWeightUnit(kg: number, unit: WeightUnit): string {
 export function toFieldText(field: FieldKey, kind: ExerciseKind, v: SetValues, profile: Units): string {
   switch (field) {
     case "weight":
-      return displayWeight(v.weightKg, profile.weightUnit);
+      return v.weightKg === undefined ? "" : fmtNum(roundTo(toDisplayWeight(v.weightKg, profile.weightUnit), 2), 2, false);
     case "reps":
       return v.reps === undefined ? "" : String(v.reps);
     case "distance":
       if (v.distanceMeters === undefined) return "";
-      return kind === "short_distance_weight" ? fmtNum(roundTo(v.distanceMeters, 2)) : fmtNum(roundTo(toDisplayDistance(v.distanceMeters, profile.distanceUnit), 3), 3);
+      return kind === "short_distance_weight" ? fmtNum(roundTo(v.distanceMeters, 2), 2, false) : fmtNum(roundTo(toDisplayDistance(v.distanceMeters, profile.distanceUnit), 3), 3, false);
     case "duration":
       return v.durationSeconds === undefined ? "" : formatClock(v.durationSeconds);
     case "metric":
-      return v.customMetric === undefined ? "" : fmtNum(v.customMetric);
+      return v.customMetric === undefined ? "" : fmtNum(v.customMetric, 2, false);
   }
 }
 
 /** Input text -> patch. Returns undefined for invalid text, null to clear the value. */
 export function fromFieldText(field: FieldKey, kind: ExerciseKind, text: string, profile: Units): Partial<SetValues> | undefined | null {
-  const t = text.trim().replace(",", ".");
+  const t = text.trim();
   if (t === "") return null;
   if (field === "duration") {
     const secs = parseClock(t);
     return secs === undefined ? undefined : { durationSeconds: secs };
   }
-  const n = Number(t);
-  if (!Number.isFinite(n) || n < 0) return undefined;
+  const n = parseLocalNumber(t);
+  if (n === undefined || n < 0) return undefined;
   switch (field) {
     case "weight":
       return { weightKg: fromDisplayWeight(n, profile.weightUnit) };
@@ -157,9 +157,9 @@ export function repsText(tg: SetTarget): string {
 /** Display text of one field of a routine target (empty when the target leaves it open). */
 export function targetText(field: FieldKey, kind: ExerciseKind, target: SetTarget, profile: Units): string {
   if (field === "reps") return repsText(target);
-  if (field === "weight") return displayWeight(target.weightKg, profile.weightUnit);
+  if (field === "weight") return target.weightKg === undefined ? "" : fmtNum(roundTo(toDisplayWeight(target.weightKg, profile.weightUnit), 2), 2, false);
   if (field === "duration") return target.durationSeconds === undefined ? "" : formatClock(target.durationSeconds);
-  if (field === "distance") return target.distanceMeters === undefined ? "" : fmtNum(kind === "short_distance_weight" ? target.distanceMeters : roundTo(toDisplayDistance(target.distanceMeters, profile.distanceUnit), 3), 3);
+  if (field === "distance") return target.distanceMeters === undefined ? "" : fmtNum(kind === "short_distance_weight" ? target.distanceMeters : roundTo(toDisplayDistance(target.distanceMeters, profile.distanceUnit), 3), 3, false);
   return target.customMetric === undefined ? "" : String(target.customMetric);
 }
 
@@ -174,3 +174,26 @@ export function formatRest(seconds: number): string {
 
 /** Rest choices offered by the picker: off, then every 5 seconds up to 5 minutes. */
 export const REST_OPTIONS: number[] = [0, ...Array.from({ length: 60 }, (_, i) => (i + 1) * 5)];
+
+/**
+ * Reads a number typed with either decimal separator. With both "." and "," the last one is the decimal
+ * separator; one separator repeated ("1.000.000") is grouping; a single one is the decimal separator.
+ */
+export function parseLocalNumber(text: string): number | undefined {
+  let t = text.trim().replace(/\s/g, "");
+  if (!t) return undefined;
+  const lastDot = t.lastIndexOf(".");
+  const lastComma = t.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    const dec = lastDot > lastComma ? "." : ",";
+    const group = dec === "." ? "," : ".";
+    t = t.split(group).join("").replace(dec, ".");
+  } else {
+    const sep = lastDot >= 0 ? "." : lastComma >= 0 ? "," : undefined;
+    if (sep && t.split(sep).length > 2) t = t.split(sep).join("");
+    else if (sep) t = t.replace(sep, ".");
+  }
+  if (!/^-?\d*\.?\d+$|^-?\d+\.$/.test(t)) return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+}

@@ -7,7 +7,7 @@ import { usePicker } from "../core/PickerProvider";
 import { fmtDate, fmtNum, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { defName } from "../lib/names";
-import { FIELDS_BY_KIND, fieldLabel, formatRest, targetText, type FieldKey } from "../lib/format";
+import { FIELDS_BY_KIND, fieldLabel, formatRest, parseLocalNumber, targetText, type FieldKey } from "../lib/format";
 import { fromDisplayDistance, fromDisplayWeight, parseClock, roundTo, toDisplayDistance } from "@ascend/domain";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
@@ -291,7 +291,7 @@ function TargetCell({ field, kind, target, onChange, accessibilityLabel }: { fie
       const key = field === "weight" ? "weightKg" : field === "distance" ? "distanceMeters" : "customMetric";
       if (raw === "") delete next[key];
       else {
-        const n = Number(raw);
+        const n = parseLocalNumber(text) ?? NaN;
         if (!Number.isFinite(n) || n < 0) return;
         next[key] = field === "weight" ? fromDisplayWeight(n, profile.weightUnit) : field === "distance" ? (kind === "short_distance_weight" ? n : fromDisplayDistance(n, profile.distanceUnit)) : n;
       }

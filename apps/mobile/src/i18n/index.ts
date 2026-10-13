@@ -41,10 +41,11 @@ export function tn(n: number, one: string, other: string, vars: Record<string, s
   return t(n === 1 ? one : other, { n, ...vars });
 }
 
-export function fmtNum(n: number, maxFractionDigits = 2): string {
+/** Number in the app language. `grouping: false` for text the user will edit (no thousands separators). */
+export function fmtNum(n: number, maxFractionDigits = 2, grouping = true): string {
   if (!Number.isFinite(n)) return "";
   try {
-    return n.toLocaleString(locale(), { maximumFractionDigits: maxFractionDigits });
+    return n.toLocaleString(locale(), { maximumFractionDigits: maxFractionDigits, useGrouping: grouping });
   } catch {
     return String(Math.round(n * 10 ** maxFractionDigits) / 10 ** maxFractionDigits);
   }
