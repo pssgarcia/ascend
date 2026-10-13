@@ -1,0 +1,292 @@
+import { describe, expect, it } from "vitest";
+import { serializeSession, type IdGenerator } from "@ascend/domain";
+import { createMemoryStorage } from "@ascend/storage";
+import { createAppServices } from "../src";
+
+class Clock {
+  constructor(public t = Date.UTC(2024, 0, 1, 12)) {}
+  now() {
+    return this.t;
+  }
+  advance(sec: number) {
+    this.t += sec * 1000;
+  }
+}
+
+function setup() {
+  let n = 0;
+  const ids: IdGenerator = { next: () => `id-${++n}` };
+  const clock = new Clock();
+  const storage = createMemoryStorage();
+  const app = createAppServices({ storage, clock, ids });
+  return { app, clock, storage };
+}
+
+const BENCH = "lib:barbell-bench-press";
+const SQUAT = "lib:back-squat";
+
+async function doSet(app: ReturnType<typeof setup>["app"], clock: Clock, i: number, j: number, weightKg: number, reps: number) {
+  await app.session.updateValues(i, j, { weightKg, reps });
+  clock.advance(60);
+  return app.session.complete(i, j, true);
+}
+
+describe("end-to-end workout flows", () => {
+  it("empty workout: log, finish, appear in history, clear the draft", async () => {
+    const { app, clock } = setup();
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(BENCH);
+    clock.advance(30);
+    const r = await doSet(app, clock, 0, 0, 80, 8);
+    expect(r.startRestTimerSeconds).toBe(90);
+    await app.session.title("Chest day");
+    clock.advance(1800);
+    const report = await app.session.finish();
+    expect(report.alreadySaved).toBe(false);
+    expect(report.workout.title).toBe("Chest day");
+    expect((await app.session.current()).session).toBeUndefined();
+    const list = await app.history.list();
+    expect(list).toHaveLength(1);
+    expect(list[0]!.exercises[0]!.exercise.name).toBe("Bench Press (Barbell)");
+    expect(list[0]!.exercises[0]!.sets[0]).toMatchObject({ weightKg: 80, reps: 8 });
+  });
+
+  it("S1: only one active workout; discard clears it", async () => {
+    const { app } = setup();
+    await app.session.start({ kind: "empty" });
+    await expect(app.session.start({ kind: "empty" })).rejects.toThrow(/already in progress/);
+    await app.session.discard();
+    expect((await app.session.current()).session).toBeUndefined();
+    await app.session.start({ kind: "empty" });
+  });
+
+  it("commands without a session fail cleanly", async () => {
+    const { app } = setup();
+    await expect(app.session.addExercise(BENCH)).rejects.toThrow(/no workout in progress/);
+    await expect(app.session.finish()).rejects.toThrow(/no workout in progress/);
+  });
+
+  it("S13: the draft survives a 'restart' and a corrupt draft is discarded with a notice", async () => {
+    const { app, storage } = setup();
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(BENCH);
+    const reopened = createAppServices({ storage, clock: new Clock(), ids: { next: () => "z" } });
+    expect((await reopened.session.current()).session!.exercises).toHaveLength(1);
+    await storage.session.save("{broken");
+    const after = await reopened.session.current();
+    expect(after.session).toBeUndefined();
+    expect(after.recovered).toMatch(/not valid JSON/);
+    expect(await storage.session.load()).toBeUndefined();
+    await reopened.session.start({ kind: "empty" });
+  });
+
+  it("routine flow: start from routine, targets are placeholders, finish writes back a new routine version and advances the program", async () => {
+    const { app, clock } = setup();
+    const routine = await app.routines.create({
+      name: "Push A",
+      exercises: [{ exerciseId: BENCH, restSeconds: 120, notes: "", sets: [{ type: "normal", target: { reps: 8, weightKg: 60 } }, { type: "normal", target: { reps: 8, weightKg: 60 } }] }],
+    });
+    const other = await app.routines.create({ name: "Legs", exercises: [{ exerciseId: SQUAT, restSeconds: 150, notes: "", sets: [{ type: "normal", target: { reps: 5, weightKg: 100 } }] }] });
+    const program = await app.routines.createProgram({ name: "Split", routineIds: [routine.id, other.id] });
+
+    const { session, fellBackToEmpty } = await app.session.start({ kind: "routine", routineId: routine.id, program: { programId: program.id, slotIndex: 0 } });
+    expect(fellBackToEmpty).toBe(false);
+    expect(session.title).toBe("Push A");
+    expect(session.exercises[0]!.sets[0]!.values).toEqual({});
+
+    // Complete without typing anything: placeholders from the routine fill the values (S8).
+    const first = await app.session.complete(0, 0, true);
+    expect(first.session.exercises[0]!.sets[0]!.values).toEqual({ weightKg: 60, reps: 8 });
+    // Beat the target on set 2.
+    await app.session.updateValues(0, 1, { weightKg: 62.5, reps: 8 });
+    await app.session.complete(0, 1, true);
+    clock.advance(2400);
+
+    const report = await app.session.finish();
+    expect(report.routineUpdated!.version).toBe(2);
+    expect(report.routineUpdated!.exercises[0]!.sets.map((s) => s.target.weightKg)).toEqual([60, 62.5]);
+    expect(report.programAdvanced!.nextIndex).toBe(1);
+
+    // Routine edit did not change history, and history keeps the routine version it started from (R4).
+    const w = (await app.history.list())[0]!;
+    expect(w.routineRef).toEqual({ id: routine.id, version: 1, nameAtTime: "Push A" });
+    expect(w.exercises[0]!.sets[1]).toMatchObject({ weightKg: 62.5 });
+    expect((await app.routines.versions(routine.id)).map((v) => v.version)).toEqual([1, 2]);
+    expect((await app.routines.nextInProgram(program.id)).routine!.name).toBe("Legs");
+  });
+
+  it("R5 can be turned off in the profile", async () => {
+    const { app, clock } = setup();
+    await app.profile.save({ autoUpdateRoutine: false });
+    const r = await app.routines.create({ name: "R", exercises: [{ exerciseId: BENCH, restSeconds: 60, notes: "", sets: [{ type: "normal", target: { reps: 5, weightKg: 50 } }] }] });
+    await app.session.start({ kind: "routine", routineId: r.id });
+    await app.session.updateValues(0, 0, { weightKg: 70, reps: 5 });
+    await app.session.complete(0, 0, true);
+    clock.advance(1000);
+    const report = await app.session.finish();
+    expect(report.routineUpdated).toBeUndefined();
+    expect((await app.routines.get(r.id))!.version).toBe(1);
+  });
+
+  it("skips the write-back when the routine changed while the workout was in progress", async () => {
+    const { app, clock } = setup();
+    const r = await app.routines.create({ name: "R", exercises: [{ exerciseId: BENCH, restSeconds: 60, notes: "", sets: [{ type: "normal", target: { reps: 5, weightKg: 50 } }] }] });
+    await app.session.start({ kind: "routine", routineId: r.id });
+    await app.session.updateValues(0, 0, { weightKg: 70, reps: 5 });
+    await app.session.complete(0, 0, true);
+    await app.routines.revise(r.id, (d) => void (d.name = "R2"));
+    clock.advance(1000);
+    const report = await app.session.finish();
+    expect(report.routineUpdated).toBeUndefined();
+    expect((await app.routines.get(r.id))!.version).toBe(2);
+  });
+
+  it("falls back to an empty workout when the routine is missing or archived", async () => {
+    const { app } = setup();
+    const missing = await app.session.start({ kind: "routine", routineId: "ghost" });
+    expect(missing.fellBackToEmpty).toBe(true);
+    await app.session.discard();
+    const r = await app.routines.create({ name: "R" });
+    await app.routines.archive(r.id);
+    expect((await app.session.start({ kind: "routine", routineId: r.id })).fellBackToEmpty).toBe(true);
+  });
+
+  it("S10: the next workout shows the previous performance as placeholders", async () => {
+    const { app, clock } = setup();
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(BENCH);
+    await doSet(app, clock, 0, 0, 80, 6);
+    clock.advance(600);
+    await app.session.finish();
+
+    clock.advance(86_400);
+    await app.session.start({ kind: "empty" });
+    const s = await app.session.addExercise(BENCH);
+    expect(s.exercises[0]!.restSeconds).toBe(90);
+    const done = await app.session.complete(0, 0, true);
+    expect(done.session.exercises[0]!.sets[0]!.values).toEqual({ weightKg: 80, reps: 6 });
+  });
+
+  it("H3: a retried finish after a crash between save and clear does not duplicate or double-update", async () => {
+    const { app, clock, storage } = setup();
+    const r = await app.routines.create({ name: "R", exercises: [{ exerciseId: BENCH, restSeconds: 60, notes: "", sets: [{ type: "normal", target: { reps: 5, weightKg: 50 } }] }] });
+    const { session } = await app.session.start({ kind: "routine", routineId: r.id });
+    await app.session.updateValues(0, 0, { weightKg: 70, reps: 5 });
+    const done = await app.session.complete(0, 0, true);
+    clock.advance(1000);
+    const saved = serializeSession(done.session);
+    await app.session.finish();
+    await storage.session.save(saved); // simulate the draft that was not cleared before the crash
+    const retry = await app.session.finish();
+    expect(retry.alreadySaved).toBe(true);
+    expect(retry.routineUpdated).toBeUndefined();
+    expect(await app.history.list()).toHaveLength(1);
+    expect((await app.routines.get(r.id))!.version).toBe(2);
+    expect(session.id).toBe((await app.history.list())[0]!.id);
+  });
+
+  it("finishing an empty workout fails and keeps the draft so nothing is lost", async () => {
+    const { app } = setup();
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(BENCH);
+    await expect(app.session.finish()).rejects.toThrow(/no completed sets/);
+    expect((await app.session.current()).session).toBeDefined();
+  });
+});
+
+describe("history, records and stats through the services", () => {
+  async function seed() {
+    const ctx = setup();
+    const { app, clock } = ctx;
+    for (const [w, reps] of [[80, 8], [82.5, 8], [85, 6]] as const) {
+      await app.session.start({ kind: "empty" });
+      await app.session.addExercise(BENCH);
+      await doSet(app, clock, 0, 0, w, reps);
+      clock.advance(1200);
+      await app.session.finish();
+      clock.advance(3 * 86_400);
+    }
+    return ctx;
+  }
+
+  it("records and progress come from history", async () => {
+    const { app } = await seed();
+    const rec = await app.history.records(BENCH);
+    expect(rec.best_weight!.value).toBe(85);
+    const prog = await app.history.progress(BENCH);
+    expect(prog.metric).toBe("one_rm");
+    expect(prog.points).toHaveLength(3);
+    expect(prog.points[2]!.value).toBeGreaterThan(prog.points[0]!.value);
+  });
+
+  it("stats: totals, streak and distribution", async () => {
+    const { app } = await seed();
+    const stats = await app.history.stats();
+    expect(stats.totalWorkouts).toBe(3);
+    expect(stats.streakWeeks).toBeGreaterThanOrEqual(1);
+    expect(stats.muscleDistribution.chest).toBeGreaterThan(0);
+  });
+
+  it("H2: a user revision is auditable; deleting is a soft delete; the draft index is refreshed", async () => {
+    const { app } = await seed();
+    const w = (await app.history.list())[0]!;
+    const edited = await app.history.revise(w.id, (d) => void (d.exercises[0]!.sets[0]!.reps = 7), "typo");
+    expect(edited.exercises[0]!.sets[0]!.reps).toBe(7);
+    const revs = await app.deps.storage.history.listRevisions(w.id);
+    expect(revs).toHaveLength(1);
+    expect(revs[0]).toMatchObject({ actor: "user", reason: "typo", kind: "edit" });
+    await expect(app.history.revise(w.id, (d) => void (d.exercises = []))).rejects.toThrow(/at least one exercise/);
+    await expect(app.history.revise(w.id, (d) => void (d.exercises[0]!.sets[0]!.reps = -1))).rejects.toThrow(/non-negative/);
+    await app.history.remove(w.id, "duplicate");
+    expect(await app.history.list()).toHaveLength(2);
+    expect((await app.history.get(w.id))!.deleted).toBe(true);
+    await expect(app.history.remove(w.id)).rejects.toThrow(/not found/i);
+  });
+});
+
+describe("exercise and routine management", () => {
+  it("custom exercises appear in search and can be archived; built-ins cannot", async () => {
+    const { app } = setup();
+    const c = await app.exercises.createCustom({ name: "Zercher Squat", kind: "weight_reps", equipment: "barbell", primaryMuscle: "quadriceps" });
+    expect((await app.exercises.search({ query: "zercher" }))[0]!.id).toBe(c.id);
+    await app.exercises.archive(c.id);
+    expect(await app.exercises.search({ query: "zercher" })).toHaveLength(0);
+    await expect(app.exercises.archive(BENCH)).rejects.toThrow(/Built-in/);
+  });
+
+  it("folders, reorder and duplicate", async () => {
+    const { app } = setup();
+    const a = await app.routines.create({ name: "A" });
+    const b = await app.routines.create({ name: "B" });
+    const c = await app.routines.create({ name: "C" });
+    expect((await app.routines.list()).map((r) => r.name)).toEqual(["A", "B", "C"]);
+    await app.routines.reorder(c.id, 0);
+    expect((await app.routines.list()).map((r) => r.name)).toEqual(["C", "A", "B"]);
+    const f = await app.routines.createFolder("Upper");
+    await app.routines.moveToFolder(a.id, f.id);
+    expect((await app.routines.get(a.id))!.folderId).toBe(f.id);
+    await expect(app.routines.moveToFolder(a.id, "ghost")).rejects.toThrow(/not found/i);
+    await app.routines.deleteFolder(f.id);
+    expect((await app.routines.get(a.id))!.folderId).toBeUndefined();
+    const copy = await app.routines.duplicate(b.id);
+    expect(copy.name).toBe("B (copy)");
+  });
+
+  it("save a completed workout as a routine", async () => {
+    const { app, clock } = setup();
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(BENCH);
+    await doSet(app, clock, 0, 0, 80, 8);
+    clock.advance(900);
+    const { workout } = await app.session.finish();
+    const r = await app.routines.createFromWorkout(workout, "Bench day");
+    expect(r.exercises[0]!.sets[0]!.target).toMatchObject({ reps: 8, weightKg: 80 });
+  });
+
+  it("profile validation", async () => {
+    const { app } = setup();
+    await expect(app.profile.save({ weekStartsOn: 9 })).rejects.toThrow();
+    await expect(app.profile.save({ bodyweightKg: -1 })).rejects.toThrow();
+    expect((await app.profile.save({ weightUnit: "lb" })).weightUnit).toBe("lb");
+  });
+});
