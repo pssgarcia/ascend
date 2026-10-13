@@ -25,7 +25,7 @@ Legend: [x] done and verified, [~] done, partly verified, [ ] todo, [!] blocked
 - Rest-timer wheel picker (D20), exercise thumbnails (D19), empty active-workout state, routine-editor version-history overflow fixed, `userInterfaceStyle` set to `automatic` so the "Automatic" theme can follow the system.
 - Cloud sync implemented (D21): `packages/storage/src/sync.ts` + 4 tests, Supabase client/remote (`apps/mobile/src/core/cloud.ts`), `CloudProvider`, account section in Settings, SQL in `supabase/migrations/0001_documents.sql`, setup in `docs/CLOUD-SETUP.md`. Supabase project configured (apps/mobile/.env, git-ignored): table reachable, anonymous insert rejected by RLS (42501), email sign-in enabled; URL confirmed in the Android bundle after a cache-cleared build. **Sign-in and sync not yet exercised on a device.**
 - Exercise photos: no public-domain source found (D22). Replaced by own animated illustrations for all 65 built-ins (D24); checked visually with rendered contact sheets (start/end poses and thumbnail size), not yet on the phone.
-- Distribution plan (D23): APK for Android, PWA for iPhone; not set up yet.
+- Distribution plan (D23): APK for Android (D34, D37, D38); PWA for iPhone (D39) on Vercel project `ascend`: https://ascend-one-amber.vercel.app (`npm run deploy:web -w @ascend/mobile`).
 
 - CSV import (D25): domain parser/planner + 8 tests, app service + 2 tests, Settings entry with a result sheet; dry run and end-to-end run on the user's real export (344 workouts / 8,433 sets, second import adds nothing). Not yet run on the phone.
 

@@ -8,7 +8,9 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "jest --forceExit"
+    "test": "jest --forceExit",
+    "build:web": "expo export --platform web --output-dir dist",
+    "deploy:web": "npm run build:web && vercel deploy dist --prod --yes --project ascend"
   },
   "dependencies": {
     "@ascend/app": "*",
