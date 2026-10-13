@@ -38,6 +38,13 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "60acce1a-d4a5-47b6-930b-0cfb974513bd"
+      }
+    },
+    "owner": "pedrossgarcia"
   }
 }
