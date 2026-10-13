@@ -1,0 +1,16 @@
+{
+  "name": "@ascend/api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx --env-file-if-exists=.env.local src/dev-server.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ascend/tutor": "*"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0"
+  }
+}
