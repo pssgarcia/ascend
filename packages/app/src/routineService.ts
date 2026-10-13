@@ -103,6 +103,8 @@ export class RoutineService {
     const existing = new Map((await this.list()).map((r) => [norm(r.name), r]));
     const replace = new Set((opts.replace ?? []).map(norm));
     const todo = plan.routines.filter((r) => !existing.has(norm(r.name)) || replace.has(norm(r.name)));
+    // Validate every routine first, so a rejected one cannot leave exercises or half the routines behind.
+    for (const r of todo) createRoutine(r, { clock: this.deps.clock, ids: { next: () => "check" } });
     const used = new Set(todo.flatMap((r) => r.exercises.map((e) => e.exerciseId)));
     let exercisesCreated = 0;
     for (const e of plan.newExercises) {

@@ -80,6 +80,9 @@ const num = (s: string | undefined): number | undefined => {
   return Number.isFinite(n) ? n : undefined;
 };
 
+const lbsToKg = (lb: number | undefined) => (lb === undefined ? undefined : Math.round(lb * 0.45359237 * 100) / 100);
+const milesToKm = (mi: number | undefined) => (mi === undefined ? undefined : mi * 1.609344);
+
 export function readCsvRows(text: string): CsvSetRow[] {
   const rows = parseCsv(text);
   const head = rows.shift()?.map((h) => h.trim().toLowerCase());
@@ -98,9 +101,10 @@ export function readCsvRows(text: string): CsvSetRow[] {
     exerciseNotes: get(r, "exercise_notes"),
     setIndex: num(get(r, "set_index")) ?? 0,
     setType: get(r, "set_type").trim().toLowerCase(),
-    weightKg: num(get(r, "weight_kg")),
+    // Exports in pounds or miles use other columns; convert so loads are never dropped silently.
+    weightKg: num(get(r, "weight_kg")) ?? lbsToKg(num(get(r, "weight_lbs")) ?? num(get(r, "weight_lb"))),
     reps: num(get(r, "reps")),
-    distanceKm: num(get(r, "distance_km")),
+    distanceKm: num(get(r, "distance_km")) ?? milesToKm(num(get(r, "distance_miles")) ?? num(get(r, "distance_mi"))),
     durationSeconds: num(get(r, "duration_seconds")),
     rpe: num(get(r, "rpe")),
   }));
@@ -302,6 +306,7 @@ export function planCsvImport(
     const supersets = new Map<string, number>();
     let last: { title: string; setIndex: number } | undefined;
     let skippingBlock = false;
+    let totalSets = 0; // LIMITS.maxSets is a per-workout total
     for (const r of g) {
       const def = byTitle.get(r.exercise)!;
       // A new block starts when the exercise changes or its set numbering restarts.
@@ -324,10 +329,11 @@ export function planCsvImport(
         exercises.push({ exercise: toSnapshot(def), restSeconds: 0, notes: r.exerciseNotes.trim(), ...(supersetGroup !== undefined ? { supersetGroup } : {}), sets: [] });
       }
       const ex = exercises[exercises.length - 1]!;
-      if (ex.sets.length >= LIMITS.maxSets) {
+      if (totalSets >= LIMITS.maxSets) {
         rowsSkipped += 1;
         continue;
       }
+      totalSets += 1;
       const set: CompletedSet = { type: SET_TYPE[r.setType] ?? "normal" };
       if (r.weightKg !== undefined && r.weightKg >= 0) set.weightKg = r.weightKg;
       if (r.reps !== undefined && r.reps >= 0) set.reps = Math.round(r.reps);
@@ -336,7 +342,8 @@ export function planCsvImport(
       if (r.rpe !== undefined && r.rpe >= 1 && r.rpe <= 10) set.rpe = r.rpe;
       ex.sets.push(set);
     }
-    if (exercises.length === 0) continue;
+    const kept = exercises.filter((e) => e.sets.length > 0);
+    if (kept.length === 0) continue;
     workouts.push({
       id: csvWorkoutId(first.start, first.title),
       title: (first.title || "Workout").slice(0, LIMITS.maxTitle),
@@ -344,7 +351,7 @@ export function planCsvImport(
       startedAt,
       endedAt,
       durationSeconds: Math.round((endedAt - startedAt) / 1000),
-      exercises,
+      exercises: kept,
       createdAt: opts.now,
       schemaVersion: 1,
     });

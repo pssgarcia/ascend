@@ -137,3 +137,18 @@ describe("routines from a workout log", () => {
     expect(r.newExercises.map((e) => e.input.namePt)).toEqual(["Manguito"]);
   });
 });
+
+describe("CSV units and limits", () => {
+  it("converts pound and mile columns instead of dropping them", () => {
+    const csv = [
+      '"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_lbs","reps","distance_miles","duration_seconds","rpe"',
+      '"Upper","10 Oct 2026, 15:24","10 Oct 2026, 17:06","","Bench Press (Barbell)",,"",0,"normal",225,5,,,',
+      '"Run","9 Oct 2026, 7:00","9 Oct 2026, 7:30","","Running (Treadmill)",,"",0,"normal",,,2,1800,',
+    ].join("\n");
+    const p = planCsvImport(readCsvRows(csv), BUILTIN_EXERCISES, { newExerciseId: () => "x", now: 1 });
+    const upper = p.workouts.find((w) => w.title === "Upper")!;
+    expect(upper.exercises[0]!.sets[0]!.weightKg).toBeCloseTo(102.06, 2);
+    const run = p.workouts.find((w) => w.title === "Run")!;
+    expect(run.exercises[0]!.sets[0]!.distanceMeters).toBe(3219);
+  });
+});
