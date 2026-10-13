@@ -88,6 +88,18 @@ describe("guardrails", () => {
     expect(await issues(proposal({ changes: [{ op: "set_set_target", routineId, rowId: rowBench, setIndex: 0, target: T({ weightKg: 600 }) }] }))).toContain("bad_value");
   });
 
+  it("checks set indexes against the sets left by earlier changes in the same proposal", async () => {
+    const rm = { op: "remove_set" as const, routineId, rowId: rowBench, setIndex: 0 };
+    expect(await issues(proposal({ changes: [rm, { op: "set_set_target", routineId, rowId: rowBench, setIndex: 2, target: T({ weightKg: 62.5 }) }] }))).toContain("bad_index");
+    expect(await issues(proposal({ changes: [rm, { op: "set_set_target", routineId, rowId: rowBench, setIndex: 1, target: T({ weightKg: 62.5 }) }] }))).toEqual([]);
+  });
+
+  it("applies the weight-jump limit to added sets too", async () => {
+    const add = (weightKg: number) => proposal({ changes: [{ op: "add_set", routineId, rowId: rowBench, set: { type: "normal", target: T({ reps: 8, weightKg }) }, index: null }] });
+    expect(await issues(add(300))).toContain("weight_jump");
+    expect(await issues(add(62.5))).toEqual([]);
+  });
+
   it("rejects impossible reps, RPE and rest", async () => {
     expect(await issues(proposal({ changes: [{ op: "set_set_target", routineId, rowId: rowBench, setIndex: 0, target: T({ reps: 0 }) }] }))).toContain("bad_value");
     expect(await issues(proposal({ changes: [{ op: "set_set_target", routineId, rowId: rowBench, setIndex: 0, target: T({ repMin: 12, repMax: 8 }) }] }))).toContain("bad_value");

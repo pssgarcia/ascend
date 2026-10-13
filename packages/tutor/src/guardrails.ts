@@ -128,11 +128,25 @@ function checkTarget(t: SetTarget, where: string, issues: GuardrailIssue[], lim:
   if (t.distanceMeters !== undefined && (t.distanceMeters < 0 || t.distanceMeters > 100_000)) bad("distance is out of range");
 }
 
-function checkSpec(spec: NewRoutineExerciseSpec, where: string, catalogIds: Set<string>, issues: GuardrailIssue[], lim: GuardrailLimits): void {
+/** A proposed weight must stay within the allowed jump/drop of a reference (current target or best lift). */
+function checkWeightChange(weightKg: number | undefined, reference: number | undefined, where: string, issues: GuardrailIssue[], lim: GuardrailLimits): void {
+  if (weightKg === undefined || !reference || reference <= 0) return;
+  if (weightKg > reference * lim.maxWeightIncreaseFactor + 1e-9) {
+    issues.push({ code: "weight_jump", message: `${where}: ${weightKg} kg is more than ${Math.round((lim.maxWeightIncreaseFactor - 1) * 100)}% above the current reference of ${reference} kg` });
+  }
+  if (weightKg < reference * lim.minWeightFactor - 1e-9) {
+    issues.push({ code: "weight_drop", message: `${where}: ${weightKg} kg is less than ${Math.round(lim.minWeightFactor * 100)}% of the current reference of ${reference} kg` });
+  }
+}
+
+function checkSpec(spec: NewRoutineExerciseSpec, where: string, catalogIds: Set<string>, issues: GuardrailIssue[], lim: GuardrailLimits, bestWeight?: number): void {
   if (!catalogIds.has(spec.exerciseId)) issues.push({ code: "unknown_exercise", message: `${where}: exercise "${spec.exerciseId}" is not in the available catalog (unknown, archived, or needs equipment you do not have)` });
   if (spec.restSeconds < lim.minRestSeconds || spec.restSeconds > lim.maxRestSeconds) issues.push({ code: "bad_value", message: `${where}: rest ${spec.restSeconds}s is outside ${lim.minRestSeconds}-${lim.maxRestSeconds}` });
   if (spec.sets.length === 0 || spec.sets.length > lim.maxSetsPerExercise) issues.push({ code: "bad_value", message: `${where}: needs 1-${lim.maxSetsPerExercise} sets` });
-  spec.sets.forEach((s, i) => checkTarget(s.target, `${where} set ${i + 1}`, issues, lim));
+  spec.sets.forEach((s, i) => {
+    checkTarget(s.target, `${where} set ${i + 1}`, issues, lim);
+    checkWeightChange(s.target.weightKg, bestWeight, `${where} set ${i + 1}`, issues, lim);
+  });
 }
 
 /**
@@ -157,17 +171,17 @@ export async function validateDraft(
   }
 
   const catalogIds = new Set(ctx.catalog.map((c) => c.id));
-  const known = new Set(ctx.exercises.map((e) => e.exerciseId));
   const routines = new Map(ctx.routines.map((r) => [r.id, r]));
   const setCounts = new Map<string, number>(); // `${routine}:${row}` -> projected set count
   const exerciseCounts = new Map<string, number>();
+  const best = (exerciseId: string) => ctx.exercises.find((e) => e.exerciseId === exerciseId)?.records.best_weight?.value;
 
   draft.changes.forEach((c, i) => {
     const where = `change ${i + 1} (${c.op})`;
     if (c.op === "create_routine") {
       if (!c.name.trim()) issues.push({ code: "bad_value", message: `${where}: routine name is required` });
       if (c.exercises.length === 0 || c.exercises.length > limits.maxExercisesPerRoutine) issues.push({ code: "bad_value", message: `${where}: needs 1-${limits.maxExercisesPerRoutine} exercises` });
-      c.exercises.forEach((e, k) => checkSpec(e, `${where} exercise ${k + 1}`, catalogIds, issues, limits));
+      c.exercises.forEach((e, k) => checkSpec(e, `${where} exercise ${k + 1}`, catalogIds, issues, limits, best(e.exerciseId)));
       return;
     }
     const routine = routines.get(c.routineId);
@@ -176,7 +190,7 @@ export async function validateDraft(
       return;
     }
     if (c.op === "add_exercise") {
-      checkSpec(c.exercise, `${where} exercise`, catalogIds, issues, limits);
+      checkSpec(c.exercise, `${where} exercise`, catalogIds, issues, limits, best(c.exercise.exerciseId));
       const n = (exerciseCounts.get(routine.id) ?? routine.exercises.length) + 1;
       exerciseCounts.set(routine.id, n);
       if (n > limits.maxExercisesPerRoutine) issues.push({ code: "too_many_exercises", message: `${where}: routine would exceed ${limits.maxExercisesPerRoutine} exercises` });
@@ -191,27 +205,20 @@ export async function validateDraft(
     const projected = setCounts.get(key) ?? row.sets.length;
     switch (c.op) {
       case "set_set_target": {
-        const prior = row.sets[c.setIndex];
-        if (!prior) {
+        // Earlier changes in the same proposal may have added or removed sets: check against that count.
+        if (c.setIndex < 0 || c.setIndex >= projected) {
           issues.push({ code: "bad_index", message: `${where}: set ${c.setIndex} does not exist` });
           break;
         }
         checkTarget(c.target, where, issues, limits);
-        if (c.target.weightKg !== undefined) {
-          const was = (prior.target.weightKg as number | undefined) ?? undefined;
-          const best = ctx.exercises.find((e) => e.exerciseId === row.exerciseId)?.records.best_weight?.value;
-          const reference = was && was > 0 ? was : best;
-          if (reference && c.target.weightKg > reference * limits.maxWeightIncreaseFactor + 1e-9) {
-            issues.push({ code: "weight_jump", message: `${where}: ${c.target.weightKg} kg is more than ${Math.round((limits.maxWeightIncreaseFactor - 1) * 100)}% above the current reference of ${reference} kg` });
-          }
-          if (reference && c.target.weightKg < reference * limits.minWeightFactor - 1e-9) {
-            issues.push({ code: "weight_drop", message: `${where}: ${c.target.weightKg} kg is less than ${Math.round(limits.minWeightFactor * 100)}% of the current reference of ${reference} kg` });
-          }
-        }
+        const prior = projected === row.sets.length ? row.sets[c.setIndex] : undefined;
+        const was = prior?.target.weightKg as number | undefined;
+        checkWeightChange(c.target.weightKg, was && was > 0 ? was : rowReference(row) ?? best(row.exerciseId), where, issues, limits);
         break;
       }
       case "add_set":
         checkTarget(c.set.target, where, issues, limits);
+        checkWeightChange(c.set.target.weightKg, rowReference(row) ?? best(row.exerciseId), where, issues, limits);
         setCounts.set(key, projected + 1);
         if (projected + 1 > limits.maxSetsPerExercise) issues.push({ code: "too_many_sets", message: `${where}: more than ${limits.maxSetsPerExercise} sets for ${row.name}` });
         break;
@@ -230,6 +237,11 @@ export async function validateDraft(
         break;
     }
   });
-  void known;
   return issues;
+}
+
+/** Heaviest weight currently prescribed for a routine row (the natural reference for new or moved sets). */
+function rowReference(row: { sets: Array<{ target: { weightKg?: unknown } }> }): number | undefined {
+  const ws = row.sets.map((x) => x.target.weightKg).filter((w): w is number => typeof w === "number" && w > 0);
+  return ws.length ? Math.max(...ws) : undefined;
 }

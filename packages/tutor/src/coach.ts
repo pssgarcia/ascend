@@ -54,9 +54,16 @@ export interface CoachReply {
 
 const RULES_MODEL = { provider: "rules", model: "double-progression", promptVersion: "1" } as const;
 
-function dedupeKey(d: Pick<RecommendationDraft, "kind" | "basedOn" | "changes" | "title">): string {
+/** JSON with object keys sorted, so the same data always gives the same text (stored copies may reorder keys). */
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_k, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))) : v,
+  );
+}
+
+export function dedupeKey(d: Pick<RecommendationDraft, "kind" | "basedOn" | "changes" | "title">): string {
   // The title is localized, so it is not part of the identity of a suggestion.
-  return JSON.stringify([d.kind, Object.entries(d.basedOn).sort(), d.changes]);
+  return stableJson([d.kind, d.basedOn, d.changes]);
 }
 
 export class CoachService {

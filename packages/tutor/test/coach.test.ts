@@ -202,3 +202,13 @@ describe("SAFETY: the tutor cannot corrupt completed workout history (SPEC AI4)"
     await expect(w.app.recommendations.apply(reply.recommendations[0]!.id)).rejects.toThrow(/changed after this proposal/);
   });
 });
+
+import { dedupeKey } from "../src/coach";
+
+describe("recommendation identity", () => {
+  it("does not depend on key order (stored copies may reorder JSON keys)", () => {
+    const a = { kind: "modify_routine" as const, title: "x", basedOn: { workouts: 3, records: 1 }, changes: [{ op: "set_rest" as const, routineId: "r", rowId: "w", restSeconds: 90 }] };
+    const b = { kind: "modify_routine" as const, title: "y", basedOn: { records: 1, workouts: 3 }, changes: [{ restSeconds: 90, rowId: "w", routineId: "r", op: "set_rest" as const }] };
+    expect(dedupeKey(a as never)).toBe(dedupeKey(b as never));
+  });
+});
