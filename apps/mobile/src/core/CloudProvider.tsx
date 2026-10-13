@@ -2,11 +2,13 @@ import { emptySyncState, syncStorage, type SyncReport, type SyncState } from "@a
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { t } from "../i18n";
 import { useApp } from "./AppProvider";
 import { cloudConfigured, supabase, supabaseRemote } from "./cloud";
 import { createKvStore } from "./kvStore";
 
-export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error";
+/** "foreign": the data on this phone belongs to another account; nothing syncs until the user chooses. */
+export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "foreign";
 
 interface CloudValue {
   configured: boolean;
@@ -22,6 +24,8 @@ interface CloudValue {
   signUp(email: string, password: string): Promise<"signed_in" | "confirm_email">;
   signOut(): Promise<void>;
   syncNow(): Promise<void>;
+  /** Erases this phone's data and makes the signed-in account its owner (then downloads that account's data). */
+  adoptDevice(): Promise<void>;
 }
 
 const CloudContext = createContext<CloudValue | null>(null);
@@ -73,13 +77,17 @@ export function queueCloudDeletions(keys: readonly string[]): void {
   kv.set(DELETIONS_KEY, JSON.stringify([...new Set([...pendingDeletions(), ...keys])]));
 }
 
+// Which account the data on this phone belongs to. Set by the first successful sync; a different account never
+// syncs against it (that would copy one person's workouts into someone else's account).
+const OWNER_KEY = "local-data-owner";
+
 const PROMPT_KEY = "login-prompt-dismissed";
 export const loginPromptDismissed = (): boolean => kv.get(PROMPT_KEY) === "1";
 export const dismissLoginPrompt = (): void => kv.set(PROMPT_KEY, "1");
 
 /** Account + background sync. Local data stays usable offline and when signed out. */
 export function CloudProvider({ children }: { children: React.ReactNode }) {
-  const { rt, rev, bump } = useApp();
+  const { rt, rev, bump, toast } = useApp();
   const configured = cloudConfigured() && !rt.ephemeral;
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!configured);
@@ -109,6 +117,11 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       again.current = true;
       return;
     }
+    const owner = kv.get(OWNER_KEY);
+    if (owner && owner !== userId) {
+      setStatus("foreign");
+      return;
+    }
     running.current = true;
     setStatus("syncing");
     try {
@@ -117,6 +130,9 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         const deletions = pendingDeletions();
         const { state, report } = await syncStorage(rt.storage, supabaseRemote(supabase()), loadState(userId), Date.now(), { deletions });
         kv.set(stateKey(userId), JSON.stringify(state));
+        if (!kv.get(OWNER_KEY)) kv.set(OWNER_KEY, userId);
+        // Sync writes straight to storage; drop cached history lookups so placeholders see the new data.
+        rt.app.history.invalidate();
         if (deletions.length > 0) kv.set(DELETIONS_KEY, JSON.stringify(pendingDeletions().filter((k) => !deletions.includes(k))));
         setLastReport(report);
         setLastSyncAt(Date.now());
@@ -134,6 +150,10 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       running.current = false;
     }
   }, [configured, session, rt, bump]);
+
+  useEffect(() => {
+    if (status === "foreign") toast(t("This phone has another account's data. Open Settings → Account to choose what to do."), "error");
+  }, [status, toast]);
 
   // Sync on sign-in / app start, when the app comes back to the foreground, and shortly after local changes.
   useEffect(() => {
@@ -181,8 +201,20 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         setSession(null);
       },
       syncNow,
+      async adoptDevice() {
+        const userId = session?.user.id;
+        if (!userId) return;
+        await rt.storage.wipe();
+        rt.app.history.invalidate();
+        kv.set(DELETIONS_KEY, "[]");
+        kv.set(stateKey(userId), JSON.stringify(emptySyncState()));
+        kv.set(OWNER_KEY, userId);
+        bump();
+        setStatus("idle");
+        await syncNow();
+      },
     }),
-    [configured, ready, session, status, lastSyncAt, lastError, lastReport, syncNow],
+    [configured, ready, session, status, lastSyncAt, lastError, lastReport, syncNow, rt, bump],
   );
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>;
 }
@@ -195,6 +227,7 @@ const OFF: CloudValue = {
   signUp: async () => "signed_in",
   signOut: async () => {},
   syncNow: async () => {},
+  adoptDevice: async () => {},
 };
 
 /** Cloud state; outside the provider (tests, or no project configured) cloud features are simply off. */

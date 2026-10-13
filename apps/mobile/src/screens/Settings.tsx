@@ -75,6 +75,7 @@ export default function Settings() {
       const asset = res.assets[0];
       const text = await readPickedText(asset.uri);
       const report = await importBackup(rt.storage, parseBackup(text));
+      rt.app.history.invalidate(); // the import wrote history directly; refresh cached lookups
       bump();
       toast(t("Imported: {added} new workouts, {skipped} already present, {routines} routines.", { added: report.workoutsAdded, skipped: report.workoutsSkipped, routines: report.routinesImported }));
     } catch (e) {

@@ -64,6 +64,8 @@ export interface Storage {
   session: SessionRepository;
   history: HistoryStore;
   recommendations: RecommendationRepository;
+  /** Deletes everything stored on this device (used when a different account takes the device over). */
+  wipe(): Promise<void>;
 }
 
 export type { ActiveSession };

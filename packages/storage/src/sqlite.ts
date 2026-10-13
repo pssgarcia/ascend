@@ -143,6 +143,12 @@ export async function createSqliteStorage(db: SqlDriver): Promise<Storage> {
           return removed;
         }),
     },
+    wipe: () =>
+      db.transaction(async () => {
+        for (const table of ["exercises", "routines", "routine_versions", "folders", "programs", "kv", "workouts", "revisions", "recommendations"]) {
+          await db.run(`DELETE FROM ${table}`);
+        }
+      }),
     recommendations: {
       list: () => many<Recommendation>("SELECT json FROM recommendations ORDER BY created_at DESC, rowid DESC"),
       get: (id) => one<Recommendation>("SELECT json FROM recommendations WHERE id = ?", [id]),

@@ -602,6 +602,13 @@ const pt: Record<string, string> = {
   "You decide": "Você decide",
   "Nothing changes without your OK, and your logged workouts are never edited.": "Nada muda sem a sua aprovação, e seus treinos registrados nunca são alterados.",
   "Meanwhile, keep logging your workouts: the more history, the better the suggestions.": "Enquanto isso, continue registrando seus treinos: quanto mais histórico, melhores as sugestões.",
+  "This phone has another account's data": "Este celular tem dados de outra conta",
+  "To keep both accounts private, nothing syncs until you choose. Erasing removes this phone's workouts and routines and downloads the ones from {email}.": "Para manter as duas contas privadas, nada é sincronizado até você escolher. Apagar remove os treinos e rotinas deste celular e baixa os de {email}.",
+  "Erase this phone's data and use this account": "Apagar os dados deste celular e usar esta conta",
+  "Erase this phone's data?": "Apagar os dados deste celular?",
+  "Workouts, routines and settings saved only on this phone will be deleted.": "Treinos, rotinas e configurações salvos só neste celular serão apagados.",
+  "Erase": "Apagar",
+  "This phone has another account's data. Open Settings → Account to choose what to do.": "Este celular tem dados de outra conta. Abra Configurações → Conta para escolher o que fazer.",
 };
 
 export default pt;

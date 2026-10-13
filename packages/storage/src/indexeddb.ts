@@ -170,6 +170,12 @@ export async function createIndexedDbStorage(name = "aft", factory: IDBFactory =
         return existing.length;
       },
     },
+    wipe: async () => {
+      const names = Object.values(STORES);
+      const tx = db.transaction(names, "readwrite");
+      for (const n of names) tx.objectStore(n).clear();
+      await done(tx);
+    },
     recommendations: {
       list: async () => (await getAll<Recommendation>(STORES.recommendations)).sort((a, b) => b.createdAt - a.createdAt),
       get: (id) => getOne<Recommendation>(STORES.recommendations, id),

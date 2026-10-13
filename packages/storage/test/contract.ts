@@ -185,6 +185,18 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect((await s.recommendations.get("old"))!.status).toBe("rejected");
     });
 
+    it("wipe deletes everything on the device", async () => {
+      await s.history.append(makeWorkout("x1", 100));
+      await s.routines.saveVersion(createRoutine({ name: "R" }, { clock, ids }));
+      await s.profile.save(defaultProfile());
+      await s.session.save("{}");
+      await s.wipe();
+      expect(await s.history.listWorkouts({ includeDeleted: true })).toEqual([]);
+      expect(await s.routines.list({ includeArchived: true })).toEqual([]);
+      expect(await s.profile.get()).toBeUndefined();
+      expect(await s.session.load()).toBeUndefined();
+    });
+
     it("purges workouts with their revisions and removes custom exercises (undoing an import)", async () => {
       const w1 = makeWorkout("p1", 100);
       await s.history.append(w1);

@@ -83,6 +83,12 @@ export function createMemoryStorage(): Storage {
         return gone.size;
       },
     },
+    wipe: async () => {
+      for (const m of [exercises, routines, versions, folders, programs, workouts, recs]) m.clear();
+      revisions.length = 0;
+      profile = undefined;
+      draft = undefined;
+    },
     recommendations: {
       list: async () => [...recs.values()].sort((a, b) => b.createdAt - a.createdAt).map(copy),
       get: async (id) => copy(recs.get(id)),
