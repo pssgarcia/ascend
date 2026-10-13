@@ -1,0 +1,20 @@
+node_modules
+dist
+.turbo
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Expo / React Native generated files
+.expo/
+.expo-shared/
+web-build/
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+coverage/
+*.tsbuildinfo
