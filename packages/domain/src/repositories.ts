@@ -1,0 +1,69 @@
+import type { ExerciseDefinition } from "./catalog";
+import type { Recommendation } from "./coaching";
+import type { HistoryStore } from "./history";
+import type { Program, Routine, RoutineFolder } from "./planning";
+import type { UserProfile } from "./profile";
+import type { ActiveSession } from "./session";
+
+// Persistence ports. Adapters live in @ascend/storage. The domain never imports an adapter.
+
+export interface ExerciseRepository {
+  list(): Promise<ExerciseDefinition[]>;
+  /** Custom exercises only; built-ins come from the bundled library. */
+  save(exercise: ExerciseDefinition): Promise<void>;
+  /** Deletes a custom exercise (used to clean up after undoing an import). */
+  remove(id: string): Promise<void>;
+}
+
+export interface RoutineRepository {
+  list(opts?: { includeArchived?: boolean }): Promise<Routine[]>;
+  get(id: string): Promise<Routine | undefined>;
+  /** Stores the routine as the current one AND keeps this version's snapshot. */
+  saveVersion(routine: Routine): Promise<void>;
+  /** Replaces the current routine without creating a version (ordering, folder moves). */
+  saveMetadata(routine: Routine): Promise<void>;
+  getVersion(id: string, version: number): Promise<Routine | undefined>;
+  listVersions(id: string): Promise<Routine[]>;
+  folders: {
+    list(): Promise<RoutineFolder[]>;
+    save(folder: RoutineFolder): Promise<void>;
+    remove(id: string): Promise<void>;
+  };
+}
+
+export interface ProgramRepository {
+  list(): Promise<Program[]>;
+  get(id: string): Promise<Program | undefined>;
+  save(program: Program): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
+export interface ProfileRepository {
+  get(): Promise<UserProfile | undefined>;
+  save(profile: UserProfile): Promise<void>;
+}
+
+/** At most one in-progress workout (SPEC S1). Stored as serialized JSON (SPEC S13). */
+export interface SessionRepository {
+  load(): Promise<string | undefined>;
+  save(serialized: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface RecommendationRepository {
+  list(): Promise<Recommendation[]>;
+  get(id: string): Promise<Recommendation | undefined>;
+  save(rec: Recommendation): Promise<void>;
+}
+
+export interface Storage {
+  exercises: ExerciseRepository;
+  routines: RoutineRepository;
+  programs: ProgramRepository;
+  profile: ProfileRepository;
+  session: SessionRepository;
+  history: HistoryStore;
+  recommendations: RecommendationRepository;
+}
+
+export type { ActiveSession };
