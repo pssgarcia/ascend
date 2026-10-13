@@ -1,0 +1,92 @@
+name: CI
+
+# Tests and typecheck on every push and pull request. On main, a green run ships the app's JS to
+# installed APKs with EAS Update, unless the push carries a native change (D41).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      force_update:
+        description: "Publish an EAS Update even if the release check says no (only for JS-only changes)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+  update:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: eas-update-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Release check
+        id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base="$BEFORE"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base" 2>/dev/null; then
+            base=$(git rev-parse HEAD~1)
+          fi
+          node .github/scripts/release-check.mjs "$base" HEAD
+
+      - name: Report
+        if: steps.check.outputs.publish != 'true' && !inputs.force_update
+        run: |
+          echo "### No EAS Update published" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.check.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=No EAS Update::${{ steps.check.outputs.reason }}"
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.publish == 'true' || inputs.force_update
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.check.outputs.publish == 'true' || inputs.force_update
+        run: npm ci
+      - uses: expo/expo-github-action@v8
+        if: steps.check.outputs.publish == 'true' || inputs.force_update
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish EAS Update (production)
+        if: steps.check.outputs.publish == 'true' || inputs.force_update
+        working-directory: apps/mobile
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || 'manual update' }}
+        run: |
+          # The public Supabase settings live in eas.json (build env); updates need them too,
+          # and .env is not in the repo.
+          eval "$(node -e '
+            const env = require("./eas.json").build.production.env;
+            for (const [k, v] of Object.entries(env)) console.log(`export ${k}=${JSON.stringify(v)}`);
+          ')"
+          test -n "$EXPO_PUBLIC_SUPABASE_URL"
+          msg=$(printf '%s' "$COMMIT_MESSAGE" | head -n1)
+          eas update --channel production --environment production --message "$msg (${GITHUB_SHA::7})" --non-interactive
+          echo "### EAS Update published to production" >> "$GITHUB_STEP_SUMMARY"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
