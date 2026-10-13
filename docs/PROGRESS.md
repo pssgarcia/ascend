@@ -1,0 +1,44 @@
+# Progress
+
+Legend: [x] done and verified, [~] done, partly verified, [ ] todo, [!] blocked
+
+## Reverse engineering (kept outside this repo: `C:\dev\docs\reverse-engineering\hevy`)
+- [x] Environment, manifest, stack, Hermes decompile (hermes-decomp v0.2.4)
+- [x] Static traces: workout lifecycle, exercises, routines, history/progression, persistence/sync (findings are static and unvalidated)
+- [x] Evidence ledger and independent domain model
+- [ ] On-device validation of selected behaviors with normal app use (needs the user's device and consent)
+
+## Implementation
+
+| Milestone | State | Verification |
+|---|---|---|
+| M1 domain core: catalog, session state machine, rest timer, finish | [x] | 91 domain tests |
+| M2 routines (versioned), folders, programs, duplicate, write-back | [x] | domain + app tests |
+| M3 analytics: 1RM table, volume, records, live PR badges, streaks, muscle split, progress series | [x] | domain tests |
+| M4 storage: in-memory, IndexedDB, SQLite, JSON backup/restore | [x] | one contract suite x 3 adapters (43 tests); SQLite checked with node:sqlite |
+| M5 application services + mobile app (Expo): Início feed, Treino, Coach, Perfil, exercícios, configurações | [~] | 18 service-flow tests, 19 UI/i18n tests, typecheck, Android Hermes bundle builds, web preview renders |
+| M8 Portuguese (pt-BR) as primary language, light/dark theme, tab layout inspired by the original (Início/Treino/Coach/Perfil) | [~] | i18n coverage test (every t() literal has a pt entry), pt render test; layout refined on 2026-10-13 from the user screenshots of Home, Workout and Settings (notes in docs/UI-REFERENCE.md): tab bar with active pill, timeline-style feed, full-width routine cards with Start button, grouped-list Settings; Android bundle builds; **not yet reviewed on the phone** |
+| M6 AI coach: context, rules, guardrails, prompt, gateway, server | [~] | 63 tutor tests; gateway request shape verified against a fake client; **no live API call yet** |
+| M7 safety tests against simulated multi-week histories | [x] | history byte-identical after full coach sessions; history writes throw during coach flows |
+
+## 2026-10-13 (later)
+- Rest-timer wheel picker (D20), exercise thumbnails (D19), empty active-workout state, routine-editor version-history overflow fixed, `userInterfaceStyle` set to `automatic` so the "Automatic" theme can follow the system.
+- Cloud sync implemented (D21): `packages/storage/src/sync.ts` + 4 tests, Supabase client/remote (`apps/mobile/src/core/cloud.ts`), `CloudProvider`, account section in Settings, SQL in `supabase/migrations/0001_documents.sql`, setup in `docs/CLOUD-SETUP.md`. Supabase project configured (apps/mobile/.env, git-ignored): table reachable, anonymous insert rejected by RLS (42501), email sign-in enabled; URL confirmed in the Android bundle after a cache-cleared build. **Sign-in and sync not yet exercised on a device.**
+- Exercise photos: no public-domain source found (D22). Replaced by own animated illustrations for all 65 built-ins (D24); checked visually with rendered contact sheets (start/end poses and thumbnail size), not yet on the phone.
+- Distribution plan (D23): APK for Android, PWA for iPhone; not set up yet.
+
+- CSV import (D25): domain parser/planner + 8 tests, app service + 2 tests, Settings entry with a result sheet; dry run and end-to-end run on the user's real export (344 workouts / 8,433 sets, second import adds nothing). Not yet run on the phone.
+
+- Routines from CSV (D28), undo history import (D29), bilingual custom names (D30), feed/sync performance (D31). Checked end to end on the user's real export: undo removes 344 workouts / 37 exercises (381 cloud keys); routines A, B, Upper, Lower created with 12 custom exercises; Upper matches the user's screenshot of the original routine. Not yet run on the phone.
+
+## Not done / not verified
+- [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
+- [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
+- [ ] Live Anthropic call (needs `ANTHROPIC_API_KEY` on `apps/api`)
+- [ ] Background rest-timer notification (expo-notifications)
+- [ ] Set-limit typo alerts (SPEC S7 second half)
+- [ ] Accounts / cloud sync; real authentication for the coach server
+- [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media
+
+## Blockers
+- None blocking.

@@ -1,0 +1,50 @@
+# Cloud accounts and sync (Supabase)
+
+The app works fully offline. Signing in adds a copy of the user's data in Supabase so it comes back after a
+reinstall or on another phone (Android APK, iPhone web app, browser).
+
+## One-time setup (project owner)
+
+1. Create a free project at https://supabase.com (region: South America / São Paulo).
+2. **SQL Editor** → paste and run `supabase/migrations/0001_documents.sql`.
+   It creates the `documents` table with Row Level Security (each user reads/writes only their own rows;
+   completed workouts and revisions cannot be deleted by clients).
+3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **Confirm email** off for now.
+   The app signs in with e-mail + password (D27), so no e-mail template or SMTP is needed.
+4. Later, before inviting many people: set up a custom SMTP sender (Authentication → Emails → SMTP), then
+   "Confirm email" can be turned back on; the app already shows "open the link we sent you" in that case.
+5. **Project Settings → API**: copy the Project URL and the `anon` / publishable key into
+   `apps/mobile/.env` (see `.env.example`):
+
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=...
+   ```
+
+   The anon key is meant to ship in clients; RLS is what protects the data. Never put the `service_role`
+   key in the app.
+6. Restart Metro (`npx expo start -c`). The app opens a sign-in screen on first launch ("Agora não" skips it); it is also under Settings → Conta and in a banner on Início.
+
+Free-tier notes: the default e-mail sender is rate-limited (a few e-mails per hour) and meant for testing;
+configure a custom SMTP sender before inviting many people. Inactive free projects are paused after a week
+without traffic (data is kept; resume from the dashboard).
+
+## How sync works
+
+`packages/storage/src/sync.ts` (tested in `packages/storage/test/sync.test.ts`):
+
+- Every document (profile, custom exercise, folder, routine, routine version, program, completed workout,
+  workout revision, coach recommendation) is one row keyed `kind:id`.
+- Each device remembers the hash of every document at its last sync (per user). A sync pulls all rows,
+  applies remote changes the device did not also change, then pushes what differs.
+- Both sides changed the same document → this device wins, except completed workouts: they are append-only;
+  edits travel as revisions and are replayed only if they start from the local copy. A clash is counted
+  (`historyConflicts`) and both revisions stay in the cloud, so history is never silently rewritten.
+- Triggers: sign-in, app start, return to foreground, and 4 s after any local change. "Sincronizar agora" in
+  Settings forces one.
+- Not synced: the in-progress workout draft and device settings (theme, coach server).
+
+## Moving from Expo Go to the installed app
+
+Data in Expo Go lives inside Expo Go. Before switching, either sign in inside Expo Go and let it sync, or
+use Settings → Exportar backup and import the file in the new app.
