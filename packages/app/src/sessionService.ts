@@ -75,6 +75,15 @@ export class SessionService {
     private profile: ProfileService,
   ) {}
 
+  // Every read-modify-write of the draft goes through this queue: two commands fired together (a cell commit
+  // on blur and a checkbox tap) would otherwise both read the same draft and the last save would win.
+  private queue: Promise<unknown> = Promise.resolve();
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
   private get repo() {
     return this.deps.storage.session;
   }
@@ -109,7 +118,11 @@ export class SessionService {
     return session;
   }
 
-  async start(source: StartSource): Promise<StartResult> {
+  start(source: StartSource): Promise<StartResult> {
+    return this.serial(() => this.startNow(source));
+  }
+
+  private async startNow(source: StartSource): Promise<StartResult> {
     if ((await this.repo.load()) !== undefined) throw err.activeSessionExists();
     const ctx = await this.context();
     if (source.kind === "empty") return { session: await this.save(startEmptySession(ctx)), fellBackToEmpty: false };
@@ -120,14 +133,16 @@ export class SessionService {
   }
 
   /** Discards the draft (SPEC S12). */
-  async discard(): Promise<void> {
-    await this.repo.clear();
+  discard(): Promise<void> {
+    return this.serial(() => this.repo.clear());
   }
 
   /** Applies any pure session command and persists the result immediately. */
-  async edit(fn: (s: ActiveSession, ctx: SessionContext) => ActiveSession): Promise<ActiveSession> {
-    const session = await this.require();
-    return this.save(fn(session, await this.context()));
+  edit(fn: (s: ActiveSession, ctx: SessionContext) => ActiveSession): Promise<ActiveSession> {
+    return this.serial(async () => {
+      const session = await this.require();
+      return this.save(fn(session, await this.context()));
+    });
   }
 
   // ---- typed commands used by the UI ----
@@ -186,18 +201,24 @@ export class SessionService {
   }
 
   /** Returns the updated session and, when due, the rest timer length to start (SPEC S8). */
-  async complete(i: number, j: number, completed: boolean): Promise<{ session: ActiveSession; startRestTimerSeconds?: number }> {
-    const session = await this.require();
-    const result = setCompleted(session, i, j, completed, await this.context());
-    await this.save(result.session);
-    return result;
+  complete(i: number, j: number, completed: boolean): Promise<{ session: ActiveSession; startRestTimerSeconds?: number }> {
+    return this.serial(async () => {
+      const session = await this.require();
+      const result = setCompleted(session, i, j, completed, await this.context());
+      await this.save(result.session);
+      return result;
+    });
   }
 
   /**
    * Finishes the workout (SPEC S11): local history write first, then the draft is cleared, then optional
    * write-backs. If anything after the history write fails, the workout is still safely recorded.
    */
-  async finish(options: { acknowledgeLongWorkout?: boolean } = {}): Promise<FinishReport> {
+  finish(options: { acknowledgeLongWorkout?: boolean } = {}): Promise<FinishReport> {
+    return this.serial(() => this.finishNow(options));
+  }
+
+  private async finishNow(options: { acknowledgeLongWorkout?: boolean }): Promise<FinishReport> {
     const session = await this.require();
     const ctx = await this.context();
     const { workout, warnings } = finishSession(session, ctx, options);
