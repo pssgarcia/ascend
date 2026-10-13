@@ -30,6 +30,11 @@ export interface SyncRemote {
 /** Hash of each document as of the last successful sync. Persist it between runs (per user). */
 export interface SyncState {
   base: Record<string, string>;
+  /**
+   * Completed workouts edited on two devices: the local hash kept here when the cloud copy could not be
+   * replaced. Such a workout is not pushed again until it is edited again locally (no ping-pong).
+   */
+  held?: Record<string, string>;
 }
 
 export interface SyncReport {
@@ -115,9 +120,25 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
   // 2) Push what differs from the remote copy.
   const after = localDocs(await exportBackup(storage, now));
   const outgoing: SyncDoc[] = [];
+  const held: Record<string, string> = { ...(state.held ?? {}) };
   for (const [key, local] of after) {
     const lh = hashDoc(local.data);
-    if (lh === remoteHash(remoteDocs.get(key))) continue;
+    if (lh === remoteHash(remoteDocs.get(key))) {
+      delete held[key];
+      continue;
+    }
+    if (local.kind === "workout") {
+      // History never overwrites history: replace the cloud copy only if it has not moved since our last sync,
+      // or if we edited this workout again after a conflict was recorded.
+      const doc = remoteDocs.get(key);
+      const remoteMoved = doc !== undefined && remoteHash(doc) !== state.base[key];
+      if (remoteMoved && held[key] === undefined) {
+        held[key] = lh; // already counted as a revision that could not be replayed
+        continue;
+      }
+      if (held[key] === lh) continue;
+      delete held[key];
+    }
     outgoing.push({ key, kind: local.kind, data: local.data, deleted: false, updatedAt: now });
   }
   // Deleted here (folders, programs) and unchanged remotely since the last sync -> tombstone.
@@ -141,7 +162,7 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
   const base: Record<string, string> = {};
   for (const [key, doc] of remoteDocs) base[key] = remoteHash(doc)!;
   for (const doc of outgoing) base[doc.key] = doc.deleted ? "deleted" : hashDoc(doc.data);
-  return { state: { base }, report };
+  return { state: { base, ...(Object.keys(held).length ? { held } : {}) }, report };
 }
 
 async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<string, { kind: DocKind; data: unknown }>, report: SyncReport): Promise<number> {

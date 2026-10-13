@@ -93,6 +93,14 @@ describe("sync", () => {
     // Both edits stay in the cloud as auditable revisions.
     expect(remote.rows.has("revision:rv-a")).toBe(true);
     expect(remote.rows.has("revision:rv-b")).toBe(true);
+    // and the two devices do not keep overwriting each other
+    for (let k = 0; k < 3; k++) {
+      expect((await a.sync()).pushed).toBe(0);
+      expect((await b.sync()).pushed).toBe(0);
+    }
+    expect((remote.rows.get("workout:w1")!.data as { title: string }).title).toBe("A");
+    expect((await a.storage.history.getWorkout("w1"))!.title).toBe("A");
+    expect((await b.storage.history.getWorkout("w1"))!.title).toBe("B");
   });
 
   it("deletes folders on other devices and keeps local wins for concurrent profile edits", async () => {
