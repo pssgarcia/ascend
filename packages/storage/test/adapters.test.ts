@@ -1,7 +1,7 @@
 import type { DatabaseSync as DatabaseSyncType } from "node:sqlite";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { createRoutine, defaultProfile, reviseWorkout, type Storage } from "@ascend/domain";
+import { createRoutine, defaultProfile, reviseRoutine, reviseWorkout, type Storage } from "@ascend/domain";
 import { BackupError, createIndexedDbStorage, createMemoryStorage, createSqliteStorage, exportBackup, importBackup, parseBackup, type SqlDriver } from "../src";
 import { makeWorkout, storageContract } from "./contract";
 
@@ -90,5 +90,24 @@ describe("backup", () => {
     expect(() => parseBackup("{")).toThrow(BackupError);
     expect(() => parseBackup(JSON.stringify({ format: "nope" }))).toThrow(/supported/);
     expect(() => parseBackup(JSON.stringify({ format: "aft-backup", version: 1, data: {} }))).toThrow(/missing/);
+  });
+});
+
+describe("backup import and routine versions", () => {
+  it("never rolls a routine back to an older version from a backup", async () => {
+    const ids = { next: () => `r-${Math.random()}` };
+    const ctx = { clock: { now: () => 1 }, ids };
+    const s = createMemoryStorage();
+    const v1 = createRoutine({ name: "Push" }, ctx);
+    await s.routines.saveVersion(v1);
+    const old = await exportBackup(s, 1); // holds v1
+    const v2 = reviseRoutine(v1, (d) => void (d.name = "Push v2"), ctx);
+    const v3 = reviseRoutine(v2, (d) => void (d.name = "Push v3"), ctx);
+    await s.routines.saveVersion(v2);
+    await s.routines.saveVersion(v3);
+    const report = await importBackup(s, old);
+    expect(report.routinesImported).toBe(0);
+    expect((await s.routines.get(v1.id))!.version).toBe(3);
+    expect((await s.routines.listVersions(v1.id)).map((v) => [v.version, v.name])).toEqual([[1, "Push"], [2, "Push v2"], [3, "Push v3"]]);
   });
 });

@@ -96,10 +96,21 @@ export async function importBackup(storage: Storage, backup: BackupFile): Promis
   if (d.profile) await storage.profile.save(d.profile);
   for (const e of d.customExercises) await storage.exercises.save(e);
   for (const f of d.folders) await storage.routines.folders.save(f);
-  for (const v of d.routineVersions) await storage.routines.saveVersion(v);
-  for (const r of d.currentRoutines) {
-    await storage.routines.saveMetadata(r);
-    report.routinesImported += 1;
+  // Routine versions are immutable snapshots: keep the ones already here. saveVersion also makes the snapshot
+  // current, so remember each routine's current state first and settle it afterwards on the highest version,
+  // otherwise an old backup would roll a routine back and the next edit would overwrite a stored version.
+  const before = new Map<string, Routine | undefined>();
+  for (const id of new Set([...d.routineVersions.map((v) => v.id), ...d.currentRoutines.map((r) => r.id)])) before.set(id, await storage.routines.get(id));
+  for (const v of d.routineVersions) {
+    if (await storage.routines.getVersion(v.id, v.version)) continue;
+    await storage.routines.saveVersion(v);
+  }
+  for (const [id, local] of before) {
+    const incoming = d.currentRoutines.find((r) => r.id === id);
+    const winner = !local ? incoming : !incoming ? local : incoming.version > local.version ? incoming : local;
+    if (!winner) continue;
+    await storage.routines.saveMetadata(winner);
+    if (winner === incoming && (!local || incoming.version !== local.version || !same(incoming, local))) report.routinesImported += 1;
   }
   for (const p of d.programs) await storage.programs.save(p);
   const revsByWorkout = new Map<string, WorkoutRevision[]>();
