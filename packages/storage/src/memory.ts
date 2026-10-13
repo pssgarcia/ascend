@@ -1,0 +1,92 @@
+import type {
+  CompletedWorkout,
+  ExerciseDefinition,
+  HistoryQuery,
+  Program,
+  Recommendation,
+  Routine,
+  RoutineFolder,
+  Storage,
+  UserProfile,
+  WorkoutRevision,
+} from "@ascend/domain";
+import { copy, filterWorkouts, validateRevision } from "./util";
+
+/** In-memory adapter: used by tests and as the reference behavior for every other adapter. */
+export function createMemoryStorage(): Storage {
+  const exercises = new Map<string, ExerciseDefinition>();
+  const routines = new Map<string, Routine>();
+  const versions = new Map<string, Routine>(); // `${id}@${version}`
+  const folders = new Map<string, RoutineFolder>();
+  const programs = new Map<string, Program>();
+  const workouts = new Map<string, CompletedWorkout>();
+  const revisions: WorkoutRevision[] = [];
+  const recs = new Map<string, Recommendation>();
+  let profile: UserProfile | undefined;
+  let draft: string | undefined;
+
+  return {
+    exercises: {
+      list: async () => [...exercises.values()].map(copy),
+      save: async (e) => void exercises.set(e.id, copy(e)),
+      remove: async (id) => void exercises.delete(id),
+    },
+    routines: {
+      list: async (opts) => [...routines.values()].filter((r) => opts?.includeArchived || !r.archived).sort((a, b) => a.order - b.order).map(copy),
+      get: async (id) => copy(routines.get(id)),
+      saveVersion: async (r) => {
+        routines.set(r.id, copy(r));
+        versions.set(`${r.id}@${r.version}`, copy(r));
+      },
+      saveMetadata: async (r) => void routines.set(r.id, copy(r)),
+      getVersion: async (id, v) => copy(versions.get(`${id}@${v}`)),
+      listVersions: async (id) =>
+        [...versions.values()].filter((r) => r.id === id).sort((a, b) => a.version - b.version).map(copy),
+      folders: {
+        list: async () => [...folders.values()].sort((a, b) => a.order - b.order).map(copy),
+        save: async (f) => void folders.set(f.id, copy(f)),
+        remove: async (id) => void folders.delete(id),
+      },
+    },
+    programs: {
+      list: async () => [...programs.values()].map(copy),
+      get: async (id) => copy(programs.get(id)),
+      save: async (p) => void programs.set(p.id, copy(p)),
+      remove: async (id) => void programs.delete(id),
+    },
+    profile: {
+      get: async () => copy(profile),
+      save: async (p) => void (profile = copy(p)),
+    },
+    session: {
+      load: async () => draft,
+      save: async (s) => void (draft = s),
+      clear: async () => void (draft = undefined),
+    },
+    history: {
+      listWorkouts: async (q?: HistoryQuery) => filterWorkouts([...workouts.values()].map(copy), q),
+      getWorkout: async (id) => copy(workouts.get(id)),
+      listRevisions: async (id) => revisions.filter((r) => r.workoutId === id).map(copy),
+      append: async (w) => {
+        if (workouts.has(w.id)) return false;
+        workouts.set(w.id, copy(w));
+        return true;
+      },
+      applyRevision: async (rev) => {
+        validateRevision(workouts.get(rev.workoutId), rev);
+        workouts.set(rev.workoutId, copy(rev.after));
+        revisions.push(copy(rev));
+      },
+      purge: async (ids) => {
+        const gone = new Set(ids.filter((id) => workouts.delete(id)));
+        for (let i = revisions.length - 1; i >= 0; i--) if (ids.includes(revisions[i]!.workoutId)) revisions.splice(i, 1);
+        return gone.size;
+      },
+    },
+    recommendations: {
+      list: async () => [...recs.values()].sort((a, b) => b.createdAt - a.createdAt).map(copy),
+      get: async (id) => copy(recs.get(id)),
+      save: async (r) => void recs.set(r.id, copy(r)),
+    },
+  };
+}

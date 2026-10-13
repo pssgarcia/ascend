@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { createRoutine, defaultProfile, reviseRoutine, reviseWorkout, type Storage } from "@ascend/domain";
+import { createMemoryStorage, emptySyncState, syncStorage, type SyncDoc, type SyncRemote, type SyncState } from "../src";
+import { makeWorkout } from "./contract";
+
+/** In-memory stand-in for the cloud table: one row per document key. */
+function memoryRemote(): SyncRemote & { rows: Map<string, SyncDoc> } {
+  const rows = new Map<string, SyncDoc>();
+  return {
+    rows,
+    pull: async () => [...rows.values()].map((d) => structuredClone(d)),
+    push: async (docs) => {
+      for (const d of docs) rows.set(d.key, structuredClone(d));
+    },
+  };
+}
+
+class Device {
+  state: SyncState = emptySyncState();
+  constructor(readonly storage: Storage, private readonly remote: SyncRemote) {}
+  async sync(now = 1000, deletions: string[] = []) {
+    const out = await syncStorage(this.storage, this.remote, this.state, now, { deletions });
+    this.state = out.state;
+    return out.report;
+  }
+}
+
+const ids = () => ({ next: () => `id-${Math.random().toString(36).slice(2)}` });
+const ctx = { clock: { now: () => 10 }, ids: ids() };
+
+describe("sync", () => {
+  it("copies everything to a new device (the reinstall case)", async () => {
+    const remote = memoryRemote();
+    const a = new Device(createMemoryStorage(), remote);
+    await a.storage.profile.save({ ...defaultProfile(), goals: ["strength"] });
+    const r = createRoutine({ name: "Push" }, ctx);
+    await a.storage.routines.saveVersion(r);
+    const w = makeWorkout("w1", 100);
+    await a.storage.history.append(w);
+    await a.storage.history.applyRevision(reviseWorkout({ actor: "user", revisionId: "rv1", at: 5, before: w, change: (d) => void (d.title = "Edited") }));
+    const pushed = await a.sync();
+    expect(pushed.pushed).toBeGreaterThan(0);
+
+    const b = new Device(createMemoryStorage(), remote);
+    await b.sync();
+    expect((await b.storage.profile.get())!.goals).toEqual(["strength"]);
+    expect((await b.storage.routines.list()).map((x) => x.name)).toEqual(["Push"]);
+    expect((await b.storage.history.getWorkout("w1"))!.title).toBe("Edited");
+    expect(await b.storage.history.listRevisions("w1")).toHaveLength(1);
+
+    // Nothing left to do on either side.
+    expect((await a.sync()).pushed).toBe(0);
+    expect((await b.sync()).pushed).toBe(0);
+  });
+
+  it("propagates routine edits, new versions and workout edits between devices", async () => {
+    const remote = memoryRemote();
+    const a = new Device(createMemoryStorage(), remote);
+    const b = new Device(createMemoryStorage(), remote);
+    const r1 = createRoutine({ name: "Legs" }, ctx);
+    await a.storage.routines.saveVersion(r1);
+    const w = makeWorkout("w1", 100);
+    await a.storage.history.append(w);
+    await a.sync();
+    await b.sync();
+
+    const r2 = reviseRoutine(r1, (d) => void (d.name = "Leg day"), ctx);
+    await b.storage.routines.saveVersion(r2);
+    await b.storage.history.applyRevision(reviseWorkout({ actor: "user", revisionId: "rv-b", at: 7, before: w, change: (d) => void (d.title = "From B") }));
+    await b.sync();
+    await a.sync();
+
+    expect((await a.storage.routines.get(r1.id))!.name).toBe("Leg day");
+    expect((await a.storage.routines.listVersions(r1.id)).map((v) => v.version)).toEqual([1, 2]);
+    expect((await a.storage.history.getWorkout("w1"))!.title).toBe("From B");
+    expect(await a.storage.history.listRevisions("w1")).toHaveLength(1);
+  });
+
+  it("never rewrites recorded history when both devices edited the same workout", async () => {
+    const remote = memoryRemote();
+    const a = new Device(createMemoryStorage(), remote);
+    const b = new Device(createMemoryStorage(), remote);
+    const w = makeWorkout("w1", 100);
+    await a.storage.history.append(w);
+    await a.sync();
+    await b.sync();
+    await a.storage.history.applyRevision(reviseWorkout({ actor: "user", revisionId: "rv-a", at: 7, before: w, change: (d) => void (d.title = "A") }));
+    await b.storage.history.applyRevision(reviseWorkout({ actor: "user", revisionId: "rv-b", at: 8, before: w, change: (d) => void (d.title = "B") }));
+    await a.sync();
+    const report = await b.sync();
+    expect(report.historyConflicts).toBe(1);
+    expect((await b.storage.history.getWorkout("w1"))!.title).toBe("B");
+    // Both edits stay in the cloud as auditable revisions.
+    expect(remote.rows.has("revision:rv-a")).toBe(true);
+    expect(remote.rows.has("revision:rv-b")).toBe(true);
+  });
+
+  it("deletes folders on other devices and keeps local wins for concurrent profile edits", async () => {
+    const remote = memoryRemote();
+    const a = new Device(createMemoryStorage(), remote);
+    const b = new Device(createMemoryStorage(), remote);
+    await a.storage.routines.folders.save({ id: "f1", name: "PPL", order: 0 } as never);
+    await a.storage.profile.save({ ...defaultProfile(), notes: "start" });
+    await a.sync();
+    await b.sync();
+    expect(await b.storage.routines.folders.list()).toHaveLength(1);
+
+    await a.storage.routines.folders.remove("f1");
+    await a.storage.profile.save({ ...defaultProfile(), notes: "from A" });
+    await b.storage.profile.save({ ...defaultProfile(), notes: "from B" });
+    await a.sync();
+    await b.sync();
+    expect(await b.storage.routines.folders.list()).toHaveLength(0);
+    expect((await b.storage.profile.get())!.notes).toBe("from B");
+    await a.sync();
+    expect((await a.storage.profile.get())!.notes).toBe("from B");
+  });
+
+  it("removes purged workouts everywhere only when asked, never because they are missing", async () => {
+    const remote = memoryRemote();
+    const a = new Device(createMemoryStorage(), remote);
+    const b = new Device(createMemoryStorage(), remote);
+    await a.storage.history.append(makeWorkout("w1", 100));
+    await a.storage.history.append(makeWorkout("w2", 200));
+    await a.storage.exercises.save({ id: "c1", name: "Mine", kind: "weight_reps", equipment: "dumbbell", primaryMuscle: "biceps", secondaryMuscles: [], aliases: [], isCustom: true, archived: false });
+    await a.sync();
+    await b.sync();
+
+    // a fresh, empty database on device A must not delete anything in the cloud
+    const reset = new Device(createMemoryStorage(), remote);
+    reset.state = a.state;
+    await reset.sync();
+    expect(remote.rows.get("workout:w1")!.deleted).toBe(false);
+    // ...and it gets everything back
+    expect((await reset.storage.history.listWorkouts()).map((w) => w.id).sort()).toEqual(["w1", "w2"]);
+
+    await a.storage.history.purge(["w1"]);
+    await a.storage.exercises.remove("c1");
+    await a.sync(2000, ["workout:w1", "exercise:c1"]);
+    expect(remote.rows.get("workout:w1")).toMatchObject({ deleted: true, data: null });
+    expect(remote.rows.get("workout:w2")!.deleted).toBe(false);
+
+    await b.sync();
+    expect((await b.storage.history.listWorkouts()).map((w) => w.id)).toEqual(["w2"]);
+    expect(await b.storage.exercises.list()).toEqual([]);
+    // and nothing comes back on A
+    await a.sync();
+    expect((await a.storage.history.listWorkouts()).map((w) => w.id)).toEqual(["w2"]);
+  });
+});

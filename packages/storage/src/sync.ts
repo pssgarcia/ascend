@@ -1,0 +1,228 @@
+import type { CompletedWorkout, Routine, Storage, WorkoutRevision } from "@ascend/domain";
+import { exportBackup, importBackup, type BackupFile } from "./backup";
+import { sameSnapshot, stableStringify } from "./util";
+
+// Local-first sync. The device database stays the source of truth for the UI; a remote document store
+// (one row per document, per user) is merged in with a three-way comparison against the state both sides
+// agreed on at the last sync ("base"):
+//   - only one side changed  -> that side wins;
+//   - both changed           -> this device wins (it is pushed), except completed workouts;
+//   - completed workouts are append-only: edits travel as revisions and are replayed only when they apply
+//     cleanly, so recorded history is never overwritten by a sync (see the tutor/history rules).
+
+export type DocKind = "profile" | "exercise" | "folder" | "routine" | "routine_version" | "program" | "workout" | "revision" | "recommendation";
+
+export interface SyncDoc {
+  /** `${kind}:${id}`; unique per user. */
+  key: string;
+  kind: DocKind;
+  data: unknown;
+  deleted: boolean;
+  updatedAt: number;
+}
+
+export interface SyncRemote {
+  /** Every document of the signed-in user, tombstones included. */
+  pull(): Promise<SyncDoc[]>;
+  push(docs: SyncDoc[]): Promise<void>;
+}
+
+/** Hash of each document as of the last successful sync. Persist it between runs (per user). */
+export interface SyncState {
+  base: Record<string, string>;
+}
+
+export interface SyncReport {
+  pulled: number;
+  applied: number;
+  pushed: number;
+  /** Remote workout edits that could not be replayed because this device edited the same workout. */
+  historyConflicts: number;
+}
+
+export const emptySyncState = (): SyncState => ({ base: {} });
+
+export function hashDoc(data: unknown): string {
+  const s = stableStringify(data);
+  // FNV-1a, 53-bit safe; collisions only cause an extra push.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ c, 2246822519) >>> 0;
+  }
+  return `${s.length.toString(36)}-${h1.toString(36)}-${h2.toString(36)}`;
+}
+
+function localDocs(b: BackupFile): Map<string, { kind: DocKind; data: unknown }> {
+  const out = new Map<string, { kind: DocKind; data: unknown }>();
+  const put = (kind: DocKind, id: string, data: unknown) => out.set(`${kind}:${id}`, { kind, data });
+  const d = b.data;
+  if (d.profile) put("profile", "me", d.profile);
+  for (const e of d.customExercises) put("exercise", e.id, e);
+  for (const f of d.folders) put("folder", f.id, f);
+  for (const r of d.currentRoutines) put("routine", r.id, r);
+  for (const v of d.routineVersions) put("routine_version", `${v.id}:${v.version}`, v);
+  for (const p of d.programs) put("program", p.id, p);
+  for (const w of d.workouts) put("workout", w.id, w);
+  for (const r of d.revisions) put("revision", r.id, r);
+  for (const r of d.recommendations) put("recommendation", r.id, r);
+  return out;
+}
+
+export interface SyncOptions {
+  /**
+   * Keys this device removed on purpose (e.g. undoing an import) that must be removed everywhere.
+   * Only these become tombstones for workouts, revisions and exercises: a document merely missing
+   * locally is never treated as deleted, so an empty or reset database cannot wipe the cloud copy.
+   */
+  deletions?: readonly string[];
+}
+
+export async function syncStorage(storage: Storage, remote: SyncRemote, state: SyncState, now: number, opts: SyncOptions = {}): Promise<{ state: SyncState; report: SyncReport }> {
+  const deletions = new Set(opts.deletions ?? []);
+  const report: SyncReport = { pulled: 0, applied: 0, pushed: 0, historyConflicts: 0 };
+  const remoteDocs = new Map<string, SyncDoc>();
+  for (const doc of await remote.pull()) remoteDocs.set(doc.key, doc);
+  report.pulled = remoteDocs.size;
+  const remoteHash = (doc: SyncDoc | undefined) => (doc ? (doc.deleted ? "deleted" : hashDoc(doc.data)) : undefined);
+
+  // 1) Bring remote changes in, where this device did not change the same document.
+  const before = localDocs(await exportBackup(storage, now));
+  const incoming: SyncDoc[] = [];
+  for (const [key, doc] of remoteDocs) {
+    const base = state.base[key];
+    const rh = remoteHash(doc);
+    if (deletions.has(key)) continue;
+    const local = before.get(key);
+    if (rh === base) {
+      // Remote unchanged since the last sync. Restore it only if it is missing here although it was never
+      // deleted here (a reset or reinstalled database); folders and programs can be deleted locally.
+      const restorable = !local && !doc.deleted && doc.kind !== "folder" && doc.kind !== "program";
+      if (!restorable) continue;
+      incoming.push(doc);
+      continue;
+    }
+    const lh = local ? hashDoc(local.data) : undefined;
+    if (lh === rh) continue; // already equal
+    const localChanged = lh !== base;
+    if (localChanged && local && doc.kind !== "workout" && doc.kind !== "revision") continue; // both changed: keep local, push below
+    incoming.push(doc);
+  }
+  report.applied = await applyIncoming(storage, incoming, before, report);
+
+  // 2) Push what differs from the remote copy.
+  const after = localDocs(await exportBackup(storage, now));
+  const outgoing: SyncDoc[] = [];
+  for (const [key, local] of after) {
+    const lh = hashDoc(local.data);
+    if (lh === remoteHash(remoteDocs.get(key))) continue;
+    outgoing.push({ key, kind: local.kind, data: local.data, deleted: false, updatedAt: now });
+  }
+  // Deleted here (folders, programs) and unchanged remotely since the last sync -> tombstone.
+  for (const [key, base] of Object.entries(state.base)) {
+    if (after.has(key)) continue;
+    const doc = remoteDocs.get(key);
+    if (!doc || doc.deleted) continue;
+    if (remoteHash(doc) !== base) continue; // remote edited it meanwhile; it was re-applied above
+    if (doc.kind !== "folder" && doc.kind !== "program") continue; // only these can be deleted locally
+    outgoing.push({ key, kind: doc.kind, data: null, deleted: true, updatedAt: now });
+  }
+  for (const key of deletions) {
+    const doc = remoteDocs.get(key);
+    if (after.has(key) || (doc && doc.deleted)) continue;
+    outgoing.push({ key, kind: key.slice(0, key.indexOf(":")) as DocKind, data: null, deleted: true, updatedAt: now });
+  }
+  if (outgoing.length > 0) await remote.push(outgoing);
+  report.pushed = outgoing.length;
+
+  // 3) New base: what the remote now holds.
+  const base: Record<string, string> = {};
+  for (const [key, doc] of remoteDocs) base[key] = remoteHash(doc)!;
+  for (const doc of outgoing) base[doc.key] = doc.deleted ? "deleted" : hashDoc(doc.data);
+  return { state: { base }, report };
+}
+
+async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<string, { kind: DocKind; data: unknown }>, report: SyncReport): Promise<number> {
+  let applied = 0;
+  const of = <T>(kind: DocKind) => docs.filter((d) => d.kind === kind && !d.deleted).map((d) => d.data as T);
+
+  const profile = docs.find((d) => d.kind === "profile" && !d.deleted);
+  if (profile) {
+    await storage.profile.save(profile.data as never);
+    applied += 1;
+  }
+  for (const e of of<never>("exercise")) {
+    await storage.exercises.save(e);
+    applied += 1;
+  }
+  for (const d of docs.filter((x) => x.kind === "folder")) {
+    if (d.deleted) await storage.routines.folders.remove(d.key.slice("folder:".length));
+    else await storage.routines.folders.save(d.data as never);
+    applied += 1;
+  }
+  for (const d of docs.filter((x) => x.kind === "program")) {
+    if (d.deleted) await storage.programs.remove(d.key.slice("program:".length));
+    else await storage.programs.save(d.data as never);
+    applied += 1;
+  }
+
+  // Routine versions are immutable snapshots, but saveVersion also makes the snapshot current.
+  // Apply them first, then restore/replace the current routine explicitly.
+  const versions = of<Routine>("routine_version").sort((a, b) => a.version - b.version);
+  const currents = new Map(of<Routine>("routine").map((r) => [r.id, r]));
+  for (const v of versions) {
+    await storage.routines.saveVersion(v);
+    applied += 1;
+  }
+  for (const id of new Set(versions.map((v) => v.id))) {
+    if (currents.has(id)) continue;
+    const mine = local.get(`routine:${id}`)?.data as Routine | undefined;
+    if (mine) await storage.routines.saveMetadata(mine);
+  }
+  for (const r of currents.values()) {
+    await storage.routines.saveMetadata(r);
+    applied += 1;
+  }
+
+  // Removals made on another device (undoing an import).
+  const purged = docs.filter((d) => d.deleted && d.kind === "workout").map((d) => d.key.slice("workout:".length));
+  if (purged.length > 0) applied += await storage.history.purge(purged);
+  for (const d of docs.filter((x) => x.deleted && x.kind === "exercise")) {
+    await storage.exercises.remove(d.key.slice("exercise:".length));
+    applied += 1;
+  }
+
+  // Completed workouts: new ones arrive with their revision chain (replayed by the backup importer);
+  // revisions to workouts that exist here are replayed in order only if they start from our copy.
+  const newWorkouts = of<CompletedWorkout>("workout").filter((w) => !local.has(`workout:${w.id}`));
+  const revisions = of<WorkoutRevision>("revision").sort((a, b) => a.at - b.at);
+  if (newWorkouts.length > 0) {
+    const ids = new Set(newWorkouts.map((w) => w.id));
+    const r = await importBackup(storage, {
+      format: "ascend-backup",
+      version: 1,
+      exportedAt: 0,
+      data: { customExercises: [], folders: [], routineVersions: [], currentRoutines: [], programs: [], workouts: newWorkouts, revisions: revisions.filter((rv) => ids.has(rv.workoutId)), recommendations: [] },
+    });
+    applied += r.workoutsAdded + r.revisionsRestored;
+  }
+  const newIds = new Set(newWorkouts.map((w) => w.id));
+  for (const rev of revisions) {
+    if (newIds.has(rev.workoutId) || local.has(`revision:${rev.id}`)) continue;
+    const current = await storage.history.getWorkout(rev.workoutId);
+    if (current && sameSnapshot(current, rev.before)) {
+      await storage.history.applyRevision(rev);
+      applied += 1;
+    } else {
+      report.historyConflicts += 1;
+    }
+  }
+
+  for (const rec of of<never>("recommendation")) {
+    await storage.recommendations.save(rec);
+    applied += 1;
+  }
+  return applied;
+}
