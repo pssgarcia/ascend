@@ -21,8 +21,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -38,7 +38,7 @@ jobs:
       group: eas-update-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -60,14 +60,14 @@ jobs:
           echo "${{ steps.check.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=No EAS Update::${{ steps.check.outputs.reason }}"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.check.outputs.publish == 'true' || inputs.force_update
         with:
           node-version: 24
           cache: npm
       - if: steps.check.outputs.publish == 'true' || inputs.force_update
         run: npm ci
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@v9
         if: steps.check.outputs.publish == 'true' || inputs.force_update
         with:
           eas-version: latest
