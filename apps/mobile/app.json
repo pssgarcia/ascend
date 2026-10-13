@@ -45,6 +45,12 @@
         "projectId": "60acce1a-d4a5-47b6-930b-0cfb974513bd"
       }
     },
-    "owner": "pedrossgarcia"
+    "owner": "pedrossgarcia",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/60acce1a-d4a5-47b6-930b-0cfb974513bd"
+    }
   }
 }
