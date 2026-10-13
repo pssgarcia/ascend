@@ -222,6 +222,13 @@ export default function Settings() {
       <ListRow icon={<Icon name="download" />} label={t("Import backup")} onPress={doImport} chevron={chevron} />
       <ListRow
         icon={<Icon name="clipboard" />}
+        label={t("Import training plan (PDF)")}
+        hint={t("Turns the PDF from your coach into routines. You review every exercise first.")}
+        onPress={() => router.push("/import-plan")}
+        chevron={chevron}
+      />
+      <ListRow
+        icon={<Icon name="clipboard" />}
         label={csvBusy ? t("Reading file…") : t("Import routines from CSV")}
         hint={t("Uses a workout log exported from another app: each routine is copied from the last workout with its name.")}
         onPress={doImportCsv}

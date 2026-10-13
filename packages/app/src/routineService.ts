@@ -7,6 +7,13 @@ import {
   planCsvRoutines,
   readCsvRows,
   type CsvRoutineCandidate,
+  autoMatch,
+  inferPlanExercise,
+  matchPlanExercise,
+  parseTrainingPlan,
+  planRoutineInput,
+  type CustomExerciseInput,
+  type PlanExercise,
   advanceProgram,
   archiveRoutine,
   createFolder,
@@ -28,6 +35,20 @@ import {
 } from "@ascend/domain";
 import type { AppDeps } from "./deps";
 import { IMPORTED_EXERCISE_PREFIX } from "./historyService";
+
+export interface PlanDraftExercise extends PlanExercise {
+  /** Library exercises it may be, best first. */
+  candidates: string[];
+  /** Preselected when one candidate clearly fits; otherwise `newExercise` is proposed. */
+  exerciseId?: string;
+  newExercise: CustomExerciseInput;
+}
+
+export interface PlanDraft {
+  routines: Array<{ name: string; exists: boolean; exercises: PlanDraftExercise[] }>;
+  restSeconds?: number;
+  unread: string[];
+}
 
 export class RoutineService {
   constructor(private deps: AppDeps) {}
@@ -119,10 +140,17 @@ export class RoutineService {
       if (names.en === names.pt) continue;
       await this.deps.storage.exercises.save({ ...def, name: names.en, namePt: names.pt, aliases: [...new Set([...def.aliases, def.name])] });
     }
+    const { created, replaced } = await this.saveImported(todo, existing);
+    const kept = plan.routines.filter((r) => !todo.includes(r)).map((r) => existing.get(norm(r.name))!.name);
+    return { created, replaced, kept, exercisesCreated };
+  }
+
+  /** Creates the routines, or saves a new "import" version of the existing routine with the same name. */
+  private async saveImported(todo: readonly NewRoutineInput[], existing: ReadonlyMap<string, Routine>): Promise<{ created: string[]; replaced: string[] }> {
     const created: string[] = [];
     const replaced: string[] = [];
     for (const r of todo) {
-      const current = existing.get(norm(r.name));
+      const current = existing.get(r.name.trim().toLowerCase());
       if (!current) {
         created.push((await this.create(r)).name);
         continue;
@@ -130,14 +158,91 @@ export class RoutineService {
       await this.revise(
         current.id,
         (d) => {
-          d.exercises = r.exercises.map((e) => ({ ...e, id: this.deps.ids.next() }));
+          d.exercises = (r.exercises ?? []).map((e) => ({ ...e, id: this.deps.ids.next() }));
         },
         "import",
       );
       replaced.push(current.name);
     }
-    const kept = plan.routines.filter((r) => !todo.includes(r)).map((r) => existing.get(norm(r.name))!.name);
-    return { created, replaced, kept, exercisesCreated };
+    return { created, replaced };
+  }
+
+  /**
+   * Reads a training plan (the text lines of each page of a PDF) and proposes, for every exercise, the library
+   * exercises it may be, best first, with one preselected when it clearly fits. Nothing is saved.
+   */
+  async draftPlan(pages: readonly string[][]): Promise<PlanDraft> {
+    const plan = parseTrainingPlan(pages);
+    const library = [...BUILTIN_EXERCISES, ...(await this.deps.storage.exercises.list())];
+    const used = new Map<string, number>();
+    for (const w of await this.deps.storage.history.listWorkouts()) {
+      for (const e of w.exercises) used.set(e.exercise.exerciseId, (used.get(e.exercise.exerciseId) ?? 0) + 1);
+    }
+    const names = new Set((await this.list()).map((r) => r.name.trim().toLowerCase()));
+    return {
+      restSeconds: plan.restSeconds,
+      unread: plan.unread,
+      routines: plan.routines.map((r) => ({
+        name: r.name,
+        exists: names.has(r.name.trim().toLowerCase()),
+        exercises: r.exercises.map((e) => {
+          const matches = matchPlanExercise(e, library, used);
+          const chosen = autoMatch(matches);
+          return { ...e, candidates: matches.map((m) => m.exercise.id), exerciseId: chosen?.id, newExercise: inferPlanExercise(e.name) };
+        }),
+      })),
+    };
+  }
+
+  /**
+   * Saves a reviewed plan: creates the new exercises it needs (once per name, reusing a custom exercise that already
+   * has that name), then the routines, optionally inside a folder. Existing routine names are kept unless listed in
+   * `replace` (then they get a new version, as with CSV imports).
+   */
+  async importPlan(input: {
+    routines: ReadonlyArray<{ name: string; exercises: ReadonlyArray<PlanExercise & { exerciseId?: string; newExercise?: CustomExerciseInput }> }>;
+    restSeconds: number;
+    folderName?: string;
+    replace?: readonly string[];
+  }): Promise<{ created: string[]; replaced: string[]; kept: string[]; exercisesCreated: number }> {
+    const norm = (n: string) => n.trim().toLowerCase();
+    const existing = new Map((await this.list()).map((r) => [norm(r.name), r]));
+    const replace = new Set((input.replace ?? []).map(norm));
+    const chosen = input.routines.filter((r) => r.exercises.length > 0 && r.name.trim());
+    const todo = chosen.filter((r) => !existing.has(norm(r.name)) || replace.has(norm(r.name)));
+
+    // Exercise ids, deciding which new exercises to create; nothing is written until every routine validates.
+    const library = await this.deps.storage.exercises.list();
+    const byName = new Map<string, string>();
+    for (const d of library) if (d.isCustom && !d.archived) for (const n of [d.name, d.namePt ?? ""]) if (n) byName.set(norm(n), d.id);
+    const toCreate: Array<{ id: string; input: CustomExerciseInput }> = [];
+    const idFor = (e: { exerciseId?: string; newExercise?: CustomExerciseInput; name: string }): string => {
+      if (e.exerciseId) return e.exerciseId;
+      const ni = e.newExercise ?? inferPlanExercise(e.name);
+      const key = norm(ni.namePt ?? ni.name);
+      const known = byName.get(key) ?? byName.get(norm(ni.name));
+      if (known) return known;
+      const id = this.deps.ids.next();
+      toCreate.push({ id, input: ni });
+      byName.set(key, id);
+      return id;
+    };
+    let folderId: string | undefined;
+    const folderName = input.folderName?.trim();
+    const routines = todo.map((r) => planRoutineInput({ name: r.name, exercises: r.exercises.map((e) => ({ ...e, exerciseId: idFor(e) })) }, input.restSeconds));
+    for (const r of routines) createRoutine(r, { clock: this.deps.clock, ids: { next: () => "check" } });
+
+    for (const e of toCreate) await this.deps.storage.exercises.save(createCustomExercise(e.input, { next: () => e.id }));
+    if (folderName && routines.some((r) => !existing.has(norm(r.name)))) {
+      const folders = await this.folders();
+      folderId = folders.find((f) => norm(f.name) === norm(folderName))?.id ?? (await this.createFolder(folderName)).id;
+    }
+    const { created, replaced } = await this.saveImported(
+      routines.map((r) => (folderId ? { ...r, folderId } : r)),
+      existing,
+    );
+    const kept = chosen.filter((r) => !todo.includes(r)).map((r) => existing.get(norm(r.name))!.name);
+    return { created, replaced, kept, exercisesCreated: toCreate.length };
   }
 
   private async csvPlan(text: string) {

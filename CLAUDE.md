@@ -21,7 +21,8 @@ Regras inegociáveis do projeto:
 
 | Caminho | Papel |
 |---|---|
-| `packages/domain` | Regras puras (sem I/O): catálogo (60 exercícios, `namePt`), sessão (máquina de estados, rascunho, supersets), timer de descanso, finish, histórico imutável, planejamento (rotinas versionadas, pastas, programas), analytics (1RM, volume, recordes, `detectLivePRs`, `workoutRecordCounts`, sequência, distribuição muscular), modelo de coaching. |
+| `packages/domain` | Regras puras (sem I/O): catálogo (60 exercícios, `namePt`), sessão (máquina de estados, rascunho, supersets), timer de descanso, finish, histórico imutável, planejamento (rotinas versionadas, pastas, programas), analytics (1RM, volume, recordes, `detectLivePRs`, `workoutRecordCounts`, sequência, distribuição muscular), modelo de coaching, importação de plano de treino (`planImport.ts`: seções "TREINO A", "3X 6-10", casamento com a biblioteca; D36). |
+| `packages/pdf` | Leitor de PDF em TypeScript puro (fflate para Flate): `extractPdfPages(bytes)` → linhas por página em ordem de leitura; `PdfError` (not_pdf/encrypted/no_text). Sem módulo nativo; roda no celular, web e testes (D36). |
 | `packages/storage` | Adaptadores dos ports: memory, IndexedDB (web), SQLite (`SqlDriver`), backup JSON, **sync** (merge em três vias com um remoto; D21). Uma suíte de contrato roda em todos. |
 | `packages/app` | Serviços (inclui `history.importCsv`, D25): Session (rascunho persistido, finish idempotente, write-back na rotina), History, Routine, Exercise, Profile, Recommendation. |
 | `packages/tutor` | Contexto, regras (dupla progressão, platô/deload, nota após pausa ≥28 dias), guardrails (evidência resolve, limites, catálogo/equipamento), prompt (`response_language`), gateways (`AnthropicGateway`, `RemoteGateway`, `ScriptedGateway`), `CoachService`. `@ascend/tutor/server` é o único lugar com o SDK Anthropic. Mensagens pt/en em `messages.ts`. |
@@ -33,7 +34,7 @@ Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada c
 
 ## 3. App mobile (`apps/mobile`)
 
-- **Rotas** (`app/`): `(tabs)/` = `index` (Início, feed de treinos), `train` (Treino), `coach`, `profile` (Perfil); empilhadas: `workout` (treino ativo, modal), `login` (modal), `routine/[id]` (editor), `routine-detail/[id]` (página da rotina), `statistics`, `history/[id]`, `exercise/[id]`, `exercises`, `settings`. Os arquivos em `app/` só reexportam telas de `src/screens/`. (A raiz do router é `app/`; código compartilhado fica em `src/core`, nunca em `src/app`.)
+- **Rotas** (`app/`): `(tabs)/` = `index` (Início, feed de treinos), `train` (Treino), `coach`, `profile` (Perfil); empilhadas: `workout` (treino ativo, modal), `login` (modal), `routine/[id]` (editor), `routine-detail/[id]` (página da rotina), `statistics`, `history/[id]`, `exercise/[id]`, `exercises`, `settings`, `import-plan` (importar plano de treino em PDF com tela de revisão). Os arquivos em `app/` só reexportam telas de `src/screens/`. (A raiz do router é `app/`; código compartilhado fica em `src/core`, nunca em `src/app`.)
 - **Abas** são headless (`expo-router/ui`) em `app/(tabs)/_layout.tsx`, com barra "treino em andamento" acima da tab bar.
 - Nuvem (D21): `src/core/cloud.ts` (cliente Supabase via `EXPO_PUBLIC_SUPABASE_URL`/`_ANON_KEY` em `apps/mobile/.env`), `CloudProvider` (sessão + sync em segundo plano), seção Conta em Configurações. Setup em `docs/CLOUD-SETUP.md`; SQL em `supabase/migrations/`.
 - `src/core`: `AppProvider` (runtime, perfil, tema, toast; recebe `runtimeFactory` para testes; remonta a árvore ao mudar idioma/tema), `SessionProvider`, `PickerProvider` (seletor/criador de exercício), `runtime.ts`, `clientSettings`, `sqliteDriver.native.ts` vs `.ts` (WASM do expo-sqlite não é usado na web).
@@ -51,7 +52,7 @@ Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada c
 
 ```bash
 npm install
-npm test                 # todos os workspaces (domain 108, storage 57, app 27, tutor 71, mobile 34)
+npm test                 # todos os workspaces (domain 131, pdf 5, storage 57, app 32, tutor 71, mobile 37)
 npm run typecheck
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)
 # nunca rode "npx expo start" na raiz: o Expo cai em expo/AppEntry e falha com "Unable to resolve ../../App"

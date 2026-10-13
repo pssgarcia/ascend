@@ -47,6 +47,13 @@ a superset can be left with one member after regrouping; live PR checks scan his
 evidence resolution reads history once per reference; live volume in the active workout ignores bodyweight
 and dumbbell rules; weekly charts use their own week bucketing instead of the domain's.
 
+## Training plan import from PDF (2026-10-13, D36)
+- `packages/pdf` (new workspace, depends on fflate): `extractPdfPages(bytes)` returns reading-order lines per page; `PdfError` for not a PDF / encrypted / no text. Tests build small PDFs by hand (WinAnsi, Type0 + ToUnicode, Flate, form XObject, object stream, TJ gaps).
+- Domain `planImport.ts`: `parseTrainingPlan`, `matchPlanExercise`, `autoMatch`, `inferPlanExercise`, `planRoutineInput`.
+- `RoutineService.draftPlan(pages)` (nothing saved) and `importPlan({ routines, restSeconds, folderName, replace })` (validates all routines before writing; each new exercise created once; reuses a custom exercise with the same name).
+- App: route `/import-plan` (Settings → "Importar plano de treino (PDF)", download icon on the Treino tab, button in the empty state). Review screen: rest (from the PDF, editable), folder (from the file name), each routine with name and include toggle, each exercise with the PDF text, sets × range, chosen exercise or "exercício novo"; tapping opens candidates / create new (editable name) / search the library.
+- Checked on the user's real PDF (not committed: personal data): 9 pages read in ~80 ms, 5 routines, 36 exercises, 0 unread lines, rest 120 s; 19 exercises preselected from the built-in library, 17 proposed as new (e.g. machine press vs dumbbell press is never auto-matched). Android Hermes bundle exports. Not yet run on the phone.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
@@ -54,6 +61,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Background rest-timer notification (expo-notifications)
 - [ ] Set-limit typo alerts (SPEC S7 second half)
 - [ ] Accounts / cloud sync; real authentication for the coach server
+- [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone
 - [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media
 
 ## Blockers

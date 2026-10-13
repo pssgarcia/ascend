@@ -107,7 +107,10 @@ export default function Train() {
 
       <Row style={{ justifyContent: "space-between", marginTop: space.sm }}>
         <T v="h2">{t("Routines")}</T>
-        <IconButton icon={<Icon name="folderPlus" size={26} />} label={t("New folder")} onPress={() => setFolderSheet(true)} />
+        <Row gap={space.xs}>
+          <IconButton icon={<Icon name="download" size={24} />} label={t("Import training plan (PDF)")} onPress={() => router.push("/import-plan")} testID="import-plan" />
+          <IconButton icon={<Icon name="folderPlus" size={26} />} label={t("New folder")} onPress={() => setFolderSheet(true)} />
+        </Row>
       </Row>
       <Row gap={space.md}>
         <SurfaceButton label={t("New routine")} icon={<Icon name="clipboard" size={22} />} style={{ flex: 1 }} onPress={() => router.push("/routine/new")} />
@@ -115,7 +118,13 @@ export default function Train() {
       </Row>
 
       {!hasRoutines && data ? (
-        <EmptyState title={t("No routines yet")} body={t("Create a routine to plan your exercises, sets and rest times, then start it in one tap.")} action={<Button label={t("Create a routine")} kind="primary" onPress={() => router.push("/routine/new")} />} />
+        <EmptyState title={t("No routines yet")} body={t("Create a routine to plan your exercises, sets and rest times, then start it in one tap.")} action={
+            <View style={{ gap: space.sm, alignSelf: "stretch" }}>
+              <Button label={t("Create a routine")} kind="primary" onPress={() => router.push("/routine/new")} />
+              <Button label={t("Import from a PDF")} onPress={() => router.push("/import-plan")} />
+            </View>
+          }
+        />
       ) : null}
 
       {rootRoutines.length > 0 ? (

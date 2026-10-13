@@ -13,6 +13,7 @@
   "dependencies": {
     "@ascend/app": "*",
     "@ascend/domain": "*",
+    "@ascend/pdf": "*",
     "@ascend/storage": "*",
     "@ascend/tutor": "*",
     "@expo/metro-runtime": "~57.0.16",

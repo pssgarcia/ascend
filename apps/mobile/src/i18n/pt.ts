@@ -609,6 +609,41 @@ const pt: Record<string, string> = {
   "Workouts, routines and settings saved only on this phone will be deleted.": "Treinos, rotinas e configurações salvos só neste celular serão apagados.",
   "Erase": "Apagar",
   "This phone has another account's data. Open Settings → Account to choose what to do.": "Este celular tem dados de outra conta. Abra Configurações → Conta para escolher o que fazer.",
+
+  // --- training plan import (PDF)
+  "Import training plan (PDF)": "Importar plano de treino (PDF)",
+  "Turns the PDF from your coach into routines. You review every exercise first.": "Transforma o PDF do seu treinador em rotinas. Você confere cada exercício antes.",
+  "Import from a PDF": "Importar de um PDF",
+  "Import training plan": "Importar plano de treino",
+  "Routines from a PDF": "Rotinas a partir de um PDF",
+  'Choose the PDF with your training plan, such as the one your coach sends. Each workout ("Treino A", "Treino B"...) becomes a routine with its exercises, sets, rep ranges and notes.':
+    'Escolha o PDF com o seu plano de treino, como o que o seu treinador envia. Cada treino ("Treino A", "Treino B"...) vira uma rotina com exercícios, séries, faixas de repetições e observações.',
+  "The file is read on this phone. You check every exercise before anything is saved; weights come from your own workouts.":
+    "O arquivo é lido neste celular. Você confere cada exercício antes de salvar; as cargas vêm dos seus próprios treinos.",
+  "Choose PDF file": "Escolher arquivo PDF",
+  "This file is not a PDF.": "Este arquivo não é um PDF.",
+  "This PDF is password-protected. Save a copy without a password and try again.": "Este PDF tem senha. Salve uma cópia sem senha e tente de novo.",
+  "This PDF has no text to read (it looks like a scanned image).": "Este PDF não tem texto para ler (parece uma imagem escaneada).",
+  'No workouts found in this PDF. The reader looks for headings like "Treino A" followed by exercises written as "3x 10-12".':
+    'Nenhum treino encontrado neste PDF. O leitor procura títulos como "Treino A" seguidos de exercícios escritos como "3x 10-12".',
+  "Check the exercise chosen for each line of the PDF. Tap one to change it.": "Confira o exercício escolhido para cada linha do PDF. Toque em um para trocar.",
+  "Not understood (add these yourself if needed):": "Não entendi (adicione você mesmo, se precisar):",
+  "Rest between sets": "Descanso entre séries",
+  "From the PDF": "Do PDF",
+  "Folder (optional)": "Pasta (opcional)",
+  "Import {name}": "Importar {name}",
+  "Routine name": "Nome da rotina",
+  "Change exercise for {source}": "Trocar exercício de {source}",
+  "new exercise": "exercício novo",
+  "In the PDF: {text}": "No PDF: {text}",
+  "Which exercise is this?": "Que exercício é este?",
+  "Notes: {notes}": "Observações: {notes}",
+  "Create a new exercise": "Criar um exercício novo",
+  "Search the library": "Buscar na biblioteca",
+  "Choose exercise": "Escolher exercício",
+  "Used for every exercise of the imported routines.": "Vale para todos os exercícios das rotinas importadas.",
+  "Routines saved: {names}": "Rotinas salvas: {names}",
+  "Nothing was changed.": "Nada foi alterado.",
 };
 
 export default pt;

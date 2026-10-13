@@ -16,3 +16,4 @@ export * from "./coaching";
 export * from "./repositories";
 export * from "./csvImport";
 export * from "./exerciseNames";
+export * from "./planImport";
