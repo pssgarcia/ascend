@@ -6,7 +6,8 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
 ## One-time setup (project owner)
 
 1. Create a free project at https://supabase.com (region: South America / São Paulo).
-2. **SQL Editor** → paste and run `supabase/migrations/0001_documents.sql`.
+2. **SQL Editor** → paste and run `supabase/migrations/0001_documents.sql`, then `0002_protect_history.sql`
+   (a trigger that refuses to tombstone recorded workouts; only imported ones can be removed).
    It creates the `documents` table with Row Level Security (each user reads/writes only their own rows;
    completed workouts and revisions cannot be deleted by clients).
 3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **Confirm email** off for now.

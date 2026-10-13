@@ -128,8 +128,8 @@ describe("sync", () => {
     const remote = memoryRemote();
     const a = new Device(createMemoryStorage(), remote);
     const b = new Device(createMemoryStorage(), remote);
-    await a.storage.history.append(makeWorkout("w1", 100));
-    await a.storage.history.append(makeWorkout("w2", 200));
+    await a.storage.history.append(makeWorkout("csv-1", 100));
+    await a.storage.history.append(makeWorkout("csv-2", 200));
     await a.storage.exercises.save({ id: "c1", name: "Mine", kind: "weight_reps", equipment: "dumbbell", primaryMuscle: "biceps", secondaryMuscles: [], aliases: [], isCustom: true, archived: false });
     await a.sync();
     await b.sync();
@@ -138,21 +138,31 @@ describe("sync", () => {
     const reset = new Device(createMemoryStorage(), remote);
     reset.state = a.state;
     await reset.sync();
-    expect(remote.rows.get("workout:w1")!.deleted).toBe(false);
+    expect(remote.rows.get("workout:csv-1")!.deleted).toBe(false);
     // ...and it gets everything back
-    expect((await reset.storage.history.listWorkouts()).map((w) => w.id).sort()).toEqual(["w1", "w2"]);
+    expect((await reset.storage.history.listWorkouts()).map((w) => w.id).sort()).toEqual(["csv-1", "csv-2"]);
 
-    await a.storage.history.purge(["w1"]);
+    await a.storage.history.purge(["csv-1"]);
     await a.storage.exercises.remove("c1");
-    await a.sync(2000, ["workout:w1", "exercise:c1"]);
-    expect(remote.rows.get("workout:w1")).toMatchObject({ deleted: true, data: null });
-    expect(remote.rows.get("workout:w2")!.deleted).toBe(false);
+    await a.sync(2000, ["workout:csv-1", "exercise:c1"]);
+    expect(remote.rows.get("workout:csv-1")).toMatchObject({ deleted: true, data: null });
+    expect(remote.rows.get("workout:csv-2")!.deleted).toBe(false);
 
     await b.sync();
-    expect((await b.storage.history.listWorkouts()).map((w) => w.id)).toEqual(["w2"]);
+    expect((await b.storage.history.listWorkouts()).map((w) => w.id)).toEqual(["csv-2"]);
     expect(await b.storage.exercises.list()).toEqual([]);
     // and nothing comes back on A
     await a.sync();
-    expect((await a.storage.history.listWorkouts()).map((w) => w.id)).toEqual(["w2"]);
+    expect((await a.storage.history.listWorkouts()).map((w) => w.id)).toEqual(["csv-2"]);
+  });
+
+  it("ignores a remote tombstone for a workout the user logged (only imports can be removed)", async () => {
+    const remote = memoryRemote();
+    const a = new Device(createMemoryStorage(), remote);
+    await a.storage.history.append(makeWorkout("w1", 100));
+    await a.sync();
+    remote.rows.set("workout:w1", { key: "workout:w1", kind: "workout", data: null, deleted: true, updatedAt: 5 });
+    await a.sync();
+    expect(await a.storage.history.getWorkout("w1")).toBeDefined();
   });
 });

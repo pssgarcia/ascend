@@ -208,7 +208,12 @@ async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<strin
   }
 
   // Removals made on another device (undoing an import).
-  const purged = docs.filter((d) => d.deleted && d.kind === "workout").map((d) => d.key.slice("workout:".length));
+  // Only imported workouts can ever be removed (undoing an import); a tombstone for anything else is ignored,
+  // so a buggy or hostile client cannot erase recorded history on other devices.
+  const purged = docs
+    .filter((d) => d.deleted && d.kind === "workout")
+    .map((d) => d.key.slice("workout:".length))
+    .filter((id) => id.startsWith("csv-"));
   if (purged.length > 0) applied += await storage.history.purge(purged);
   for (const d of docs.filter((x) => x.deleted && x.kind === "exercise")) {
     await storage.exercises.remove(d.key.slice("exercise:".length));
