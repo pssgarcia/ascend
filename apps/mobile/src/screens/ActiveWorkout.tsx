@@ -1,0 +1,393 @@
+import {
+  DomainError,
+  formatClock,
+  setLabels,
+  workoutVolume,
+  type ActiveSession,
+  type ExerciseKind,
+  type SessionExercise,
+  type SessionSet,
+  type SetType,
+  type SetValues,
+} from "@ascend/domain";
+import type { FinishReport } from "@ascend/app";
+import { useRouter } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { errorMessage, useApp } from "../core/AppProvider";
+import { usePicker } from "../core/PickerProvider";
+import { useSession } from "../core/SessionProvider";
+import { fmtNum, t, tn } from "../i18n";
+import { L } from "../i18n/labels";
+import { exerciseName } from "../lib/names";
+import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
+import { Icon } from "../ui/graphics";
+import { RestPicker } from "../ui/RestPicker";
+import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
+import { colors, radius, space } from "../ui/theme";
+import { ExerciseThumb } from "../ui/ExerciseThumb";
+
+
+export default function ActiveWorkout() {
+  const router = useRouter();
+  const { rt, profile, toast } = useApp();
+  const pick = usePicker();
+  const { session, ready, elapsedSeconds, restTimer, restRemaining, restExpired, run, complete, discard, finish, addRest, subtractRest, skipRest, togglePause, paused } = useSession();
+  const { confirm, dialog } = useConfirm();
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [typeFor, setTypeFor] = useState<{ i: number; j: number } | null>(null);
+  const [restFor, setRestFor] = useState<number | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [report, setReport] = useState<FinishReport | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (ready && !session && !report) router.replace("/");
+  }, [ready, session, report, router]);
+
+  if (report) return <Summary report={report} onDone={() => router.replace("/")} onView={() => router.replace(`/history/${report.workout.id}`)} />;
+  if (!session) return <Screen><View /></Screen>;
+
+  const addExercises = async () => {
+    const ids = await pick({ multi: true, exclude: [] });
+    if (!ids) return;
+    for (const id of ids) await run((svc) => svc.addExercise(id));
+  };
+
+  const doFinish = async () => {
+    if (busy) return;
+    const completedSets = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0);
+    const totalSets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
+    if (completedSets === 0) {
+      toast(t("Complete at least one set before finishing."), "error");
+      return;
+    }
+    const open = totalSets - completedSets;
+    if (open > 0) {
+      const ok = await confirm({ title: t("Finish workout?"), body: tn(open, "{n} set is not completed and will not be saved.", "{n} sets are not completed and will not be saved."), confirmLabel: t("Finish and save") });
+      if (!ok) return;
+    }
+    if (elapsedSeconds < 180) {
+      if (!(await confirm({ title: t("That was quick"), body: t("This workout is shorter than 3 minutes. Save it anyway?"), confirmLabel: t("Save") }))) return;
+    } else if (elapsedSeconds > 420 * 60) {
+      if (!(await confirm({ title: t("Very long workout"), body: t("This workout is longer than 7 hours. Did you forget to finish it? Save it anyway?"), confirmLabel: t("Save") }))) return;
+    }
+    setBusy(true);
+    try {
+      let rep: FinishReport;
+      try {
+        rep = await finish();
+      } catch (e) {
+        if (e instanceof DomainError && e.code === "ConfirmationRequired") {
+          if (!(await confirm({ title: t("Workout over 5 hours"), body: t("Confirm that this duration is correct."), confirmLabel: t("Yes, save") }))) return;
+          rep = await finish({ acknowledgeLongWorkout: true });
+        } else throw e;
+      }
+      setReport(rep);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const menuEx = menuFor !== null ? session.exercises[menuFor] : undefined;
+  const menuActions = (): SheetAction[] => {
+    if (menuFor === null || !menuEx) return [];
+    const i = menuFor;
+    const n = session.exercises.length;
+    const out: SheetAction[] = [
+      { label: t("Replace exercise"), icon: <Icon name="copy" size={22} />, onPress: async () => { const ids = await pick({ title: t("Replace with") }); if (ids?.[0]) await run((svc) => svc.replaceExercise(i, ids[0]!)); } },
+      { label: t("Rest timer"), icon: <Icon name="timer" size={22} />, onPress: () => setRestFor(i) },
+    ];
+    if (i > 0) out.push({ label: t("Move up"), icon: <Icon name="arrowUp" size={22} />, onPress: () => void run((svc) => svc.reorder(swapOrder(n, i, i - 1))) });
+    if (i < n - 1) out.push({ label: t("Move down"), icon: <Icon name="arrowDown" size={22} />, onPress: () => void run((svc) => svc.reorder(swapOrder(n, i, i + 1))) });
+    if (i < n - 1) out.push({ label: t("Superset with next exercise"), icon: <Icon name="link" size={22} />, onPress: () => void run((svc) => svc.superset(i, i + 1)) });
+    if (menuEx.supersetGroup !== undefined) out.push({ label: t("Remove from superset"), icon: <Icon name="link" size={22} />, onPress: () => void run((svc) => svc.leaveSuperset(i)) });
+    out.push({ label: t("Remove exercise"), icon: <Icon name="x" size={22} color={colors.danger} />, danger: true, onPress: async () => { if (await confirm({ title: t("Remove exercise?"), body: t("Its sets in this workout are deleted."), confirmLabel: t("Remove"), danger: true })) await run((svc) => svc.removeExercise(i)); } });
+    return out;
+  };
+  let liveKg = 0;
+  let liveSets = 0;
+  for (const e of session.exercises) {
+    for (const s of e.sets) {
+      if (!s.completed) continue;
+      liveSets += 1;
+      if (s.type !== "warmup" && s.values.weightKg && s.values.reps) liveKg += s.values.weightKg * s.values.reps;
+    }
+  }
+  const liveVolume = Math.round(profile.weightUnit === "kg" ? liveKg : liveKg * 2.20462);
+
+  return (
+    <Screen
+      padded={false}
+      footer={
+        restTimer ? (
+          <View style={{ backgroundColor: restExpired ? colors.accent : colors.surface2, borderTopWidth: 1, borderColor: colors.border, padding: space.md }}>
+            <Row style={{ justifyContent: "space-between" }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("Subtract 15 seconds")} onPress={subtractRest} style={{ padding: space.sm }}>
+                <T v="h3" color={restExpired ? colors.accentInk : colors.text}>-15</T>
+              </Pressable>
+              <View style={{ alignItems: "center" }}>
+                <T v="tiny" color={restExpired ? colors.accentInk : colors.muted}>{restExpired ? t("REST OVER") : t("REST")}</T>
+                <T v="title" color={restExpired ? colors.accentInk : colors.accent} testID="rest-remaining">{formatClock(restRemaining)}</T>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("Add 15 seconds")} onPress={addRest} style={{ padding: space.sm }}>
+                <T v="h3" color={restExpired ? colors.accentInk : colors.text}>+15</T>
+              </Pressable>
+              <Button label={restExpired ? t("Dismiss") : t("Skip")} small onPress={skipRest} />
+            </Row>
+          </View>
+        ) : null
+      }
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 60, paddingHorizontal: space.md, backgroundColor: colors.header, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
+        <IconButton icon={<Icon name="chevronDown" size={28} />} label={t("Back to app")} onPress={() => router.back()} />
+        <T v="h3" style={{ flex: 1, fontSize: 19, fontWeight: "500" }} numberOfLines={1}>{paused ? t("Paused") : t("Log workout")}</T>
+        <IconButton icon={<Icon name={paused ? "play" : "pause"} size={24} color={paused ? colors.warn : colors.text} />} label={paused ? t("Resume timer") : t("Pause timer")} onPress={togglePause} />
+        <Button label={busy ? t("Saving…") : t("Finish")} kind="primary" onPress={doFinish} disabled={busy} testID="finish" style={{ minHeight: 40 }} />
+      </View>
+
+      <Row style={{ paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }} gap={0}>
+        <LiveStat label={t("Duration")} value={formatClock(elapsedSeconds)} color={paused ? colors.warn : colors.accent} testID="elapsed" />
+        <LiveStat label={t("Volume")} value={`${fmtNum(liveVolume)} ${profile.weightUnit}`} />
+        <LiveStat label={t("Sets")} value={String(liveSets)} />
+      </Row>
+
+      <View style={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
+      {session.exercises.length === 0 ? (
+        <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.xxl, paddingBottom: space.lg }}>
+          <Icon name="dumbbell" size={64} color={colors.faint} strokeWidth={1.5} />
+          <T v="h2" style={{ marginTop: space.md }}>{t("Get started")}</T>
+          <T color={colors.muted} style={{ textAlign: "center", fontSize: 17 }}>{t("Add an exercise to start your workout")}</T>
+        </View>
+      ) : (
+        <>
+          <TextField key={session.id} defaultValue={session.title} placeholder={t("Workout name")} onEndEditing={(e) => run((svc) => svc.title(e.nativeEvent.text))} accessibilityLabel={t("Workout name")} style={{ fontSize: 20, fontWeight: "700" }} />
+          <Pressable onPress={() => setNotesOpen((o) => !o)} accessibilityRole="button">
+            <T v="small" color={colors.muted}>{notesOpen ? t("Hide notes") : session.notes ? t("Notes: {text}", { text: session.notes.slice(0, 60) }) : t("+ Add notes")}</T>
+          </Pressable>
+          {notesOpen ? <TextField key={`notes-${session.id}`} defaultValue={session.notes} placeholder={t("How did it feel?")} multiline onEndEditing={(e) => run((svc) => svc.notes(e.nativeEvent.text))} accessibilityLabel={t("Workout notes")} /> : null}
+        </>
+      )}
+
+      {session.exercises.map((ex, i) => (
+        <ExerciseCard key={ex.id} session={session} ex={ex} index={i} onMenu={() => setMenuFor(i)} onSetType={(j) => setTypeFor({ i, j })} onRest={() => setRestFor(i)} />
+      ))}
+
+      <Button label={t("+ Add exercise")} kind="primary" onPress={addExercises} testID="add-exercise" style={{ marginTop: space.sm }} />
+      <Row gap={space.md}>
+        <Button label={t("Settings")} kind="surface" style={{ flex: 1 }} onPress={() => router.push("/settings")} />
+        <Button
+          label={t("Discard workout")}
+          kind="surfaceDanger"
+          style={{ flex: 1 }}
+          onPress={async () => {
+            if (await confirm({ title: t("Discard this workout?"), body: t("Nothing from it will be saved."), confirmLabel: t("Discard"), danger: true })) {
+              await discard();
+              router.replace("/");
+            }
+          }}
+        />
+      </Row>
+      </View>
+
+      <ActionSheet visible={!!menuEx} onClose={() => setMenuFor(null)} title={menuEx ? exerciseName(menuEx.exercise.exerciseId, menuEx.exercise.name) : undefined} actions={menuActions()} />
+
+      <Sheet visible={!!typeFor} onClose={() => setTypeFor(null)} title={t("Set type")}>
+        {typeFor
+          ? (["normal", "warmup", "dropset", "failure"] as SetType[]).map((st) => (
+              <Button key={st} label={L.setType(st)} kind={session.exercises[typeFor.i]?.sets[typeFor.j]?.type === st ? "primary" : "secondary"} onPress={() => { const { i, j } = typeFor; setTypeFor(null); void run((svc) => svc.setType(i, j, st)); }} />
+            ))
+          : null}
+        {typeFor ? <Button label={t("Delete set")} kind="danger" onPress={() => { const { i, j } = typeFor; setTypeFor(null); void run((svc) => svc.removeSet(i, j)); }} /> : null}
+      </Sheet>
+
+      <RestPicker
+        visible={restFor !== null}
+        value={restFor !== null ? (session.exercises[restFor]?.restSeconds ?? profile.defaultRestSeconds) : 0}
+        subtitle={restFor !== null && session.exercises[restFor] ? t("Rest timer - {name}", { name: exerciseName(session.exercises[restFor]!.exercise.exerciseId, session.exercises[restFor]!.exercise.name) }) : undefined}
+        onClose={() => setRestFor(null)}
+        onDone={(s) => {
+          const i = restFor;
+          if (i !== null) void run((svc) => svc.exerciseRest(i, s));
+        }}
+      />
+      {dialog}
+    </Screen>
+  );
+}
+
+function swapOrder(n: number, a: number, b: number): number[] {
+  const order = Array.from({ length: n }, (_, i) => i);
+  [order[a], order[b]] = [order[b]!, order[a]!];
+  return order;
+}
+
+function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { session: ActiveSession; ex: SessionExercise; index: number; onMenu: () => void; onSetType: (j: number) => void; onRest: () => void }) {
+  const router = useRouter();
+  const { profile } = useApp();
+  const { run } = useSession();
+  const labels = setLabels(ex.sets);
+  const fields = FIELDS_BY_KIND[ex.exercise.kind];
+  const name = exerciseName(ex.exercise.exerciseId, ex.exercise.name);
+  const superset = ex.supersetGroup !== undefined ? String.fromCharCode(65 + (ex.supersetGroup % 26)) : undefined;
+
+  return (
+    <View style={{ gap: space.md }}>
+      <Row style={{ alignItems: "center" }} gap={space.md}>
+        <Pressable style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md }} onPress={() => router.push(`/exercise/${encodeURIComponent(ex.exercise.exerciseId)}`)} accessibilityRole="button" accessibilityLabel={t("{name} details", { name: name })}>
+          <ExerciseThumb exercise={{ ...ex.exercise, name }} />
+          <View style={{ flex: 1 }}>
+            <T v="h3" color={colors.accent} style={{ fontSize: 18 }}>{name}</T>
+            {superset ? <T v="small" color={colors.info}>{t("Superset {letter}", { letter: superset })}</T> : null}
+          </View>
+        </Pressable>
+        <IconButton icon={<Icon name="moreVertical" size={24} strokeWidth={3} />} label={t("Options for {name}", { name })} onPress={onMenu} />
+      </Row>
+      <TextInput
+        defaultValue={ex.notes}
+        placeholder={t("Add notes here…")}
+        placeholderTextColor={colors.faint}
+        multiline
+        onEndEditing={(e) => run((svc) => svc.exerciseNotes(index, e.nativeEvent.text))}
+        accessibilityLabel={t("Notes for {name}", { name })}
+        style={{ color: colors.text, fontSize: 16, padding: 0 }}
+      />
+      <Pressable onPress={onRest} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 }}>
+        <Icon name="timer" size={20} color={colors.accent} />
+        <T color={colors.accent}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>
+      </Pressable>
+
+      <Row style={{ paddingHorizontal: 2 }} gap={6}>
+        <T v="tiny" color={colors.faint} style={{ width: 40, textAlign: "center" }}>{t("SET")}</T>
+        <T v="tiny" color={colors.faint} style={{ flex: 1 }}>{t("PREVIOUS")}</T>
+        {fields.map((f) => (
+          <T key={f} v="tiny" color={colors.faint} style={{ width: 68, textAlign: "center" }}>{fieldLabel(f, ex.exercise.kind, profile).toUpperCase()}</T>
+        ))}
+        <View style={{ width: 44, alignItems: "center" }}>
+          <Icon name="check" size={18} color={colors.faint} strokeWidth={2.5} />
+        </View>
+      </Row>
+      {ex.sets.map((s, j) => (
+        <SetRow key={s.id} ex={ex} set={s} i={index} j={j} label={labels[j]!} fields={fields} onType={() => onSetType(j)} />
+      ))}
+      <Button label={t("+ Add set")} kind="surface" onPress={() => run((svc) => svc.addSet(index))} />
+    </View>
+  );
+}
+
+function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise; set: SessionSet; i: number; j: number; label: string; fields: FieldKey[]; onType: () => void }) {
+  const { profile } = useApp();
+  const { run, complete, placeholder, previous, livePRs } = useSession();
+  const kind: ExerciseKind = ex.exercise.kind;
+  const ph = placeholder(i, j);
+  const prev = previous(i, j);
+  const prs = set.completed ? livePRs(i, j) : [];
+  const typeColor = setTypeColor(set.type);
+
+  const commit = (f: FieldKey) => (text: string) => {
+    const parsed = fromFieldText(f, kind, text, profile);
+    if (parsed === undefined) return;
+    const key = FIELD_TO_VALUE_KEY[f];
+    const patch: Partial<SetValues> = parsed === null ? { [key]: undefined } : parsed;
+    void run((svc) => svc.updateValues(i, j, patch));
+  };
+
+  return (
+    <View style={{ gap: 4 }}>
+      <Row gap={6} style={{ backgroundColor: set.completed ? colors.successSoft : set.warning ? colors.dangerSoft : "transparent", borderRadius: radius.md, paddingVertical: 4, paddingHorizontal: 2 }}>
+        <Pressable onPress={onType} accessibilityRole="button" accessibilityLabel={t("Set {label} type", { label })} style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: set.completed ? "transparent" : colors.surface, alignItems: "center", justifyContent: "center" }}>
+          <T v="h3" color={typeColor}>{label}</T>
+        </Pressable>
+        <T v="small" color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>{prev ? setSummary(kind, prev, profile) : "–"}</T>
+        {fields.map((f) => (
+          <View key={f} style={{ width: 68 }}>
+            <CellInput
+              testID={`cell-${i}-${j}-${f}`}
+              accessibilityLabel={`${exerciseName(ex.exercise.exerciseId, ex.exercise.name)} ${t("set")} ${label} ${fieldLabel(f, kind, profile)}`}
+              value={toFieldText(f, kind, set.values, profile)}
+              placeholder={toFieldText(f, kind, ph, profile) || (f === "duration" ? "0:00" : "0")}
+              keyboardType={f === "duration" ? "numbers-and-punctuation" : f === "reps" ? "number-pad" : "decimal-pad"}
+              onCommit={commit(f)}
+            />
+          </View>
+        ))}
+        <Pressable
+          testID={`check-${i}-${j}`}
+          accessibilityRole="checkbox"
+          accessibilityLabel={t("Complete set {label} of {name}", { label, name: exerciseName(ex.exercise.exerciseId, ex.exercise.name) })}
+          accessibilityState={{ checked: set.completed }}
+          onPress={() => complete(i, j, !set.completed)}
+          style={{ width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: set.completed ? colors.success : colors.surface }}
+        >
+          <Icon name="check" color={set.completed ? "#FFFFFF" : colors.faint} size={22} strokeWidth={3} />
+        </Pressable>
+      </Row>
+      {prs.length > 0 ? (
+        <Row style={{ flexWrap: "wrap", paddingLeft: 36 }} gap={6}>
+          <Icon name="trophy" size={16} color={colors.pr} />
+          {prs.map((p) => (
+            <T key={p.type} v="small" color={colors.pr} style={{ fontWeight: "700" }}>{L.pr(p.type)}</T>
+          ))}
+        </Row>
+      ) : null}
+    </View>
+  );
+}
+
+function Summary({ report, onDone, onView }: { report: FinishReport; onDone: () => void; onView: () => void }) {
+  const { profile } = useApp();
+  const w = report.workout;
+  const sets = w.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const volume = workoutVolume(w, { includeWarmups: profile.warmupSetsCount, doubleDumbbell: profile.doubleDumbbellVolume, bodyweightKg: profile.bodyweightKg });
+  return (
+    <Screen>
+      <View style={{ alignItems: "center", paddingVertical: space.xl, gap: space.sm }}>
+        <Icon name="check" size={48} color={colors.accent} strokeWidth={3} />
+        <T v="title">{report.alreadySaved ? t("Already saved") : t("Workout saved")}</T>
+        <T color={colors.muted}>{w.title}</T>
+      </View>
+      <Card>
+        <Row style={{ justifyContent: "space-around" }}>
+          <Stat label={t("Duration")} value={formatDuration(w.durationSeconds)} />
+          <Stat label={t("Sets")} value={String(sets)} />
+          <Stat label={t("Volume")} value={`${fmtNum(Math.round(profile.weightUnit === "kg" ? volume : volume * 2.20462))} ${profile.weightUnit}`} />
+        </Row>
+      </Card>
+      {report.routineUpdated ? (
+        <Card style={{ backgroundColor: colors.infoSoft, borderColor: colors.info }}>
+          <T v="h3">{t("Routine updated")}</T>
+          <T v="small" color={colors.muted}>{t('"{name}" now uses the weights from this workout (version {version}). Earlier versions are kept, and this workout is unchanged by future edits.', { name: report.routineUpdated.name, version: report.routineUpdated.version })}</T>
+        </Card>
+      ) : null}
+      {report.programAdvanced ? (
+        <Card>
+          <T v="h3">{t("Program advanced")}</T>
+          <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: report.programAdvanced.name, label: report.programAdvanced.slots[report.programAdvanced.nextIndex]?.label ?? "" })}</T>
+        </Card>
+      ) : null}
+      {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
+      <Button label={t("View workout")} onPress={onView} />
+      <Button label={t("Done")} kind="primary" onPress={onDone} testID="summary-done" />
+    </Screen>
+  );
+}
+
+function LiveStat({ label, value, color, testID }: { label: string; value: string; color?: string; testID?: string }) {
+  return (
+    <View style={{ flex: 1, gap: 2 }}>
+      <T v="small" color={colors.muted}>{label}</T>
+      <T style={{ fontSize: 18 }} color={color} testID={testID}>{value}</T>
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ alignItems: "center" }}>
+      <T v="h2">{value}</T>
+      <T v="tiny" color={colors.muted}>{label.toUpperCase()}</T>
+    </View>
+  );
+}

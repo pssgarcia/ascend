@@ -1,0 +1,152 @@
+import React from "react";
+import { View } from "react-native";
+import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
+import { t } from "../i18n";
+import { T } from "./kit";
+import { colors, radius } from "./theme";
+
+const PATHS = {
+  dumbbell: "M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11",
+  history: "M12 7v5l3 2M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5",
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  check: "M5 13l4 4L19 7",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  edit: "M4 20h4L19 9l-4-4L4 16v4z",
+  chevronRight: "M9 5l7 7-7 7",
+  chevronDown: "M5 9l7 7 7-7",
+  chevronUp: "M5 15l7-7 7 7",
+  timer: "M12 8v5l3 2M9 2h6M12 4a8 8 0 100 16 8 8 0 000-16z",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  moreVertical: "M12 5h.01M12 12h.01M12 19h.01",
+  gear: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6.5 8.5 4.5 8l-1 3 2 1v2l-2 1 1 3 2-.5L8.5 17.5l-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z",
+  x: "M6 6l12 12M18 6L6 18",
+  copy: "M9 9h11v11H9zM5 15V4h11",
+  folder: "M3 6h6l2 2h10v11H3z",
+  link: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1",
+  trophy: "M8 4h8v5a4 4 0 01-8 0V4zM8 6H4a3 3 0 003 4M16 6h4a3 3 0 01-3 4M12 13v4M8 20h8",
+  info: "M12 8h.01M11 12h1v5h1M12 3a9 9 0 100 18 9 9 0 000-18z",
+  arrowUp: "M12 19V5M6 11l6-6 6 6",
+  arrowDown: "M12 5v14M6 13l6 6 6-6",
+  pause: "M8 5v14M16 5v14",
+  play: "M7 5l12 7-12 7z",
+  share: "M12 3v12M7 8l5-5 5 5M5 14v6h14v-6",
+  download: "M12 3v12M7 10l5 5 5-5M5 20h14",
+  home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
+  user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
+  search: "M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  clock: "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z",
+  weight: "M6 8h12l2 12H4L6 8zM9 8a3 3 0 116 0",
+  arrowLeft: "M19 12H5M11 6l-6 6 6 6",
+  folderPlus: "M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5",
+  clipboard: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h4",
+  globe: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18",
+  moon: "M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z",
+  ruler: "M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2",
+  server: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
+  database: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  medal: "M8 3l4 6 4-6M12 21a6 6 0 100-12 6 6 0 000 12zM12 13v4",
+  caretDown: "M6 9l6 6 6-6z",
+  caretRight: "M9 6l6 6-6 6z",
+  layers: "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 22, color = colors.text, strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={PATHS[name]} />
+    </Svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Charts (no dependencies beyond react-native-svg)
+// ---------------------------------------------------------------------------
+
+export function LineChart({
+  points,
+  width = 320,
+  height = 140,
+  color = colors.accent,
+  formatY = (v: number) => String(Math.round(v * 10) / 10),
+  emptyLabel,
+}: {
+  points: Array<{ x: number; y: number }>;
+  width?: number;
+  height?: number;
+  color?: string;
+  formatY?: (v: number) => string;
+  emptyLabel?: string;
+}) {
+  if (points.length < 2) {
+    return (
+      <View style={{ height, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2, borderRadius: radius.md }}>
+        <T v="small" color={colors.muted}>{emptyLabel ?? t("Not enough data yet")}</T>
+      </View>
+    );
+  }
+  const pad = { l: 36, r: 8, t: 10, b: 10 };
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  let minY = Math.min(...ys);
+  let maxY = Math.max(...ys);
+  if (minY === maxY) {
+    minY -= 1;
+    maxY += 1;
+  }
+  const sx = (x: number) => pad.l + ((x - minX) / Math.max(1, maxX - minX)) * (width - pad.l - pad.r);
+  const sy = (y: number) => pad.t + (1 - (y - minY) / (maxY - minY)) * (height - pad.t - pad.b);
+  const line = points.map((p) => `${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ");
+  const last = points[points.length - 1]!;
+  return (
+    <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Line x1={pad.l} x2={width - pad.r} y1={sy(maxY)} y2={sy(maxY)} stroke={colors.border} strokeWidth={1} />
+      <Line x1={pad.l} x2={width - pad.r} y1={sy(minY)} y2={sy(minY)} stroke={colors.border} strokeWidth={1} />
+      <SvgText x={pad.l - 6} y={sy(maxY) + 4} fill={colors.muted} fontSize={10} textAnchor="end">{formatY(maxY)}</SvgText>
+      <SvgText x={pad.l - 6} y={sy(minY) + 4} fill={colors.muted} fontSize={10} textAnchor="end">{formatY(minY)}</SvgText>
+      <Polyline points={line} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      {points.map((p, i) => (
+        <Circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={i === points.length - 1 ? 4.5 : 2.5} fill={color} />
+      ))}
+      <SvgText x={sx(last.x)} y={sy(last.y) - 9} fill={colors.text} fontSize={11} fontWeight="700" textAnchor="end">{formatY(last.y)}</SvgText>
+    </Svg>
+  );
+}
+
+export function BarChart({ values, labels, height = 120, color = colors.accent, width = 320, highlightLast = true, showValues = true }: { values: number[]; labels?: string[]; height?: number; color?: string; width?: number; highlightLast?: boolean; showValues?: boolean }) {
+  const max = Math.max(1, ...values);
+  const gap = 8;
+  const bw = (width - gap * (values.length - 1)) / Math.max(1, values.length);
+  const h = height - 22;
+  return (
+    <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
+      {values.map((v, i) => {
+        const bh = (v / max) * h;
+        const x = i * (bw + gap);
+        return (
+          <React.Fragment key={i}>
+            <Rect x={x} y={h - bh} width={bw} height={Math.max(bh, v > 0 ? 2 : 0)} rx={4} fill={!highlightLast || i === values.length - 1 ? color : colors.surface3} />
+            {showValues && v > 0 ? <SvgText x={x + bw / 2} y={h - bh - 4} fill={colors.muted} fontSize={10} textAnchor="middle">{v}</SvgText> : null}
+            {labels?.[i] ? <SvgText x={x + bw / 2} y={height - 5} fill={colors.faint} fontSize={10} textAnchor="middle">{labels[i]}</SvgText> : null}
+          </React.Fragment>
+        );
+      })}
+    </Svg>
+  );
+}
+
+export function ProgressBar({ value, color = colors.accent }: { value: number; color?: string }) {
+  return (
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface3, overflow: "hidden" }}>
+      <View style={{ height: 6, width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, backgroundColor: color }} />
+    </View>
+  );
+}

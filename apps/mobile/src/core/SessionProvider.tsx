@@ -1,0 +1,234 @@
+import {
+  activeDurationSeconds,
+  addTime,
+  detectLivePRs,
+  emptyHistoryIndex,
+  isExpired,
+  placeholderFor,
+  remainingSeconds,
+  startRestTimer,
+  subtractTime,
+  type ActiveSession,
+  type CompletedSet,
+  type ExerciseRecords,
+  type HistoryIndex,
+  type LivePR,
+  type RestTimer,
+  type SetValues,
+} from "@ascend/domain";
+import type { FinishReport, StartResult, StartSource } from "@ascend/app";
+import * as Haptics from "expo-haptics";
+import { t } from "../i18n";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { errorMessage, useApp } from "./AppProvider";
+
+interface SessionContextValue {
+  ready: boolean;
+  session?: ActiveSession;
+  /** Set when a stored draft was unreadable and discarded. */
+  recovered?: string;
+  now: number;
+  elapsedSeconds: number;
+  restTimer: RestTimer | null;
+  restRemaining: number;
+  restExpired: boolean;
+  start: (source: StartSource) => Promise<StartResult | undefined>;
+  discard: () => Promise<void>;
+  finish: (opts?: { acknowledgeLongWorkout?: boolean }) => Promise<FinishReport>;
+  /** Runs a command on the session service and adopts the returned session. */
+  run: (fn: (svc: ReturnType<typeof useApp>["rt"]["app"]["session"]) => Promise<ActiveSession>) => Promise<void>;
+  complete: (i: number, j: number, done: boolean) => Promise<void>;
+  placeholder: (i: number, j: number) => SetValues;
+  /** Last performance of the equivalent set (same exercise, set type and position), if any. */
+  previous: (i: number, j: number) => CompletedSet | undefined;
+  livePRs: (i: number, j: number) => LivePR[];
+  addRest: () => void;
+  subtractRest: () => void;
+  skipRest: () => void;
+  togglePause: () => Promise<void>;
+  paused: boolean;
+}
+
+const Ctx = createContext<SessionContextValue | null>(null);
+
+export function useSession(): SessionContextValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useSession must be used inside SessionProvider");
+  return v;
+}
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const { rt, rev, bump, toast, profile } = useApp();
+  const [ready, setReady] = useState(false);
+  const [session, setSession] = useState<ActiveSession | undefined>();
+  const [recovered, setRecovered] = useState<string | undefined>();
+  const [index, setIndex] = useState<HistoryIndex>(emptyHistoryIndex);
+  const [records, setRecords] = useState<Record<string, ExerciseRecords>>({});
+  const [restTimer, setRestTimer] = useState<RestTimer | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const buzzed = useRef<number | null>(null);
+
+  // Load the draft once.
+  useEffect(() => {
+    let alive = true;
+    rt.app.session.current().then((c) => {
+      if (!alive) return;
+      setSession(c.session);
+      setRecovered(c.recovered);
+      setReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [rt]);
+
+  // History index for placeholders; refreshed when history changes.
+  useEffect(() => {
+    let alive = true;
+    rt.app.history.index().then((i) => alive && setIndex(i));
+    return () => {
+      alive = false;
+    };
+  }, [rt, rev, session?.id]);
+
+  // Records for the exercises in the session (live PR badges).
+  const exerciseIds = session ? [...new Set(session.exercises.map((e) => e.exercise.exerciseId))].sort().join("|") : "";
+  useEffect(() => {
+    if (!exerciseIds) return;
+    let alive = true;
+    Promise.all(exerciseIds.split("|").map(async (id) => [id, await rt.app.history.records(id)] as const)).then((pairs) => {
+      if (alive) setRecords(Object.fromEntries(pairs));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [rt, exerciseIds, rev]);
+
+  // Clock tick while a workout or timer is active.
+  const active = !!session || !!restTimer;
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    setNow(Date.now());
+    return () => clearInterval(t);
+  }, [active]);
+
+  const restExpired = !!restTimer && isExpired(restTimer, now);
+  useEffect(() => {
+    if (restTimer && restExpired && buzzed.current !== restTimer.endAt) {
+      buzzed.current = restTimer.endAt;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    }
+  }, [restTimer, restExpired]);
+
+  const run = useCallback<SessionContextValue["run"]>(
+    async (fn) => {
+      try {
+        setSession(await fn(rt.app.session));
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      }
+    },
+    [rt, toast],
+  );
+
+  const start = useCallback(
+    async (source: StartSource) => {
+      try {
+        const result = await rt.app.session.start(source);
+        setSession(result.session);
+        setRecovered(undefined);
+        setRestTimer(null);
+        if (result.fellBackToEmpty) toast(t("That routine is no longer available, so an empty workout was started."));
+        return result;
+      } catch (e) {
+        toast(errorMessage(e), "error");
+        return undefined;
+      }
+    },
+    [rt, toast],
+  );
+
+  const discard = useCallback(async () => {
+    await rt.app.session.discard();
+    setSession(undefined);
+    setRestTimer(null);
+  }, [rt]);
+
+  const finish = useCallback(
+    async (opts: { acknowledgeLongWorkout?: boolean } = {}) => {
+      const report = await rt.app.session.finish(opts);
+      setSession(undefined);
+      setRestTimer(null);
+      bump();
+      return report;
+    },
+    [rt, bump],
+  );
+
+  const complete = useCallback(
+    async (i: number, j: number, done: boolean) => {
+      try {
+        const r = await rt.app.session.complete(i, j, done);
+        setSession(r.session);
+        if (done) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+          if (r.startRestTimerSeconds) setRestTimer(startRestTimer(r.startRestTimerSeconds, Date.now()));
+        }
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      }
+    },
+    [rt, toast],
+  );
+
+  const paused = session?.timeEvents.at(-1)?.type === "pause";
+  const togglePause = useCallback(async () => {
+    await run((svc) => (paused ? svc.resume() : svc.pause()));
+  }, [run, paused]);
+
+  const value = useMemo<SessionContextValue>(
+    () => ({
+      ready,
+      session,
+      recovered,
+      now,
+      elapsedSeconds: session ? activeDurationSeconds(session, now) : 0,
+      restTimer,
+      // `now` ticks once a second, so right after a timer starts it can still be older than the start.
+      restRemaining: restTimer ? remainingSeconds(restTimer, Math.max(now, restTimer.startedAt)) : 0,
+      restExpired,
+      start,
+      discard,
+      finish,
+      run,
+      complete,
+      placeholder: (i, j) => (session ? placeholderFor(session, i, j, index) : {}),
+      previous: (i, j) => {
+        const ex = session?.exercises[i];
+        const set = ex?.sets[j];
+        if (!session || !ex || !set) return undefined;
+        return index.previousSet({
+          exerciseId: ex.exercise.exerciseId,
+          type: set.type,
+          indexWithinType: ex.sets.slice(0, j).filter((x) => x.type === set.type).length,
+          occurrenceIndex: session.exercises.slice(0, i).filter((x) => x.exercise.exerciseId === ex.exercise.exerciseId).length,
+        });
+      },
+      livePRs: (i, j) => {
+        if (!session) return [];
+        const ex = session.exercises[i];
+        if (!ex) return [];
+        return detectLivePRs(session, i, j, records[ex.exercise.exerciseId] ?? {}, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
+      },
+      addRest: () => setRestTimer((t) => (t ? addTime(t) : t)),
+      subtractRest: () => setRestTimer((t) => (t ? subtractTime(t, Date.now()) : t)),
+      skipRest: () => setRestTimer(null),
+      togglePause,
+      paused,
+    }),
+    [ready, session, recovered, now, restTimer, restExpired, start, discard, finish, run, complete, index, records, profile, togglePause, paused],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
