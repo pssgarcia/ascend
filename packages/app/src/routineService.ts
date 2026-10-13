@@ -27,6 +27,7 @@ import {
   type NewRoutineInput,
 } from "@ascend/domain";
 import type { AppDeps } from "./deps";
+import { IMPORTED_EXERCISE_PREFIX } from "./historyService";
 
 export class RoutineService {
   constructor(private deps: AppDeps) {}
@@ -139,7 +140,7 @@ export class RoutineService {
 
   private async csvPlan(text: string) {
     const library = [...BUILTIN_EXERCISES, ...(await this.deps.storage.exercises.list())];
-    return planCsvImport(readCsvRows(text), library, { newExerciseId: () => this.deps.ids.next(), now: this.deps.clock.now() });
+    return planCsvImport(readCsvRows(text), library, { newExerciseId: () => `${IMPORTED_EXERCISE_PREFIX}${this.deps.ids.next()}`, now: this.deps.clock.now() });
   }
 
   /** Builds a routine from what was actually done in a completed workout ("save as routine"). */

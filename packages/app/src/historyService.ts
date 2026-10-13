@@ -32,6 +32,9 @@ export interface TrainingStats {
   muscleDistribution: Record<SimplifiedGroup, number>;
 }
 
+/** Ids of custom exercises created by a CSV import start with this, so undoing the import can find them. */
+export const IMPORTED_EXERCISE_PREFIX = "csv-ex-";
+
 export interface CsvImportReport {
   workoutsAdded: number;
   /** Already in the history (same start time and title), left untouched. */
@@ -57,7 +60,7 @@ export class HistoryService {
   async importCsv(text: string): Promise<CsvImportReport> {
     const rows = readCsvRows(text);
     const library = [...BUILTIN_EXERCISES, ...(await this.deps.storage.exercises.list())];
-    const plan = planCsvImport(rows, library, { newExerciseId: () => this.deps.ids.next(), now: this.deps.clock.now() });
+    const plan = planCsvImport(rows, library, { newExerciseId: () => `${IMPORTED_EXERCISE_PREFIX}${this.deps.ids.next()}`, now: this.deps.clock.now() });
     for (const e of plan.newExercises) await this.deps.storage.exercises.save(createCustomExercise(e.input, { next: () => e.id }));
     const report: CsvImportReport = {
       workoutsAdded: 0,
@@ -98,14 +101,26 @@ export class HistoryService {
       for (const r of await s.history.listRevisions(w.id)) keys.push(`revision:${r.id}`);
     }
     const removed = await s.history.purge(imported.map((w) => w.id));
+    // Remove only exercises the import brought in (created by it, or used by the imported workouts) and that
+    // nothing else uses: routines, workouts the user logged, or the workout in progress. Exercises created by
+    // hand are never touched.
+    const fromImport = new Set<string>();
+    for (const w of imported) for (const e of w.exercises) fromImport.add(e.exercise.exerciseId);
     const used = new Set<string>();
     for (const w of all) if (!w.id.startsWith("csv-")) for (const e of w.exercises) used.add(e.exercise.exerciseId);
     for (const r of await s.routines.list({ includeArchived: true })) {
       for (const v of await s.routines.listVersions(r.id)) for (const e of v.exercises) used.add(e.exerciseId);
     }
+    try {
+      const draft = await s.session.load();
+      if (draft) for (const e of (JSON.parse(draft) as { exercises?: Array<{ exercise?: { exerciseId?: string } }> }).exercises ?? []) if (e.exercise?.exerciseId) used.add(e.exercise.exerciseId);
+    } catch {
+      // unreadable draft: nothing to protect
+    }
     let exercises = 0;
     for (const e of await s.exercises.list()) {
       if (!e.isCustom || used.has(e.id)) continue;
+      if (!e.id.startsWith(IMPORTED_EXERCISE_PREFIX) && !fromImport.has(e.id)) continue;
       await s.exercises.remove(e.id);
       keys.push(`exercise:${e.id}`);
       exercises += 1;

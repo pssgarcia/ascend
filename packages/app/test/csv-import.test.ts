@@ -92,4 +92,19 @@ describe("CSV import", () => {
     await app.routines.importFromCsv(CSV, ["Upper"], 90);
     expect((await storage.exercises.list()).find((e) => e.id === old.id)).toMatchObject({ name: "Rotator Cuff", namePt: "Manguito" });
   });
+
+  it("undoing an import never deletes exercises created by hand", async () => {
+    const { app } = setup();
+    await app.history.importCsv(CSV);
+    const inDraft = await app.exercises.createCustom({ name: "Cable Y-Raise", kind: "weight_reps", equipment: "machine", primaryMuscle: "shoulders" });
+    const unused = await app.exercises.createCustom({ name: "Band Pull-Apart", kind: "reps_only", equipment: "resistance_band", primaryMuscle: "upper_back" });
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(inDraft.id);
+    const res = await app.history.removeImported();
+    const left = (await app.exercises.all()).filter((e) => e.isCustom).map((e) => e.name);
+    expect(left).toEqual(expect.arrayContaining(["Cable Y-Raise", "Band Pull-Apart"]));
+    expect(left).not.toContain("Rotator Cuff");
+    expect(res.keys).not.toContain(`exercise:${inDraft.id}`);
+    expect(res.keys).not.toContain(`exercise:${unused.id}`);
+  });
 });
