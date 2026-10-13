@@ -1,0 +1,25 @@
+{
+  "name": "@ascend/tutor",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ascend/domain": "*",
+    "@anthropic-ai/sdk": "^0.133.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@ascend/app": "*",
+    "@ascend/storage": "*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  }
+}
