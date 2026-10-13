@@ -25,7 +25,7 @@ Legend: [x] done and verified, [~] done, partly verified, [ ] todo, [!] blocked
 - Rest-timer wheel picker (D20), exercise thumbnails (D19), empty active-workout state, routine-editor version-history overflow fixed, `userInterfaceStyle` set to `automatic` so the "Automatic" theme can follow the system.
 - Cloud sync implemented (D21): `packages/storage/src/sync.ts` + 4 tests, Supabase client/remote (`apps/mobile/src/core/cloud.ts`), `CloudProvider`, account section in Settings, SQL in `supabase/migrations/0001_documents.sql`, setup in `docs/CLOUD-SETUP.md`. Supabase project configured (apps/mobile/.env, git-ignored): table reachable, anonymous insert rejected by RLS (42501), email sign-in enabled; URL confirmed in the Android bundle after a cache-cleared build. **Sign-in and sync not yet exercised on a device.**
 - Exercise photos: no public-domain source found (D22). Replaced by own animated illustrations for all 65 built-ins (D24); checked visually with rendered contact sheets (start/end poses and thumbnail size), not yet on the phone.
-- Distribution plan (D23): APK for Android (D34, D37, D38); PWA for iPhone (D39) on Vercel project `ascend`: https://ascend-one-amber.vercel.app (`npm run deploy:web -w @ascend/mobile`).
+- Distribution plan (D23): APK for Android (D34, D37, D38); PWA for iPhone (D39) on Vercel project `ascend`: https://ascend-one-amber.vercel.app. Linked to the GitHub repo: every push to `main` builds it from the root `vercel.json` (`build:web` → `apps/mobile/dist`); `EXPO_PUBLIC_SUPABASE_URL`/`_ANON_KEY` must be set in the Vercel project. Manual deploy: `npm run deploy:web -w @ascend/mobile`.
 
 - CSV import (D25): domain parser/planner + 8 tests, app service + 2 tests, Settings entry with a result sheet; dry run and end-to-end run on the user's real export (344 workouts / 8,433 sets, second import adds nothing). Not yet run on the phone.
 
@@ -35,8 +35,8 @@ Legend: [x] done and verified, [~] done, partly verified, [ ] todo, [!] blocked
 A fresh agent ran a high-effort review of the whole codebase. Fixed, each with tests and its own commit:
 session draft edits serialized (lost values); routine write-back matched by planned set position (skipped
 warm-up); backup import never rolls a routine back; completed-workout sync conflicts no longer ping-pong;
-recorded workouts cannot be tombstoned (client guard + `0002_protect_history.sql` trigger, **to be run in
-Supabase**); a different account never syncs another account's data (device owner + Storage.wipe); undo
+recorded workouts cannot be tombstoned (client guard + `0002_protect_history.sql` trigger, applied in
+Supabase on 2026-10-13); a different account never syncs another account's data (device owner + Storage.wipe); undo
 import only removes exercises it brought in; editable numbers keep their value with thousands; tutor
 guardrails (projected set index, weight limits on add/create, stable suggestion identity); API rate limit
 keyed on the proxy-set address with an instance ceiling and expiry; CSV imports convert lb/mi, cap sets per

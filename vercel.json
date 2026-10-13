@@ -1,0 +1,13 @@
+{
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build:web -w @ascend/mobile",
+  "outputDirectory": "apps/mobile/dist",
+  "cleanUrls": false,
+  "rewrites": [{ "source": "/((?!_expo/|assets/|icons/|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)", "destination": "/index.html" }],
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/manifest.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] },
+    { "source": "/_expo/static/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ]
+}

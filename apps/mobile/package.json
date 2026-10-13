@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --forceExit",
     "build:web": "expo export --platform web --output-dir dist",
-    "deploy:web": "npm run build:web && vercel deploy dist --prod --yes --project ascend"
+    "deploy:web": "vercel deploy ../.. --prod --yes --project ascend"
   },
   "dependencies": {
     "@ascend/app": "*",
