@@ -7,8 +7,19 @@ const env = () => ({
   APP_TOKEN: process.env.APP_TOKEN || undefined,
 });
 
-// Per-instance limiter (best effort on serverless; use a shared store for strict limits).
+// Per-instance limiters (best effort on serverless; use a shared store for strict limits): per caller, plus a
+// ceiling for the whole instance so rotating addresses cannot run up the model bill.
 const allow = createRateLimiter(30, 60_000);
+const allowInstance = createRateLimiter(120, 60_000);
+
+/** Client address set by the platform. x-real-ip is written by the proxy; otherwise use the last
+ * x-forwarded-for entry (the one the proxy appended), never the first (the client can send any value). */
+function callerOf(request: Request): string {
+  const real = request.headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const chain = request.headers.get("x-forwarded-for")?.split(",").map((x) => x.trim()).filter(Boolean) ?? [];
+  return chain[chain.length - 1] ?? "unknown";
+}
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -17,8 +28,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const caller = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  if (!allow(caller)) return json(429, { error: "rate_limited", message: "Too many requests; try again in a minute" });
+  if (!allowInstance("*") || !allow(callerOf(request))) return json(429, { error: "rate_limited", message: "Too many requests; try again in a minute" });
   let body: unknown;
   try {
     const text = await request.text();
