@@ -26,6 +26,22 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    key in the app.
 6. Restart Metro (`npx expo start -c`). The app opens a sign-in screen on first launch ("Agora não" skips it); it is also under Settings → Conta and in a banner on Início.
 
+7. Optional: an e-mail to the owner for every new account (D40).
+   - Create a free account at https://resend.com with the e-mail that should receive the notices, and an
+     API key (Sending access). Without a verified domain Resend sends only from `onboarding@resend.dev` and
+     only to the address that owns the Resend account, which is all this needs.
+   - **SQL Editor**, once (fill in the values here, never commit them):
+
+     ```sql
+     select vault.create_secret('re_...', 'resend_api_key');
+     select vault.create_secret('you@example.com', 'new_account_notify_to');
+     ```
+
+   - Then run `supabase/migrations/0003_notify_new_account.sql`. Test by creating an account in the app.
+     Delivery is logged in `net._http_response` (status 200 = sent) and in the Resend dashboard.
+   - To change a value later: `select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_new...');`
+     To stop the notices: `drop trigger on_auth_user_created_notify on auth.users;`
+
 Free-tier notes: the default e-mail sender is rate-limited (a few e-mails per hour) and meant for testing;
 configure a custom SMTP sender before inviting many people. Inactive free projects are paused after a week
 without traffic (data is kept; resume from the dashboard).
