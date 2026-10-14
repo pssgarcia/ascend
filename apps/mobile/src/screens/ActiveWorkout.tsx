@@ -265,7 +265,7 @@ function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { sessi
       </Pressable>
 
       <Row style={{ paddingHorizontal: 2 }} gap={6}>
-        <T v="tiny" color={colors.faint} style={{ width: 40, textAlign: "center" }}>{t("SET")}</T>
+        <T v="tiny" color={colors.faint} style={{ width: 40, textAlign: "center" }} numberOfLines={1} adjustsFontSizeToFit>{t("SET")}</T>
         <T v="tiny" color={colors.faint} style={{ flex: 1 }}>{t("PREVIOUS")}</T>
         {fields.map((f) => (
           <T key={f} v="tiny" color={colors.faint} style={{ width: 68, textAlign: "center" }}>{fieldLabel(f, ex.exercise.kind, profile).toUpperCase()}</T>

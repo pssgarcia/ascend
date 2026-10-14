@@ -125,7 +125,7 @@ export default function RoutineDetail() {
               </Row>
               <View>
                 <Row gap={space.sm} style={{ paddingHorizontal: space.sm, paddingBottom: 6 }}>
-                  <T v="tiny" color={colors.faint} style={{ width: 40 }}>{t("SET")}</T>
+                  <T v="tiny" color={colors.faint} style={{ width: 40 }} numberOfLines={1} adjustsFontSizeToFit>{t("SET")}</T>
                   {fields.map((f) => (
                     <T key={f} v="tiny" color={colors.faint} style={{ flex: 1 }}>{fieldLabel(f, kind, profile).toUpperCase()}</T>
                   ))}

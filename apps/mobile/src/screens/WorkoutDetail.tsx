@@ -12,6 +12,9 @@ import { ActionSheet, Button, CellInput, Card, IconButton, NavHeader, Row, Scree
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 
+/** Width of the set column: fits "SÉRIE" in the header and the set labels below it. */
+const SET_COL = 48;
+
 export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -175,7 +178,7 @@ export default function WorkoutDetail() {
             </Row>
             {e.notes ? <T color={colors.muted}>{e.notes}</T> : null}
             <Row gap={space.lg} style={{ paddingHorizontal: space.sm, paddingVertical: 6 }}>
-              <T v="tiny" color={colors.faint} style={{ width: 28 }}>{t("SET")}</T>
+              <T v="tiny" color={colors.faint} style={{ width: SET_COL }} numberOfLines={1} adjustsFontSizeToFit>{t("SET")}</T>
               <T v="tiny" color={colors.faint}>{fields.map((fk) => fieldLabel(fk, e.exercise.kind, profile)).join(" & ").toUpperCase()}</T>
             </Row>
             {e.sets.map((st, si) =>
@@ -183,7 +186,7 @@ export default function WorkoutDetail() {
                 <EditableSetRow key={si} label={labels[si]!} kind={e.exercise.kind} set={st} fields={fields} onPatch={(p) => patchSet(ei, si, p)} onRemove={() => setEditing((cur) => { const n = structuredClone(cur!); n.exercises[ei]!.sets.splice(si, 1); return n; })} name={name} />
               ) : (
                 <Row key={si} gap={space.lg} style={{ marginHorizontal: -space.lg, paddingHorizontal: space.lg + space.sm, paddingVertical: space.md, backgroundColor: si % 2 === 1 ? colors.surface : "transparent" }}>
-                  <T v="h3" style={{ width: 28 }} color={setTypeColor(st.type)}>{labels[si]}</T>
+                  <T v="h3" style={{ width: SET_COL }} color={setTypeColor(st.type)}>{labels[si]}</T>
                   <View style={{ flex: 1, gap: 2 }}>
                     <T style={{ fontSize: 16 }}>{setSummary(e.exercise.kind, st, profile)}</T>
                     {(records.get(`${ei}:${si}`) ?? []).length > 0 ? (

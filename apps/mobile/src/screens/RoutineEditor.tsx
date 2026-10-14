@@ -209,7 +209,7 @@ export default function RoutineEditor() {
               <T color={colors.accent}>{e.restSeconds ? t("Rest timer: {time}", { time: formatRest(e.restSeconds) }) : t("Rest timer: off")}</T>
             </Pressable>
             <Row gap={space.sm}>
-              <T v="tiny" color={colors.faint} style={{ width: 40, textAlign: "center" }}>{t("SET")}</T>
+              <T v="tiny" color={colors.faint} style={{ width: 40, textAlign: "center" }} numberOfLines={1} adjustsFontSizeToFit>{t("SET")}</T>
               {fields.map((f) => (
                 <T key={f} v="tiny" color={colors.faint} style={{ flex: 1, textAlign: "center" }}>{(f === "reps" ? t("reps / range") : fieldLabel(f, kind, profile)).toUpperCase()}</T>
               ))}
