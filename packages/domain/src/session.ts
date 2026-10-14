@@ -498,6 +498,17 @@ export function setActiveDuration(s: ActiveSession, seconds: number, ctx: Sessio
   return edit(s, (d) => void (d.durationAdjustSeconds = target - clockDurationSeconds(d, ctx.clock.now())));
 }
 
+/**
+ * Moves the start of the workout (started the app late, or early). The start cannot be in the future nor after the
+ * first pause, and the clock keeps any duration correction already made.
+ */
+export function setSessionStart(s: ActiveSession, at: EpochMs, ctx: SessionContext): ActiveSession {
+  const latest = Math.min(ctx.clock.now(), s.timeEvents[0]?.at ?? Infinity);
+  if (!Number.isFinite(at) || at > latest) throw err.invalid("The start of a workout cannot be in the future or after its first pause");
+  if (ctx.clock.now() - at > MAX_DURATION_SECONDS * 1000) throw err.invalid("The start of a workout cannot be more than 24 hours ago");
+  return edit(s, (d) => void (d.startedAt = Math.round(at)));
+}
+
 /** Longest duration a user can type in (24 h). */
 export const MAX_DURATION_SECONDS = 24 * 60 * 60;
 

@@ -27,7 +27,7 @@ import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sh
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
-import { DurationPicker } from "../ui/DurationPicker";
+import { WorkoutTimeSheet } from "../ui/WorkoutTimeSheet";
 
 
 export default function ActiveWorkout() {
@@ -219,12 +219,15 @@ export default function ActiveWorkout() {
           if (i !== null) void run((svc) => svc.exerciseRest(i, s));
         }}
       />
-      <DurationPicker
+      <WorkoutTimeSheet
         visible={durationOpen}
-        seconds={elapsedSeconds}
-        hint={t("Forgot to finish or to start? Set how long the workout really took; the timer goes on from there.")}
         onClose={() => setDurationOpen(false)}
-        onDone={(s) => void run((svc) => svc.duration(s))}
+        elapsedSeconds={elapsedSeconds}
+        startedAt={session.startedAt}
+        paused={paused}
+        onDuration={(sec) => void run((svc) => svc.duration(sec))}
+        onStart={(at) => void run((svc) => svc.startTime(at))}
+        onTogglePause={() => void togglePause()}
       />
       {dialog}
     </Screen>

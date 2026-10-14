@@ -15,6 +15,7 @@ import {
   resumeSession,
   retimeWorkout,
   setActiveDuration,
+  setSessionStart,
   reviseWorkout,
   setCompleted,
   setTitle,
@@ -87,6 +88,18 @@ describe("S14 time model", () => {
     expect(retimeWorkout(w, 3600)).toEqual({ durationSeconds: 3600, endedAt: 3600_000 });
     expect(retimeWorkout(w, 5 * 3600)).toEqual({ durationSeconds: 5 * 3600, endedAt: 5 * 3600_000 });
     expect(retimeWorkout({ startedAt: 0, endedAt: 1000, durationSeconds: 3600 }, 60).endedAt).toBe(0);
+  });
+  it("moving the start changes the duration; never into the future, after a pause or beyond 24 h", () => {
+    const { ctx, clock } = makeCtx();
+    let s = startEmptySession(ctx);
+    clock.advance(600);
+    s = setSessionStart(s, s.startedAt - 15 * 60_000, ctx);
+    expect(activeDurationSeconds(s, clock.now())).toBe(25 * 60);
+    expect(() => setSessionStart(s, clock.now() + 1000, ctx)).toThrow();
+    expect(() => setSessionStart(s, clock.now() - 25 * 3600_000, ctx)).toThrow();
+    const paused = pauseSession(s, ctx);
+    clock.advance(60);
+    expect(() => setSessionStart(paused, clock.now() - 30_000, ctx)).toThrow();
   });
   it("pause and resume are idempotent", () => {
     const { ctx } = makeCtx();

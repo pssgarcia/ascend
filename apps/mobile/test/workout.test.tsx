@@ -110,11 +110,29 @@ describe("Active workout", () => {
     await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
     await screen.findByText("Bench Press (Barbell)");
     await fireEvent.press(screen.getByLabelText("Change workout duration"));
-    await fireEvent.changeText(await screen.findByTestId("duration-hours"), "1");
-    await fireEvent.changeText(screen.getByTestId("duration-minutes"), "10");
-    await fireEvent.press(screen.getByTestId("duration-save"));
+    await fireEvent.press(await screen.findByTestId("time-duration"));
+    await fireEvent.changeText(await screen.findByTestId("time-a"), "1");
+    await fireEvent.changeText(screen.getByTestId("time-b"), "10");
+    await fireEvent.press(screen.getByTestId("time-save"));
     await waitFor(() => expect(screen.getByTestId("elapsed").props.children).toMatch(/^1:10:0\d$/));
     const s = (await runtime().app.session.current()).session!;
     expect(s.durationAdjustSeconds).toBeDefined();
+  });
+
+  it("moves the start time and pauses the timer from the duration sheet", async () => {
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await screen.findByText("Bench Press (Barbell)");
+    const before = (await runtime().app.session.current()).session!.startedAt;
+    await fireEvent.press(screen.getByLabelText("Change workout duration"));
+    await fireEvent.press(await screen.findByTestId("time-start"));
+    const d = new Date(before - 30 * 60_000);
+    await fireEvent.changeText(await screen.findByTestId("time-a"), String(d.getHours()));
+    await fireEvent.changeText(screen.getByTestId("time-b"), String(d.getMinutes()));
+    if (new Date(before).getDate() !== d.getDate()) await fireEvent.press(screen.getByText("Yesterday"));
+    await fireEvent.press(screen.getByTestId("time-save"));
+    await waitFor(async () => expect((await runtime().app.session.current()).session!.startedAt).toBeLessThan(before - 29 * 60_000));
+    await fireEvent.press(screen.getByLabelText("Change workout duration"));
+    await fireEvent.press(await screen.findByTestId("time-pause"));
+    await waitFor(() => expect(screen.getByText("Paused")).toBeTruthy());
   });
 });
