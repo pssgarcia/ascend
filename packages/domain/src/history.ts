@@ -149,3 +149,12 @@ export function deleteWorkout(input: {
     kind: "delete",
   });
 }
+
+/**
+ * New duration for a completed workout (edited by the user): the end moves by the same amount, so a workout that was
+ * finished late no longer appears to end hours after it did. The start never moves.
+ */
+export function retimeWorkout(w: Pick<CompletedWorkout, "startedAt" | "endedAt" | "durationSeconds">, seconds: number): { durationSeconds: number; endedAt: EpochMs } {
+  const durationSeconds = Math.max(0, Math.round(seconds));
+  return { durationSeconds, endedAt: Math.max(w.startedAt, w.endedAt + (durationSeconds - w.durationSeconds) * 1000) };
+}

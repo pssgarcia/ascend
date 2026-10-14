@@ -1,4 +1,4 @@
-import { SIMPLIFIED_GROUPS, muscleDistribution, setLabels, workoutSetRecords, workoutVolume, type CompletedSet, type CompletedWorkout, type PRType, type SetValues, type WorkoutRevision } from "@ascend/domain";
+import { SIMPLIFIED_GROUPS, muscleDistribution, retimeWorkout, setLabels, workoutSetRecords, workoutVolume, type CompletedSet, type CompletedWorkout, type PRType, type SetValues, type WorkoutRevision } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -11,6 +11,7 @@ import { Icon } from "../ui/graphics";
 import { ActionSheet, Button, CellInput, Card, IconButton, NavHeader, Row, Screen, Section, Sheet, Spinner, T, TextField, setTypeColor, useConfirm } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
+import { DurationPicker } from "../ui/DurationPicker";
 
 /** Width of the set column: fits "SÉRIE" in the header and the set labels below it. */
 const SET_COL = 48;
@@ -28,6 +29,7 @@ export default function WorkoutDetail() {
   const [saveRoutine, setSaveRoutine] = useState(false);
   const [routineName, setRoutineName] = useState("");
   const [menu, setMenu] = useState(false);
+  const [durationOpen, setDurationOpen] = useState(false);
   const [records, setRecords] = useState<Map<string, PRType[]>>(new Map());
 
   useEffect(() => {
@@ -78,6 +80,8 @@ export default function WorkoutDetail() {
           d.title = editing.title;
           d.notes = editing.notes;
           d.exercises = editing.exercises;
+          d.durationSeconds = editing.durationSeconds;
+          d.endedAt = editing.endedAt;
         },
         reason.trim() || undefined,
       ),
@@ -119,7 +123,7 @@ export default function WorkoutDetail() {
       ) : null}
 
       <Row gap={space.xl} style={{ flexWrap: "wrap" }}>
-        <Stat label={t("Time")} value={formatDuration(view.durationSeconds)} />
+        <Stat label={t("Time")} value={formatDuration(view.durationSeconds)} onPress={editing ? () => setDurationOpen(true) : undefined} accessibilityLabel={t("Change workout duration")} />
         <Stat label={t("Volume")} value={volume > 0 ? formatWeightUnit(volume, profile.weightUnit) : "–"} />
         <Stat label={t("Sets")} value={String(sets)} />
         {recordCount > 0 ? <Stat label={t("Records")} value={String(recordCount)} icon={<Icon name="medal" size={18} color={colors.pr} />} /> : null}
@@ -279,20 +283,35 @@ export default function WorkoutDetail() {
         <T color={colors.muted}>{t("Builds a routine from the exercises, set types and numbers you did.")}</T>
         <TextField label={t("Name")} value={routineName} onChangeText={setRoutineName} />
       </Sheet>
+      <DurationPicker
+        visible={durationOpen}
+        seconds={editing?.durationSeconds ?? 0}
+        onClose={() => setDurationOpen(false)}
+        onDone={(sec) => setEditing((cur) => (cur ? { ...cur, ...retimeWorkout(cur, sec) } : cur))}
+      />
       {dialog}
     </Screen>
   );
 }
 
-function Stat({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
-  return (
-    <View style={{ gap: 2 }}>
-      <T v="small" color={colors.muted}>{label}</T>
+function Stat({ label, value, icon, onPress, accessibilityLabel }: { label: string; value: string; icon?: React.ReactNode; onPress?: () => void; accessibilityLabel?: string }) {
+  const body = (
+    <>
+      <Row gap={4}>
+        <T v="small" color={colors.muted}>{label}</T>
+        {onPress ? <Icon name="edit" size={12} color={colors.accent} /> : null}
+      </Row>
       <Row gap={6}>
         {icon}
-        <T style={{ fontSize: 17 }}>{value}</T>
+        <T style={{ fontSize: 17 }} color={onPress ? colors.accent : undefined}>{value}</T>
       </Row>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={{ gap: 2 }}>{body}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={8} style={({ pressed }) => ({ gap: 2, opacity: pressed ? 0.6 : 1 })}>
+      {body}
+    </Pressable>
   );
 }
 

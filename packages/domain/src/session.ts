@@ -57,6 +57,11 @@ export interface ActiveSession {
   programRef?: { programId: string; slotIndex: number };
   exercises: SessionExercise[];
   timeEvents: TimeEvent[];
+  /**
+   * Seconds added to the clock-based duration when the user corrects it ("forgot to finish": negative; "forgot to
+   * start": positive). The clock keeps running from the corrected value.
+   */
+  durationAdjustSeconds?: number;
   /** Position of the most recently completed set, used for "next set" logic (S8). */
   lastCompleted?: { exerciseIndex: number; setIndex: number };
   schemaVersion: 1;
@@ -479,8 +484,24 @@ export function isPaused(s: ActiveSession): boolean {
   return s.timeEvents.at(-1)?.type === "pause";
 }
 
-/** Active seconds = elapsed minus paused intervals (an open pause runs until `now`). */
+/** Active seconds = elapsed minus paused intervals (an open pause runs until `now`), plus the user's correction. */
 export function activeDurationSeconds(s: ActiveSession, now: EpochMs): number {
+  return Math.max(0, clockDurationSeconds(s, now) + (s.durationAdjustSeconds ?? 0));
+}
+
+/**
+ * Sets the duration shown now to `seconds` (for a workout left running, or started late). Only the correction is
+ * stored: the start time stays the real one, and the clock goes on from the new value unless the workout is paused.
+ */
+export function setActiveDuration(s: ActiveSession, seconds: number, ctx: SessionContext): ActiveSession {
+  const target = Math.max(0, Math.min(Math.round(seconds), MAX_DURATION_SECONDS));
+  return edit(s, (d) => void (d.durationAdjustSeconds = target - clockDurationSeconds(d, ctx.clock.now())));
+}
+
+/** Longest duration a user can type in (24 h). */
+export const MAX_DURATION_SECONDS = 24 * 60 * 60;
+
+function clockDurationSeconds(s: ActiveSession, now: EpochMs): number {
   let paused = 0;
   let pauseStart: EpochMs | undefined;
   for (const e of s.timeEvents) {

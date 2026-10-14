@@ -71,6 +71,10 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Expo Go on Android throws when expo-notifications is imported: the module is loaded only outside Expo Go (no notifications there).
 - Web dev server: expo-sqlite's localStorage shim moved to a .native file (the dev web bundle failed resolving its WASM). app.json: dropped newArchEnabled (not in the SDK 57 schema).
 
+## Editable workout duration (2026-10-14, D44)
+- Active workout: tap Duration to set hours/minutes (forgot to finish or to start); the clock goes on from the new value.
+- Completed workout (edit mode): tap Time to change the duration; recorded as a user revision.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

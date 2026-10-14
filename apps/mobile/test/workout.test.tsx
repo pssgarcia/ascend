@@ -105,4 +105,16 @@ describe("Active workout", () => {
     await fireEvent.press(await screen.findByText("Delete set"));
     await waitFor(() => expect(screen.queryByTestId("cell-0-2-weight")).toBeNull());
   });
+
+  it("corrects the duration of a workout left running", async () => {
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await screen.findByText("Bench Press (Barbell)");
+    await fireEvent.press(screen.getByLabelText("Change workout duration"));
+    await fireEvent.changeText(await screen.findByTestId("duration-hours"), "1");
+    await fireEvent.changeText(screen.getByTestId("duration-minutes"), "10");
+    await fireEvent.press(screen.getByTestId("duration-save"));
+    await waitFor(() => expect(screen.getByTestId("elapsed").props.children).toMatch(/^1:10:0\d$/));
+    const s = (await runtime().app.session.current()).session!;
+    expect(s.durationAdjustSeconds).toBeDefined();
+  });
 });

@@ -27,6 +27,7 @@ import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sh
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
+import { DurationPicker } from "../ui/DurationPicker";
 
 
 export default function ActiveWorkout() {
@@ -39,6 +40,7 @@ export default function ActiveWorkout() {
   const [typeFor, setTypeFor] = useState<{ i: number; j: number } | null>(null);
   const [restFor, setRestFor] = useState<number | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [durationOpen, setDurationOpen] = useState(false);
   const [report, setReport] = useState<FinishReport | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -152,7 +154,7 @@ export default function ActiveWorkout() {
       </View>
 
       <Row style={{ paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }} gap={0}>
-        <LiveStat label={t("Duration")} value={formatClock(elapsedSeconds)} color={paused ? colors.warn : colors.accent} testID="elapsed" />
+        <LiveStat label={t("Duration")} value={formatClock(elapsedSeconds)} color={paused ? colors.warn : colors.accent} testID="elapsed" onPress={() => setDurationOpen(true)} accessibilityLabel={t("Change workout duration")} />
         <LiveStat label={t("Volume")} value={`${fmtNum(liveVolume)} ${profile.weightUnit}`} />
         <LiveStat label={t("Sets")} value={String(liveSets)} />
       </Row>
@@ -216,6 +218,13 @@ export default function ActiveWorkout() {
           const i = restFor;
           if (i !== null) void run((svc) => svc.exerciseRest(i, s));
         }}
+      />
+      <DurationPicker
+        visible={durationOpen}
+        seconds={elapsedSeconds}
+        hint={t("Forgot to finish or to start? Set how long the workout really took; the timer goes on from there.")}
+        onClose={() => setDurationOpen(false)}
+        onDone={(s) => void run((svc) => svc.duration(s))}
       />
       {dialog}
     </Screen>
@@ -379,12 +388,21 @@ function Summary({ report, onDone, onView }: { report: FinishReport; onDone: () 
   );
 }
 
-function LiveStat({ label, value, color, testID }: { label: string; value: string; color?: string; testID?: string }) {
-  return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <T v="small" color={colors.muted}>{label}</T>
+function LiveStat({ label, value, color, testID, onPress, accessibilityLabel }: { label: string; value: string; color?: string; testID?: string; onPress?: () => void; accessibilityLabel?: string }) {
+  const body = (
+    <>
+      <Row gap={4}>
+        <T v="small" color={colors.muted}>{label}</T>
+        {onPress ? <Icon name="edit" size={12} color={colors.muted} /> : null}
+      </Row>
       <T style={{ fontSize: 18 }} color={color} testID={testID}>{value}</T>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={{ flex: 1, gap: 2 }}>{body}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={8} style={({ pressed }) => ({ flex: 1, gap: 2, opacity: pressed ? 0.6 : 1 })}>
+      {body}
+    </Pressable>
   );
 }
 

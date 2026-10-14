@@ -13,6 +13,8 @@ import {
   progress,
   remainingSeconds,
   resumeSession,
+  retimeWorkout,
+  setActiveDuration,
   reviseWorkout,
   setCompleted,
   setTitle,
@@ -56,6 +58,35 @@ describe("S14 time model", () => {
     s = pauseSession(s, ctx);
     clock.advance(1000);
     expect(activeDurationSeconds(s, clock.now())).toBe(700);
+  });
+  it("a corrected duration keeps running from the new value, or stays put while paused", () => {
+    const { ctx, clock } = makeCtx();
+    let s = startEmptySession(ctx);
+    clock.advance(3 * 3600); // forgot to finish
+    s = setActiveDuration(s, 70 * 60, ctx);
+    expect(activeDurationSeconds(s, clock.now())).toBe(70 * 60);
+    clock.advance(60);
+    expect(activeDurationSeconds(s, clock.now())).toBe(71 * 60);
+    s = pauseSession(s, ctx);
+    s = setActiveDuration(s, 45 * 60, ctx);
+    clock.advance(600);
+    expect(activeDurationSeconds(s, clock.now())).toBe(45 * 60);
+    expect(s.startedAt).toBe(1_700_000_000_000);
+    expect(activeDurationSeconds(setActiveDuration(s, -5, ctx), clock.now())).toBe(0);
+  });
+  it("finishing after shortening the duration moves the end back too", () => {
+    const clock = new FakeClock();
+    const { s, ctx } = sessionWithWork(clock, 4 * 3600);
+    const { workout: w } = finishSession(setActiveDuration(s, 3600, ctx), ctx);
+    expect(w.durationSeconds).toBe(3600);
+    expect(w.endedAt).toBe(clock.now() - 3 * 3600 * 1000);
+    expect(w.endedAt).toBeGreaterThan(w.startedAt);
+  });
+  it("retiming a completed workout moves its end, never its start", () => {
+    const w = { startedAt: 0, endedAt: 4 * 3600_000, durationSeconds: 4 * 3600 };
+    expect(retimeWorkout(w, 3600)).toEqual({ durationSeconds: 3600, endedAt: 3600_000 });
+    expect(retimeWorkout(w, 5 * 3600)).toEqual({ durationSeconds: 5 * 3600, endedAt: 5 * 3600_000 });
+    expect(retimeWorkout({ startedAt: 0, endedAt: 1000, durationSeconds: 3600 }, 60).endedAt).toBe(0);
   });
   it("pause and resume are idempotent", () => {
     const { ctx } = makeCtx();

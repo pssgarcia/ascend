@@ -14,6 +14,7 @@ import {
   reorderExercises,
   replaceExercise,
   resumeSession,
+  setActiveDuration,
   routineToSeed,
   serializeSession,
   setCompleted,
@@ -198,6 +199,10 @@ export class SessionService {
   }
   resume() {
     return this.edit((s, c) => resumeSession(s, c));
+  }
+  /** Corrects the workout duration (seconds), e.g. after forgetting to finish it. */
+  duration(seconds: number) {
+    return this.edit((s, c) => setActiveDuration(s, seconds, c));
   }
 
   /** Returns the updated session and, when due, the rest timer length to start (SPEC S8). */

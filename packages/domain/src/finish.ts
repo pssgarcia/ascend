@@ -64,7 +64,8 @@ export function finishSession(
       title: session.title.trim() || defaultTitle(session),
       notes: session.notes,
       startedAt: session.startedAt,
-      endedAt: now,
+      // A shortened duration ("forgot to finish") moves the end back by the same amount.
+      endedAt: Math.max(session.startedAt, now + Math.min(0, session.durationAdjustSeconds ?? 0) * 1000),
       durationSeconds,
       routineRef: session.routineRef,
       programRef: session.programRef,
