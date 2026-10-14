@@ -62,8 +62,13 @@ export default function Diet() {
         <TabTitle title={t("Diet")} />
         <EmptyState
           title={t("Bring your nutritionist's plan")}
-          body={t("Import the protocol PDF and follow meals, water, supplements and the free meal day by day.")}
-          action={<Button label={t("Import PDF")} kind="primary" onPress={() => router.push("/import-diet")} />}
+          body={t("Import the protocol PDF or type it in, then follow meals, water, supplements and the free meal day by day.")}
+          action={
+            <View style={{ alignSelf: "stretch", gap: space.sm, marginTop: space.sm }}>
+              <Button label={t("Import PDF")} kind="primary" onPress={() => router.push("/import-diet")} />
+              <Button label={t("Create by hand")} onPress={() => router.push("/import-diet?mode=manual")} />
+            </View>
+          }
         />
         <T v="small" color={colors.faint} style={{ textAlign: "center" }}>{t("The PDF is read on this phone.")}</T>
       </Screen>

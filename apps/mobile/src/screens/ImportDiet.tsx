@@ -1,9 +1,21 @@
-import { dietDate, macroMismatch, parseDietPlan, parseEquivalenceTables, type DietPhase, type EquivalenceGroup, type MacroTargets, type ParsedDiet } from "@ascend/domain";
+import {
+  dietDate,
+  macroMismatch,
+  parseDietPlan,
+  parseEquivalenceTables,
+  parseFoodAmount,
+  type DietMeal,
+  type DietOption,
+  type DietPhase,
+  type EquivalenceGroup,
+  type MacroTargets,
+  type ParsedDiet,
+} from "@ascend/domain";
 import { extractPdfLayout, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { readPickedBytes } from "../core/files";
 import { foodLine } from "../lib/diet";
@@ -16,6 +28,8 @@ interface Review extends ParsedDiet {
   name: string;
   equivalences: EquivalenceGroup[];
 }
+
+type Meal = Omit<DietMeal, "id">;
 
 /** "Protocolo Nutricional - 08.10.2026.pdf" -> "Protocolo Nutricional - 08.10.2026" */
 const nameFromFile = (file: string | undefined) => (file ?? "").replace(/\.pdf$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -43,23 +57,44 @@ const TARGETS: Array<{ key: keyof MacroTargets; label: () => string }> = [
   { key: "fiberG", label: () => t("Fiber (g)") },
 ];
 
-const parseNum = (s: string): number | undefined => {
-  const v = Number(s.replace(/\./g, "").replace(",", "."));
-  return s.trim() && Number.isFinite(v) && v >= 0 ? v : undefined;
+/** "2.100" -> 2100 (thousands), "2,5" / "2.5" -> 2.5. Empty or invalid -> undefined. */
+export const parseNum = (s: string): number | undefined => {
+  const raw = s.trim();
+  const v = Number(/^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, "") : raw.replace(",", "."));
+  return raw && Number.isFinite(v) && v >= 0 ? v : undefined;
 };
 
+/** "7" / "7:30" / "07h30" -> "07:00" / "07:30"; anything else -> undefined. */
+const parseTime = (s: string): string | undefined => {
+  const m = /^([01]?\d|2[0-3])(?:\s*[:h]\s*([0-5]\d)?)?$/i.exec(s.trim());
+  return m ? `${m[1]!.padStart(2, "0")}:${m[2] ?? "00"}` : undefined;
+};
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const lettered = (options: DietOption[]) => options.every((o) => /^[A-Z]$/.test(o.label));
+/** Options labelled A, B, C... keep that sequence after an edit; numbered or other labels are left as read. */
+const relabel = (options: DietOption[]) => (lettered(options) ? options.forEach((o, i) => void (o.label = LETTERS[i] ?? String(i + 1))) : undefined);
+const nextLabel = (options: DietOption[]) => (lettered(options) ? LETTERS[options.length] ?? String(options.length + 1) : String(options.length + 1));
+
+const hasFood = (m: Meal) => m.fixed.length > 0 || m.options.some((o) => o.items.length > 0) || m.groups.some((g) => g.choices.length > 0);
+
+const emptyReview = (): Review => ({ name: "", targets: {}, meals: [], supplements: [], cookingLoss: [], equivalences: [], equivalencesMentioned: false, unread: [] });
+
 /**
- * Imports the diet protocol from the nutritionist's PDF. The file is read on the phone; everything found is shown
- * for review (and can be corrected) before it is saved. Equivalence tables are not read from the file.
+ * Creates the diet protocol: from the nutritionist's PDF (read on the phone, then reviewed) or typed in by hand
+ * (`?mode=manual`, same editor starting empty). Everything can be corrected before saving. Nothing is suggested:
+ * fields the user does not fill stay empty.
  */
 export default function ImportDiet() {
   const router = useRouter();
+  const manual = useLocalSearchParams<{ mode?: string }>().mode === "manual";
   const { rt, toast, bump } = useApp();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [review, setReview] = useState<Review | null>(null);
+  const [review, setReview] = useState<Review | null>(() => (manual ? emptyReview() : null));
   const [open, setOpen] = useState<number | null>(null);
   const [openTable, setOpenTable] = useState<number | null>(null);
+  const [addingSupplement, setAddingSupplement] = useState(false);
 
   const choose = async () => {
     if (busy) return;
@@ -89,22 +124,30 @@ export default function ImportDiet() {
       fn(next);
       return next;
     });
+  const updateMeal = (i: number, fn: (m: Meal) => void) => update((r) => void (r.meals[i] && fn(r.meals[i]!)));
+
+  const canSave = !!review && !!review.name.trim() && review.meals.some(hasFood) && review.meals.every((m) => m.name.trim());
 
   const save = async () => {
-    if (!review) return;
+    if (!review || !canSave) return;
+    const meals = review.meals.map((m) => {
+      const options = m.options.filter((o) => o.items.length > 0);
+      relabel(options);
+      return { ...m, name: m.name.trim(), options, groups: m.groups.filter((g) => g.choices.length > 0) };
+    });
     try {
       await rt.app.diet.start({
-        name: review.name.trim() || t("Diet plan"),
+        name: review.name.trim(),
         phase: review.phase,
         targets: review.targets,
         waterMl: review.waterMl,
-        meals: review.meals,
+        meals,
         supplements: review.supplements,
         freeMeal: review.freeMeal,
         cookingLoss: review.cookingLoss,
-        equivalences: review.equivalences,
+        equivalences: review.equivalences.filter((g) => g.items.length > 0),
         startsOn: dietDate(Date.now(), -new Date().getTimezoneOffset()),
-        source: "pdf",
+        source: manual ? "manual" : "pdf",
       });
       bump();
       toast(t("Diet saved."));
@@ -114,7 +157,7 @@ export default function ImportDiet() {
     }
   };
 
-  const header = <NavHeader title={t("Import diet")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />;
+  const header = <NavHeader title={manual ? t("New diet") : t("Import diet")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />;
 
   if (!review) {
     return (
@@ -143,11 +186,21 @@ export default function ImportDiet() {
   }
 
   const mismatch = macroMismatch(review.targets);
+  const free = review.freeMeal;
   return (
-    <Screen padded={false} footer={<View style={{ padding: space.lg, borderTopWidth: 1, borderColor: colors.border }}><Button label={t("Save diet")} kind="primary" onPress={save} /></View>}>
+    <Screen
+      padded={false}
+      footer={
+        <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
+          {!canSave ? <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("Add a name and at least one meal with food to save.")}</T> : null}
+          <Button label={t("Save diet")} kind="primary" onPress={save} disabled={!canSave} />
+        </View>
+      }
+    >
       {header}
       <View style={{ padding: space.lg, gap: space.lg }}>
-        <TextField label={t("Name")} value={review.name} onChangeText={(v) => update((r) => void (r.name = v))} />
+        {manual ? <T v="small" color={colors.muted}>{t("Copy the plan your nutritionist wrote. Leave blank what the plan does not say.")}</T> : null}
+        <TextField label={t("Name")} value={review.name} placeholder={manual ? t("e.g. Plan from October") : undefined} onChangeText={(v) => update((r) => void (r.name = v))} />
 
         <View style={{ gap: space.sm }}>
           <T v="tiny" color={colors.muted}>{t("PHASE")}</T>
@@ -193,92 +246,344 @@ export default function ImportDiet() {
           ) : null}
         </View>
 
+        {/* Meals */}
         <View style={{ gap: space.sm }}>
           <T v="tiny" color={colors.muted}>{tn(review.meals.length, "{n} MEAL", "{n} MEALS")}</T>
-          {review.meals.map((m, i) => {
-            const count = m.options.length ? tn(m.options.length, "{n} option", "{n} options") : m.groups.length ? tn(m.groups.length, "{n} choice group", "{n} choice groups") : tn(m.fixed.length, "{n} item", "{n} items");
-            return (
-              <Card key={i} style={{ gap: space.sm }}>
-                <Row>
-                  <View style={{ flex: 1 }}>
-                    <TextField value={m.name} accessibilityLabel={t("Meal name")} onChangeText={(v) => update((r) => void (r.meals[i]!.name = v))} />
-                  </View>
-                  <IconButton icon={<Icon name="trash" size={20} color={colors.danger} />} label={t("Remove meal")} onPress={() => update((r) => void r.meals.splice(i, 1))} />
-                </Row>
-                <Pressable onPress={() => setOpen(open === i ? null : i)} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{open === i ? t("Hide foods") : t("Show foods")}</T>
-                  <T v="small" color={colors.muted}>· {count}</T>
-                </Pressable>
-                {open === i ? (
-                  <View style={{ gap: 4 }}>
-                    {m.options.map((o, k) => (
-                      <View key={k}>
-                        <T v="small" style={{ fontWeight: "700" }}>{t("Option {x}", { x: o.label })}{o.title ? ` · ${o.title}` : ""}</T>
-                        {o.items.map((it, j) => <T key={j} v="small" color={colors.muted}>• {it}</T>)}
-                      </View>
-                    ))}
-                    {m.groups.map((g, k) => (
-                      <View key={k}>
-                        <T v="small" style={{ fontWeight: "700" }}>{t("{group} (choose 1)", { group: g.label })}</T>
-                        {g.choices.map((c, j) => <T key={j} v="small" color={colors.muted}>• {c}</T>)}
-                      </View>
-                    ))}
-                    {m.fixed.map((f, j) => <T key={j} v="small" color={colors.muted}>• {f}</T>)}
-                  </View>
-                ) : null}
-              </Card>
-            );
-          })}
+          {review.meals.map((m, i) => (
+            <MealCard
+              key={i}
+              meal={m}
+              open={open === i}
+              onToggle={() => setOpen(open === i ? null : i)}
+              onChange={(fn) => updateMeal(i, fn)}
+              onRemove={() => {
+                setOpen(null);
+                update((r) => void r.meals.splice(i, 1));
+              }}
+            />
+          ))}
+          <AddLine
+            label={t("Add meal")}
+            placeholder={t("Meal name, e.g. Breakfast")}
+            onAdd={(name) => {
+              update((r) => void r.meals.push({ name, options: [], groups: [], fixed: [] }));
+              setOpen(review.meals.length);
+            }}
+          />
         </View>
 
-        {review.supplements.length > 0 ? (
-          <View style={{ gap: space.sm }}>
-            <T v="tiny" color={colors.muted}>{tn(review.supplements.length, "{n} SUPPLEMENT", "{n} SUPPLEMENTS")}</T>
+        {/* Supplements */}
+        <View style={{ gap: space.sm }}>
+          <T v="tiny" color={colors.muted}>{tn(review.supplements.length, "{n} SUPPLEMENT", "{n} SUPPLEMENTS")}</T>
+          {review.supplements.length > 0 ? (
             <Card style={{ gap: 0 }}>
               {review.supplements.map((s, i) => (
                 <Row key={i} style={{ paddingVertical: space.sm, borderTopWidth: i ? 1 : 0, borderColor: colors.border }}>
                   <View style={{ flex: 1 }}>
                     <T style={{ fontWeight: "600" }}>{s.name}</T>
-                    <T v="small" color={colors.muted}>{[s.dose, s.timing].filter(Boolean).join(" · ")}</T>
+                    <T v="small" color={colors.muted}>
+                      {[s.perKg ? t("{amount} {unit} per {kg} kg", { amount: fmtNum(s.perKg.amount, 2), unit: s.perKg.unit, kg: fmtNum(s.perKg.perKg, 1) }) : s.dose, s.timing].filter(Boolean).join(" · ")}
+                    </T>
                   </View>
                   <IconButton icon={<Icon name="trash" size={20} color={colors.danger} />} label={t("Remove supplement")} onPress={() => update((r) => void r.supplements.splice(i, 1))} />
                 </Row>
               ))}
             </Card>
-          </View>
-        ) : null}
+          ) : null}
+          {addingSupplement ? (
+            <SupplementForm
+              onCancel={() => setAddingSupplement(false)}
+              onAdd={(s) => {
+                update((r) => void r.supplements.push(s));
+                setAddingSupplement(false);
+              }}
+            />
+          ) : (
+            <Button label={t("Add supplement")} onPress={() => setAddingSupplement(true)} />
+          )}
+        </View>
 
-        {review.equivalences.length > 0 ? (
-          <View style={{ gap: space.sm }}>
-            <T v="tiny" color={colors.muted}>{tn(review.equivalences.length, "{n} EQUIVALENCE TABLE", "{n} EQUIVALENCE TABLES")}</T>
-            {review.equivalences.map((g, i) => (
-              <Card key={i} style={{ gap: space.sm }}>
-                <Row>
-                  <Pressable onPress={() => setOpenTable(openTable === i ? null : i)} accessibilityRole="button" accessibilityLabel={g.label} style={{ flex: 1 }}>
-                    <T style={{ fontWeight: "600" }}>{g.label}</T>
-                    <T v="small" color={colors.accent}>{openTable === i ? t("Hide foods") : t("Show foods")} <T v="small" color={colors.muted}>· {tn(g.items.length, "{n} item", "{n} items")}</T></T>
-                  </Pressable>
-                  <IconButton icon={<Icon name="trash" size={20} color={colors.danger} />} label={t("Remove table")} onPress={() => update((r) => void r.equivalences.splice(i, 1))} />
-                </Row>
-                {openTable === i ? (
-                  <View style={{ gap: 2 }}>
-                    {g.items.map((it, j) => (
-                      <T key={j} v="small" color={colors.muted}>• {foodLine(it)}</T>
-                    ))}
-                  </View>
-                ) : null}
-              </Card>
-            ))}
-          </View>
-        ) : null}
-
-        <Card style={{ gap: space.sm }}>
-          <Found ok={!!review.freeMeal} text={review.freeMeal ? `${t("Free meal")}: ${tn(review.freeMeal.perWeek, "{n} per week", "{n} per week")}, ${tn(review.freeMeal.replacesLastMeals, "replaces the last meal of the day", "replaces the last {n} meals of the day")}` : t("No free meal rule found")} />
-          <Found ok={review.cookingLoss.length > 0} text={review.cookingLoss.length ? `${t("Cooking losses")}: ${review.cookingLoss.map((c) => `${c.method} ${fmtNum(c.lossPct, 1)}%`).join(", ")}` : t("No cooking losses found")} />
-          {review.equivalencesMentioned && review.equivalences.length === 0 ? <Found ok={false} text={t("The equivalence tables in this PDF could not be read. Keep using the PDF for swaps.")} /> : null}
+        {/* Free meal */}
+        <Card style={{ gap: space.md }}>
+          <SwitchRow
+            label={t("Free meal")}
+            value={!!free}
+            onChange={(on) => update((r) => void (r.freeMeal = on ? { perWeek: 1, replacesLastMeals: 2, lostIfOffPlan: false } : undefined))}
+          />
+          {free ? (
+            <>
+              <Row gap={space.sm}>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label={t("Per week")}
+                    keyboardType="number-pad"
+                    defaultValue={String(free.perWeek)}
+                    onEndEditing={(e) => update((r) => {
+                      const v = parseNum(e.nativeEvent.text);
+                      if (r.freeMeal && v !== undefined) r.freeMeal.perWeek = Math.round(v);
+                    })}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label={t("Last meals it replaces")}
+                    keyboardType="number-pad"
+                    defaultValue={String(free.replacesLastMeals)}
+                    onEndEditing={(e) => update((r) => {
+                      const v = parseNum(e.nativeEvent.text);
+                      if (r.freeMeal && v !== undefined && v >= 1) r.freeMeal.replacesLastMeals = Math.round(v);
+                    })}
+                  />
+                </View>
+              </Row>
+              <T v="small" color={colors.muted}>
+                {`${tn(free.perWeek, "{n} per week", "{n} per week")}, ${tn(free.replacesLastMeals, "replaces the last meal of the day", "replaces the last {n} meals of the day")}`}
+              </T>
+              <SwitchRow label={t("Lost if a meal is off plan that week")} value={free.lostIfOffPlan} onChange={(on) => update((r) => void (r.freeMeal && (r.freeMeal.lostIfOffPlan = on)))} />
+            </>
+          ) : null}
         </Card>
+
+        {/* Equivalence tables */}
+        <View style={{ gap: space.sm }}>
+          <T v="tiny" color={colors.muted}>{tn(review.equivalences.length, "{n} EQUIVALENCE TABLE", "{n} EQUIVALENCE TABLES")}</T>
+          {review.equivalencesMentioned && review.equivalences.length === 0 ? <Found ok={false} text={t("The equivalence tables in this PDF could not be read. Keep using the PDF for swaps.")} /> : null}
+          {review.equivalences.map((g, i) => (
+            <Card key={i} style={{ gap: space.sm }}>
+              <Row>
+                <Pressable onPress={() => setOpenTable(openTable === i ? null : i)} accessibilityRole="button" accessibilityLabel={g.label} style={{ flex: 1 }}>
+                  <T style={{ fontWeight: "600" }}>{g.label}</T>
+                  <T v="small" color={colors.accent}>{openTable === i ? t("Hide foods") : t("Show foods")} <T v="small" color={colors.muted}>· {tn(g.items.length, "{n} item", "{n} items")}</T></T>
+                </Pressable>
+                <IconButton
+                  icon={<Icon name="trash" size={20} color={colors.danger} />}
+                  label={t("Remove table")}
+                  onPress={() => {
+                    setOpenTable(null);
+                    update((r) => void r.equivalences.splice(i, 1));
+                  }}
+                />
+              </Row>
+              {openTable === i ? (
+                <View style={{ gap: space.xs }}>
+                  {g.items.map((it, j) => (
+                    <ItemRow key={j} text={foodLine(it)} onRemove={() => update((r) => void r.equivalences[i]!.items.splice(j, 1))} />
+                  ))}
+                  <AddLine
+                    label={t("Add food")}
+                    placeholder={t('Amount and food, e.g. "100 g de arroz"')}
+                    onAdd={(line) => {
+                      const food = parseFoodAmount(line);
+                      if (!food) {
+                        toast(t('Start with the amount, e.g. "100 g de arroz".'), "error");
+                        return false;
+                      }
+                      update((r) => void r.equivalences[i]!.items.push(food));
+                    }}
+                  />
+                </View>
+              ) : null}
+            </Card>
+          ))}
+          <AddLine
+            label={t("Add table")}
+            placeholder={t("Table name, e.g. Carbs")}
+            onAdd={(label) => {
+              update((r) => void r.equivalences.push({ label, items: [] }));
+              setOpenTable(review.equivalences.length);
+            }}
+          />
+        </View>
+
+        {/* Cooking losses */}
+        <View style={{ gap: space.sm }}>
+          <T v="tiny" color={colors.muted}>{t("WEIGHT LOST IN COOKING")}</T>
+          {review.cookingLoss.length > 0 ? (
+            <Card style={{ gap: 0 }}>
+              {review.cookingLoss.map((c, i) => (
+                <ItemRow key={i} text={`${c.method} · ${fmtNum(c.lossPct, 1)}%`} onRemove={() => update((r) => void r.cookingLoss.splice(i, 1))} />
+              ))}
+            </Card>
+          ) : null}
+          <CookingLossForm onAdd={(c) => update((r) => void r.cookingLoss.push(c))} />
+        </View>
       </View>
     </Screen>
+  );
+}
+
+/** One meal: name, time and, when open, its options, "choose 1" groups and fixed items. */
+function MealCard({ meal: m, open, onToggle, onChange, onRemove }: { meal: Meal; open: boolean; onToggle: () => void; onChange: (fn: (m: Meal) => void) => void; onRemove: () => void }) {
+  const count = m.options.length ? tn(m.options.length, "{n} option", "{n} options") : m.groups.length ? tn(m.groups.length, "{n} choice group", "{n} choice groups") : tn(m.fixed.length, "{n} item", "{n} items");
+  return (
+    <Card style={{ gap: space.sm }}>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <TextField value={m.name} accessibilityLabel={t("Meal name")} onChangeText={(v) => onChange((x) => void (x.name = v))} />
+        </View>
+        <View style={{ width: 84 }}>
+          <TextField
+            key={m.time ?? ""}
+            defaultValue={m.time ?? ""}
+            placeholder={t("Time")}
+            accessibilityLabel={t("Time of {meal}", { meal: m.name })}
+            keyboardType="numbers-and-punctuation"
+            onEndEditing={(e) => onChange((x) => void (x.time = parseTime(e.nativeEvent.text)))}
+          />
+        </View>
+        <IconButton icon={<Icon name="trash" size={20} color={colors.danger} />} label={t("Remove meal")} onPress={onRemove} />
+      </Row>
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={t("Foods of {meal}", { meal: m.name })} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{open ? t("Hide foods") : t("Edit foods")}</T>
+        <T v="small" color={colors.muted}>· {count}</T>
+      </Pressable>
+      {open ? (
+        <View style={{ gap: space.md }}>
+          {m.options.map((o, k) => (
+            <Block
+              key={`o${k}`}
+              title={`${t("Option {x}", { x: o.label })}${o.title ? ` · ${o.title}` : ""}`}
+              removeLabel={t("Remove option {x}", { x: o.label })}
+              onRemove={() => onChange((x) => {
+                x.options.splice(k, 1);
+                relabel(x.options);
+              })}
+            >
+              {o.items.map((it, j) => <ItemRow key={j} text={it} onRemove={() => onChange((x) => void x.options[k]!.items.splice(j, 1))} />)}
+              <AddLine label={t("Add to option {x}", { x: o.label })} placeholder={t("Food as written in the plan")} onAdd={(v) => onChange((x) => void x.options[k]!.items.push(v))} />
+            </Block>
+          ))}
+          {m.groups.map((g, k) => (
+            <Block key={`g${k}`} title={t("{group} (choose 1)", { group: g.label })} removeLabel={t("Remove group {group}", { group: g.label })} onRemove={() => onChange((x) => void x.groups.splice(k, 1))}>
+              {g.choices.map((c, j) => <ItemRow key={j} text={c} onRemove={() => onChange((x) => void x.groups[k]!.choices.splice(j, 1))} />)}
+              <AddLine label={t("Add to {group}", { group: g.label })} placeholder={t("Food as written in the plan")} onAdd={(v) => onChange((x) => void x.groups[k]!.choices.push(v))} />
+            </Block>
+          ))}
+          <Block title={t("Always eaten")}>
+            {m.fixed.map((f, j) => <ItemRow key={j} text={f} onRemove={() => onChange((x) => void x.fixed.splice(j, 1))} />)}
+            <AddLine label={t("Add fixed item")} placeholder={t("Food as written in the plan")} onAdd={(v) => onChange((x) => void x.fixed.push(v))} />
+          </Block>
+          <Row style={{ flexWrap: "wrap" }}>
+            <Button small label={t("Add option")} onPress={() => onChange((x) => void x.options.push({ label: nextLabel(x.options), items: [] }))} />
+          </Row>
+          <AddLine label={t("Add choice group")} placeholder={t('Choice group, e.g. "Carbs"')} onAdd={(label) => onChange((x) => void x.groups.push({ label, choices: [] }))} />
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+function Block({ title, removeLabel, onRemove, children }: { title: string; removeLabel?: string; onRemove?: () => void; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: space.xs, borderLeftWidth: 2, borderColor: colors.border, paddingLeft: space.sm }}>
+      <Row>
+        <T v="small" style={{ fontWeight: "700", flex: 1 }}>{title}</T>
+        {onRemove && removeLabel ? <IconButton size={18} icon={<Icon name="trash" size={16} color={colors.danger} />} label={removeLabel} onPress={onRemove} /> : null}
+      </Row>
+      {children}
+    </View>
+  );
+}
+
+function ItemRow({ text, onRemove }: { text: string; onRemove: () => void }) {
+  return (
+    <Row style={{ alignItems: "center" }}>
+      <T v="small" color={colors.muted} style={{ flex: 1 }}>• {text}</T>
+      <IconButton size={18} icon={<Icon name="trash" size={16} color={colors.faint} />} label={t("Remove {item}", { item: text })} onPress={onRemove} />
+    </Row>
+  );
+}
+
+/** A text field with a "+" button; submitting on enter also adds. `onAdd` returns false to keep the text. */
+function AddLine({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (text: string) => boolean | void }) {
+  const [text, setText] = useState("");
+  const add = () => {
+    const v = text.replace(/\s+/g, " ").trim();
+    if (!v) return;
+    if (onAdd(v) !== false) setText("");
+  };
+  return (
+    <Row style={{ alignItems: "center" }}>
+      <View style={{ flex: 1 }}>
+        <TextField value={text} onChangeText={setText} placeholder={placeholder} accessibilityLabel={label} onSubmitEditing={add} returnKeyType="done" submitBehavior="submit" />
+      </View>
+      <IconButton icon={<Icon name="plus" size={22} color={text.trim() ? colors.accent : colors.faint} />} label={t("Add")} onPress={add} />
+    </Row>
+  );
+}
+
+function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Row style={{ alignItems: "center" }}>
+      <T style={{ flex: 1, fontWeight: "600" }}>{label}</T>
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.accent, false: colors.surface3 }} />
+    </Row>
+  );
+}
+
+function SupplementForm({ onAdd, onCancel }: { onAdd: (s: Review["supplements"][number]) => void; onCancel: () => void }) {
+  const [name, setName] = useState("");
+  const [dose, setDose] = useState("");
+  const [timing, setTiming] = useState("");
+  const [byKg, setByKg] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [unit, setUnit] = useState("");
+  const [perKg, setPerKg] = useState("");
+  const a = parseNum(amount);
+  const k = parseNum(perKg);
+  const rule = byKg && a && k && unit.trim() ? { amount: a, perKg: k, unit: unit.trim() } : undefined;
+  const ok = !!name.trim() && (byKg ? !!rule : !!dose.trim());
+  return (
+    <Card style={{ gap: space.sm }}>
+      <TextField label={t("Supplement")} value={name} onChangeText={setName} />
+      <Row style={{ flexWrap: "wrap" }}>
+        <Chip label={t("Fixed dose")} selected={!byKg} onPress={() => setByKg(false)} />
+        <Chip label={t("Dose per kg of bodyweight")} selected={byKg} onPress={() => setByKg(true)} />
+      </Row>
+      {byKg ? (
+        <Row gap={space.sm}>
+          <View style={{ flex: 1 }}><TextField label={t("Amount")} keyboardType="decimal-pad" value={amount} onChangeText={setAmount} /></View>
+          <View style={{ flex: 1 }}><TextField label={t("Unit")} value={unit} onChangeText={setUnit} autoCapitalize="none" /></View>
+          <View style={{ flex: 1 }}><TextField label={t("Per (kg)")} keyboardType="decimal-pad" value={perKg} onChangeText={setPerKg} /></View>
+        </Row>
+      ) : (
+        <TextField label={t("Dose")} value={dose} onChangeText={setDose} placeholder={t("As written in the plan")} />
+      )}
+      <TextField label={t("When to take (optional)")} value={timing} onChangeText={setTiming} />
+      <Row gap={space.sm}>
+        <Button label={t("Cancel")} kind="ghost" onPress={onCancel} style={{ flex: 1 }} />
+        <Button
+          label={t("Save supplement")}
+          kind="primary"
+          disabled={!ok}
+          style={{ flex: 1 }}
+          onPress={() => ok && onAdd({ name: name.trim(), dose: byKg ? "" : dose.trim(), ...(timing.trim() ? { timing: timing.trim() } : {}), ...(rule ? { perKg: rule } : {}) })}
+        />
+      </Row>
+    </Card>
+  );
+}
+
+function CookingLossForm({ onAdd }: { onAdd: (c: { method: string; lossPct: number }) => void }) {
+  const [method, setMethod] = useState("");
+  const [pct, setPct] = useState("");
+  const v = parseNum(pct);
+  const ok = !!method.trim() && v !== undefined && v < 100;
+  return (
+    <Row gap={space.sm} style={{ alignItems: "flex-end" }}>
+      <View style={{ flex: 2 }}><TextField label={t("Method")} value={method} onChangeText={setMethod} placeholder={t("e.g. Air fryer")} /></View>
+      <View style={{ flex: 1 }}><TextField label={t("Loss (%)")} keyboardType="decimal-pad" value={pct} onChangeText={setPct} /></View>
+      <IconButton
+        icon={<Icon name="plus" size={22} color={ok ? colors.accent : colors.faint} />}
+        label={t("Add cooking loss")}
+        onPress={() => {
+          if (!ok) return;
+          onAdd({ method: method.trim(), lossPct: v! });
+          setMethod("");
+          setPct("");
+        }}
+      />
+    </Row>
   );
 }
 
