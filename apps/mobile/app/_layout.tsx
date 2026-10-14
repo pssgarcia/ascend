@@ -5,11 +5,19 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "../src/core/AppProvider";
 import { CloudProvider } from "../src/core/CloudProvider";
+import { CrashOverlay, CrashScreen, installCrashReport } from "../src/core/crashReport";
 import { PickerProvider } from "../src/core/PickerProvider";
 import { SessionProvider } from "../src/core/SessionProvider";
 import { WorkoutNotification } from "../src/core/WorkoutNotification";
 import { StackWorkoutBar } from "../src/ui/ActiveWorkoutBar";
 import { colors } from "../src/ui/theme";
+
+installCrashReport();
+
+/** Render errors anywhere in the app land here instead of a blank screen. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return <CrashScreen error={error} onRetry={() => void retry()} />;
+}
 
 export default function RootLayout() {
   return (
@@ -27,6 +35,7 @@ export default function RootLayout() {
               </Stack>
               <StackWorkoutBar />
               <WorkoutNotification />
+              <CrashOverlay />
             </View>
           </PickerProvider>
         </SessionProvider>
