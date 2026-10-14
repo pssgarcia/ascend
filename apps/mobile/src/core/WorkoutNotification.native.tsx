@@ -1,0 +1,113 @@
+import * as Notifications from "expo-notifications";
+import { useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
+import { AppState, Platform } from "react-native";
+import { t } from "../i18n";
+import { useApp } from "./AppProvider";
+import { useSession } from "./SessionProvider";
+import { workoutNotice } from "./workoutNotice";
+
+// Android only: an ongoing notification while a workout is in progress (next set, or the end of the rest) and an
+// alert when the rest is over, which also reaches the phone when the app is in the background.
+const ONGOING_ID = "workout-ongoing";
+const REST_ID = "workout-rest-over";
+const ONGOING_CHANNEL = "workout";
+const REST_CHANNEL = "rest";
+const enabled = Platform.OS === "android";
+
+if (enabled) {
+  // In the foreground the app shows the workout itself: notifications only go to the shade, without a banner or sound.
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  });
+}
+
+let setup: Promise<boolean> | undefined;
+/** Creates the channels and asks for permission (Android 13+) once; resolves to whether notifications may be shown. */
+function ensureSetup(): Promise<boolean> {
+  setup ??= (async () => {
+    await Notifications.setNotificationChannelAsync(ONGOING_CHANNEL, {
+      name: t("Workout in progress"),
+      importance: Notifications.AndroidImportance.LOW,
+      showBadge: false,
+    });
+    await Notifications.setNotificationChannelAsync(REST_CHANNEL, {
+      name: t("Rest timer"),
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 400, 200, 400],
+      showBadge: false,
+    });
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    if (!current.canAskAgain) return false;
+    return (await Notifications.requestPermissionsAsync()).granted;
+  })().catch(() => false);
+  return setup;
+}
+
+export function WorkoutNotification() {
+  const router = useRouter();
+  const { profile } = useApp();
+  const { session, restTimer, placeholder } = useSession();
+  const shown = useRef<string | null>(null);
+
+  // Tapping either notification opens the workout.
+  useEffect(() => {
+    if (!enabled) return;
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      const id = r.notification.request.identifier;
+      if (id === ONGOING_ID || id === REST_ID) router.push("/workout");
+    });
+    return () => sub.remove();
+  }, [router]);
+
+  const restEndsAt = restTimer && restTimer.endAt > Date.now() ? restTimer.endAt : undefined;
+  const notice = session ? workoutNotice(session, { restEndsAt, placeholder, units: profile }) : null;
+  const key = notice ? `${notice.title}\n${notice.body}` : null;
+
+  // Ongoing notification: replaced (same identifier) whenever its text changes, removed when the workout ends.
+  useEffect(() => {
+    if (!enabled || key === shown.current) return;
+    shown.current = key;
+    void (async () => {
+      if (!notice) {
+        await Notifications.dismissNotificationAsync(ONGOING_ID).catch(() => undefined);
+        return;
+      }
+      if (!(await ensureSetup())) return;
+      await Notifications.scheduleNotificationAsync({
+        identifier: ONGOING_ID,
+        content: { title: notice.title, body: notice.body, sticky: true, autoDismiss: false, data: { url: "/workout" } },
+        trigger: { channelId: ONGOING_CHANNEL },
+      }).catch(() => undefined);
+    })();
+    // `key` carries the notice text.
+  }, [key]);
+
+  // Rest-over alert, scheduled for the end of the rest so it fires even with the screen off.
+  const restEnd = restTimer?.endAt;
+  useEffect(() => {
+    if (!enabled) return;
+    void (async () => {
+      await Notifications.cancelScheduledNotificationAsync(REST_ID).catch(() => undefined);
+      await Notifications.dismissNotificationAsync(REST_ID).catch(() => undefined);
+      if (!restEnd || restEnd <= Date.now() || !(await ensureSetup())) return;
+      await Notifications.scheduleNotificationAsync({
+        identifier: REST_ID,
+        content: { title: t("Rest over"), body: t("Time for the next set."), data: { url: "/workout" } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: restEnd, channelId: REST_CHANNEL },
+      }).catch(() => undefined);
+    })();
+  }, [restEnd]);
+
+  // When the app comes back to the foreground the rest-over alert has done its job.
+  useEffect(() => {
+    if (!enabled) return;
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void Notifications.dismissNotificationAsync(REST_ID).catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, []);
+
+  return null;
+}

@@ -651,6 +651,11 @@ const pt: Record<string, string> = {
   "1-2 RIR: stop when you could still do 1 or 2 more reps. To failure (0 RIR): keep going until another rep with good form is not possible.": "1-2 RIR: pare quando ainda daria para fazer mais 1 ou 2 repetições. Até a falha (0 RIR): continue até não conseguir fazer mais nenhuma repetição com boa execução.",
   "Leaving reps in reserve on the first sets keeps the quality of the workout; the last set to failure makes sure the effort was enough.": "Deixar repetições em reserva nas primeiras séries preserva a qualidade do treino; a última até a falha garante que o esforço foi suficiente.",
   "Got it": "Entendi",
+  "All sets done. Finish when you are ready.": "Todas as séries feitas. Finalize quando quiser.",
+  "Set {n}/{total}": "Série {n}/{total}",
+  "Resting until {time} · next: {set}": "Descanso até {time} · próxima: {set}",
+  "Rest over": "Descanso acabou",
+  "Time for the next set.": "Hora da próxima série.",
 };
 
 export default pt;

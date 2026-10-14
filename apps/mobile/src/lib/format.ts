@@ -52,7 +52,7 @@ export function displayWeight(kg: number | undefined, unit: WeightUnit): string 
 }
 
 export function formatWeightUnit(kg: number, unit: WeightUnit): string {
-  return `${fmtNum(roundTo(toDisplayWeight(kg, unit), 1), 1)} ${unit}`;
+  return `${fmtNum(roundTo(toDisplayWeight(kg, unit), 2), 2)} ${unit}`;
 }
 
 /** Value -> input text for one field. */

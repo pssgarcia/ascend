@@ -63,11 +63,16 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - "Workout in progress" bar also on stacked screens (routine page, history, settings...), not only on the tabs.
 - PDF import: exercise notes start with the rep target and the effort guidance ("5-9 reps (primeiras séries: 1-2 RIR, última: até a falha) - notes"); notes that mention RIR show a "What is RIR?" link with an explanation. Applies to new imports only.
 
+## Workout notification (2026-10-13, D43)
+- Android: ongoing notification while a workout is in progress (exercise + "Set 2/3 - 3.75 kg x 15", or "Resting until 22:15 · next: ..."); tap opens the workout; removed on finish/discard.
+- Rest-over alert scheduled for the end of the rest (exact alarm), so it arrives with the screen off or the app in the background. Closes the "background rest-timer notification" item.
+- Weights show up to 2 decimals (3.75 kg was shown as 3.8 kg).
+- Native module: app version 0.3.0 (versionCode 3); needs a new APK, EAS Updates for 0.2.0 stop here.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
 - [ ] Live Anthropic call (needs `ANTHROPIC_API_KEY` on `apps/api`)
-- [ ] Background rest-timer notification (expo-notifications)
 - [ ] Set-limit typo alerts (SPEC S7 second half)
 - [ ] Accounts / cloud sync; real authentication for the coach server
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone

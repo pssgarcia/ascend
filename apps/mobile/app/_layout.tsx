@@ -7,6 +7,7 @@ import { AppProvider } from "../src/core/AppProvider";
 import { CloudProvider } from "../src/core/CloudProvider";
 import { PickerProvider } from "../src/core/PickerProvider";
 import { SessionProvider } from "../src/core/SessionProvider";
+import { WorkoutNotification } from "../src/core/WorkoutNotification";
 import { StackWorkoutBar } from "../src/ui/ActiveWorkoutBar";
 import { colors } from "../src/ui/theme";
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
                 <Stack.Screen name="login" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
               </Stack>
               <StackWorkoutBar />
+              <WorkoutNotification />
             </View>
           </PickerProvider>
         </SessionProvider>
