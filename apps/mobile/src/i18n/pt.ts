@@ -868,6 +868,8 @@ const pt: Record<string, string> = {
   "Changes saved.": "Alterações salvas.",
   "Discard changes?": "Descartar alterações?",
   "What you changed here has not been saved.": "O que você mudou aqui ainda não foi salvo.",
+  "Take a screenshot of this screen and send it to the developer. Then tap the button to go back.": "Tire um print desta tela e envie ao desenvolvedor. Depois toque no botão para voltar.",
+  "Back to the app": "Voltar ao app",
 };
 
 export default pt;

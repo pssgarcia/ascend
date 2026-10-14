@@ -308,7 +308,10 @@ export default function ImportDiet() {
                   label={f.label()}
                   keyboardType="decimal-pad"
                   defaultValue={review.targets[f.key] !== undefined ? String(review.targets[f.key]) : ""}
-                  onEndEditing={(e) => update((r) => void (r.targets[f.key] = parseNum(e.nativeEvent.text)))}
+                  onEndEditing={(e) => {
+                    const v = parseNum(e.nativeEvent.text);
+                    update((r) => void (r.targets[f.key] = v));
+                  }}
                 />
               </View>
             ))}
@@ -317,10 +320,10 @@ export default function ImportDiet() {
                 label={t("Water (L)")}
                 keyboardType="decimal-pad"
                 defaultValue={review.waterMl ? fmtNum(review.waterMl / 1000, 2, false) : ""}
-                onEndEditing={(e) => update((r) => {
+                onEndEditing={(e) => {
                   const l = parseNum(e.nativeEvent.text);
-                  r.waterMl = l ? Math.round(l * 1000) : undefined;
-                })}
+                  update((r) => void (r.waterMl = l ? Math.round(l * 1000) : undefined));
+                }}
               />
             </View>
           </View>
@@ -406,10 +409,10 @@ export default function ImportDiet() {
                     label={t("Per week")}
                     keyboardType="number-pad"
                     defaultValue={String(free.perWeek)}
-                    onEndEditing={(e) => update((r) => {
+                    onEndEditing={(e) => {
                       const v = parseNum(e.nativeEvent.text);
-                      if (r.freeMeal && v !== undefined) r.freeMeal.perWeek = Math.round(v);
-                    })}
+                      update((r) => void (r.freeMeal && v !== undefined && (r.freeMeal.perWeek = Math.round(v))));
+                    }}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -417,10 +420,10 @@ export default function ImportDiet() {
                     label={t("Last meals it replaces")}
                     keyboardType="number-pad"
                     defaultValue={String(free.replacesLastMeals)}
-                    onEndEditing={(e) => update((r) => {
+                    onEndEditing={(e) => {
                       const v = parseNum(e.nativeEvent.text);
-                      if (r.freeMeal && v !== undefined && v >= 1) r.freeMeal.replacesLastMeals = Math.round(v);
-                    })}
+                      update((r) => void (r.freeMeal && v !== undefined && v >= 1 && (r.freeMeal.replacesLastMeals = Math.round(v))));
+                    }}
                   />
                 </View>
               </Row>
@@ -516,7 +519,10 @@ function MealCard({ meal: m, open, onToggle, onChange, onRemove }: { meal: Meal;
             placeholder={t("Time")}
             accessibilityLabel={t("Time of {meal}", { meal: m.name })}
             keyboardType="numbers-and-punctuation"
-            onEndEditing={(e) => onChange((x) => void (x.time = parseTime(e.nativeEvent.text)))}
+            onEndEditing={(e) => {
+              const time = parseTime(e.nativeEvent.text);
+              onChange((x) => void (x.time = time));
+            }}
           />
         </View>
         <IconButton icon={<Icon name="trash" size={20} color={colors.danger} />} label={t("Remove meal")} onPress={onRemove} />
