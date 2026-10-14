@@ -59,7 +59,7 @@ npm start                # Metro de apps/mobile (npm run start:clear = com -c, o
 cd apps/api && cp .env.example .env.local   # ANTHROPIC_API_KEY, APP_TOKEN, TUTOR_MODEL, PORT=8787
 npm run dev                                 # servidor do coach
 ```
-- Celular Android via adb: `adb reverse tcp:8081 tcp:8081` (Metro) e `adb reverse tcp:8787 tcp:8787` (coach). `adb` não está no PATH: use `ANDROID_HOME`/`platform-tools`.
+- Celular Android via adb: `adb reverse tcp:8081 tcp:8081` (Metro) e `adb reverse tcp:8787 tcp:8787` (coach). Este PC não tem Android SDK (nem `adb`): `npm run android` falha; use `npm start` + Expo Go na mesma Wi-Fi (ou `--tunnel`). Para USB/emulador, instalar Platform-Tools e definir `ANDROID_HOME` (passos no README).
 - Verificação do bundle: `npx expo export --platform android --output-dir <tmp>` (o aviso "Unable to deserialize cache" do Metro é benigno).
 - Testes de UI (jest-expo + @testing-library/react-native v14): `test/harness.tsx` → `renderScreen(ui, { seed, language })` usa `runtimeFactory`, renderiza em **inglês** por padrão. Rode com `--forceExit`.
 
@@ -68,6 +68,7 @@ npm run dev                                 # servidor do coach
 - React duplicado quebra o renderer: versão única via `overrides` na raiz (D14); após mudar, reinstalar tudo.
 - Vitest não carrega `node:sqlite` → `process.getBuiltinModule`. `IDBKeyRange` não é global nos testes → filtrar no cliente.
 - Bash (Git Bash) estraga barras invertidas e aspas em `node -e`/heredocs com regex: para scripts de edição, escreva o arquivo com a ferramenta Write e rode com `node`.
+- `expo-notifications` lança erro só de ser importado no Expo Go (Android, SDK 53+): `WorkoutNotification.native.tsx` só carrega o módulo fora do Expo Go. Notificações só funcionam no APK/development build (D43). Código só-nativo que puxa módulos web pesados (ex.: `expo-sqlite/localStorage`) vai em arquivo `.native.ts`, não atrás de `Platform.OS` (o Metro dev web empacota assim mesmo).
 - Regra de prioridade do motor: "pronto para progredir" vence "estagnado" (D13).
 - Timer de descanso 1:31 (clamp) e deadlocks de `press` assíncrono no RNTL já tratados; ver testes.
 

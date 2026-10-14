@@ -27,10 +27,44 @@ npm test            # all packages
 npm run typecheck
 
 # App (Expo)
-cd apps/mobile
-npm run android     # or: npm start, then scan the QR code with Expo Go
-npm run web         # browser preview
+npm start           # from the repo root (never "npx expo start" at the root)
+npm run start:clear # same, clearing the Metro cache (needed after changing apps/mobile/.env)
+npm run web -w @ascend/mobile   # browser preview
 ```
+
+### Android on your phone (no Android SDK needed)
+
+1. Install **Expo Go** from Google Play on the phone.
+2. Put the phone and the PC on the same Wi-Fi.
+3. Run `npm start` at the repo root and scan the QR code with Expo Go.
+
+If the phone cannot reach the PC (guest Wi-Fi, firewall, VPN), use `npm start -- --tunnel`.
+
+### Android over USB or on an emulator (`npm run android`)
+
+`npm run android` (in `apps/mobile`) calls `adb`, so it needs the Android SDK. Without it the command fails with
+"Failed to resolve the Android SDK path" and "'adb' is not recognized".
+
+1. Install the SDK: either Android Studio (it also gives you emulators) or only the
+   [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) for a physical phone. Unzip
+   Platform-Tools into `%LOCALAPPDATA%\Android\Sdk\platform-tools` (the default location Android Studio uses).
+2. Point the tools at it (PowerShell, then open a new terminal):
+   ```powershell
+   $sdk = "$env:LOCALAPPDATA\Android\Sdk"
+   [Environment]::SetEnvironmentVariable("ANDROID_HOME", $sdk, "User")
+   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+   [Environment]::SetEnvironmentVariable("Path", "$userPath;$sdk\platform-tools", "User")
+   ```
+3. Phone: turn on Developer options > **USB debugging**, plug it in, accept the prompt, and check that
+   `adb devices` lists it as `device`. Emulator: start one from Android Studio's Device Manager.
+4. Run `npm run android` in `apps/mobile`. It opens the app in Expo Go on the device (and installs Expo Go if missing).
+
+For the AI coach over USB, also forward its port: `adb reverse tcp:8787 tcp:8787`.
+
+### Installable APK
+
+Releases are APKs built on EAS (no app stores; see D34/D37 in [docs/DECISIONS.md](docs/DECISIONS.md)):
+`cd apps/mobile && npx eas-cli build -p android --profile production`.
 
 ### AI coach (optional)
 
