@@ -101,7 +101,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 
 ## 2026-10-14 (delete a diet, D55)
 - "Excluir dieta" in the plan sheet with confirmation; removes the protocol and its days on the device and in the cloud (tombstones), and on other devices at their next sync. Tests: storage contract (remove), service, two-device sync (deletion wins over a concurrent log; rows removed straight from the cloud are pushed back), UI.
-- [ ] Create a diet by hand (empty state offers only the PDF import today).
+
+## 2026-10-14 (diet by hand, D56)
+- [x] Create a diet by hand: "Criar à mão" in the Diet tab's empty state opens the review screen empty (`/import-diet?mode=manual`). The review is now an editor (meals with time, options, choose-1 groups and fixed items; supplements incl. per-kg rule; free meal; equivalence tables; cooking losses), also when importing a PDF. Tests: `apps/mobile/test/diet-manual.test.tsx` (4: entry point, full manual diet saved as `manual`, option letters after removal, editing foods read from a PDF). Android bundle builds. **Not yet tried on the phone.**
 
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
@@ -110,7 +112,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Set-limit typo alerts (SPEC S7 second half)
 - [ ] Accounts / cloud sync; real authentication for the coach server
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone
-- [ ] Diet: editing meal items and equivalence tables after import; equivalence tables in layouts other than columns/grid
+- [ ] Diet: editing a diet after it is saved (today only before saving, in the review); equivalence tables in layouts other than columns/grid
 - [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media
 
 ## Blockers
