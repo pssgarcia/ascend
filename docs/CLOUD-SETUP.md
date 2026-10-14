@@ -6,10 +6,17 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
 ## One-time setup (project owner)
 
 1. Create a free project at https://supabase.com (region: South America / São Paulo).
-2. **SQL Editor** → paste and run `supabase/migrations/0001_documents.sql`, then `0002_protect_history.sql`
-   (a trigger that refuses to tombstone recorded workouts; only imported ones can be removed).
-   It creates the `documents` table with Row Level Security (each user reads/writes only their own rows;
-   completed workouts and revisions cannot be deleted by clients).
+2. **SQL Editor** → paste and run, in order, `supabase/migrations/0001_documents.sql`,
+   `0002_protect_history.sql` and `0004_entity_tables.sql` (0003 is the optional e-mail in step 7).
+   The data lives in one table per entity (D53): `profiles`, `custom_exercises`, `routine_folders`, `routines`,
+   `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
+   `diet_days`. Each has Row Level Security (each user reads/writes only their own rows); completed workouts and
+   their revisions cannot be deleted or tombstoned by clients (only CSV-imported ones, for "undo import").
+   `documents` is the old single table: 0004 copies it into the new tables and forwards writes from app versions
+   that still use it. It is dropped later by its own migration.
+
+   **Existing project:** run `0004_entity_tables.sql` once **before** publishing the app version that uses the new
+   tables (a push to `main`), or every sync from that version fails. It is safe to run again.
 3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **Confirm email** off for now.
    The app signs in with e-mail + password (D27), so no e-mail template or SMTP is needed.
 4. Later, before inviting many people: set up a custom SMTP sender (Authentication → Emails → SMTP), then

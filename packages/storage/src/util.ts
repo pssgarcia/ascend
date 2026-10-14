@@ -1,4 +1,4 @@
-import type { HistoryQuery, CompletedWorkout, WorkoutRevision } from "@ascend/domain";
+import type { HistoryQuery, CompletedWorkout, DietDay, WorkoutRevision } from "@ascend/domain";
 
 export const copy = <T>(v: T): T => structuredClone(v);
 
@@ -30,6 +30,10 @@ export function filterWorkouts(all: CompletedWorkout[], q: HistoryQuery = {}): C
   if (q.until !== undefined) list = list.filter((w) => w.endedAt <= q.until!);
   list.sort((a, b) => b.endedAt - a.endedAt);
   return q.limit !== undefined ? list.slice(0, q.limit) : list;
+}
+
+export function filterDays(all: DietDay[], range: { from?: string; to?: string } = {}): DietDay[] {
+  return all.filter((d) => (range.from === undefined || d.date >= range.from) && (range.to === undefined || d.date <= range.to)).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function validateRevision(current: CompletedWorkout | undefined, rev: WorkoutRevision): void {

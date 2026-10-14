@@ -1,4 +1,5 @@
 import type { AppDeps } from "./deps";
+import { DietService } from "./dietService";
 import { ExerciseService } from "./exerciseService";
 import { HistoryService } from "./historyService";
 import { ProfileService } from "./profileService";
@@ -7,6 +8,7 @@ import { RoutineService } from "./routineService";
 import { SessionService } from "./sessionService";
 
 export * from "./deps";
+export * from "./dietService";
 export * from "./exerciseService";
 export * from "./historyService";
 export * from "./profileService";
@@ -22,6 +24,7 @@ export interface AppServices {
   history: HistoryService;
   session: SessionService;
   recommendations: RecommendationService;
+  diet: DietService;
 }
 
 export function createAppServices(deps: AppDeps): AppServices {
@@ -31,5 +34,6 @@ export function createAppServices(deps: AppDeps): AppServices {
   const history = new HistoryService(deps);
   const session = new SessionService(deps, exercises, routines, history, profile);
   const recommendations = new RecommendationService(deps);
-  return { deps, exercises, profile, routines, history, session, recommendations };
+  const diet = new DietService(deps);
+  return { deps, exercises, profile, routines, history, session, recommendations, diet };
 }

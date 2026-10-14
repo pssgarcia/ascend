@@ -6,8 +6,9 @@ import { useApp, useData } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
-import { Button, EmptyState, Screen, Spinner, T, TitleBar } from "../ui/kit";
+import { Button, EmptyState, Screen, Spinner, T } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
+import { TabTitle } from "../ui/TopBar";
 import { WorkoutPost } from "../ui/WorkoutPost";
 
 /** Feed of finished workouts, newest first, laid out like a timeline (local only, no social features). */
@@ -29,7 +30,7 @@ export default function Home() {
   const header = (
     <>
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}>
-        <TitleBar title={t("Home")} />
+        <TabTitle title={t("Home")} />
       </View>
       {cloud.configured && cloud.ready && !cloud.email ? (
         <Pressable onPress={() => router.push("/login")} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: space.lg, marginBottom: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: pressed ? colors.surface2 : colors.accentSoft, flexDirection: "row", alignItems: "center", gap: space.md })}>

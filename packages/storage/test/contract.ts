@@ -197,6 +197,35 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect(await s.session.load()).toBeUndefined();
     });
 
+    it("diet: protocols oldest first, days by date with an inclusive range, wiped with the rest", async () => {
+      const protocol = (id: string, createdAt: number) => ({
+        id,
+        name: id,
+        targets: { kcal: 2000 },
+        meals: [{ id: `${id}-m`, name: "Almoço", options: [], groups: [], fixed: ["Arroz"] }],
+        supplements: [],
+        equivalences: [],
+        cookingLoss: [],
+        startsOn: "2026-10-01",
+        createdAt,
+        source: "manual" as const,
+      });
+      await s.diet.protocols.save(protocol("new", 20));
+      await s.diet.protocols.save(protocol("old", 10));
+      await s.diet.protocols.save({ ...protocol("old", 10), archived: true });
+      expect((await s.diet.protocols.list()).map((p) => [p.id, !!p.archived])).toEqual([["old", true], ["new", false]]);
+      expect((await s.diet.protocols.get("new"))!.meals[0]!.fixed).toEqual(["Arroz"]);
+      const day = (date: string) => ({ date, protocolId: "new", meals: { "new-m": { status: "done" as const, at: 1 } }, waterMl: 500, supplements: {}, freeMeal: false, updatedAt: 1 });
+      for (const d of ["2026-10-14", "2026-10-12", "2026-10-13", "2026-10-20"]) await s.diet.days.save(day(d));
+      await s.diet.days.save({ ...day("2026-10-13"), waterMl: 1000 });
+      expect((await s.diet.days.get("2026-10-13"))!.waterMl).toBe(1000);
+      expect((await s.diet.days.list({ from: "2026-10-12", to: "2026-10-14" })).map((d) => d.date)).toEqual(["2026-10-12", "2026-10-13", "2026-10-14"]);
+      expect((await s.diet.days.list()).length).toBe(4);
+      await s.wipe();
+      expect(await s.diet.protocols.list()).toEqual([]);
+      expect(await s.diet.days.list()).toEqual([]);
+    });
+
     it("purges workouts with their revisions and removes custom exercises (undoing an import)", async () => {
       const w1 = makeWorkout("p1", 100);
       await s.history.append(w1);

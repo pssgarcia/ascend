@@ -9,7 +9,7 @@ import { L } from "../i18n/labels";
 import { describeChanges } from "../lib/describe";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
-import { Button, Card, Chip, EmptyState, Header, Row, Screen, Section, Sheet, T, TextField, useConfirm } from "../ui/kit";
+import { Button, Card, Chip, EmptyState, Header, IconButton, Row, Screen, Section, Sheet, T, TextField, useConfirm } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
 const GOALS = ["Build muscle", "Get stronger", "Lose fat", "General fitness", "Athletic performance"];
@@ -74,7 +74,7 @@ export default function Coach() {
 
   return (
     <Screen>
-      <Header title={t("Coach")} subtitle={t("Suggestions based on your logged training")} />
+      <Header title={t("Coach")} subtitle={t("Suggestions based on your logged training")} right={<IconButton icon={<Icon name="x" size={26} />} label={t("Close")} onPress={() => router.back()} />} />
       <Card style={{ backgroundColor: colors.infoSoft, borderColor: colors.info }}>
         <Row>
           <Icon name="info" size={18} color={colors.info} />

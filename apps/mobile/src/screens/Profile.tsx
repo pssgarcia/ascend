@@ -7,7 +7,7 @@ import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { formatDuration } from "../lib/format";
 import { weeklyTotals } from "../lib/weekly";
 import { BarChart, Icon } from "../ui/graphics";
-import { Chip, EmptyState, IconButton, Row, Screen, Spinner, SurfaceButton, T, TitleBar } from "../ui/kit";
+import { Chip, EmptyState, IconButton, NavHeader, Row, Screen, Spinner, SurfaceButton, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 import { WorkoutPost } from "../ui/WorkoutPost";
 
@@ -40,8 +40,8 @@ export default function Profile() {
 
   return (
     <Screen padded={false}>
-      <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg }}>
-        <TitleBar title={t("Profile")} right={<IconButton icon={<Icon name="gear" size={26} />} label={t("Settings")} onPress={() => router.push("/settings")} />} />
+      <NavHeader title={t("Profile")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} right={<IconButton icon={<Icon name="gear" size={26} />} label={t("Settings")} onPress={() => router.push("/settings")} />} />
+      <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg }}>
 
         {loading || !data ? <Spinner /> : null}
 

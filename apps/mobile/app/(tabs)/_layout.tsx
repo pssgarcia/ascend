@@ -8,13 +8,13 @@ import { t } from "../../src/i18n";
 import { ActiveWorkoutBar } from "../../src/ui/ActiveWorkoutBar";
 import { Icon, type IconName } from "../../src/ui/graphics";
 import { T } from "../../src/ui/kit";
+import { CoachFab } from "../../src/ui/TopBar";
 import { colors } from "../../src/ui/theme";
 
 const TABS: Array<{ name: string; href: string; label: () => string; icon: IconName }> = [
   { name: "index", href: "/", label: () => t("Home"), icon: "home" },
   { name: "train", href: "/train", label: () => t("Workout"), icon: "dumbbell" },
-  { name: "coach", href: "/coach", label: () => t("Coach"), icon: "spark" },
-  { name: "profile", href: "/profile", label: () => t("Profile"), icon: "user" },
+  { name: "diet", href: "/diet", label: () => t("Diet"), icon: "apple" },
 ];
 
 const PILL_W = 56;
@@ -67,7 +67,10 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   return (
     <Tabs style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TabSlot style={{ flex: 1 }} />
+      <View style={{ flex: 1 }}>
+        <TabSlot style={{ flex: 1 }} />
+        <CoachFab />
+      </View>
       <LoginPrompt />
       <ActiveWorkoutBar />
       <TabList style={{ flexDirection: "row", backgroundColor: colors.tabBar, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 4) }}>

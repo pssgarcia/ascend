@@ -1,5 +1,7 @@
 import type {
   CompletedWorkout,
+  DietDay,
+  DietProtocol,
   ExerciseDefinition,
   HistoryQuery,
   Program,
@@ -10,7 +12,7 @@ import type {
   UserProfile,
   WorkoutRevision,
 } from "@ascend/domain";
-import { copy, filterWorkouts, validateRevision } from "./util";
+import { copy, filterDays, filterWorkouts, validateRevision } from "./util";
 
 /** In-memory adapter: used by tests and as the reference behavior for every other adapter. */
 export function createMemoryStorage(): Storage {
@@ -22,6 +24,8 @@ export function createMemoryStorage(): Storage {
   const workouts = new Map<string, CompletedWorkout>();
   const revisions: WorkoutRevision[] = [];
   const recs = new Map<string, Recommendation>();
+  const dietProtocols = new Map<string, DietProtocol>();
+  const dietDays = new Map<string, DietDay>();
   let profile: UserProfile | undefined;
   let draft: string | undefined;
 
@@ -84,7 +88,7 @@ export function createMemoryStorage(): Storage {
       },
     },
     wipe: async () => {
-      for (const m of [exercises, routines, versions, folders, programs, workouts, recs]) m.clear();
+      for (const m of [exercises, routines, versions, folders, programs, workouts, recs, dietProtocols, dietDays]) m.clear();
       revisions.length = 0;
       profile = undefined;
       draft = undefined;
@@ -93,6 +97,18 @@ export function createMemoryStorage(): Storage {
       list: async () => [...recs.values()].sort((a, b) => b.createdAt - a.createdAt).map(copy),
       get: async (id) => copy(recs.get(id)),
       save: async (r) => void recs.set(r.id, copy(r)),
+    },
+    diet: {
+      protocols: {
+        list: async () => [...dietProtocols.values()].sort((a, b) => a.createdAt - b.createdAt).map(copy),
+        get: async (id) => copy(dietProtocols.get(id)),
+        save: async (p) => void dietProtocols.set(p.id, copy(p)),
+      },
+      days: {
+        get: async (date) => copy(dietDays.get(date)),
+        list: async (range) => filterDays([...dietDays.values()], range).map(copy),
+        save: async (d) => void dietDays.set(d.date, copy(d)),
+      },
     },
   };
 }

@@ -1,5 +1,6 @@
 import type { ExerciseDefinition } from "./catalog";
 import type { Recommendation } from "./coaching";
+import type { DietDay, DietProtocol } from "./diet";
 import type { HistoryStore } from "./history";
 import type { Program, Routine, RoutineFolder } from "./planning";
 import type { UserProfile } from "./profile";
@@ -56,6 +57,22 @@ export interface RecommendationRepository {
   save(rec: Recommendation): Promise<void>;
 }
 
+/** Diet protocols imported from a nutritionist's plan, and the per-day adherence log. */
+export interface DietRepository {
+  protocols: {
+    /** Archived ones included, oldest first. */
+    list(): Promise<DietProtocol[]>;
+    get(id: string): Promise<DietProtocol | undefined>;
+    save(protocol: DietProtocol): Promise<void>;
+  };
+  days: {
+    get(date: string): Promise<DietDay | undefined>;
+    /** Days between `from` and `to` (inclusive, "YYYY-MM-DD"), oldest first; every day when omitted. */
+    list(range?: { from?: string; to?: string }): Promise<DietDay[]>;
+    save(day: DietDay): Promise<void>;
+  };
+}
+
 export interface Storage {
   exercises: ExerciseRepository;
   routines: RoutineRepository;
@@ -64,6 +81,7 @@ export interface Storage {
   session: SessionRepository;
   history: HistoryStore;
   recommendations: RecommendationRepository;
+  diet: DietRepository;
   /** Deletes everything stored on this device (used when a different account takes the device over). */
   wipe(): Promise<void>;
 }

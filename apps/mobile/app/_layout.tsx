@@ -22,6 +22,7 @@ export default function RootLayout() {
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: "slide_from_right" }}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="workout" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
+                <Stack.Screen name="coach" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                 <Stack.Screen name="login" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
               </Stack>
               <StackWorkoutBar />
