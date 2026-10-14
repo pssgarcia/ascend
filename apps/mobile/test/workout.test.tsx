@@ -114,6 +114,18 @@ describe("Active workout", () => {
     await waitFor(() => expect(cellValue("cell-0-0-reps")).toBe("8"));
     await fireEvent.press(screen.getByTestId("check-0-0"));
     expect(await screen.findByText("+1 rep vs last time")).toBeTruthy();
+
+    // Typing fewer reps than the goal and tapping the check with the keyboard still open (no blur): the typed
+    // value is recorded, not the goal, and there is nothing to celebrate.
+    const cell = screen.getByTestId("cell-0-1-reps");
+    await fireEvent(cell, "focus");
+    await fireEvent.changeText(cell, "7");
+    await fireEvent.press(screen.getByTestId("check-0-1"));
+    await waitFor(async () => expect((await runtime().app.session.current()).session!.exercises[0]!.sets[1]).toMatchObject({ completed: true, values: { reps: 7 } }));
+    expect(screen.queryByTestId("gain-0-1")).toBeNull();
+    // The field keeps focus (the keyboard stays open); leaving it later does not send the value again.
+    await fireEvent(cell, "blur");
+    expect(screen.getAllByText("+1 rep vs last time")).toHaveLength(1);
   });
 
   it("the RIR explanation can hide its link for good", async () => {

@@ -25,6 +25,7 @@ import type { FinishReport, StartResult, StartSource } from "@ascend/app";
 import * as Haptics from "expo-haptics";
 import { t } from "../i18n";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { commitActiveCell } from "../ui/kit";
 import { errorMessage, useApp } from "./AppProvider";
 
 interface SessionContextValue {
@@ -171,6 +172,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const finish = useCallback(
     async (opts: { acknowledgeLongWorkout?: boolean } = {}) => {
+      commitActiveCell();
       const report = await rt.app.session.finish(opts);
       setSession(undefined);
       setRestTimer(null);
@@ -182,6 +184,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const complete = useCallback(
     async (i: number, j: number, done: boolean) => {
+      // A value still being typed goes in first; otherwise completing fills the set from the placeholder (the rep goal).
+      commitActiveCell();
       try {
         const r = await rt.app.session.complete(i, j, done);
         setSession(r.session);

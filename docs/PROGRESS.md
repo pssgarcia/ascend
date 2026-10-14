@@ -107,6 +107,10 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 
 ## 2026-10-14 (edit a saved diet, D57)
 - [x] Edit a saved diet: "Editar dieta" in the plan sheet opens the editor on the active protocol (`/import-diet?mode=edit`); "Salvar alterações" updates the same protocol (`DietService.revise` / domain `reviseDietProtocol`: same id and start day, meal and supplement ids kept, new ones get fresh ids); back with unsaved changes asks "Descartar alterações?". Old logs are read safely after an edit (`mealChoice` keeps option/choice indices in range; removed meals and supplements are ignored). Diet CRUD is complete. Tests: domain 3, service 1, UI `apps/mobile/test/diet-edit.test.tsx` (4: entry point; edit + save keeps ids and the logged day; a day logged on a removed option shows as done with option A; discard confirmation). No sync/schema change. Android bundle builds. **Not yet tried on the phone.**
+## 2026-10-14 (routine editor replace, colours, rep-goal fix, D59)
+- [x] Routine editor: "Substituir exercício" in the exercise menu; action sheet labels wrap (long names overflowed "Remover …").
+- [x] Colours: "O que é RIR?" in the yellow info colour; rest timer line and rest countdown in teal (`colors.rest`).
+- [x] Bug: typing fewer reps than the goal and tapping ✓ with the keyboard open recorded the goal and showed "+1 rep". The typed value is now sent first, without closing the keyboard. Test in `apps/mobile/test/workout.test.tsx` (fails without the fix). **Not yet tried on the phone.**
 
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet

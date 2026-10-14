@@ -25,8 +25,8 @@ export function RirInfo({ notes }: { notes?: string }) {
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={t("What is RIR?")} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" }}>
-        <Icon name="info" size={16} color={colors.accent} />
-        <T v="small" color={colors.accent}>{t("What is RIR?")}</T>
+        <Icon name="info" size={16} color={colors.warn} />
+        <T v="small" color={colors.warn}>{t("What is RIR?")}</T>
       </Pressable>
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("RIR: reps in reserve")}>
         <T color={colors.muted}>{t("RIR is how many more reps you could still do with good form when you end the set.")}</T>

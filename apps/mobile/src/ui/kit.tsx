@@ -306,6 +306,17 @@ export function TextField({ label, error, style, onFocus, ...rest }: TextInputPr
 }
 
 /** Numeric/text cell that keeps its own draft and commits on blur, so typing never fights async state. */
+let activeCell: (() => void) | null = null;
+
+/**
+ * Commits the cell being edited, if any. Lists keep taps while the keyboard is open (`keyboardShouldPersistTaps`),
+ * so tapping a button does not blur the field: call this before acting on the values (e.g. completing a set),
+ * or the typed value arrives after the action and the action sees the placeholder instead.
+ */
+export function commitActiveCell(): void {
+  activeCell?.();
+}
+
 export function CellInput({
   value,
   placeholder,
@@ -336,12 +347,30 @@ export function CellInput({
   useEffect(() => {
     if (!editingRef.current) setText(value);
   }, [value]);
+  // Text already sent by a flush while the field kept focus, so the blur does not send it again.
+  const sentRef = useRef<string | null>(null);
   const commit = () => {
     if (!editingRef.current) return;
     editingRef.current = false;
     setEditing(false);
-    if (text !== value) onCommit(text);
+    if (activeCell === flush) activeCell = null;
+    if (text !== (sentRef.current ?? value)) onCommit(text);
+    sentRef.current = null;
   };
+  // Sends the typed text without leaving the field: blurring would close the keyboard and re-lay out the list on
+  // every tap of a set's check, and the user usually goes on typing in the next set.
+  const send = () => {
+    if (!editingRef.current || text === (sentRef.current ?? value)) return;
+    sentRef.current = text;
+    onCommit(text);
+  };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  // Stable per cell, so `activeCell === flush` identifies this cell across renders.
+  const flush = useRef(() => sendRef.current()).current;
+  useEffect(() => () => {
+    if (activeCell === flush) activeCell = null;
+  }, [flush]);
   // On Android an EditText claims a drag that starts on it (it scrolls its own text out of view, so the value looks
   // erased, and the list does not scroll). Until the cell is focused, a transparent layer on top takes the touch: a
   // drag scrolls the list, a tap focuses the field. The field itself stays mounted, so focusing it does not make the
@@ -360,7 +389,9 @@ export function CellInput({
         selectTextOnFocus
         onFocus={() => {
           editingRef.current = true;
+          sentRef.current = null;
           setEditing(true);
+          activeCell = flush;
           if (input.current) reportFocus?.(input.current);
         }}
         onChangeText={setText}
@@ -597,7 +628,7 @@ export function ActionSheet({ visible, onClose, title, actions }: { visible: boo
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.lg, minHeight: 60, paddingHorizontal: space.lg, backgroundColor: pressed ? colors.surface : colors.card, borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth, borderColor: colors.border })}
               >
                 {a.icon}
-                <T color={a.danger ? colors.danger : colors.text} style={{ fontSize: 17 }}>{a.label}</T>
+                <T color={a.danger ? colors.danger : colors.text} style={{ fontSize: 17, flex: 1 }}>{a.label}</T>
               </Pressable>
             ))}
           </View>

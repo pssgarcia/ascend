@@ -120,8 +120,8 @@ export default function RoutineDetail() {
               {ex.notes ? <T color={colors.muted}>{ex.notes}</T> : null}
               <RirInfo notes={ex.notes} />
               <Row gap={6}>
-                <Icon name="timer" size={20} color={colors.accent} />
-                <T color={colors.accent}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>
+                <Icon name="timer" size={20} color={colors.rest} />
+                <T color={colors.rest}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>
               </Row>
               <View>
                 <Row gap={space.sm} style={{ paddingHorizontal: space.sm, paddingBottom: 6 }}>
