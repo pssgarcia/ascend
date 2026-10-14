@@ -1,8 +1,9 @@
+import { useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import { t } from "../i18n";
 import { Icon, type IconName } from "../ui/graphics";
-import { Row, Screen, T, TitleBar } from "../ui/kit";
+import { IconButton, Row, Screen, T, TitleBar } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 
 const FEATURES: Array<{ icon: IconName; title: string; body: string }> = [
@@ -13,6 +14,7 @@ const FEATURES: Array<{ icon: IconName; title: string; body: string }> = [
 
 /** Placeholder for the AI coach tab while the coach server is not available in the installed app. */
 export default function CoachSoon() {
+  const router = useRouter();
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -27,7 +29,7 @@ export default function CoachSoon() {
 
   return (
     <Screen>
-      <TitleBar title={t("Coach")} />
+      <TitleBar title={t("Coach")} right={<IconButton icon={<Icon name="x" size={26} />} label={t("Close")} onPress={() => router.back()} />} />
 
       <View style={{ alignItems: "center", gap: space.md, paddingTop: space.xl, paddingBottom: space.md }}>
         <View style={{ width: 120, height: 120, alignItems: "center", justifyContent: "center" }}>

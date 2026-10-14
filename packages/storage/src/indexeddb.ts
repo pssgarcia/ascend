@@ -1,5 +1,7 @@
 import type {
   CompletedWorkout,
+  DietDay,
+  DietProtocol,
   ExerciseDefinition,
   HistoryQuery,
   Program,
@@ -10,9 +12,9 @@ import type {
   UserProfile,
   WorkoutRevision,
 } from "@ascend/domain";
-import { copy, filterWorkouts, validateRevision } from "./util";
+import { copy, filterDays, filterWorkouts, validateRevision } from "./util";
 
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES = {
   exercises: "exercises",
@@ -24,9 +26,19 @@ const STORES = {
   workouts: "workouts",
   revisions: "revisions",
   recommendations: "recommendations",
+  dietProtocols: "dietProtocols",
+  dietDays: "dietDays",
 } as const;
 
-function upgrade(db: IDBDatabase): void {
+function upgrade(db: IDBDatabase, oldVersion: number): void {
+  if (oldVersion < 1) createV1(db);
+  if (oldVersion < 2) {
+    db.createObjectStore(STORES.dietProtocols, { keyPath: "id" });
+    db.createObjectStore(STORES.dietDays, { keyPath: "date" });
+  }
+}
+
+function createV1(db: IDBDatabase): void {
   db.createObjectStore(STORES.exercises, { keyPath: "id" });
   db.createObjectStore(STORES.routines, { keyPath: "id" });
   db.createObjectStore(STORES.routineVersions, { keyPath: ["id", "version"] });
@@ -57,7 +69,7 @@ function done(tx: IDBTransaction): Promise<void> {
 export function openDatabase(name: string, factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const open = factory.open(name, DB_VERSION);
-    open.onupgradeneeded = () => upgrade(open.result);
+    open.onupgradeneeded = (e) => upgrade(open.result, e.oldVersion);
     open.onsuccess = () => resolve(open.result);
     open.onerror = () => reject(open.error);
     open.onblocked = () => reject(new Error("Database upgrade is blocked by another tab"));
@@ -180,6 +192,19 @@ export async function createIndexedDbStorage(name = "aft", factory: IDBFactory =
       list: async () => (await getAll<Recommendation>(STORES.recommendations)).sort((a, b) => b.createdAt - a.createdAt),
       get: (id) => getOne<Recommendation>(STORES.recommendations, id),
       save: (r) => put(STORES.recommendations, r),
+    },
+    diet: {
+      protocols: {
+        list: async () => (await getAll<DietProtocol>(STORES.dietProtocols)).sort((a, b) => a.createdAt - b.createdAt),
+        get: (id) => getOne<DietProtocol>(STORES.dietProtocols, id),
+        save: (p) => put(STORES.dietProtocols, p),
+      },
+      days: {
+        get: (date) => getOne<DietDay>(STORES.dietDays, date),
+        // IDBKeyRange is not available everywhere this runs (tests); the log is small, so filter here.
+        list: async (range) => filterDays(await getAll<DietDay>(STORES.dietDays), range),
+        save: (d) => put(STORES.dietDays, d),
+      },
     },
   };
 }

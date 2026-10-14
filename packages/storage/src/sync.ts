@@ -10,7 +10,7 @@ import { sameSnapshot, stableStringify } from "./util";
 //   - completed workouts are append-only: edits travel as revisions and are replayed only when they apply
 //     cleanly, so recorded history is never overwritten by a sync (see the tutor/history rules).
 
-export type DocKind = "profile" | "exercise" | "folder" | "routine" | "routine_version" | "program" | "workout" | "revision" | "recommendation";
+export type DocKind = "profile" | "exercise" | "folder" | "routine" | "routine_version" | "program" | "workout" | "revision" | "recommendation" | "diet_protocol" | "diet_day";
 
 export interface SyncDoc {
   /** `${kind}:${id}`; unique per user. */
@@ -73,6 +73,8 @@ function localDocs(b: BackupFile): Map<string, { kind: DocKind; data: unknown }>
   for (const w of d.workouts) put("workout", w.id, w);
   for (const r of d.revisions) put("revision", r.id, r);
   for (const r of d.recommendations) put("recommendation", r.id, r);
+  for (const p of d.dietProtocols ?? []) put("diet_protocol", p.id, p);
+  for (const day of d.dietDays ?? []) put("diet_day", day.date, day);
   return out;
 }
 
@@ -248,6 +250,14 @@ async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<strin
 
   for (const rec of of<never>("recommendation")) {
     await storage.recommendations.save(rec);
+    applied += 1;
+  }
+  for (const p of of<never>("diet_protocol")) {
+    await storage.diet.protocols.save(p);
+    applied += 1;
+  }
+  for (const day of of<never>("diet_day")) {
+    await storage.diet.days.save(day);
     applied += 1;
   }
   return applied;

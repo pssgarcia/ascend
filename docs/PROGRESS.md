@@ -84,6 +84,11 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Rep goals (D50): the reps placeholder is last time + 1 within the range (blue), a goal line on the card, and a green "+1 rep" / "+2,5 kg" under a completed set that beat last time. Domain tests + UI test.
 - "O que é RIR?" can be hidden from its explanation ("Já sei, não mostrar mais"); device setting, back on in Configurações.
 
+## 2026-10-14 (diet tab, new navigation)
+- Diet tab (D51): domain rules + PDF reader (18 domain tests, one fixture in the real designed layout with invented values), `DietService` (4 tests), storage in the three adapters + backup + sync (contract test), screens `Diet` (week strip, adherence ring, targets, water, meals with option/choice sheet, free meal, supplements with per-kg dose, raw→cooked calculator, plan sheet with the macro/kcal flag) and `ImportDiet` (pick PDF, review and correct, save); 3 UI tests; pt-BR strings. The reader was run locally on the user's real protocol PDF: targets, water, phase, 4 meals (options, titled options, wrapped choice groups), 6 supplements, free-meal rule and cooking losses all read; equivalence tables not read (by design). Android Hermes bundle builds. **Not yet used on the phone.**
+- Navigation (D52): coach as a floating button over the tabs (opens as a modal), profile behind the avatar in the top-right of the tab titles.
+- Before shipping: run `supabase/migrations/0004_diet_documents.sql` in Supabase, or every sync push from the new app version fails on the `kind` check.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
@@ -91,6 +96,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Set-limit typo alerts (SPEC S7 second half)
 - [ ] Accounts / cloud sync; real authentication for the coach server
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone
+- [ ] Diet: entry for equivalence tables (manual or opt-in AI) to enable the swap calculator; editing meal items after import
 - [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media
 
 ## Blockers

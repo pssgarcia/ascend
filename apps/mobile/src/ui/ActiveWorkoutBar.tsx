@@ -55,8 +55,8 @@ export function ActiveWorkoutBar() {
   );
 }
 
-const TAB_PATHS = new Set(["/", "/train", "/coach", "/profile"]);
-const HIDDEN_PATHS = new Set(["/workout", "/login"]);
+const TAB_PATHS = new Set(["/", "/train", "/diet"]);
+const HIDDEN_PATHS = new Set(["/workout", "/login", "/coach"]);
 
 /**
  * The same bar on stacked screens (a routine page, history, settings...), which sit outside the tab layout.

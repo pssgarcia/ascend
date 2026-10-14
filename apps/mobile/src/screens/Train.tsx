@@ -9,7 +9,8 @@ import { useStartWorkout } from "../core/useStartWorkout";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
-import { ActionSheet, Button, Card, Chip, EmptyState, IconButton, Row, Screen, Sheet, SurfaceButton, T, TextField, TitleBar } from "../ui/kit";
+import { ActionSheet, Button, Card, Chip, EmptyState, IconButton, Row, Screen, Sheet, SurfaceButton, T, TextField } from "../ui/kit";
+import { TabTitle } from "../ui/TopBar";
 import { colors, radius, space } from "../ui/theme";
 
 interface TrainData {
@@ -38,11 +39,12 @@ export default function Train() {
 
   const exName = (id: string) => data?.names[id] ?? t("Exercise");
 
+  // No button role on the card: it holds its own buttons (options, start), and on the web a button role renders
+  // a <button>, which cannot contain other buttons.
   const routineCard = (r: Routine) => (
     <Pressable
       key={r.id}
       onPress={() => router.push(`/routine-detail/${r.id}`)}
-      accessibilityRole="button"
       accessibilityLabel={t("Routine {name}", { name: r.name })}
       style={({ pressed }) => ({ backgroundColor: pressed ? colors.surface : colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radius.lg, padding: space.lg, gap: space.md })}
     >
@@ -76,7 +78,7 @@ export default function Train() {
 
   return (
     <Screen>
-      <TitleBar title={t("Workout")} />
+      <TabTitle title={t("Workout")} />
 
       {recovered ? (
         <Card style={{ backgroundColor: colors.warnSoft }}>

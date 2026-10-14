@@ -1,6 +1,8 @@
 import { sameSnapshot as same } from "./util";
 import type {
   CompletedWorkout,
+  DietDay,
+  DietProtocol,
   ExerciseDefinition,
   Program,
   Recommendation,
@@ -26,6 +28,9 @@ export interface BackupFile {
     workouts: CompletedWorkout[];
     revisions: WorkoutRevision[];
     recommendations: Recommendation[];
+    /** Added after version 1 shipped; older files have none. */
+    dietProtocols?: DietProtocol[];
+    dietDays?: DietDay[];
   };
 }
 
@@ -50,6 +55,8 @@ export async function exportBackup(storage: Storage, now: number): Promise<Backu
       workouts,
       revisions,
       recommendations: await storage.recommendations.list(),
+      dietProtocols: await storage.diet.protocols.list(),
+      dietDays: await storage.diet.days.list(),
     },
   };
 }
@@ -147,5 +154,7 @@ export async function importBackup(storage: Storage, backup: BackupFile): Promis
     }
   }
   for (const r of d.recommendations) await storage.recommendations.save(r);
+  for (const p of d.dietProtocols ?? []) await storage.diet.protocols.save(p);
+  for (const day of d.dietDays ?? []) await storage.diet.days.save(day);
   return report;
 }

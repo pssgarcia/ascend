@@ -1,5 +1,7 @@
 import type {
   CompletedWorkout,
+  DietDay,
+  DietProtocol,
   ExerciseDefinition,
   HistoryQuery,
   Program,
@@ -21,7 +23,7 @@ export interface SqlDriver {
   transaction<T>(fn: () => Promise<T>): Promise<T>;
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS exercises (id TEXT PRIMARY KEY, json TEXT NOT NULL);
@@ -35,6 +37,8 @@ CREATE INDEX IF NOT EXISTS workouts_ended_at ON workouts (ended_at);
 CREATE TABLE IF NOT EXISTS revisions (id TEXT PRIMARY KEY, workout_id TEXT NOT NULL, at INTEGER NOT NULL, json TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS revisions_workout ON revisions (workout_id, at);
 CREATE TABLE IF NOT EXISTS recommendations (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS diet_protocols (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS diet_days (date TEXT PRIMARY KEY, json TEXT NOT NULL);
 `;
 
 const parse = <T>(row: { json: string }): T => JSON.parse(row.json) as T;
@@ -145,7 +149,7 @@ export async function createSqliteStorage(db: SqlDriver): Promise<Storage> {
     },
     wipe: () =>
       db.transaction(async () => {
-        for (const table of ["exercises", "routines", "routine_versions", "folders", "programs", "kv", "workouts", "revisions", "recommendations"]) {
+        for (const table of ["exercises", "routines", "routine_versions", "folders", "programs", "kv", "workouts", "revisions", "recommendations", "diet_protocols", "diet_days"]) {
           await db.run(`DELETE FROM ${table}`);
         }
       }),
@@ -153,6 +157,18 @@ export async function createSqliteStorage(db: SqlDriver): Promise<Storage> {
       list: () => many<Recommendation>("SELECT json FROM recommendations ORDER BY created_at DESC, rowid DESC"),
       get: (id) => one<Recommendation>("SELECT json FROM recommendations WHERE id = ?", [id]),
       save: (r) => db.run("INSERT OR REPLACE INTO recommendations (id, created_at, json) VALUES (?, ?, ?)", [r.id, r.createdAt, JSON.stringify(r)]),
+    },
+    diet: {
+      protocols: {
+        list: () => many<DietProtocol>("SELECT json FROM diet_protocols ORDER BY created_at, rowid"),
+        get: (id) => one<DietProtocol>("SELECT json FROM diet_protocols WHERE id = ?", [id]),
+        save: (p) => db.run("INSERT OR REPLACE INTO diet_protocols (id, created_at, json) VALUES (?, ?, ?)", [p.id, p.createdAt, JSON.stringify(p)]),
+      },
+      days: {
+        get: (date) => one<DietDay>("SELECT json FROM diet_days WHERE date = ?", [date]),
+        list: (range) => many<DietDay>("SELECT json FROM diet_days WHERE date >= ? AND date <= ? ORDER BY date", [range?.from ?? "", range?.to ?? "9999-12-31"]),
+        save: (d) => db.run("INSERT OR REPLACE INTO diet_days (date, json) VALUES (?, ?)", [d.date, JSON.stringify(d)]),
+      },
     },
   };
 }
