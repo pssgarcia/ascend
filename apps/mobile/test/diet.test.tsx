@@ -54,7 +54,7 @@ describe("Diet tab", () => {
 
     await fireEvent.press(screen.getByText("+ 500 ml"));
     await fireEvent.press(screen.getByText("Use today"));
-    expect(await screen.findByText("Free meal used today")).toBeTruthy();
+    expect(await screen.findByText("Undo")).toBeTruthy();
     expect(screen.getByText("4/4")).toBeTruthy();
 
     const day = (await runtime().app.diet.week(todayLocal(), 1))!.day!;
@@ -64,10 +64,19 @@ describe("Diet tab", () => {
     expect(day.freeMeal).toBe(true);
   });
 
+  it("renames the diet from the plan sheet", async () => {
+    await renderScreen(<Diet />, { seed: async (rt) => void (await rt.app.diet.start(plan)) });
+    await fireEvent.press(await screen.findByLabelText("Diet plan"));
+    const field = await screen.findByDisplayValue("Protocolo exemplo");
+    await fireEvent(field, "endEditing", { nativeEvent: { text: "Cutting outubro" } });
+    await waitFor(async () => expect((await runtime().app.diet.active())!.name).toBe("Cutting outubro"));
+  });
+
   it("renders in Portuguese", async () => {
     await renderScreen(<Diet />, { language: "pt", seed: async (rt) => void (await rt.app.diet.start(plan)) });
     expect(await screen.findByText("REFEIÇÕES")).toBeTruthy();
-    expect(screen.getByText("Refeição livre disponível")).toBeTruthy();
+    expect(screen.getByText("Refeição livre")).toBeTruthy();
+    expect(screen.getByText("Usar hoje")).toBeTruthy();
     await waitFor(() => expect(screen.getByText("Informe seu peso em Configurações")).toBeTruthy());
   });
 });

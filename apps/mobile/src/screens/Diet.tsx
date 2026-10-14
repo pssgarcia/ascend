@@ -118,7 +118,6 @@ export default function Diet() {
       {data.free ? (
         <FreeMealCard
           data={data}
-          replaces={protocol.freeMeal!.replacesLastMeals}
           disabled={isFuture}
           onToggle={(on) => run((rt) => rt.app.diet.setFreeMeal(date, on, profile.weekStartsOn))}
         />
@@ -164,7 +163,7 @@ export default function Diet() {
 
       {meal ? <MealSheet meal={meal} log={day?.meals[meal.id]} outcome={mealOutcome(protocol, day, meal.id)} cooking={protocol.cookingLoss.length > 0} onCooked={() => { setMealId(null); setTools(true); }} onClose={() => setMealId(null)} onSave={(log) => { setMealId(null); void run((rt) => rt.app.diet.logMeal(date, meal.id, log)); }} /> : null}
       <CookSheet visible={tools} protocol={protocol} onClose={() => setTools(false)} />
-      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} />
+      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} onRename={(name) => run((rt) => rt.app.diet.update({ ...protocol, name }))} />
     </Screen>
   );
 }
@@ -391,27 +390,21 @@ function MealSheet({ meal, log, outcome, cooking, onCooked, onClose, onSave }: {
   );
 }
 
-function FreeMealCard({ data, replaces, disabled, onToggle }: { data: DietWeek; replaces: number; disabled: boolean; onToggle: (on: boolean) => void }) {
+/** The week's free meal: its name and one button (use today, undo, or why it cannot be used). */
+function FreeMealCard({ data, disabled, onToggle }: { data: DietWeek; disabled: boolean; onToggle: (on: boolean) => void }) {
   const f = data.free!;
-  const title = f.usedToday ? t("Free meal used today") : f.lost ? t("Free meal lost this week") : f.available ? t("Free meal available") : t("Free meal already used this week");
-  const body = f.usedToday
-    ? tn(replaces, "It replaces the last meal of the day.", "It replaces the last {n} meals of the day.")
-    : f.lost
-      ? t("A meal was off plan this week. A new one comes next week.")
-      : f.available
-        ? `${tn(f.perWeek, "{n} per week", "{n} per week")} · ${tn(replaces, "replaces the last meal of the day", "replaces the last {n} meals of the day")}`
-        : t("A new one comes next week.");
   return (
     <Card>
       <Row gap={space.md}>
         <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.warnSoft, alignItems: "center", justifyContent: "center" }}>
           <Icon name="star" size={24} color={colors.pr} />
         </View>
-        <View style={{ flex: 1 }}>
-          <T style={{ fontWeight: "600" }}>{title}</T>
-          <T v="small" color={colors.muted}>{body}</T>
-        </View>
-        {f.usedToday ? <Button label={t("Undo")} kind="surface" small disabled={disabled} onPress={() => onToggle(false)} /> : f.available ? <Button label={t("Use today")} kind="primary" small disabled={disabled} onPress={() => onToggle(true)} /> : null}
+        <T style={{ fontWeight: "600", flex: 1 }}>{t("Free meal")}</T>
+        {f.usedToday ? (
+          <Button label={t("Undo")} kind="surface" small disabled={disabled} onPress={() => onToggle(false)} />
+        ) : (
+          <Button label={f.available ? t("Use today") : f.lost ? t("Lost this week") : t("Used this week")} kind="primary" small disabled={disabled || !f.available} onPress={() => onToggle(true)} />
+        )}
       </Row>
     </Card>
   );
@@ -446,7 +439,7 @@ function CookSheet({ visible, protocol, onClose }: { visible: boolean; protocol:
   );
 }
 
-function PlanSheet({ visible, protocol, onClose, onImport }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void }) {
+function PlanSheet({ visible, protocol, onClose, onImport, onRename }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void; onRename: (name: string) => void }) {
   const tg = protocol.targets;
   const mismatch = macroMismatch(tg);
   const parts = [
@@ -456,7 +449,16 @@ function PlanSheet({ visible, protocol, onClose, onImport }: { visible: boolean;
     tg.fiberG !== undefined ? `${t("Fiber")} ${fmtNum(tg.fiberG, 0)} g` : undefined,
   ].filter(Boolean);
   return (
-    <Sheet visible={visible} onClose={onClose} title={protocol.name} footer={<Button label={t("Import a new PDF")} kind="primary" onPress={onImport} />}>
+    <Sheet visible={visible} onClose={onClose} title={t("Diet plan")} footer={<Button label={t("Import a new PDF")} kind="primary" onPress={onImport} />}>
+      <TextField
+        label={t("Name")}
+        defaultValue={protocol.name}
+        returnKeyType="done"
+        onEndEditing={(e) => {
+          const name = e.nativeEvent.text.trim();
+          if (name && name !== protocol.name) onRename(name);
+        }}
+      />
       <T v="small" color={colors.muted}>{t("Since {date}", { date: protocol.startsOn.split("-").reverse().join("/") })}</T>
       {tg.kcal ? <T style={{ fontWeight: "600" }}>{`${fmtNum(tg.kcal, 0)} kcal`}</T> : null}
       {parts.length ? <T v="small" color={colors.muted}>{parts.join(" · ")}</T> : null}
