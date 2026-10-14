@@ -27,6 +27,8 @@ npm test            # all packages
 npm run typecheck
 
 # App (Expo)
+npm run dev         # test on the phone before shipping: Metro for Expo Go (cache cleared) + coach server
+                    # if apps/api/.env.local exists; extra args go to expo start (e.g. npm run dev -- --tunnel)
 npm start           # from the repo root (never "npx expo start" at the root)
 npm run start:clear # same, clearing the Metro cache (needed after changing apps/mobile/.env)
 npm run web -w @ascend/mobile   # browser preview

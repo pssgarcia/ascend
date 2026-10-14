@@ -10,6 +10,7 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
+    "dev": "node scripts/dev.mjs",
     "start": "npm run start --workspace apps/mobile --",
     "start:clear": "npm run start --workspace apps/mobile -- -c"
   },
