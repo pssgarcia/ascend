@@ -64,12 +64,14 @@ export interface DietRepository {
     list(): Promise<DietProtocol[]>;
     get(id: string): Promise<DietProtocol | undefined>;
     save(protocol: DietProtocol): Promise<void>;
+    remove(id: string): Promise<void>;
   };
   days: {
     get(date: string): Promise<DietDay | undefined>;
     /** Days between `from` and `to` (inclusive, "YYYY-MM-DD"), oldest first; every day when omitted. */
     list(range?: { from?: string; to?: string }): Promise<DietDay[]>;
     save(day: DietDay): Promise<void>;
+    remove(date: string): Promise<void>;
   };
 }
 

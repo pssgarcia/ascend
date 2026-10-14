@@ -163,11 +163,13 @@ export async function createSqliteStorage(db: SqlDriver): Promise<Storage> {
         list: () => many<DietProtocol>("SELECT json FROM diet_protocols ORDER BY created_at, rowid"),
         get: (id) => one<DietProtocol>("SELECT json FROM diet_protocols WHERE id = ?", [id]),
         save: (p) => db.run("INSERT OR REPLACE INTO diet_protocols (id, created_at, json) VALUES (?, ?, ?)", [p.id, p.createdAt, JSON.stringify(p)]),
+        remove: (id) => db.run("DELETE FROM diet_protocols WHERE id = ?", [id]),
       },
       days: {
         get: (date) => one<DietDay>("SELECT json FROM diet_days WHERE date = ?", [date]),
         list: (range) => many<DietDay>("SELECT json FROM diet_days WHERE date >= ? AND date <= ? ORDER BY date", [range?.from ?? "", range?.to ?? "9999-12-31"]),
         save: (d) => db.run("INSERT OR REPLACE INTO diet_days (date, json) VALUES (?, ?)", [d.date, JSON.stringify(d)]),
+        remove: (date) => db.run("DELETE FROM diet_days WHERE date = ?", [date]),
       },
     },
   };

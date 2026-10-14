@@ -103,11 +103,13 @@ export function createMemoryStorage(): Storage {
         list: async () => [...dietProtocols.values()].sort((a, b) => a.createdAt - b.createdAt).map(copy),
         get: async (id) => copy(dietProtocols.get(id)),
         save: async (p) => void dietProtocols.set(p.id, copy(p)),
+        remove: async (id) => void dietProtocols.delete(id),
       },
       days: {
         get: async (date) => copy(dietDays.get(date)),
         list: async (range) => filterDays([...dietDays.values()], range).map(copy),
         save: async (d) => void dietDays.set(d.date, copy(d)),
+        remove: async (date) => void dietDays.delete(date),
       },
     },
   };

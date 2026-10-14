@@ -93,6 +93,21 @@ describe("Diet tab", () => {
     expect(await screen.findByText("≈ 140 g")).toBeTruthy();
   });
 
+  it("deletes the diet after confirming and goes back to the import screen", async () => {
+    await renderScreen(<Diet />, {
+      seed: async (rt) => {
+        await rt.app.diet.start(plan);
+        await rt.app.diet.addWater(todayLocal(), 500);
+      },
+    });
+    await fireEvent.press(await screen.findByLabelText("Diet plan"));
+    void fireEvent.press(await screen.findByText("Delete diet")); // resolves only after the confirmation
+    await fireEvent.press(await screen.findByText("Delete"));
+    expect(await screen.findByText("Bring your nutritionist's plan")).toBeTruthy();
+    expect(await runtime().app.diet.active()).toBeUndefined();
+    expect(await runtime().storage.diet.days.list()).toEqual([]);
+  });
+
   it("renders in Portuguese", async () => {
     await renderScreen(<Diet />, { language: "pt", seed: async (rt) => void (await rt.app.diet.start(plan)) });
     expect(await screen.findByText("REFEIÇÕES")).toBeTruthy();

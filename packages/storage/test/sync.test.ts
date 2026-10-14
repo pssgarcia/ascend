@@ -165,4 +165,33 @@ describe("sync", () => {
     await a.sync();
     expect(await a.storage.history.getWorkout("w1")).toBeDefined();
   });
+  it("removes a deleted diet everywhere, and a diet missing from the cloud is pushed back", async () => {
+    const remote = memoryRemote();
+    const a = new Device(createMemoryStorage(), remote);
+    const b = new Device(createMemoryStorage(), remote);
+    const protocol = { id: "p1", name: "Plano", targets: {}, meals: [{ id: "m1", name: "Almoço", options: [], groups: [], fixed: ["Arroz"] }], supplements: [], equivalences: [], cookingLoss: [], startsOn: "2026-10-01", createdAt: 1, source: "pdf" as const };
+    const day = (date: string, waterMl: number) => ({ date, protocolId: "p1", meals: {}, waterMl, supplements: {}, freeMeal: false, updatedAt: 1 });
+    await a.storage.diet.protocols.save(protocol);
+    await a.storage.diet.days.save(day("2026-10-13", 500));
+    await a.sync();
+    await b.sync();
+    expect(await b.storage.diet.protocols.get("p1")).toBeDefined();
+
+    // B logs water while A deletes the diet: the deletion wins on both.
+    await b.storage.diet.days.save(day("2026-10-13", 750));
+    await a.storage.diet.days.remove("2026-10-13");
+    await a.storage.diet.protocols.remove("p1");
+    await a.sync(2000, ["diet_protocol:p1", "diet_day:2026-10-13"]);
+    await b.sync(3000);
+    expect(await b.storage.diet.protocols.get("p1")).toBeUndefined();
+    expect(await b.storage.diet.days.list()).toEqual([]);
+    expect(remote.rows.get("diet_protocol:p1")!.deleted).toBe(true);
+
+    // Rows removed straight from the cloud are not a deletion: the phone pushes its copy back.
+    await a.storage.diet.protocols.save({ ...protocol, id: "p2" });
+    await a.sync(4000);
+    remote.rows.delete("diet_protocol:p2");
+    await a.sync(5000);
+    expect(remote.rows.get("diet_protocol:p2")!.deleted).toBe(false);
+  });
 });

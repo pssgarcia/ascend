@@ -198,12 +198,14 @@ export async function createIndexedDbStorage(name = "aft", factory: IDBFactory =
         list: async () => (await getAll<DietProtocol>(STORES.dietProtocols)).sort((a, b) => a.createdAt - b.createdAt),
         get: (id) => getOne<DietProtocol>(STORES.dietProtocols, id),
         save: (p) => put(STORES.dietProtocols, p),
+        remove: (id) => del(STORES.dietProtocols, id),
       },
       days: {
         get: (date) => getOne<DietDay>(STORES.dietDays, date),
         // IDBKeyRange is not available everywhere this runs (tests); the log is small, so filter here.
         list: async (range) => filterDays(await getAll<DietDay>(STORES.dietDays), range),
         save: (d) => put(STORES.dietDays, d),
+        remove: (date) => del(STORES.dietDays, date),
       },
     },
   };

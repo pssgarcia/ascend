@@ -75,3 +75,20 @@ describe("diet service", () => {
     expect(day).toMatchObject({ protocolId: b.id, waterMl: 1000, meals: { [b.meals[0]!.id]: { status: "done" } } });
   });
 });
+
+describe("deleting a diet", () => {
+  it("removes the protocol and the days logged under it, and returns their sync keys", async () => {
+    const { app } = setup();
+    const old = await app.diet.start(plan("Antigo"));
+    await app.diet.addWater("2026-10-12", 500);
+    const p = await app.diet.start(plan("Atual"));
+    await app.diet.logMeal("2026-10-13", p.meals[0]!.id, { status: "done" });
+    await app.diet.addWater("2026-10-14", 250);
+    const { keys } = await app.diet.remove(p.id);
+    expect(keys.sort()).toEqual([`diet_day:2026-10-13`, `diet_day:2026-10-14`, `diet_protocol:${p.id}`].sort());
+    expect(await app.diet.active()).toBeUndefined(); // the archived one does not come back
+    expect(await app.diet.protocol(old.id)).toBeDefined();
+    expect(await app.diet.week("2026-10-14", 1)).toBeUndefined();
+    await expect(app.diet.remove(p.id)).rejects.toThrow(/Diet not found/);
+  });
+});
