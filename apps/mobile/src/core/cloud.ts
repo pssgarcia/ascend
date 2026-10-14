@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { SyncDoc, SyncRemote } from "@ascend/storage";
+import { CLOUD_KINDS, CLOUD_TABLES, cloudColumns, cloudConflict, docToRow, rowToDoc, type CloudRecord, type DocKind, type SyncDoc, type SyncRemote } from "@ascend/storage";
 import { installLocalStorage } from "./installLocalStorage";
 
 // Supabase project settings. The anon/publishable key is meant for clients: Row Level Security on the
-// `documents` table (supabase/migrations) is what keeps each user's data private.
+// per-entity tables (supabase/migrations, D53) is what keeps each user's data private.
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
 const ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
@@ -24,32 +24,35 @@ export function supabase(): SupabaseClient {
 const PAGE = 1000;
 const CHUNK = 500;
 
-interface Row {
-  key: string;
-  kind: SyncDoc["kind"];
-  data: unknown;
-  deleted: boolean;
-  updated_at: number;
+async function pullKind(db: SupabaseClient, kind: DocKind): Promise<SyncDoc[]> {
+  const { table, keys } = CLOUD_TABLES[kind];
+  const out: SyncDoc[] = [];
+  for (let from = 0; ; from += PAGE) {
+    let query = db.from(table).select(cloudColumns(kind));
+    for (const k of keys.length ? keys : ["user_id"]) query = query.order(k);
+    const { data, error } = await query.range(from, from + PAGE - 1);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    for (const row of (data ?? []) as unknown as CloudRecord[]) out.push(rowToDoc(kind, row));
+    if (!data || data.length < PAGE) break;
+  }
+  return out;
 }
 
-/** The signed-in user's `documents` rows as a sync remote. */
+/** The signed-in user's rows, one table per entity, as a sync remote. */
 export function supabaseRemote(db: SupabaseClient): SyncRemote {
   return {
     async pull() {
-      const out: SyncDoc[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await db.from("documents").select("key, kind, data, deleted, updated_at").order("key").range(from, from + PAGE - 1);
-        if (error) throw new Error(error.message);
-        for (const r of (data ?? []) as Row[]) out.push({ key: r.key, kind: r.kind, data: r.data, deleted: r.deleted, updatedAt: Number(r.updated_at) });
-        if (!data || data.length < PAGE) break;
-      }
-      return out;
+      return (await Promise.all(CLOUD_KINDS.map((kind) => pullKind(db, kind)))).flat();
     },
     async push(docs) {
-      for (let i = 0; i < docs.length; i += CHUNK) {
-        const rows: Row[] = docs.slice(i, i + CHUNK).map((d) => ({ key: d.key, kind: d.kind, data: d.data, deleted: d.deleted, updated_at: d.updatedAt }));
-        const { error } = await db.from("documents").upsert(rows, { onConflict: "user_id,key" });
-        if (error) throw new Error(error.message);
+      const byKind = new Map<DocKind, SyncDoc[]>();
+      for (const d of docs) byKind.set(d.kind, [...(byKind.get(d.kind) ?? []), d]);
+      for (const [kind, list] of byKind) {
+        for (let i = 0; i < list.length; i += CHUNK) {
+          const rows = list.slice(i, i + CHUNK).map(docToRow);
+          const { error } = await db.from(CLOUD_TABLES[kind].table).upsert(rows, { onConflict: cloudConflict(kind) });
+          if (error) throw new Error(`${CLOUD_TABLES[kind].table}: ${error.message}`);
+        }
       }
     },
   };
