@@ -1,6 +1,6 @@
-import { Platform } from "react-native";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { SyncDoc, SyncRemote } from "@ascend/storage";
+import { installLocalStorage } from "./installLocalStorage";
 
 // Supabase project settings. The anon/publishable key is meant for clients: Row Level Security on the
 // `documents` table (supabase/migrations) is what keeps each user's data private.
@@ -14,8 +14,7 @@ let client: SupabaseClient | undefined;
 /** Lazily created client; the session is kept in expo-sqlite's localStorage (web: browser localStorage). */
 export function supabase(): SupabaseClient {
   if (!cloudConfigured()) throw new Error("Cloud sync is not configured");
-  // Native has no localStorage; expo-sqlite provides a synchronous one backed by SQLite.
-  if (Platform.OS !== "web" && typeof localStorage === "undefined") require("expo-sqlite/localStorage/install");
+  installLocalStorage();
   client ??= createClient(URL, ANON_KEY, {
     auth: { storage: localStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
   });

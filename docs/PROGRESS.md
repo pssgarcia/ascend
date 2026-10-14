@@ -68,6 +68,8 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Rest-over alert scheduled for the end of the rest (exact alarm), so it arrives with the screen off or the app in the background. Closes the "background rest-timer notification" item.
 - Weights show up to 2 decimals (3.75 kg was shown as 3.8 kg).
 - Native module: app version 0.3.0 (versionCode 3); needs a new APK, EAS Updates for 0.2.0 stop here.
+- Expo Go on Android throws when expo-notifications is imported: the module is loaded only outside Expo Go (no notifications there).
+- Web dev server: expo-sqlite's localStorage shim moved to a .native file (the dev web bundle failed resolving its WASM). app.json: dropped newArchEnabled (not in the SDK 57 schema).
 
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet

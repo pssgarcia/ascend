@@ -1,4 +1,5 @@
-import * as Notifications from "expo-notifications";
+import { isRunningInExpoGo } from "expo";
+import type * as NotificationsModule from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
@@ -13,7 +14,10 @@ const ONGOING_ID = "workout-ongoing";
 const REST_ID = "workout-rest-over";
 const ONGOING_CHANNEL = "workout";
 const REST_CHANNEL = "rest";
-const enabled = Platform.OS === "android";
+// Expo Go on Android throws as soon as expo-notifications is imported (its push-token listener is gone since SDK 53),
+// so the module is only loaded in a real build; in Expo Go there are no workout notifications.
+const enabled = Platform.OS === "android" && !isRunningInExpoGo();
+const Notifications: typeof NotificationsModule = enabled ? require("expo-notifications") : (undefined as never);
 
 if (enabled) {
   // In the foreground the app shows the workout itself: notifications only go to the shade, without a banner or sound.
