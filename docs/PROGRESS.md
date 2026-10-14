@@ -105,6 +105,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## 2026-10-14 (diet by hand, D56)
 - [x] Create a diet by hand: "Criar à mão" in the Diet tab's empty state opens the review screen empty (`/import-diet?mode=manual`). The review is now an editor (meals with time, options, choose-1 groups and fixed items; supplements incl. per-kg rule; free meal; equivalence tables; cooking losses), also when importing a PDF. Tests: `apps/mobile/test/diet-manual.test.tsx` (4: entry point, full manual diet saved as `manual`, option letters after removal, editing foods read from a PDF). Android bundle builds. **Not yet tried on the phone.**
 
+## 2026-10-14 (edit a saved diet, D57)
+- [x] Edit a saved diet: "Editar dieta" in the plan sheet opens the editor on the active protocol (`/import-diet?mode=edit`); "Salvar alterações" updates the same protocol (`DietService.revise` / domain `reviseDietProtocol`: same id and start day, meal and supplement ids kept, new ones get fresh ids); back with unsaved changes asks "Descartar alterações?". Old logs are read safely after an edit (`mealChoice` keeps option/choice indices in range; removed meals and supplements are ignored). Diet CRUD is complete. Tests: domain 3, service 1, UI `apps/mobile/test/diet-edit.test.tsx` (4: entry point; edit + save keeps ids and the logged day; a day logged on a removed option shows as done with option A; discard confirmation). No sync/schema change. Android bundle builds. **Not yet tried on the phone.**
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
@@ -112,7 +115,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Set-limit typo alerts (SPEC S7 second half)
 - [ ] Accounts / cloud sync; real authentication for the coach server
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone
-- [ ] Diet: editing a diet after it is saved (today only before saving, in the review); equivalence tables in layouts other than columns/grid
+- [ ] Diet: equivalence tables in layouts other than columns/grid (editing a saved diet: done, D57)
 - [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media
 
 ## Blockers

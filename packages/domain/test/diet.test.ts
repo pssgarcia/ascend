@@ -9,15 +9,18 @@ import {
   freeMealStatus,
   macroKcal,
   macroMismatch,
+  mealChoice,
   mealOutcome,
   nextDietMeal,
   parseDietPlan,
   rawWeightFor,
+  reviseDietProtocol,
   supplementDose,
   swapAmount,
   weekStartOf,
   type DietDay,
   type DietProtocol,
+  type DietProtocolDraft,
   type NewDietProtocolInput,
 } from "../src";
 import { FakeClock, seqIds } from "./helpers";
@@ -283,5 +286,53 @@ describe("diet PDF import, designed layout", () => {
       { name: "Vitamina D", dose: "2000UI/dia", timing: "Tomar junto de uma refeição com gordura" },
     ]);
     expect(parsed.unread).toEqual(["Marcas recomendadas: X"]);
+  });
+});
+
+describe("editing a saved protocol", () => {
+  const draftOf = (p: DietProtocol): DietProtocolDraft => {
+    const { id: _id, createdAt: _c, startsOn: _s, source: _src, ...rest } = structuredClone(p);
+    return rest;
+  };
+
+  it("keeps the protocol's identity and the ids of meals and supplements; new ones get fresh ids", () => {
+    const p = make();
+    const d = draftOf(p);
+    d.name = "  Plano revisto ";
+    d.meals.splice(1, 1); // remove "Almoço"
+    d.meals[0]!.name = "Café";
+    d.meals[0]!.options.push({ label: "B", items: ["y"] });
+    d.meals.push({ name: "Pós-treino", options: [], groups: [], fixed: ["z"] });
+    d.supplements = [d.supplements[1]!, { name: "Ômega 3", dose: "2 cápsulas" }];
+    delete d.freeMeal;
+    const r = reviseDietProtocol(p, d, { ids: seqIds("new") });
+    expect(r).toMatchObject({ id: p.id, createdAt: p.createdAt, startsOn: p.startsOn, source: p.source, name: "Plano revisto" });
+    expect(r.freeMeal).toBeUndefined();
+    expect(r.meals.map((m) => m.id)).toEqual([p.meals[0]!.id, p.meals[2]!.id, p.meals[3]!.id, p.meals[4]!.id, "new-1"]);
+    expect(r.meals[0]).toMatchObject({ name: "Café", options: [{ label: "A" }, { label: "B", items: ["y"] }] });
+    expect(r.supplements.map((s) => s.id)).toEqual([p.supplements[1]!.id, "new-2"]);
+    expect(p.meals).toHaveLength(5); // the stored protocol is not mutated
+  });
+
+  it("does not trust unknown or repeated ids and still validates", () => {
+    const p = make();
+    const d = draftOf(p);
+    d.meals[1]!.id = "foreign";
+    d.meals[2]!.id = d.meals[0]!.id;
+    const r = reviseDietProtocol(p, d, { ids: seqIds("new") });
+    expect(r.meals.map((m) => m.id).slice(0, 3)).toEqual([p.meals[0]!.id, "new-1", "new-2"]);
+    expect(() => reviseDietProtocol(p, { ...d, meals: [] }, { ids: seqIds() })).toThrow(/at least one meal/);
+    expect(reviseDietProtocol({ ...p, archived: true }, d, { ids: seqIds() }).archived).toBe(true);
+  });
+
+  it("reads old logs against an edited meal without going out of range", () => {
+    const meal = { id: "m", name: "Almoço", options: [{ label: "A", items: ["x"] }], groups: [], fixed: [] };
+    expect(mealChoice(meal, { option: 3 })).toEqual({ option: 0 });
+    expect(mealChoice(meal, { option: 0 })).toEqual({ option: 0 });
+    expect(mealChoice(meal, undefined)).toEqual({ option: 0 });
+    const grouped = { ...meal, options: [], groups: [{ label: "Carbo", choices: ["arroz"] }, { label: "Proteína", choices: ["frango", "ovos"] }] };
+    expect(mealChoice(grouped, { picks: [2, 1] })).toEqual({ picks: [0, 1] });
+    expect(mealChoice(grouped, { option: 1 })).toEqual({ picks: [0, 0] });
+    expect(mealChoice({ ...meal, options: [] }, { option: 1 })).toEqual({});
   });
 });

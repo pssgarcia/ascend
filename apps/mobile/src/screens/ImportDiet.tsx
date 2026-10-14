@@ -4,9 +4,11 @@ import {
   parseDietPlan,
   parseEquivalenceTables,
   parseFoodAmount,
-  type DietMeal,
+  type DietMealDraft,
   type DietOption,
   type DietPhase,
+  type DietProtocol,
+  type DietSupplementDraft,
   type EquivalenceGroup,
   type MacroTargets,
   type ParsedDiet,
@@ -14,22 +16,44 @@ import {
 import { extractPdfLayout, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { readPickedBytes } from "../core/files";
 import { foodLine } from "../lib/diet";
 import { fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
-import { Button, Card, Chip, IconButton, NavHeader, Row, Screen, Spinner, T, TextField } from "../ui/kit";
+import { Button, Card, Chip, IconButton, NavHeader, Row, Screen, Spinner, T, TextField, useConfirm } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
+
+/** A meal or supplement in the editor; `id` is set when it came from the saved protocol (edit mode). */
+type Meal = DietMealDraft;
+type Supplement = DietSupplementDraft;
 
 interface Review extends ParsedDiet {
   name: string;
   equivalences: EquivalenceGroup[];
+  meals: Meal[];
+  supplements: Supplement[];
 }
 
-type Meal = Omit<DietMeal, "id">;
+/** The saved protocol as an editor draft: meals and supplements carry their ids so they are kept on save. */
+const reviewOf = (p: DietProtocol): Review =>
+  structuredClone({
+    name: p.name,
+    phase: p.phase,
+    targets: p.targets,
+    waterMl: p.waterMl,
+    meals: p.meals,
+    supplements: p.supplements,
+    freeMeal: p.freeMeal,
+    cookingLoss: p.cookingLoss,
+    equivalences: p.equivalences,
+    equivalencesMentioned: false,
+    unread: [],
+  });
+
+const snapshot = (r: Review | null) => JSON.stringify(r);
 
 /** "Protocolo Nutricional - 08.10.2026.pdf" -> "Protocolo Nutricional - 08.10.2026" */
 const nameFromFile = (file: string | undefined) => (file ?? "").replace(/\.pdf$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -83,18 +107,62 @@ const emptyReview = (): Review => ({ name: "", targets: {}, meals: [], supplemen
 /**
  * Creates the diet protocol: from the nutritionist's PDF (read on the phone, then reviewed) or typed in by hand
  * (`?mode=manual`, same editor starting empty). Everything can be corrected before saving. Nothing is suggested:
- * fields the user does not fill stay empty.
+ * fields the user does not fill stay empty. `?mode=edit` opens the same editor on the diet in use and saves the
+ * changes into that protocol (D57).
  */
 export default function ImportDiet() {
   const router = useRouter();
-  const manual = useLocalSearchParams<{ mode?: string }>().mode === "manual";
+  const mode = useLocalSearchParams<{ mode?: string }>().mode;
+  const manual = mode === "manual";
+  const editing = mode === "edit";
   const { rt, toast, bump } = useApp();
-  const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
+  const [busy, setBusy] = useState(editing);
   const [problem, setProblem] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(() => (manual ? emptyReview() : null));
+  /** The draft as it was opened, to tell whether leaving would lose changes. */
+  const [initial, setInitial] = useState<string>(() => snapshot(manual ? emptyReview() : null));
+  const [editId, setEditId] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [openTable, setOpenTable] = useState<number | null>(null);
   const [addingSupplement, setAddingSupplement] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return;
+    let live = true;
+    void rt.app.diet
+      .active()
+      .then((p) => {
+        if (!live) return;
+        if (!p) {
+          setProblem(t("There is no diet to edit."));
+          return;
+        }
+        const r = reviewOf(p);
+        setEditId(p.id);
+        setReview(r);
+        setInitial(snapshot(r));
+      })
+      .catch((e: unknown) => live && setProblem(errorMessage(e)))
+      .finally(() => live && setBusy(false));
+    return () => {
+      live = false;
+    };
+  }, [editing, rt]);
+
+  const dirty = review !== null && snapshot(review) !== initial;
+  const leave = async () => {
+    if (dirty) {
+      const ok = await confirm({
+        title: t("Discard changes?"),
+        body: t("What you changed here has not been saved."),
+        confirmLabel: t("Discard"),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    router.back();
+  };
 
   const choose = async () => {
     if (busy) return;
@@ -109,7 +177,9 @@ export default function ImportDiet() {
         setProblem(t('No meals found in this PDF. The reader looks for headings like "Refeição 1" or "Almoço" followed by the foods.'));
         return;
       }
-      setReview({ ...parsed, name: nameFromFile(res.assets[0].name) || t("Diet plan"), equivalences: parseEquivalenceTables(layout) });
+      const r: Review = { ...parsed, name: nameFromFile(res.assets[0].name) || t("Diet plan"), equivalences: parseEquivalenceTables(layout) };
+      setReview(r);
+      setInitial(snapshot(r));
     } catch (e) {
       setProblem(pdfErrorMessage(e));
     } finally {
@@ -135,29 +205,45 @@ export default function ImportDiet() {
       relabel(options);
       return { ...m, name: m.name.trim(), options, groups: m.groups.filter((g) => g.choices.length > 0) };
     });
+    const draft = {
+      name: review.name.trim(),
+      phase: review.phase,
+      targets: review.targets,
+      waterMl: review.waterMl,
+      meals,
+      supplements: review.supplements,
+      freeMeal: review.freeMeal,
+      cookingLoss: review.cookingLoss,
+      equivalences: review.equivalences.filter((g) => g.items.length > 0),
+    };
     try {
-      await rt.app.diet.start({
-        name: review.name.trim(),
-        phase: review.phase,
-        targets: review.targets,
-        waterMl: review.waterMl,
-        meals,
-        supplements: review.supplements,
-        freeMeal: review.freeMeal,
-        cookingLoss: review.cookingLoss,
-        equivalences: review.equivalences.filter((g) => g.items.length > 0),
-        startsOn: dietDate(Date.now(), -new Date().getTimezoneOffset()),
-        source: manual ? "manual" : "pdf",
-      });
+      if (editing) {
+        if (!editId) return;
+        await rt.app.diet.revise(editId, draft);
+      } else {
+        await rt.app.diet.start({ ...draft, startsOn: dietDate(Date.now(), -new Date().getTimezoneOffset()), source: manual ? "manual" : "pdf" });
+      }
       bump();
-      toast(t("Diet saved."));
+      toast(editing ? t("Changes saved.") : t("Diet saved."));
       router.back();
     } catch (e) {
       toast(errorMessage(e), "error");
     }
   };
 
-  const header = <NavHeader title={manual ? t("New diet") : t("Import diet")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />;
+  const header = <NavHeader title={editing ? t("Edit diet") : manual ? t("New diet") : t("Import diet")} onBack={() => void leave()} backIcon={<Icon name="arrowLeft" size={26} />} />;
+
+  if (!review && editing) {
+    return (
+      <Screen padded={false}>
+        {header}
+        <View style={{ padding: space.lg, gap: space.lg }}>
+          {busy ? <Spinner /> : null}
+          {problem ? <T color={colors.muted} style={{ textAlign: "center" }}>{problem}</T> : null}
+        </View>
+      </Screen>
+    );
+  }
 
   if (!review) {
     return (
@@ -193,13 +279,15 @@ export default function ImportDiet() {
       footer={
         <View style={{ padding: space.lg, gap: space.sm, borderTopWidth: 1, borderColor: colors.border }}>
           {!canSave ? <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("Add a name and at least one meal with food to save.")}</T> : null}
-          <Button label={t("Save diet")} kind="primary" onPress={save} disabled={!canSave} />
+          <Button label={editing ? t("Save changes") : t("Save diet")} kind="primary" onPress={save} disabled={!canSave} />
         </View>
       }
     >
       {header}
+      {dialog}
       <View style={{ padding: space.lg, gap: space.lg }}>
         {manual ? <T v="small" color={colors.muted}>{t("Copy the plan your nutritionist wrote. Leave blank what the plan does not say.")}</T> : null}
+        {editing ? <T v="small" color={colors.muted}>{t("Change only what your nutritionist changed. Days already logged keep what was marked.")}</T> : null}
         <TextField label={t("Name")} value={review.name} placeholder={manual ? t("e.g. Plan from October") : undefined} onChangeText={(v) => update((r) => void (r.name = v))} />
 
         <View style={{ gap: space.sm }}>

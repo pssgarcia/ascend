@@ -145,6 +145,62 @@ export function createDietProtocol(input: NewDietProtocolInput, deps: { clock: C
   return p;
 }
 
+/** A meal or supplement being edited: `id` is set when it came from the saved protocol. */
+export type DietMealDraft = Omit<DietMeal, "id"> & { id?: string };
+export type DietSupplementDraft = Omit<DietSupplement, "id"> & { id?: string };
+
+/** The editable part of a saved protocol (identity, start day and origin are not editable). */
+export type DietProtocolDraft = Omit<NewDietProtocolInput, "startsOn" | "source" | "meals" | "supplements"> & {
+  meals: DietMealDraft[];
+  supplements: DietSupplementDraft[];
+};
+
+/**
+ * Applies the user's edits to a saved protocol in place: same id, creation time, start day, origin and archive
+ * flag. Meals and supplements that came from the protocol keep their ids, so days already logged keep pointing
+ * at them; new ones (or ids that are unknown or repeated) get fresh ids. Logged days are not touched here.
+ */
+export function reviseDietProtocol(stored: DietProtocol, draft: DietProtocolDraft, deps: { ids: IdGenerator }): DietProtocol {
+  const keep = (known: Set<string>, used: Set<string>, id: string | undefined): string => {
+    const next = id !== undefined && known.has(id) && !used.has(id) ? id : deps.ids.next();
+    used.add(next);
+    return next;
+  };
+  const mealIds = new Set(stored.meals.map((m) => m.id));
+  const supplementIds = new Set(stored.supplements.map((s) => s.id));
+  const usedMeals = new Set<string>();
+  const usedSupplements = new Set<string>();
+  const p: DietProtocol = {
+    id: stored.id,
+    createdAt: stored.createdAt,
+    startsOn: stored.startsOn,
+    source: stored.source,
+    ...(stored.archived ? { archived: true } : {}),
+    name: draft.name.trim(),
+    ...(draft.phase ? { phase: draft.phase } : {}),
+    targets: { ...draft.targets },
+    ...(draft.waterMl !== undefined ? { waterMl: draft.waterMl } : {}),
+    meals: draft.meals.map((m) => ({ ...m, name: m.name.trim(), id: keep(mealIds, usedMeals, m.id) })),
+    supplements: draft.supplements.map((s) => ({ ...s, name: s.name.trim(), id: keep(supplementIds, usedSupplements, s.id) })),
+    ...(draft.freeMeal ? { freeMeal: draft.freeMeal } : {}),
+    equivalences: draft.equivalences ?? [],
+    cookingLoss: draft.cookingLoss ?? [],
+  };
+  validateDietProtocol(p);
+  return p;
+}
+
+/**
+ * The option and choices of a meal log, valid for the meal as it is now. Logs keep indices; after the meal is
+ * edited an index may be out of range (an option or choice removed), so it falls back to the first one.
+ */
+export function mealChoice(m: DietMeal, log: Pick<MealLog, "option" | "picks"> | undefined): Pick<MealLog, "option" | "picks"> {
+  const inRange = (i: number | undefined, n: number) => (i !== undefined && Number.isInteger(i) && i >= 0 && i < n ? i : 0);
+  if (m.options.length > 0) return { option: inRange(log?.option, m.options.length) };
+  if (m.groups.length > 0) return { picks: m.groups.map((g, i) => inRange(log?.picks?.[i], g.choices.length)) };
+  return {};
+}
+
 export function validateDietProtocol(p: DietProtocol): void {
   if (!p.name) throw err.invalid("The diet needs a name");
   if (!isDate(p.startsOn)) throw err.invalid("Invalid start date");

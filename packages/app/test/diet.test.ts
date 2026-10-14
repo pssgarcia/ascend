@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayAdherence, type IdGenerator, type NewDietProtocolInput } from "@ascend/domain";
+import { dayAdherence, type DietProtocolDraft, type IdGenerator, type NewDietProtocolInput } from "@ascend/domain";
 import { createMemoryStorage } from "@ascend/storage";
 import { createAppServices } from "../src";
 
@@ -7,8 +7,9 @@ function setup() {
   let n = 0;
   const ids: IdGenerator = { next: () => `id-${++n}` };
   const clock = { now: () => Date.UTC(2026, 9, 14, 15) };
-  const app = createAppServices({ storage: createMemoryStorage(), clock, ids });
-  return { app };
+  const storage = createMemoryStorage();
+  const app = createAppServices({ storage, clock, ids });
+  return { app, storage };
 }
 
 const plan = (name = "Plano"): NewDietProtocolInput => ({
@@ -90,5 +91,32 @@ describe("deleting a diet", () => {
     expect(await app.diet.protocol(old.id)).toBeDefined();
     expect(await app.diet.week("2026-10-14", 1)).toBeUndefined();
     await expect(app.diet.remove(p.id)).rejects.toThrow(/Diet not found/);
+  });
+
+  it("edits the diet in place: same protocol, logged days untouched and still counted", async () => {
+    const { app, storage } = setup();
+    const p = await app.diet.start(plan());
+    await app.diet.logMeal("2026-10-13", p.meals[0]!.id, { status: "done" });
+    await app.diet.logMeal("2026-10-13", p.meals[1]!.id, { status: "done" });
+    await app.diet.setSupplement("2026-10-13", p.supplements[0]!.id, true);
+    const before = structuredClone(await storage.diet.days.get("2026-10-13"));
+
+    const { id: _id, createdAt: _c, startsOn: _s, source: _src, ...rest } = structuredClone(p);
+    const draft: DietProtocolDraft = rest;
+    draft.meals[0]!.name = "Café da manhã";
+    draft.meals.splice(1, 1); // "Almoço" removed
+    draft.meals.push({ name: "Pós-treino", options: [], groups: [], fixed: ["y"] });
+    draft.supplements = [];
+    const edited = await app.diet.revise(p.id, draft);
+
+    expect(edited.id).toBe(p.id);
+    expect(await storage.diet.protocols.list()).toHaveLength(1);
+    expect((await app.diet.active())!).toMatchObject({ id: p.id, startsOn: p.startsOn, createdAt: p.createdAt });
+    expect(edited.meals[0]!.id).toBe(p.meals[0]!.id);
+    expect(await storage.diet.days.get("2026-10-13")).toEqual(before);
+    // The removed meal's log is ignored; the kept meal still counts as done.
+    const w = (await app.diet.week("2026-10-13", 1))!;
+    expect(dayAdherence(w.protocol, w.day)).toMatchObject({ onPlan: 1, pending: 3, total: 4 });
+    await expect(app.diet.revise("nope", draft)).rejects.toThrow(/Diet not found/);
   });
 });

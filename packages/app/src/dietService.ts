@@ -5,9 +5,11 @@ import {
   emptyDietDay,
   err,
   freeMealStatus,
+  reviseDietProtocol,
   validateDietProtocol,
   weekStartOf,
   type DietDay,
+  type DietProtocolDraft,
   type DietProtocol,
   type FreeMealStatus,
   type MealLog,
@@ -27,7 +29,8 @@ export interface DietWeek {
 
 /**
  * The diet tab: the protocol imported from a nutritionist's plan and the daily adherence log. The app records
- * what the user did; it never changes the protocol's numbers (the user imports a new protocol instead).
+ * what the user did; it never changes the protocol's numbers on its own (the user edits them, copying what the
+ * nutritionist wrote, or imports a new protocol).
  */
 export class DietService {
   constructor(private deps: AppDeps) {}
@@ -53,6 +56,18 @@ export class DietService {
     const current = await this.deps.storage.diet.protocols.get(protocol.id);
     if (!current) throw err.notFound("Diet");
     validateDietProtocol(protocol);
+    await this.deps.storage.diet.protocols.save(protocol);
+    return protocol;
+  }
+
+  /**
+   * Edits a saved protocol in place (D57): same id, start day and origin; meals and supplements keep their ids
+   * so logged days keep resolving. Logged days are not rewritten.
+   */
+  async revise(id: string, draft: DietProtocolDraft): Promise<DietProtocol> {
+    const current = await this.deps.storage.diet.protocols.get(id);
+    if (!current) throw err.notFound("Diet");
+    const protocol = reviseDietProtocol(current, draft, this.deps);
     await this.deps.storage.diet.protocols.save(protocol);
     return protocol;
   }
