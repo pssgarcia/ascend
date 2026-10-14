@@ -22,6 +22,16 @@ const plan: NewDietProtocolInput = {
   supplements: [{ name: "Creatine", dose: "1g per 10kg", perKg: { amount: 1, perKg: 10, unit: "g" } }],
   freeMeal: { perWeek: 1, replacesLastMeals: 2, lostIfOffPlan: true },
   cookingLoss: [{ method: "Air fryer", lossPct: 30 }],
+  equivalences: [
+    {
+      label: "Carbs",
+      items: [
+        { food: "Cooked rice", amount: 100, unit: "g" },
+        { food: "Sweet potato", amount: 120, unit: "g" },
+        { food: "Bread", amount: 2, unit: "slices" },
+      ],
+    },
+  ],
 };
 
 describe("Diet tab", () => {
@@ -70,6 +80,17 @@ describe("Diet tab", () => {
     const field = await screen.findByDisplayValue("Protocolo exemplo");
     await fireEvent(field, "endEditing", { nativeEvent: { text: "Cutting outubro" } });
     await waitFor(async () => expect((await runtime().app.diet.active())!.name).toBe("Cutting outubro"));
+  });
+
+  it("swaps a food with the plan's equivalence table and converts raw to cooked", async () => {
+    await renderScreen(<Diet />, { seed: async (rt) => void (await rt.app.diet.start(plan)) });
+    await fireEvent.press(await screen.findByLabelText("Swap a food"));
+    await fireEvent.changeText(await screen.findByLabelText("Amount (g)"), "200");
+    expect(await screen.findByText("240 g")).toBeTruthy(); // sweet potato
+    expect(screen.getByText("4 slices")).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole("tab")[1]!); // "Raw to cooked" in the sheet
+    await fireEvent.changeText(await screen.findByLabelText("Raw weight (g)"), "200");
+    expect(await screen.findByText("≈ 140 g")).toBeTruthy();
   });
 
   it("renders in Portuguese", async () => {

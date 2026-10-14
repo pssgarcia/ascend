@@ -777,7 +777,6 @@ const pt: Record<string, string> = {
   "No free meal rule found": "Nenhuma regra de refeição livre encontrada",
   "Cooking losses": "Perdas na cocção",
   "No cooking losses found": "Nenhuma perda na cocção encontrada",
-  "Equivalence tables are not read from PDFs yet. Keep using the PDF for swaps.": "As tabelas de equivalência ainda não são lidas do PDF. Para trocas, continue usando o PDF.",
   "{n} MEAL": "{n} REFEIÇÃO",
   "{n} MEALS": "{n} REFEIÇÕES",
   "{n} option": "{n} opção",
@@ -800,6 +799,18 @@ const pt: Record<string, string> = {
   "Invalid start date": "Data de início inválida",
   "Cooking loss must be between 0 and 100%": "A perda na cocção deve ficar entre 0 e 100%",
   "Invalid free meal rule": "Regra de refeição livre inválida",
+  "Calculators": "Calculadoras",
+  "Swap a food": "Trocar alimento",
+  "Equivalences from your plan": "Equivalências do seu plano",
+  "How much to weigh once cooked": "Quanto pesar depois de pronto",
+  "units": "unidades",
+  "Uses the equivalence tables from your protocol.": "Usa as tabelas de equivalência do seu protocolo.",
+  "IN MY PLAN": "NO MEU PLANO",
+  "Amount ({unit})": "Quantidade ({unit})",
+  "Remove table": "Remover tabela",
+  "The equivalence tables in this PDF could not be read. Keep using the PDF for swaps.": "Não deu para ler as tabelas de equivalência deste PDF. Para trocas, continue usando o PDF.",
+  "{n} EQUIVALENCE TABLE": "{n} TABELA DE EQUIVALÊNCIA",
+  "{n} EQUIVALENCE TABLES": "{n} TABELAS DE EQUIVALÊNCIA",
 };
 
 export default pt;

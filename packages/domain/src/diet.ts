@@ -54,7 +54,10 @@ export interface DietSupplement {
 export interface FoodEquivalence {
   food: string;
   amount: number;
+  /** "g", "ml", or a count word from the protocol ("fatias", "média", "un"). */
   unit: string;
+  /** "max. 200g por causa dos gases". */
+  note?: string;
 }
 
 /** Foods that replace each other in the stated amounts (one portion each). */
