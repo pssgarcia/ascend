@@ -20,7 +20,7 @@ import { useSession } from "../core/SessionProvider";
 import { fmtNum, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
 import { exerciseName } from "../lib/names";
-import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
+import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatWeightUnit, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
 import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
@@ -271,6 +271,7 @@ function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { sessi
         style={{ color: colors.text, fontSize: 16, padding: 0 }}
       />
       <RirInfo notes={ex.notes} />
+      <ProgressionBanner index={index} ex={ex} />
       <Pressable onPress={onRest} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 }}>
         <Icon name="timer" size={20} color={colors.accent} />
         <T color={colors.accent}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>
@@ -294,13 +295,52 @@ function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { sessi
   );
 }
 
+/** Double-progression hint: the rule runs on the phone over past workouts; nothing changes until the user taps. */
+function ProgressionBanner({ index, ex }: { index: number; ex: SessionExercise }) {
+  const { profile } = useApp();
+  const { run, progression, dismissProgression, repGoal } = useSession();
+  const hint = progression(index);
+  if (!hint) {
+    // Not ready for more load yet: the goal is one more rep than last time (D50), shown in the reps cells.
+    const chasing = ex.sets.some((s, j) => !s.completed && (repGoal(index, j)?.reps ?? 0) > (repGoal(index, j)?.previousReps ?? Infinity));
+    if (!chasing) return null;
+    return (
+      <View testID={`rep-goal-${index}`} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name="arrowUp" size={16} color={colors.accent} strokeWidth={2.5} />
+        <T v="small" color={colors.accent} style={{ flex: 1 }}>{t("Today's goal: one more rep than last time.")}</T>
+      </View>
+    );
+  }
+  const weight = formatWeightUnit(hint.toKg, profile.weightUnit);
+  return (
+    <View testID={`progression-${index}`} style={{ backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: space.md, gap: space.sm }}>
+      <Row gap={space.sm} style={{ alignItems: "flex-start" }}>
+        <Icon name="arrowUp" size={20} color={colors.accent} strokeWidth={2.5} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T v="h3" color={colors.accent}>{t("Time to go up: {weight}", { weight })}</T>
+          <T v="small" color={colors.muted}>
+            {t("You hit {sets}×{reps} with {weight} last time.", { sets: hint.sets, reps: hint.topReps, weight: formatWeightUnit(hint.fromKg, profile.weightUnit) })}
+          </T>
+        </View>
+        <Pressable onPress={() => dismissProgression(index)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("Dismiss suggestion")}>
+          <Icon name="x" size={18} color={colors.faint} />
+        </Pressable>
+      </Row>
+      <Button label={t("Use {weight}", { weight })} kind="primary" small onPress={() => run((svc) => svc.pendingWeight(index, hint.toKg))} testID={`progression-apply-${index}`} />
+    </View>
+  );
+}
+
 function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise; set: SessionSet; i: number; j: number; label: string; fields: FieldKey[]; onType: () => void }) {
   const { profile } = useApp();
-  const { run, complete, placeholder, previous, livePRs } = useSession();
+  const { run, complete, placeholder, previous, livePRs, repGoal, setProgress } = useSession();
   const kind: ExerciseKind = ex.exercise.kind;
   const ph = placeholder(i, j);
   const prev = previous(i, j);
   const prs = set.completed ? livePRs(i, j) : [];
+  const goal = set.completed ? undefined : repGoal(i, j);
+  const beatsLast = !!goal && goal.reps > goal.previousReps;
+  const gain = set.completed ? setProgress(i, j) : undefined;
   const typeColor = setTypeColor(set.type);
 
   const commit = (f: FieldKey) => (text: string) => {
@@ -325,6 +365,7 @@ function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise;
               accessibilityLabel={`${exerciseName(ex.exercise.exerciseId, ex.exercise.name)} ${t("set")} ${label} ${fieldLabel(f, kind, profile)}`}
               value={toFieldText(f, kind, set.values, profile)}
               placeholder={toFieldText(f, kind, ph, profile) || (f === "duration" ? "0:00" : "0")}
+              placeholderColor={f === "reps" && beatsLast ? colors.accent : undefined}
               keyboardType={f === "duration" ? "numbers-and-punctuation" : f === "reps" ? "number-pad" : "decimal-pad"}
               onCommit={commit(f)}
             />
@@ -341,6 +382,14 @@ function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise;
           <Icon name="check" color={set.completed ? "#FFFFFF" : colors.faint} size={22} strokeWidth={3} />
         </Pressable>
       </Row>
+      {gain ? (
+        <View testID={`gain-${i}-${j}`} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 36, gap: 6 }}>
+          <Icon name="arrowUp" size={16} color={colors.success} strokeWidth={2.5} />
+          <T v="small" color={colors.success} style={{ fontWeight: "700" }}>
+            {gain.weightKg ? t("+{weight} vs last time", { weight: formatWeightUnit(gain.weightKg, profile.weightUnit) }) : tn(gain.reps ?? 0, "+{n} rep vs last time", "+{n} reps vs last time")}
+          </T>
+        </View>
+      ) : null}
       {prs.length > 0 ? (
         <Row style={{ flexWrap: "wrap", paddingLeft: 36 }} gap={6}>
           <Icon name="trophy" size={16} color={colors.pr} />

@@ -5,7 +5,11 @@ import {
   emptyHistoryIndex,
   isExpired,
   placeholderFor,
+  previousSetFor,
+  repGoalFor,
+  setProgressFor,
   remainingSeconds,
+  sessionProgressionHint,
   startRestTimer,
   subtractTime,
   type ActiveSession,
@@ -13,6 +17,7 @@ import {
   type ExerciseRecords,
   type HistoryIndex,
   type LivePR,
+  type ProgressionHint,
   type RestTimer,
   type SetValues,
 } from "@ascend/domain";
@@ -42,6 +47,13 @@ interface SessionContextValue {
   /** Last performance of the equivalent set (same exercise, set type and position), if any. */
   previous: (i: number, j: number) => CompletedSet | undefined;
   livePRs: (i: number, j: number) => LivePR[];
+  /** Rep goal of a set planned with a rep range: one more than last time, within the range (D50). */
+  repGoal: (i: number, j: number) => { reps: number; previousReps: number } | undefined;
+  /** How a completed set beat the same set last time (more load, or more reps at the same load). */
+  setProgress: (i: number, j: number) => { weightKg?: number; reps?: number } | undefined;
+  /** Double-progression hint for exercise `i` (offline rule over history), unless the user dismissed it. */
+  progression: (i: number) => ProgressionHint | undefined;
+  dismissProgression: (i: number) => void;
   addRest: () => void;
   subtractRest: () => void;
   skipRest: () => void;
@@ -65,6 +77,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [index, setIndex] = useState<HistoryIndex>(emptyHistoryIndex);
   const [records, setRecords] = useState<Record<string, ExerciseRecords>>({});
   const [restTimer, setRestTimer] = useState<RestTimer | null>(null);
+  // Session-exercise ids whose progression hint was dismissed; lives here so it survives closing the workout screen.
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState(Date.now());
   const buzzed = useRef<number | null>(null);
 
@@ -204,22 +218,23 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       run,
       complete,
       placeholder: (i, j) => (session ? placeholderFor(session, i, j, index) : {}),
-      previous: (i, j) => {
-        const ex = session?.exercises[i];
-        const set = ex?.sets[j];
-        if (!session || !ex || !set) return undefined;
-        return index.previousSet({
-          exerciseId: ex.exercise.exerciseId,
-          type: set.type,
-          indexWithinType: ex.sets.slice(0, j).filter((x) => x.type === set.type).length,
-          occurrenceIndex: session.exercises.slice(0, i).filter((x) => x.exercise.exerciseId === ex.exercise.exerciseId).length,
-        });
-      },
+      previous: (i, j) => (session?.exercises[i]?.sets[j] ? previousSetFor(session, i, j, index) : undefined),
+      repGoal: (i, j) => (session?.exercises[i]?.sets[j] ? repGoalFor(session, i, j, index) : undefined),
+      setProgress: (i, j) => (session?.exercises[i]?.sets[j] ? setProgressFor(session, i, j, index) : undefined),
       livePRs: (i, j) => {
         if (!session) return [];
         const ex = session.exercises[i];
         if (!ex) return [];
         return detectLivePRs(session, i, j, records[ex.exercise.exerciseId] ?? {}, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
+      },
+      progression: (i) => {
+        const ex = session?.exercises[i];
+        if (!session || !ex || dismissed.has(ex.id)) return undefined;
+        return sessionProgressionHint(session, i, index);
+      },
+      dismissProgression: (i) => {
+        const id = session?.exercises[i]?.id;
+        if (id) setDismissed((d) => new Set(d).add(id));
       },
       addRest: () => setRestTimer((t) => (t ? addTime(t) : t)),
       subtractRest: () => setRestTimer((t) => (t ? subtractTime(t, Date.now()) : t)),
@@ -227,7 +242,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       togglePause,
       paused,
     }),
-    [ready, session, recovered, now, restTimer, restExpired, start, discard, finish, run, complete, index, records, profile, togglePause, paused],
+    [ready, session, recovered, now, restTimer, restExpired, start, discard, finish, run, complete, index, records, profile, togglePause, paused, dismissed],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

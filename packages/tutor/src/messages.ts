@@ -24,11 +24,11 @@ export function messages(lang: Lang) {
       summary: (count: number) => (pt ? `${count} exercício(s) estão prontos para um pequeno aumento de carga.` : `${count} exercise(s) are ready for a small load increase.`),
       note: (name: string, sets: number, reps: number, from: number, to: number) =>
         pt
-          ? `${name}: as ${sets} séries de trabalho chegaram a ${reps} repetições com ${n(from)} kg nas últimas duas sessões, então vá para ${n(to)} kg.`
-          : `${name}: all ${sets} working sets reached ${reps} reps at ${n(from)} kg in the last two sessions, so go to ${n(to)} kg.`,
+          ? `${name}: as ${sets} séries de trabalho chegaram a ${reps} repetições com ${n(from)} kg na última sessão, então vá para ${n(to)} kg.`
+          : `${name}: all ${sets} working sets reached ${reps} reps at ${n(from)} kg in the last session, so go to ${n(to)} kg.`,
       tail: pt
-        ? "É a dupla progressão: só aumente a carga depois de bater o topo da faixa de repetições em todas as séries de trabalho por duas sessões seguidas."
-        : "This is double progression: add load only after hitting the top of the rep range on every working set for two sessions in a row.",
+        ? "É a dupla progressão: só aumente a carga depois de bater o topo da faixa de repetições em todas as séries de trabalho na última sessão. A cada treino, a meta é superar o anterior."
+        : "This is double progression: add load only after hitting the top of the rep range on every working set in the last session. Every workout aims to beat the previous one.",
       assumption: pt
         ? "As séries registradas como normais refletem esforço de trabalho; registrar o RPE deixaria isso mais preciso."
         : "Sets logged as normal sets reflect working effort; set RPE logging would make this more precise.",

@@ -671,6 +671,17 @@ const pt: Record<string, string> = {
   "Resting until {time} · next: {set}": "Descanso até {time} · próxima: {set}",
   "Rest over": "Descanso acabou",
   "Time for the next set.": "Hora da próxima série.",
+  // Double-progression hint in the active workout
+  "Time to go up: {weight}": "Hora de subir: {weight}",
+  "You hit {sets}×{reps} with {weight} last time.": "Você fez {sets}×{reps} com {weight} no último treino.",
+  "Use {weight}": "Usar {weight}",
+  "Today's goal: one more rep than last time.": "Meta de hoje: 1 rep a mais que no último treino.",
+  "+{weight} vs last time": "+{weight} em relação ao último treino",
+  "+{n} rep vs last time": "+{n} rep em relação ao último treino",
+  "+{n} reps vs last time": "+{n} reps em relação ao último treino",
+  "I already know this, don't show again": "Já sei, não mostrar mais",
+  "Hidden. You can show it again in Settings.": "Ocultado. Você pode mostrar de novo em Configurações.",
+  'Show "What is RIR?" under exercise notes': 'Mostrar "O que é RIR?" nas notas dos exercícios',
 };
 
 export default pt;

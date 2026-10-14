@@ -78,6 +78,12 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - The focused field scrolls to just above the keyboard instead of being covered by it; focused cells have a blue border (D47).
 - Active workout duration opens a sheet (layout from the user's Hevy capture): Duration and Start time rows, each editable, and a pause/resume button (D45).
 
+## Progression hint in the workout (2026-10-14, D48)
+- Exercise card shows "Hora de subir: X kg" when the top of the rep range was hit in every set of the last workout (D49; first version needed two); one tap fills the pending sets, or dismiss. Offline, no AI. The Coach's rule uses the same one-workout criterion. Domain tests + UI test.
+
+- Rep goals (D50): the reps placeholder is last time + 1 within the range (blue), a goal line on the card, and a green "+1 rep" / "+2,5 kg" under a completed set that beat last time. Domain tests + UI test.
+- "O que é RIR?" can be hidden from its explanation ("Já sei, não mostrar mais"); device setting, back on in Configurações.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

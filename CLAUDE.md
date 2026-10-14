@@ -15,7 +15,8 @@ Regras inegociáveis do projeto:
 2. **O tutor nunca altera treinos concluídos.** Histórico é imutável; só o usuário revisa (`reviseWorkout(actor='user')` → `WorkoutRevision`, trilha auditável). O tutor só recebe leitura (`HistoryReader`) e só propõe `Recommendation` com mudanças tipadas em **rotinas**; `applyRecommendation` é apenas do usuário e cria nova versão da rotina.
 3. Evidência separada de decisão de projeto (docs/DECISIONS.md é append-only).
 4. Chave da Anthropic **nunca** vai no app; só em `apps/api`.
-5. Não copiar/rebuildar/executar o APK. Não capturar a tela inteira do celular do usuário (já houve um deslize de privacidade: screenshot via adb capturou a tela toda; foi apagada sem ser vista).
+5. **Premissa de treino: progressão a cada treino.** O usuário sempre tenta superar o treino anterior. Dupla progressão = bateu o topo da faixa de repetições em todas as séries de trabalho **no último treino** → sobe uma carga (D49). Nunca exigir duas ou mais sessões. **Uma rep a mais também é progressão** (D50): abaixo do topo da faixa, a meta de cada série é 1 rep a mais que no último treino com a mesma carga; ao chegar no topo, sugere subir a carga; com carga nova, a meta volta ao mínimo da faixa. Regras, dicas no treino e o coach de IA partem dessa premissa.
+6. Não copiar/rebuildar/executar o APK. Não capturar a tela inteira do celular do usuário (já houve um deslize de privacidade: screenshot via adb capturou a tela toda; foi apagada sem ser vista).
 
 ## 2. Layout do monorepo (`C:\dev\ai-fitness-tutor`, npm workspaces, TypeScript)
 

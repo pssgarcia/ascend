@@ -1,7 +1,8 @@
 import { err } from "./errors";
-import type { RoutineRef } from "./history";
+import type { CompletedSet, RoutineRef } from "./history";
 import type { HistoryIndex } from "./historyIndex";
 import type { Clock, IdGenerator } from "./ports";
+import { nextRepGoal } from "./repGoal";
 import {
   LIMITS,
   type EpochMs,
@@ -325,6 +326,19 @@ export function updateSetValues(s: ActiveSession, i: number, j: number, patch: P
   });
 }
 
+/** Sets the load of every pending normal set of one exercise (accepting a progression hint). */
+export function setPendingWeight(s: ActiveSession, i: number, weightKg: number): ActiveSession {
+  exerciseAt(s, i);
+  if (!Number.isFinite(weightKg) || weightKg < 0) throw err.invalid("weightKg must be a non-negative number");
+  return edit(s, (d) => {
+    for (const set of d.exercises[i]!.sets) {
+      if (set.type !== "normal" || set.completed) continue;
+      set.values = { ...set.values, weightKg };
+      set.warning = false;
+    }
+  });
+}
+
 /** Display labels: W / D / F or the running number; warmup and dropset are not counted (S6). */
 export function setLabels(sets: ReadonlyArray<{ type: SetType }>): string[] {
   let n = 0;
@@ -360,6 +374,7 @@ function targetValues(t: SetTarget | undefined): SetValues {
 /**
  * Placeholder values for one set. Precedence: routine target, else last performance of the
  * same set, else the previous set in this exercise (entered value or its own placeholder).
+ * A set planned with a rep range shows its rep goal instead of the bottom of the range (D50).
  */
 export function placeholderFor(s: ActiveSession, i: number, j: number, history: HistoryIndex): SetValues {
   const ex = exerciseAt(s, i);
@@ -385,11 +400,56 @@ export function placeholderFor(s: ActiveSession, i: number, j: number, history: 
       : {};
     const base: SetValues = prev ? fromHistory : carry;
     const placeholder: SetValues = { ...strip(base), ...strip(targetValues(set.target)) };
+    const range = set.target?.repRange;
+    if (range && set.type !== "warmup") {
+      const goal = nextRepGoal({ range, previous: prev, weightKg: set.values.weightKg ?? placeholder.weightKg, loaded: ex.exercise.kind === "weight_reps" });
+      if (goal !== undefined) placeholder.reps = goal;
+    }
     // What the next set would inherit: its entered value if any, else this placeholder.
     carry = { ...strip(placeholder), ...strip(set.values) };
     if (k === j) return placeholder;
   }
   return {};
+}
+
+/** Last performance of the equivalent set: same exercise occurrence, set type and position within that type. */
+export function previousSetFor(s: ActiveSession, i: number, j: number, history: HistoryIndex): CompletedSet | undefined {
+  const ex = exerciseAt(s, i);
+  const set = setAt(s, i, j);
+  return history.previousSet({
+    exerciseId: ex.exercise.exerciseId,
+    type: set.type,
+    indexWithinType: ex.sets.slice(0, j).filter((x) => x.type === set.type).length,
+    occurrenceIndex: occurrenceIndexOf(s, i),
+  });
+}
+
+/** Rep goal of a set planned with a rep range, with the reps it has to beat (D50). */
+export function repGoalFor(s: ActiveSession, i: number, j: number, history: HistoryIndex): { reps: number; previousReps: number } | undefined {
+  const set = setAt(s, i, j);
+  if (!set.target?.repRange || set.type === "warmup") return undefined;
+  const previousReps = previousSetFor(s, i, j, history)?.reps;
+  const reps = placeholderFor(s, i, j, history).reps;
+  return previousReps === undefined || reps === undefined ? undefined : { reps, previousReps };
+}
+
+/** How a completed set beat the same set last time: more load, or more reps at the same load (D50). */
+export function setProgressFor(s: ActiveSession, i: number, j: number, history: HistoryIndex): { weightKg?: number; reps?: number } | undefined {
+  const ex = exerciseAt(s, i);
+  const set = setAt(s, i, j);
+  if (!set.completed || set.type === "warmup") return undefined;
+  const prev = previousSetFor(s, i, j, history);
+  const reps = set.values.reps;
+  if (!prev || prev.reps === undefined || reps === undefined) return undefined;
+  if (ex.exercise.kind === "weight_reps") {
+    const now = set.values.weightKg;
+    if (now === undefined || prev.weightKg === undefined) return undefined;
+    if (now > prev.weightKg) return { weightKg: Math.round((now - prev.weightKg) * 100) / 100 };
+    if (now < prev.weightKg) return undefined;
+  } else if (ex.exercise.kind !== "reps_only" && ex.exercise.kind !== "bodyweight_reps") {
+    return undefined;
+  }
+  return reps > prev.reps ? { reps: reps - prev.reps } : undefined;
 }
 
 function strip(v: SetValues): SetValues {

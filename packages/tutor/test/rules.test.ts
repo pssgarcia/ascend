@@ -34,7 +34,7 @@ describe("progress signals", () => {
 });
 
 describe("rule engine on simulated training histories", () => {
-  it("steady progressor: recommends the next load only after two sessions at the top of the range", async () => {
+  it("steady progressor: recommends the next load after a session at the top of the range", async () => {
     const w = world();
     await setup(w);
     const routine = await pushRoutine(w, 60);
@@ -51,12 +51,14 @@ describe("rule engine on simulated training histories", () => {
     const prog = recs.find((r) => r.kind === "progression")!;
     expect(prog).toBeDefined();
     const targets = prog.changes.filter((c) => c.op === "set_set_target").map((c) => (c.op === "set_set_target" ? c.target.weightKg : 0));
-    // bench 60 -> 62.5 (3 sets); overhead press 35 -> 37.5 (3 sets)
-    expect(targets.sort()).toEqual([37.5, 37.5, 37.5, 62.5, 62.5, 62.5]);
+    // bench 60 -> 62.5 (3 sets). The overhead press has a fixed rep target, not a range, so it has no "top" (D49).
+    expect(targets.sort()).toEqual([62.5, 62.5, 62.5]);
     expect(prog.basedOn).toEqual({ [routine.id]: 1 });
     expect(prog.evidence.some((e) => e.type === "workout")).toBe(true);
     expect(prog.rationale).toMatch(/62.5 kg/);
-    expect(ruleBasedRecommendations(ctx).filter((r) => r.kind === "deload")).toHaveLength(0);
+    // The bench is progressing, so it is never deloaded (the flat fixed-rep press may be: that is a real plateau).
+    const deloaded = ruleBasedRecommendations(ctx).filter((r) => r.kind === "deload").flatMap((r) => r.changes);
+    expect(deloaded.filter((c) => c.op === "set_set_target" && prog.changes.some((p) => p.op === "set_set_target" && p.rowId === c.rowId))).toHaveLength(0);
   });
 
   it("does not progress when the top of the range was not reached on every set", async () => {
@@ -65,8 +67,8 @@ describe("rule engine on simulated training histories", () => {
     const routine = await pushRoutine(w, 60);
     await runSessions(w, routine.id, [
       { [BENCH]: sets(60, 10, 10, 10) },
-      { [BENCH]: sets(60, 10, 10, 9) },
       { [BENCH]: sets(60, 10, 10, 10) },
+      { [BENCH]: sets(60, 10, 10, 9) },
     ]);
     const recs = ruleBasedRecommendations(await w.coach().buildContext());
     const benchChange = recs.flatMap((r) => r.changes).filter((c) => c.op === "set_set_target" && c.target.weightKg === 62.5);
@@ -106,11 +108,20 @@ describe("rule engine on simulated training histories", () => {
     expect(recs[0]!.changes).toEqual([]);
   });
 
-  it("sparse data: nothing is recommended", async () => {
+  it("one workout at the top of the range is enough to progress (D49)", async () => {
     const w = world();
     await setup(w);
     const routine = await pushRoutine(w, 60);
-    await runSessions(w, routine.id, [{ [BENCH]: sets(60, 10, 10, 10) }, { [BENCH]: sets(60, 10, 10, 10) }]);
+    await runSessions(w, routine.id, [{ [BENCH]: sets(60, 10, 10, 10) }]);
+    const recs = ruleBasedRecommendations(await w.coach().buildContext());
+    expect(recs.map((r) => r.kind)).toEqual(["progression"]);
+  });
+
+  it("sparse data below the top: nothing is recommended", async () => {
+    const w = world();
+    await setup(w);
+    const routine = await pushRoutine(w, 60);
+    await runSessions(w, routine.id, [{ [BENCH]: sets(60, 10, 9, 8) }]);
     expect(ruleBasedRecommendations(await w.coach().buildContext())).toEqual([]);
   });
 

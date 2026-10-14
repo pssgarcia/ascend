@@ -1,22 +1,11 @@
-import type { EvidenceRef, Recommendation, RoutineChange } from "@ascend/domain";
+import { doubleProgressionStep, LOAD_INCREMENT_KG, type EvidenceRef, type Recommendation, type RoutineChange } from "@ascend/domain";
 import type { ExerciseSummary, RoutineSummary, TrainingContext } from "./contracts";
 import { messages } from "./messages";
 
+export { LOAD_INCREMENT_KG };
+
 /** A recommendation before persistence (no id, time or status). */
 export type RecommendationDraft = Omit<Recommendation, "id" | "createdAt" | "status">;
-
-/** Smallest practical load step per equipment, in kg [R]. 0 means "not load-progressed". */
-export const LOAD_INCREMENT_KG: Record<string, number> = {
-  barbell: 2.5,
-  dumbbell: 2,
-  machine: 2.5,
-  kettlebell: 2,
-  plate: 2.5,
-  other: 1.25,
-  none: 0,
-  suspension: 0,
-  resistance_band: 0,
-};
 
 export const DELOAD_FACTOR = 0.9;
 export const BREAK_DAYS = 28;
@@ -31,10 +20,9 @@ function normalSetIndexes(row: Row): number[] {
   return row.sets.flatMap((s, i) => (s.type === "normal" ? [i] : []));
 }
 
+/** Top of the rep range. A fixed rep target is not used: with routine auto-update it follows the last workout. */
 function topReps(target: Record<string, unknown>): number | undefined {
-  const range = target.repRange as { max?: number } | undefined;
-  const reps = target.reps as number | undefined;
-  return range?.max ?? reps;
+  return (target.repRange as { max?: number } | undefined)?.max;
 }
 
 function trendRef(ex: ExerciseSummary, ctx: TrainingContext): EvidenceRef {
@@ -93,21 +81,19 @@ export function ruleBasedRecommendations(ctx: TrainingContext): RecommendationDr
       if (idx.length === 0) continue;
       const lastTwo = ex.recent.slice(-2);
 
-      // --- progression: every working set reached the top of the range in the last two sessions ---
+      // --- progression (D49): every working set reached the top of the range in the last session ---
       // This takes priority over the stall rule: hitting the top of the range at an unchanged load means
       // the lifter is ready for more weight, not that they are stuck.
       const tops = idx.map((i) => topReps(row.sets[i]!.target));
       const prescribedWeight = Math.max(...idx.map((i) => (row.sets[i]!.target.weightKg as number | undefined) ?? 0));
-      if (lastTwo.length >= 2 && ex.signal.kind !== "insufficient_data" && tops.every((t) => t !== undefined)) {
+      const last = lastTwo[lastTwo.length - 1];
+      if (last && tops.every((t) => t !== undefined)) {
         const needed = Math.max(...(tops as number[]));
-        const hitAll = lastTwo.every(
-          (s) => s.repsPerSet.length >= idx.length && s.repsPerSet.slice(0, idx.length).every((r) => r >= needed) && (s.minWeightKg ?? 0) >= prescribedWeight,
-        );
-        if (hitAll) {
-          const workedWeight = Math.min(...lastTwo.map((s) => s.minWeightKg ?? prescribedWeight));
-          const next = roundTo(workedWeight + inc, inc);
+        const step = doubleProgressionStep({ topReps: needed, workingSets: idx.length, prescribedWeightKg: prescribedWeight, incrementKg: inc, last });
+        if (step) {
+          const { fromKg: workedWeight, toKg: next } = step;
           for (const i of idx) progress.push({ op: "set_set_target", routineId: routine.id, rowId: row.rowId, setIndex: i, target: { weightKg: next } });
-          progressEvidence.push(trendRef(ex, ctx), ...lastTwo.map((s) => ({ type: "workout" as const, workoutId: s.workoutId })));
+          progressEvidence.push(trendRef(ex, ctx), { type: "workout" as const, workoutId: last.workoutId });
           progressNotes.push(msg.progression.note(row.name, idx.length, needed, workedWeight, next));
           continue;
         }

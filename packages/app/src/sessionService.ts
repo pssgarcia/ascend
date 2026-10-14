@@ -23,6 +23,7 @@ import {
   setExerciseRest,
   setNotes,
   setSetRpe,
+  setPendingWeight,
   setSetType,
   setTitle,
   startEmptySession,
@@ -185,6 +186,10 @@ export class SessionService {
   }
   exerciseNotes(i: number, notes: string) {
     return this.edit((s) => setExerciseNotes(s, i, notes));
+  }
+  /** Applies a progression hint: the new load goes on every pending normal set of exercise `i`. */
+  pendingWeight(i: number, weightKg: number) {
+    return this.edit((s) => setPendingWeight(s, i, weightKg));
   }
   exerciseRest(i: number, seconds: number) {
     return this.edit((s) => setExerciseRest(s, i, seconds));

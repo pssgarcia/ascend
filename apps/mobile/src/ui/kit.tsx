@@ -309,6 +309,7 @@ export function TextField({ label, error, style, onFocus, ...rest }: TextInputPr
 export function CellInput({
   value,
   placeholder,
+  placeholderColor,
   onCommit,
   align = "center",
   keyboardType = "decimal-pad",
@@ -318,6 +319,8 @@ export function CellInput({
 }: {
   value: string;
   placeholder?: string;
+  /** Overrides the faint placeholder colour (e.g. a rep goal in the accent colour). */
+  placeholderColor?: string;
   onCommit: (text: string) => void;
   align?: "center" | "left";
   keyboardType?: TextInputProps["keyboardType"];
@@ -352,7 +355,7 @@ export function CellInput({
         editable={editable}
         value={text}
         placeholder={placeholder}
-        placeholderTextColor={colors.faint}
+        placeholderTextColor={placeholderColor ?? colors.faint}
         keyboardType={keyboardType}
         selectTextOnFocus
         onFocus={() => {

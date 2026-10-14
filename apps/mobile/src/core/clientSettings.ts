@@ -6,6 +6,8 @@ export interface ClientSettings {
   coachUrl: string;
   coachToken: string;
   theme: "system" | "light" | "dark";
+  /** Hides the "What is RIR?" link under exercise notes (for people who already know the term). */
+  hideRirInfo?: boolean;
 }
 
 const KEY = "aft.client-settings";

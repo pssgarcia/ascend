@@ -203,6 +203,7 @@ export default function Settings() {
       </ListRow>
       {toggle(t("Count warm-up sets in records and volume"), profile.warmupSetsCount, (v) => save({ warmupSetsCount: v }))}
       {toggle(t("Double dumbbell weight in volume"), profile.doubleDumbbellVolume, (v) => save({ doubleDumbbellVolume: v }), t("Counts both hands for dumbbell exercises."))}
+      {toggle(t('Show "What is RIR?" under exercise notes'), !settings.get().hideRirInfo, (v) => { settings.save({ hideRirInfo: !v }); bump(); })}
       {toggle(t("Update routine weights after a workout"), profile.autoUpdateRoutine, (v) => save({ autoUpdateRoutine: v }), t("When you finish a routine workout, its targets follow what you lifted (saved as a new routine version)."), true)}
 
       {FEATURES.coach ? (

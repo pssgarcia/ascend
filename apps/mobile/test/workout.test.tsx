@@ -59,6 +59,79 @@ describe("Active workout", () => {
     expect((await runtime().app.session.current()).session).toBeUndefined();
   });
 
+  it("suggests the next load in the exercise card after the top of the range was hit last time", async () => {
+    await renderScreen(<ActiveWorkout />, {
+      seed: async (rt) => {
+        const r = await rt.app.routines.create({
+          name: "Push A",
+          exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [0, 1].map(() => ({ type: "normal" as const, target: { repRange: { min: 8, max: 10 }, weightKg: 60 } })) }],
+        });
+        await rt.app.session.start({ kind: "routine", routineId: r.id });
+        for (const j of [0, 1]) {
+          await rt.app.session.updateValues(0, j, { reps: 10 });
+          await rt.app.session.complete(0, j, true);
+        }
+        await rt.app.session.finish({ acknowledgeLongWorkout: true });
+        await rt.app.session.start({ kind: "routine", routineId: r.id });
+      },
+    });
+    expect(await screen.findByText("Time to go up: 62.5 kg")).toBeTruthy();
+    expect(screen.getByText("You hit 2×10 with 60 kg last time.")).toBeTruthy();
+    expect(cellShown("cell-0-0-weight")).toBe("60");
+
+    await fireEvent.press(screen.getByTestId("progression-apply-0"));
+    await waitFor(() => expect(cellValue("cell-0-0-weight")).toBe("62.5"));
+    expect(cellValue("cell-0-1-weight")).toBe("62.5");
+    expect(screen.queryByTestId("progression-0")).toBeNull();
+    // Only the draft changed: the saved workout keeps its loads.
+    const history = await runtime().app.history.list();
+    expect(history.flatMap((w) => w.exercises[0]!.sets.map((x) => x.weightKg))).toEqual([60, 60]);
+  });
+
+  it("sets a goal of one more rep than last time and celebrates beating it", async () => {
+    const LATERAL = "lib:lateral-raise-dumbbell";
+    await renderScreen(<ActiveWorkout />, {
+      seed: async (rt) => {
+        const r = await rt.app.routines.create({
+          name: "Shoulders",
+          exercises: [{ exerciseId: LATERAL, restSeconds: 90, notes: "", sets: [0, 1].map(() => ({ type: "normal" as const, target: { repRange: { min: 6, max: 10 }, weightKg: 18 } })) }],
+        });
+        await rt.app.session.start({ kind: "routine", routineId: r.id });
+        for (const j of [0, 1]) {
+          await rt.app.session.updateValues(0, j, { reps: 7 });
+          await rt.app.session.complete(0, j, true);
+        }
+        await rt.app.session.finish({ acknowledgeLongWorkout: true });
+        await rt.app.session.start({ kind: "routine", routineId: r.id });
+      },
+    });
+    // Last time 7 reps with 18 kg: today's goal is 8, not the bottom of the range; no load suggestion yet.
+    expect(await screen.findByText("Today's goal: one more rep than last time.")).toBeTruthy();
+    expect(cellShown("cell-0-0-reps")).toBe("8");
+    expect(screen.queryByTestId("progression-0")).toBeNull();
+
+    await typeInto("cell-0-0-reps", "8");
+    await waitFor(() => expect(cellValue("cell-0-0-reps")).toBe("8"));
+    await fireEvent.press(screen.getByTestId("check-0-0"));
+    expect(await screen.findByText("+1 rep vs last time")).toBeTruthy();
+  });
+
+  it("the RIR explanation can hide its link for good", async () => {
+    await renderScreen(<ActiveWorkout />, {
+      seed: async (rt) => {
+        const r = await rt.app.routines.create({
+          name: "Push A",
+          exercises: [BENCH, "lib:overhead-press-barbell"].map((exerciseId) => ({ exerciseId, restSeconds: 90, notes: "1-2 RIR", sets: [{ type: "normal" as const, target: { reps: 8 } }] })),
+        });
+        await rt.app.session.start({ kind: "routine", routineId: r.id });
+      },
+    });
+    expect(await screen.findAllByText("What is RIR?")).toHaveLength(2);
+    await fireEvent.press(screen.getAllByText("What is RIR?")[0]!);
+    await fireEvent.press(await screen.findByTestId("rir-hide"));
+    await waitFor(() => expect(screen.queryAllByText("What is RIR?")).toHaveLength(0));
+  });
+
   it("will not finish a workout with no completed sets", async () => {
     await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
     await screen.findByText("Bench Press (Barbell)");
