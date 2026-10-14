@@ -496,11 +496,23 @@ export function planSets(ex: Pick<PlanExercise, "sets" | "repMin" | "repMax">): 
   return Array.from({ length: ex.sets }, () => ({ type: "normal" as const, target: { ...target } }));
 }
 
+/**
+ * Exercise notes for a routine built from the plan: the rep target goes first, so it survives even when the logged
+ * reps do not show it ("5-9 reps (effort) - Control the arm"). `effort` is the intensity guidance shown after a
+ * rep target; exercises without one (a method such as "CLUSTER") keep their notes as written.
+ */
+export function planNotes(ex: Pick<PlanExercise, "notes" | "repMin" | "repMax">, effort?: string): string {
+  const target = ex.repMin === undefined ? "" : ex.repMax !== undefined && ex.repMax !== ex.repMin ? `${ex.repMin}-${ex.repMax} reps` : `${ex.repMin} reps`;
+  const head = target && effort ? `${target} (${effort})` : target;
+  return [head, ex.notes].filter(Boolean).join(" - ");
+}
+
 /** One routine of a reviewed plan: each exercise already resolved to a library (or new) exercise id. */
 export function planRoutineInput(
   routine: { name: string; exercises: Array<PlanExercise & { exerciseId: string }> },
   restSeconds: number,
   folderId?: string,
+  effort?: string,
 ): NewRoutineInput {
   return {
     name: routine.name.trim().slice(0, LIMITS.maxTitle),
@@ -508,7 +520,7 @@ export function planRoutineInput(
     exercises: routine.exercises.map((e) => ({
       exerciseId: e.exerciseId,
       restSeconds,
-      notes: e.notes.slice(0, LIMITS.maxExerciseNotes),
+      notes: planNotes(e, effort).slice(0, LIMITS.maxExerciseNotes),
       sets: planSets(e),
     })),
   };

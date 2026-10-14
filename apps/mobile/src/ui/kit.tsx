@@ -249,29 +249,56 @@ export function CellInput({
   accessibilityLabel?: string;
 }) {
   const [text, setText] = useState(value);
-  const focused = useRef(false);
+  const [editing, setEditing] = useState(false);
+  const editingRef = useRef(false);
   useEffect(() => {
-    if (!focused.current) setText(value);
+    if (!editingRef.current) setText(value);
   }, [value]);
   const commit = () => {
-    focused.current = false;
+    if (!editingRef.current) return;
+    editingRef.current = false;
+    setEditing(false);
     if (text !== value) onCommit(text);
   };
+  const styles = getStyles();
+  // A native text field only exists while the cell is being edited. On Android an EditText claims a drag that starts
+  // on it (it scrolls its own text out of view, so the value looks erased, and the list does not scroll); a plain
+  // Pressable lets the ScrollView take the drag and turns into the field only on a tap.
+  if (!editing) {
+    return (
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityValue={{ text: value }}
+        disabled={!editable}
+        onPress={() => {
+          editingRef.current = true;
+          setText(value);
+          setEditing(true);
+        }}
+        style={[styles.cell, { justifyContent: "center" }]}
+      >
+        <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "500", textAlign: align, color: value ? colors.text : colors.faint }}>
+          {value || placeholder || " "}
+        </Text>
+      </Pressable>
+    );
+  }
   return (
     <TextInput
       testID={testID}
       accessibilityLabel={accessibilityLabel}
-      editable={editable}
+      autoFocus
       value={text}
       placeholder={placeholder}
       placeholderTextColor={colors.faint}
       keyboardType={keyboardType}
       selectTextOnFocus
-      onFocus={() => (focused.current = true)}
       onChangeText={setText}
       onBlur={commit}
       onSubmitEditing={commit}
-      style={[getStyles().cell, { textAlign: align }]}
+      style={[styles.cell, { textAlign: align }]}
     />
   );
 }

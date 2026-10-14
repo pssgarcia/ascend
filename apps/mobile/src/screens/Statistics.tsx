@@ -54,19 +54,10 @@ export default function Statistics() {
         <EmptyState title={t("Nothing to show yet")} body={t("Log a few workouts and your streak, weekly consistency, muscle balance and personal records will appear here.")} />
       ) : (
         <>
-          <Row>
-            <Card style={{ flex: 1, alignItems: "center" }}>
-              <T v="title">{stats.totalWorkouts}</T>
-              <T v="tiny" color={colors.muted}>{t("WORKOUTS")}</T>
-            </Card>
-            <Card style={{ flex: 1, alignItems: "center" }}>
-              <T v="title" color={colors.accent}>{stats.streakWeeks}</T>
-              <T v="tiny" color={colors.muted}>{t("WEEK STREAK")}</T>
-            </Card>
-            <Card style={{ flex: 1, alignItems: "center" }}>
-              <T v="title">{formatDuration(data.totalSeconds).replace(/ .*/, "")}</T>
-              <T v="tiny" color={colors.muted}>{t("TOTAL TIME")}</T>
-            </Card>
+          <Row style={{ alignItems: "stretch" }}>
+            <StatTile value={String(stats.totalWorkouts)} label={t("WORKOUTS")} />
+            <StatTile value={String(stats.streakWeeks)} label={t("WEEK STREAK")} color={colors.accent} />
+            <StatTile value={formatTotalTime(data.totalSeconds)} label={t("TOTAL TIME")} />
           </Row>
 
           <Segmented<Range>
@@ -120,5 +111,19 @@ export default function Statistics() {
 
       </View>
     </Screen>
+  );
+}
+
+/** Whole hours once past an hour ("12h"), minutes below ("45min"): short enough for a third of the screen. */
+function formatTotalTime(seconds: number): string {
+  return seconds >= 3600 ? `${Math.floor(seconds / 3600)}h` : formatDuration(seconds);
+}
+
+function StatTile({ value, label, color }: { value: string; label: string; color?: string }) {
+  return (
+    <Card style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: space.sm }}>
+      <T v="title" color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</T>
+      <T v="tiny" color={colors.muted} style={{ textAlign: "center" }}>{label}</T>
+    </Card>
   );
 }

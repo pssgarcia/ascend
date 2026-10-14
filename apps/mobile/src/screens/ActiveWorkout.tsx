@@ -13,7 +13,7 @@ import {
 import type { FinishReport } from "@ascend/app";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { usePicker } from "../core/PickerProvider";
 import { useSession } from "../core/SessionProvider";
@@ -26,6 +26,7 @@ import { RestPicker } from "../ui/RestPicker";
 import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
+import { RirInfo } from "../ui/RirInfo";
 
 
 export default function ActiveWorkout() {
@@ -121,21 +122,23 @@ export default function ActiveWorkout() {
   return (
     <Screen
       padded={false}
+      scroll={false}
       footer={
         restTimer ? (
-          <View style={{ backgroundColor: restExpired ? colors.accent : colors.surface2, borderTopWidth: 1, borderColor: colors.border, padding: space.md }}>
+          // The bar keeps the same surface when the rest is over (a solid accent background hid the accent-coloured buttons).
+          <View style={{ backgroundColor: colors.surface2, borderTopWidth: 2, borderColor: restExpired ? colors.success : colors.border, padding: space.md }}>
             <Row style={{ justifyContent: "space-between" }}>
               <Pressable accessibilityRole="button" accessibilityLabel={t("Subtract 15 seconds")} onPress={subtractRest} style={{ padding: space.sm }}>
-                <T v="h3" color={restExpired ? colors.accentInk : colors.text}>-15</T>
+                <T v="h3">-15</T>
               </Pressable>
               <View style={{ alignItems: "center" }}>
-                <T v="tiny" color={restExpired ? colors.accentInk : colors.muted}>{restExpired ? t("REST OVER") : t("REST")}</T>
-                <T v="title" color={restExpired ? colors.accentInk : colors.accent} testID="rest-remaining">{formatClock(restRemaining)}</T>
+                <T v="tiny" color={restExpired ? colors.success : colors.muted}>{restExpired ? t("REST OVER") : t("REST")}</T>
+                <T v="title" color={restExpired ? colors.success : colors.accent} testID="rest-remaining">{formatClock(restRemaining)}</T>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={t("Add 15 seconds")} onPress={addRest} style={{ padding: space.sm }}>
-                <T v="h3" color={restExpired ? colors.accentInk : colors.text}>+15</T>
+                <T v="h3">+15</T>
               </Pressable>
-              <Button label={restExpired ? t("Dismiss") : t("Skip")} small onPress={skipRest} />
+              <Button label={restExpired ? t("Dismiss") : t("Skip")} kind={restExpired ? "primary" : "secondary"} small onPress={skipRest} />
             </Row>
           </View>
         ) : null
@@ -154,7 +157,8 @@ export default function ActiveWorkout() {
         <LiveStat label={t("Sets")} value={String(liveSets)} />
       </Row>
 
-      <View style={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
+      {/* Only the exercises scroll: the header (Finish) and the live stats (duration) stay on screen. */}
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
       {session.exercises.length === 0 ? (
         <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.xxl, paddingBottom: space.lg }}>
           <Icon name="dumbbell" size={64} color={colors.faint} strokeWidth={1.5} />
@@ -190,7 +194,7 @@ export default function ActiveWorkout() {
           }}
         />
       </Row>
-      </View>
+      </ScrollView>
 
       <ActionSheet visible={!!menuEx} onClose={() => setMenuFor(null)} title={menuEx ? exerciseName(menuEx.exercise.exerciseId, menuEx.exercise.name) : undefined} actions={menuActions()} />
 
@@ -254,6 +258,7 @@ function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { sessi
         accessibilityLabel={t("Notes for {name}", { name })}
         style={{ color: colors.text, fontSize: 16, padding: 0 }}
       />
+      <RirInfo notes={ex.notes} />
       <Pressable onPress={onRest} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 }}>
         <Icon name="timer" size={20} color={colors.accent} />
         <T color={colors.accent}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>

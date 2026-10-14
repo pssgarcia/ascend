@@ -8,6 +8,14 @@ import { mockParams, mockRouter, renderScreen, runtime } from "./harness";
 jest.setTimeout(20000);
 const BENCH = "lib:barbell-bench-press";
 
+/** A cell is a plain button until tapped; the tap swaps in the text field. */
+async function typeIntoCell(label: string, text: string) {
+  await fireEvent.press(await screen.findByLabelText(label));
+  const input = screen.getByLabelText(label);
+  await fireEvent.changeText(input, text);
+  await fireEvent(input, "blur");
+}
+
 describe("Routine editor", () => {
   it("creates a routine with exercises through the picker", async () => {
     mockParams.current = { id: "new" };
@@ -22,14 +30,8 @@ describe("Routine editor", () => {
     expect(await screen.findByText("Bench Press (Barbell)")).toBeTruthy();
 
     // Targets: "8-10" reps and 60 kg on the first set.
-    const reps = await screen.findByLabelText("Bench Press (Barbell) set 1 reps");
-    await fireEvent(reps, "focus");
-    await fireEvent.changeText(reps, "8-10");
-    await fireEvent(reps, "blur");
-    const weight = screen.getByLabelText("Bench Press (Barbell) set 1 weight");
-    await fireEvent(weight, "focus");
-    await fireEvent.changeText(weight, "60");
-    await fireEvent(weight, "blur");
+    await typeIntoCell("Bench Press (Barbell) set 1 reps", "8-10");
+    await typeIntoCell("Bench Press (Barbell) set 1 weight", "60");
 
     await fireEvent.press(screen.getByTestId("save-routine"));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
@@ -94,10 +96,7 @@ describe("Home feed", () => {
     });
     expect(await screen.findByText("Chest day")).toBeTruthy();
     await fireEvent.press(screen.getByText("Edit workout"));
-    const reps = await screen.findByLabelText("Bench Press (Barbell) set 1 reps");
-    await fireEvent(reps, "focus");
-    await fireEvent.changeText(reps, "9");
-    await fireEvent(reps, "blur");
+    await typeIntoCell("Bench Press (Barbell) set 1 reps", "9");
     await fireEvent.changeText(screen.getByPlaceholderText("e.g. fixed a typo"), "typo");
     await fireEvent.press(screen.getByText("Save changes"));
     await waitFor(async () => expect((await runtime().app.history.get(id))!.exercises[0]!.sets[0]!.reps).toBe(9));

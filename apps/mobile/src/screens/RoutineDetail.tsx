@@ -11,6 +11,7 @@ import { Icon, LineChart } from "../ui/graphics";
 import { ActionSheet, Button, Chip, EmptyState, IconButton, NavHeader, Row, Screen, Spinner, T, setTypeColor } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
+import { RirInfo } from "../ui/RirInfo";
 
 const DAY = 86_400_000;
 type Metric = "volume" | "reps" | "duration";
@@ -117,6 +118,7 @@ export default function RoutineDetail() {
                 <T v="h3" color={colors.accent} style={{ flex: 1, fontSize: 18 }}>{name}</T>
               </Pressable>
               {ex.notes ? <T color={colors.muted}>{ex.notes}</T> : null}
+              <RirInfo notes={ex.notes} />
               <Row gap={6}>
                 <Icon name="timer" size={20} color={colors.accent} />
                 <T color={colors.accent}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>

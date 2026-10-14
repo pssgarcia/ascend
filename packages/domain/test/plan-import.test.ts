@@ -7,6 +7,7 @@ import {
   inferPlanExercise,
   matchPlanExercise,
   parseTrainingPlan,
+  planNotes,
   planRoutineInput,
   planSets,
   sentenceCase,
@@ -270,13 +271,20 @@ describe("planRoutineInput", () => {
     const a = plan.routines[0]!;
     const input = planRoutineInput({ name: a.name, exercises: a.exercises.map((e, i) => ({ ...e, exerciseId: `x${i}` })) }, 120, "folder1");
     expect(input.folderId).toBe("folder1");
-    expect(input.exercises![1]).toMatchObject({ exerciseId: "x1", restSeconds: 120, notes: "Com caneleira, polia altura da mão" });
+    expect(input.exercises![1]).toMatchObject({ exerciseId: "x1", restSeconds: 120, notes: "6-10 reps - Com caneleira, polia altura da mão" });
     expect(input.exercises![0]!.sets).toEqual([
       { type: "normal", target: { repRange: { min: 8, max: 12 } } },
       { type: "normal", target: { repRange: { min: 8, max: 12 } } },
     ]);
     let n = 0;
     expect(() => createRoutine(input, { clock: { now: () => 1 }, ids: { next: () => `id${n++}` } })).not.toThrow();
+  });
+
+  it("puts the rep target and the effort guidance in front of the notes", () => {
+    expect(planNotes({ notes: "Controle o braço e a excêntrica", repMin: 5, repMax: 9 }, "1-2 RIR")).toBe("5-9 reps (1-2 RIR) - Controle o braço e a excêntrica");
+    expect(planNotes({ notes: "", repMin: 8, repMax: 12 }, "1-2 RIR")).toBe("8-12 reps (1-2 RIR)");
+    expect(planNotes({ notes: "", repMin: 10, repMax: 10 })).toBe("10 reps");
+    expect(planNotes({ notes: "Cluster" })).toBe("Cluster");
   });
 
   it("uses a fixed rep count when there is no range, and no target for a method", () => {

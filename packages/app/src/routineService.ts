@@ -202,6 +202,8 @@ export class RoutineService {
   async importPlan(input: {
     routines: ReadonlyArray<{ name: string; exercises: ReadonlyArray<PlanExercise & { exerciseId?: string; newExercise?: CustomExerciseInput }> }>;
     restSeconds: number;
+    /** Intensity guidance written after each rep target in the exercise notes (see `planNotes`). */
+    effort?: string;
     folderName?: string;
     replace?: readonly string[];
   }): Promise<{ created: string[]; replaced: string[]; kept: string[]; exercisesCreated: number }> {
@@ -229,7 +231,7 @@ export class RoutineService {
     };
     let folderId: string | undefined;
     const folderName = input.folderName?.trim();
-    const routines = todo.map((r) => planRoutineInput({ name: r.name, exercises: r.exercises.map((e) => ({ ...e, exerciseId: idFor(e) })) }, input.restSeconds));
+    const routines = todo.map((r) => planRoutineInput({ name: r.name, exercises: r.exercises.map((e) => ({ ...e, exerciseId: idFor(e) })) }, input.restSeconds, undefined, input.effort));
     for (const r of routines) createRoutine(r, { clock: this.deps.clock, ids: { next: () => "check" } });
 
     for (const e of toCreate) await this.deps.storage.exercises.save(createCustomExercise(e.input, { next: () => e.id }));

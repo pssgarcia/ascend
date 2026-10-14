@@ -55,6 +55,14 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - App: route `/import-plan` (Settings → "Importar plano de treino (PDF)", download icon on the Treino tab, button in the empty state). Review screen: rest (from the PDF, editable), folder (from the file name), each routine with name and include toggle, each exercise with the PDF text, sets × range, chosen exercise or "exercício novo"; tapping opens candidates / create new (editable name) / search the library.
 - Checked on the user's real PDF (not committed: personal data): 9 pages read in ~80 ms, 5 routines, 36 exercises, 0 unread lines, rest 120 s; 19 exercises preselected from the built-in library, 17 proposed as new (e.g. machine press vs dumbbell press is never auto-matched). Android Hermes bundle exports. Not yet run on the phone.
 
+## Workout fixes from device feedback (2026-10-13, D42)
+- Set cells: a drag that starts on a weight/reps cell scrolls the list instead of scrolling the cell's text out of view (looked like the value was erased) on Android.
+- Rest bar keeps its surface when the rest is over (the Skip/Dismiss button was blue on blue); "Dismiss" turns primary.
+- Active workout: header (Finish) and live stats (duration) stay fixed; only the exercises scroll.
+- Statistics: total time tile no longer wraps ("1mi / n"); hours above 60 min.
+- "Workout in progress" bar also on stacked screens (routine page, history, settings...), not only on the tabs.
+- PDF import: exercise notes start with the rep target and the effort guidance ("5-9 reps (primeiras séries: 1-2 RIR, última: até a falha) - notes"); notes that mention RIR show a "What is RIR?" link with an explanation. Applies to new imports only.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

@@ -137,7 +137,7 @@ export default function ImportPlan() {
     setConflicts(null);
     setBusy(true);
     try {
-      const res = await rt.app.routines.importPlan({ routines: chosen, restSeconds: review.rest, folderName: review.folder, replace: replace ?? [] });
+      const res = await rt.app.routines.importPlan({ routines: chosen, restSeconds: review.rest, effort: t("first sets: 1-2 RIR, last set: to failure"), folderName: review.folder, replace: replace ?? [] });
       bump();
       const names = [...res.created, ...res.replaced];
       toast(names.length > 0 ? t("Routines saved: {names}", { names: names.join(", ") }) : t("Nothing was changed."));

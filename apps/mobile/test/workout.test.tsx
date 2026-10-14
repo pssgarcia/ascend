@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
 import ActiveWorkout from "../src/screens/ActiveWorkout";
 import { renderScreen, runtime } from "./harness";
@@ -14,11 +14,17 @@ async function seedRoutineSession(rt: ReturnType<typeof runtime>) {
 }
 
 async function typeInto(testID: string, text: string) {
-  const cell = screen.getByTestId(testID);
-  await fireEvent(cell, "focus");
-  await fireEvent.changeText(cell, text);
-  await fireEvent(cell, "blur");
+  // A cell is a plain button until tapped; the tap swaps in the text field.
+  await fireEvent.press(screen.getByTestId(testID));
+  const input = screen.getByTestId(testID);
+  await fireEvent.changeText(input, text);
+  await fireEvent(input, "blur");
 }
+
+/** Recorded value of a cell (not its placeholder). */
+const cellValue = (testID: string) => screen.getByTestId(testID).props.accessibilityValue?.text;
+/** Text a cell shows: its value, or the placeholder when empty. */
+const cellShown = (testID: string) => within(screen.getByTestId(testID)).getByText(/./).props.children;
 
 describe("Active workout", () => {
   it("logs a routine workout end to end", async () => {
@@ -26,20 +32,20 @@ describe("Active workout", () => {
     expect(await screen.findByText("Bench Press (Barbell)")).toBeTruthy();
 
     // The routine target is shown as a placeholder, not as a recorded value.
-    expect(screen.getByTestId("cell-0-0-weight").props.placeholder).toBe("60");
-    expect(screen.getByTestId("cell-0-0-weight").props.value).toBe("");
+    expect(cellShown("cell-0-0-weight")).toBe("60");
+    expect(cellValue("cell-0-0-weight")).toBe("");
 
     // Completing a set with blanks records the placeholder values and starts the rest timer.
     await fireEvent.press(screen.getByTestId("check-0-0"));
-    await waitFor(() => expect(screen.getByTestId("cell-0-0-weight").props.value).toBe("60"));
-    expect(screen.getByTestId("cell-0-0-reps").props.value).toBe("8");
+    await waitFor(() => expect(cellValue("cell-0-0-weight")).toBe("60"));
+    expect(cellValue("cell-0-0-reps")).toBe("8");
     expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30");
 
     // Typing a heavier weight on set 2 and completing it.
     await typeInto("cell-0-1-weight", "62.5");
-    await waitFor(() => expect(screen.getByTestId("cell-0-1-weight").props.value).toBe("62.5"));
+    await waitFor(() => expect(cellValue("cell-0-1-weight")).toBe("62.5"));
     await fireEvent.press(screen.getByTestId("check-0-1"));
-    await waitFor(() => expect(screen.getByTestId("cell-0-1-reps").props.value).toBe("8"));
+    await waitFor(() => expect(cellValue("cell-0-1-reps")).toBe("8"));
 
     // Finish (the workout is under 3 minutes, so the app asks first).
     // The handler waits for the confirmation sheet, so do not await the press itself.
@@ -80,7 +86,7 @@ describe("Active workout", () => {
     await screen.findByText("Bench Press (Barbell)");
     // "Previous" column and placeholders come from the last time.
     expect(await screen.findByText("80 kg x 5")).toBeTruthy();
-    expect(screen.getByTestId("cell-0-0-weight").props.placeholder).toBe("80");
+    expect(cellShown("cell-0-0-weight")).toBe("80");
 
     await typeInto("cell-0-0-weight", "85");
     await fireEvent.press(screen.getByTestId("check-0-0"));
