@@ -251,6 +251,7 @@ export function CellInput({
   const [text, setText] = useState(value);
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(false);
+  const input = useRef<TextInput>(null);
   useEffect(() => {
     if (!editingRef.current) setText(value);
   }, [value]);
@@ -260,46 +261,33 @@ export function CellInput({
     setEditing(false);
     if (text !== value) onCommit(text);
   };
-  const styles = getStyles();
-  // A native text field only exists while the cell is being edited. On Android an EditText claims a drag that starts
-  // on it (it scrolls its own text out of view, so the value looks erased, and the list does not scroll); a plain
-  // Pressable lets the ScrollView take the drag and turns into the field only on a tap.
-  if (!editing) {
-    return (
-      <Pressable
+  // On Android an EditText claims a drag that starts on it (it scrolls its own text out of view, so the value looks
+  // erased, and the list does not scroll). Until the cell is focused, a transparent layer on top takes the touch: a
+  // drag scrolls the list, a tap focuses the field. The field itself stays mounted, so focusing it does not make the
+  // ScrollView jump (a field mounted already focused has no position yet, and the list scrolled to the top).
+  return (
+    <View>
+      <TextInput
+        ref={input}
         testID={testID}
-        accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        accessibilityValue={{ text: value }}
-        disabled={!editable}
-        onPress={() => {
+        editable={editable}
+        value={text}
+        placeholder={placeholder}
+        placeholderTextColor={colors.faint}
+        keyboardType={keyboardType}
+        selectTextOnFocus
+        onFocus={() => {
           editingRef.current = true;
-          setText(value);
           setEditing(true);
         }}
-        style={[styles.cell, { justifyContent: "center" }]}
-      >
-        <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "500", textAlign: align, color: value ? colors.text : colors.faint }}>
-          {value || placeholder || " "}
-        </Text>
-      </Pressable>
-    );
-  }
-  return (
-    <TextInput
-      testID={testID}
-      accessibilityLabel={accessibilityLabel}
-      autoFocus
-      value={text}
-      placeholder={placeholder}
-      placeholderTextColor={colors.faint}
-      keyboardType={keyboardType}
-      selectTextOnFocus
-      onChangeText={setText}
-      onBlur={commit}
-      onSubmitEditing={commit}
-      style={[styles.cell, { textAlign: align }]}
-    />
+        onChangeText={setText}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        style={[getStyles().cell, { textAlign: align }]}
+      />
+      {editing || !editable ? null : <Pressable accessible={false} onPress={() => input.current?.focus()} style={StyleSheet.absoluteFill} />}
+    </View>
   );
 }
 

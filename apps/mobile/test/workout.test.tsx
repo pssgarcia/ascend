@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import ActiveWorkout from "../src/screens/ActiveWorkout";
 import { renderScreen, runtime } from "./harness";
@@ -14,17 +14,16 @@ async function seedRoutineSession(rt: ReturnType<typeof runtime>) {
 }
 
 async function typeInto(testID: string, text: string) {
-  // A cell is a plain button until tapped; the tap swaps in the text field.
-  await fireEvent.press(screen.getByTestId(testID));
-  const input = screen.getByTestId(testID);
-  await fireEvent.changeText(input, text);
-  await fireEvent(input, "blur");
+  const cell = screen.getByTestId(testID);
+  await fireEvent(cell, "focus");
+  await fireEvent.changeText(cell, text);
+  await fireEvent(cell, "blur");
 }
 
 /** Recorded value of a cell (not its placeholder). */
-const cellValue = (testID: string) => screen.getByTestId(testID).props.accessibilityValue?.text;
-/** Text a cell shows: its value, or the placeholder when empty. */
-const cellShown = (testID: string) => within(screen.getByTestId(testID)).getByText(/./).props.children;
+const cellValue = (testID: string) => screen.getByTestId(testID).props.value;
+/** Placeholder of a cell (the routine target or the previous value). */
+const cellShown = (testID: string) => screen.getByTestId(testID).props.placeholder;
 
 describe("Active workout", () => {
   it("logs a routine workout end to end", async () => {

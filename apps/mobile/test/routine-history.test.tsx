@@ -8,10 +8,9 @@ import { mockParams, mockRouter, renderScreen, runtime } from "./harness";
 jest.setTimeout(20000);
 const BENCH = "lib:barbell-bench-press";
 
-/** A cell is a plain button until tapped; the tap swaps in the text field. */
 async function typeIntoCell(label: string, text: string) {
-  await fireEvent.press(await screen.findByLabelText(label));
-  const input = screen.getByLabelText(label);
+  const input = await screen.findByLabelText(label);
+  await fireEvent(input, "focus");
   await fireEvent.changeText(input, text);
   await fireEvent(input, "blur");
 }

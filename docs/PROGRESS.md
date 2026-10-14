@@ -74,6 +74,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Editable workout duration (2026-10-14, D44)
 - Active workout: tap Duration to set hours/minutes (forgot to finish or to start); the clock goes on from the new value.
 - Completed workout (edit mode): tap Time to change the duration; recorded as a user revision.
+- Tapping a weight/reps cell no longer makes the list jump to the top (D46).
 - Active workout duration opens a sheet (layout from the user's Hevy capture): Duration and Start time rows, each editable, and a pause/resume button (D45).
 
 ## Not done / not verified
