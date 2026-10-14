@@ -81,12 +81,14 @@ describe("training plan import", () => {
     const draft = await app.routines.draftPlan(PAGES);
     expect(draft.routines[0]!.exists).toBe(true);
     expect(await app.routines.importPlan({ routines: draft.routines, restSeconds: 90 })).toMatchObject({ created: ["Treino B"], kept: ["Treino A"] });
-    const again = await app.routines.importPlan({ routines: draft.routines.slice(0, 1), restSeconds: 90, replace: ["Treino A"] });
+    const again = await app.routines.importPlan({ routines: draft.routines.slice(0, 1), restSeconds: 90, effort: "1-2 RIR", replace: ["Treino A"] });
     expect(again).toMatchObject({ created: [], replaced: ["Treino A"], kept: [] });
     const a = (await app.routines.list()).find((r) => r.name === "Treino A")!;
     expect(a.version).toBe(2);
     expect(a.lastVersionSource).toBe("import");
     expect(a.exercises).toHaveLength(3);
+    // A replaced routine gets the new notes: rep target and effort first.
+    expect(a.exercises[0]!.notes).toMatch(/^\d+(-\d+)? reps \(1-2 RIR\)/);
     expect((await app.routines.versions(a.id)).map((v) => v.exercises.length)).toEqual(expect.arrayContaining([0, 3]));
   });
 

@@ -1,4 +1,4 @@
-import type { ExerciseDefinition } from "@ascend/domain";
+import { planNotes, type ExerciseDefinition } from "@ascend/domain";
 import type { PlanDraft, PlanDraftExercise } from "@ascend/app";
 import { extractPdfPages, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
@@ -59,6 +59,9 @@ const repsLabel = (e: PlanDraftExercise) =>
  * device; each "TREINO A"-style section becomes a routine. Every exercise is matched to the library and shown
  * for review before anything is saved.
  */
+/** Effort guidance written after each rep target in the imported notes (the same text the review shows). */
+const EFFORT = () => t("first sets: 1-2 RIR, last set: to failure");
+
 export default function ImportPlan() {
   const router = useRouter();
   const { rt, profile, toast, bump } = useApp();
@@ -137,7 +140,7 @@ export default function ImportPlan() {
     setConflicts(null);
     setBusy(true);
     try {
-      const res = await rt.app.routines.importPlan({ routines: chosen, restSeconds: review.rest, effort: t("first sets: 1-2 RIR, last set: to failure"), folderName: review.folder, replace: replace ?? [] });
+      const res = await rt.app.routines.importPlan({ routines: chosen, restSeconds: review.rest, effort: EFFORT(), folderName: review.folder, replace: replace ?? [] });
       bump();
       const names = [...res.created, ...res.replaced];
       toast(names.length > 0 ? t("Routines saved: {names}", { names: names.join(", ") }) : t("Nothing was changed."));
@@ -267,7 +270,8 @@ export default function ImportPlan() {
         {editing && editingEx ? (
           <>
             <T color={colors.muted}>{editingEx.source}</T>
-            {editingEx.notes ? <T v="small" color={colors.muted}>{t("Notes: {notes}", { notes: editingEx.notes.replace(/\n/g, " · ") })}</T> : null}
+            {/* The note as it will be saved: rep target and effort first, then the PDF's remarks. */}
+            {planNotes(editingEx, EFFORT()) ? <T v="small" color={colors.muted}>{t("Notes: {notes}", { notes: planNotes(editingEx, EFFORT()).replace(/\n/g, " · ") })}</T> : null}
             {editingEx.candidates.map((id) => {
               const def = defs.get(id);
               if (!def) return null;
