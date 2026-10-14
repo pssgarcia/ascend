@@ -4,6 +4,7 @@ import {
   dayAdherence,
   dietDate,
   macroMismatch,
+  mealChoice,
   mealOutcome,
   nextDietMeal,
   rawWeightFor,
@@ -194,28 +195,28 @@ export default function Diet() {
 
       {meal ? <MealSheet meal={meal} log={day?.meals[meal.id]} outcome={mealOutcome(protocol, day, meal.id)} cooking={protocol.cookingLoss.length > 0} onCooked={() => { setMealId(null); setTools("cook"); }} onClose={() => setMealId(null)} onSave={(log) => { setMealId(null); void run((rt) => rt.app.diet.logMeal(date, meal.id, log)); }} /> : null}
       {tools ? <ToolsSheet tool={tools} protocol={protocol} onTool={setTools} onClose={() => setTools(null)} /> : null}
-      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} onRename={(name) => run((rt) => rt.app.diet.update({ ...protocol, name }))} onDelete={removeDiet} />
+      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} onEdit={() => { setInfo(false); router.push("/import-diet?mode=edit"); }} onRename={(name) => run((rt) => rt.app.diet.update({ ...protocol, name }))} onDelete={removeDiet} />
       {dialog}
     </Screen>
   );
 }
 
-/** First option / first choices, or what was picked last time on that day. */
-function defaultChoice(m: DietMeal, log: MealLog | undefined): Pick<MealLog, "option" | "picks"> {
-  if (m.options.length > 0) return { option: log?.option ?? 0 };
-  if (m.groups.length > 0) return { picks: m.groups.map((_, i) => log?.picks?.[i] ?? 0) };
-  return {};
-}
+/**
+ * First option / first choices, or what was picked last time on that day. `mealChoice` keeps the indices in
+ * range when the meal was edited after the log (D57).
+ */
+const defaultChoice = (m: DietMeal, log: MealLog | undefined): Pick<MealLog, "option" | "picks"> => mealChoice(m, log);
 
 function mealSummary(m: DietMeal, log: MealLog | undefined, outcome: MealOutcome): string {
   if (outcome === "free") return t("Replaced by the free meal");
   if (outcome === "skipped") return t("Skipped");
   if (outcome === "off") return t("Off plan");
+  const c = mealChoice(m, log);
   if (m.options.length > 0) {
-    const o = m.options[log?.option ?? 0] ?? m.options[0]!;
+    const o = m.options[c.option ?? 0] ?? m.options[0]!;
     return `${t("Option {x}", { x: o.label })}${o.title ? ` · ${o.title}` : ""} · ${o.items.join(", ")}`;
   }
-  if (m.groups.length > 0) return m.groups.map((g, i) => g.choices[log?.picks?.[i] ?? 0] ?? g.choices[0]).join(" + ");
+  if (m.groups.length > 0) return m.groups.map((g, i) => g.choices[c.picks?.[i] ?? 0] ?? g.choices[0]).join(" + ");
   return m.fixed.join(", ");
 }
 
@@ -555,7 +556,7 @@ function CookCalculator({ protocol }: { protocol: DietProtocol }) {
   );
 }
 
-function PlanSheet({ visible, protocol, onClose, onImport, onRename, onDelete }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void; onRename: (name: string) => void; onDelete: () => void }) {
+function PlanSheet({ visible, protocol, onClose, onImport, onEdit, onRename, onDelete }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void; onEdit: () => void; onRename: (name: string) => void; onDelete: () => void }) {
   const tg = protocol.targets;
   const mismatch = macroMismatch(tg);
   const parts = [
@@ -567,7 +568,8 @@ function PlanSheet({ visible, protocol, onClose, onImport, onRename, onDelete }:
   return (
     <Sheet visible={visible} onClose={onClose} title={t("Diet plan")} footer={
         <View style={{ gap: space.sm }}>
-          <Button label={t("Import a new PDF")} kind="primary" onPress={onImport} />
+          <Button label={t("Edit diet")} kind="primary" onPress={onEdit} />
+          <Button label={t("Import a new PDF")} onPress={onImport} />
           <Button label={t("Delete diet")} kind="surfaceDanger" onPress={onDelete} />
         </View>
       }>
@@ -592,7 +594,7 @@ function PlanSheet({ visible, protocol, onClose, onImport, onRename, onDelete }:
           </T>
         </View>
       ) : null}
-      <T v="small" color={colors.faint}>{t("To change the plan, import the new PDF your nutritionist sends. Days already logged are kept.")}</T>
+      <T v="small" color={colors.faint}>{t("Edit to fix or update this plan; when your nutritionist sends a new plan, import its PDF. Days already logged are kept.")}</T>
     </Sheet>
   );
 }

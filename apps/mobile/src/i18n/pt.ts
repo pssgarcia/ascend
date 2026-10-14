@@ -746,7 +746,6 @@ const pt: Record<string, string> = {
   "Since {date}": "Desde {date}",
   "Water: at least {l} L a day": "Água: no mínimo {l} L por dia",
   "The macros add up to {a} kcal and the plan says {b}. It may be rounding; if in doubt, ask your nutritionist.": "Os macros somam {a} kcal e o plano diz {b}. Pode ser arredondamento; se tiver dúvida, confira com seu nutricionista.",
-  "To change the plan, import the new PDF your nutritionist sends. Days already logged are kept.": "Para mudar o plano, importe o PDF novo que o nutricionista mandar. Os dias já marcados ficam guardados.",
   "{n} meal off the plan today.": "{n} refeição fora do plano hoje.",
   "{n} meals off the plan today.": "{n} refeições fora do plano hoje.",
   "{n} per week": "{n} por semana",
@@ -861,6 +860,14 @@ const pt: Record<string, string> = {
   "e.g. Air fryer": "ex.: Air fryer",
   "Loss (%)": "Perda (%)",
   "Add cooking loss": "Adicionar peso perdido no preparo",
+  // edit a saved diet (D57)
+  "Edit diet": "Editar dieta",
+  "Edit to fix or update this plan; when your nutritionist sends a new plan, import its PDF. Days already logged are kept.": "Edite para corrigir ou atualizar este plano; quando o nutricionista mandar um plano novo, importe o PDF. Os dias já marcados ficam guardados.",
+  "Change only what your nutritionist changed. Days already logged keep what was marked.": "Mude só o que o nutricionista mudou. Os dias já marcados continuam como estão.",
+  "There is no diet to edit.": "Não há dieta para editar.",
+  "Changes saved.": "Alterações salvas.",
+  "Discard changes?": "Descartar alterações?",
+  "What you changed here has not been saved.": "O que você mudou aqui ainda não foi salvo.",
 };
 
 export default pt;
