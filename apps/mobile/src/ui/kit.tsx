@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -57,15 +58,84 @@ export function T({ v = "body", color, style, children, ...rest }: { v?: Variant
 // Layout
 // ---------------------------------------------------------------------------
 
+/** Space kept between a focused field and the top of the keyboard. */
+const KEYBOARD_GAP = 12;
+/** Inputs inside a KeyboardScrollView report focus here, so the list can bring them above the keyboard. */
+const KeyboardScrollCtx = React.createContext<((input: TextInput) => void) | null>(null);
+
+/**
+ * ScrollView that keeps the focused field visible: while the keyboard is open it adds the keyboard height below the
+ * content and scrolls the field to just above the keyboard (on open, and whenever focus moves to another field).
+ * The app draws edge to edge on Android, so the window is not resized for the keyboard and the list must do it.
+ */
+export function KeyboardScrollView({ children, contentContainerStyle, onScroll, ...rest }: React.ComponentProps<typeof ScrollView>) {
+  const scroll = useRef<ScrollView>(null);
+  const offset = useRef(0);
+  const keyboardTop = useRef<number | null>(null);
+  const focused = useRef<TextInput | null>(null);
+  const [keyboard, setKeyboard] = useState(0);
+
+  const reveal = useRef(() => {
+    const input = focused.current;
+    const top = keyboardTop.current;
+    if (!input || top === null) return;
+    input.measureInWindow((_x, y, _w, h) => {
+      const overflow = y + h + KEYBOARD_GAP - top;
+      if (overflow > 0) scroll.current?.scrollTo({ y: offset.current + overflow, animated: true });
+    });
+  }).current;
+
+  useEffect(() => {
+    // The padding has to be laid out before the list can scroll that far, hence the short delay.
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      keyboardTop.current = e.endCoordinates.screenY;
+      setKeyboard(e.endCoordinates.height);
+      setTimeout(reveal, 60);
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardTop.current = null;
+      setKeyboard(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [reveal]);
+
+  const onFieldFocus = useRef((input: TextInput) => {
+    focused.current = input;
+    if (keyboardTop.current !== null) setTimeout(reveal, 0);
+  }).current;
+
+  const basePadding = Number(StyleSheet.flatten(contentContainerStyle)?.paddingBottom ?? 0);
+  return (
+    <KeyboardScrollCtx.Provider value={onFieldFocus}>
+      <ScrollView
+        ref={scroll}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        {...rest}
+        onScroll={(e) => {
+          offset.current = e.nativeEvent.contentOffset.y;
+          onScroll?.(e);
+        }}
+        contentContainerStyle={[contentContainerStyle, keyboard ? { paddingBottom: basePadding + keyboard } : null]}
+      >
+        {children}
+      </ScrollView>
+    </KeyboardScrollCtx.Provider>
+  );
+}
+
 export function Screen({ children, scroll = true, padded = true, style, footer }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; style?: StyleProp<ViewStyle>; footer?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const body = padded ? { padding: space.lg, gap: space.md, paddingBottom: space.xxl } : undefined;
   return (
     <View style={[getStyles().screen, { paddingTop: insets.top }, style]}>
       {scroll ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={body} style={{ flex: 1 }}>
+        <KeyboardScrollView contentContainerStyle={body} style={{ flex: 1 }}>
           {children}
-        </ScrollView>
+        </KeyboardScrollView>
       ) : (
         <View style={[{ flex: 1 }, body]}>{children}</View>
       )}
@@ -213,14 +283,21 @@ export function Segmented<V extends string>({ options, value, onChange }: { opti
   );
 }
 
-export function TextField({ label, error, style, ...rest }: TextInputProps & { label?: string; error?: string }) {
+export function TextField({ label, error, style, onFocus, ...rest }: TextInputProps & { label?: string; error?: string }) {
+  const input = useRef<TextInput>(null);
+  const reportFocus = React.useContext(KeyboardScrollCtx);
   return (
     <View style={{ gap: 6 }}>
       {label ? <T v="tiny" color={colors.muted}>{label.toUpperCase()}</T> : null}
       <TextInput
+        ref={input}
         placeholderTextColor={colors.faint}
         accessibilityLabel={label}
         {...rest}
+        onFocus={(e) => {
+          if (input.current) reportFocus?.(input.current);
+          onFocus?.(e);
+        }}
         style={[getStyles().input, error ? { borderColor: colors.danger } : null, style]}
       />
       {error ? <T v="small" color={colors.danger}>{error}</T> : null}
@@ -252,6 +329,7 @@ export function CellInput({
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(false);
   const input = useRef<TextInput>(null);
+  const reportFocus = React.useContext(KeyboardScrollCtx);
   useEffect(() => {
     if (!editingRef.current) setText(value);
   }, [value]);
@@ -280,11 +358,12 @@ export function CellInput({
         onFocus={() => {
           editingRef.current = true;
           setEditing(true);
+          if (input.current) reportFocus?.(input.current);
         }}
         onChangeText={setText}
         onBlur={commit}
         onSubmitEditing={commit}
-        style={[getStyles().cell, { textAlign: align }]}
+        style={[getStyles().cell, { textAlign: align }, editing ? { borderColor: colors.accent, borderWidth: 1.5 } : null]}
       />
       {editing || !editable ? null : <Pressable accessible={false} onPress={() => input.current?.focus()} style={StyleSheet.absoluteFill} />}
     </View>

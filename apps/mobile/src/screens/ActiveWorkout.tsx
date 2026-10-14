@@ -13,7 +13,7 @@ import {
 import type { FinishReport } from "@ascend/app";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { usePicker } from "../core/PickerProvider";
 import { useSession } from "../core/SessionProvider";
@@ -23,7 +23,7 @@ import { exerciseName } from "../lib/names";
 import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
-import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
+import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
@@ -160,7 +160,7 @@ export default function ActiveWorkout() {
       </Row>
 
       {/* Only the exercises scroll: the header (Finish) and the live stats (duration) stay on screen. */}
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
+      <KeyboardScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
       {session.exercises.length === 0 ? (
         <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.xxl, paddingBottom: space.lg }}>
           <Icon name="dumbbell" size={64} color={colors.faint} strokeWidth={1.5} />
@@ -196,7 +196,7 @@ export default function ActiveWorkout() {
           }}
         />
       </Row>
-      </ScrollView>
+      </KeyboardScrollView>
 
       <ActionSheet visible={!!menuEx} onClose={() => setMenuFor(null)} title={menuEx ? exerciseName(menuEx.exercise.exerciseId, menuEx.exercise.name) : undefined} actions={menuActions()} />
 
