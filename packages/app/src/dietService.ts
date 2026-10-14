@@ -57,6 +57,18 @@ export class DietService {
     return protocol;
   }
 
+  /**
+   * Deletes a protocol and every day logged under it. Returns the sync keys removed, so the cloud copy can be
+   * removed too (a document only missing locally is never treated as deleted by the sync).
+   */
+  async remove(id: string): Promise<{ keys: string[] }> {
+    if (!(await this.deps.storage.diet.protocols.get(id))) throw err.notFound("Diet");
+    const days = (await this.deps.storage.diet.days.list()).filter((d) => d.protocolId === id);
+    for (const d of days) await this.deps.storage.diet.days.remove(d.date);
+    await this.deps.storage.diet.protocols.remove(id);
+    return { keys: [`diet_protocol:${id}`, ...days.map((d) => `diet_day:${d.date}`)] };
+  }
+
   async protocol(id: string): Promise<DietProtocol | undefined> {
     return this.deps.storage.diet.protocols.get(id);
   }

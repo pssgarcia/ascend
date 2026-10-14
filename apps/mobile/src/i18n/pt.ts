@@ -811,6 +811,9 @@ const pt: Record<string, string> = {
   "The equivalence tables in this PDF could not be read. Keep using the PDF for swaps.": "Não deu para ler as tabelas de equivalência deste PDF. Para trocas, continue usando o PDF.",
   "{n} EQUIVALENCE TABLE": "{n} TABELA DE EQUIVALÊNCIA",
   "{n} EQUIVALENCE TABLES": "{n} TABELAS DE EQUIVALÊNCIA",
+  "Delete diet": "Excluir dieta",
+  "Delete this diet?": "Excluir esta dieta?",
+  "The plan and every day logged with it are deleted from this phone and from your account. This cannot be undone.": "O plano e todos os dias marcados com ele são apagados deste celular e da sua conta. Não dá para desfazer.",
 };
 
 export default pt;

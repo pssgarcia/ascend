@@ -221,6 +221,10 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect((await s.diet.days.get("2026-10-13"))!.waterMl).toBe(1000);
       expect((await s.diet.days.list({ from: "2026-10-12", to: "2026-10-14" })).map((d) => d.date)).toEqual(["2026-10-12", "2026-10-13", "2026-10-14"]);
       expect((await s.diet.days.list()).length).toBe(4);
+      await s.diet.days.remove("2026-10-20");
+      await s.diet.protocols.remove("old");
+      expect((await s.diet.days.list()).map((d) => d.date)).toEqual(["2026-10-12", "2026-10-13", "2026-10-14"]);
+      expect((await s.diet.protocols.list()).map((p) => p.id)).toEqual(["new"]);
       await s.wipe();
       expect(await s.diet.protocols.list()).toEqual([]);
       expect(await s.diet.days.list()).toEqual([]);

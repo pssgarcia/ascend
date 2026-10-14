@@ -21,10 +21,11 @@ import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useAction, useApp, useData } from "../core/AppProvider";
+import { queueCloudDeletions } from "../core/CloudProvider";
 import { fmtNum, t, tn } from "../i18n";
 import { foodAmount } from "../lib/diet";
 import { Icon, type IconName } from "../ui/graphics";
-import { Button, Card, Chip, EmptyState, IconButton, Row, Screen, Segmented, Sheet, Spinner, T, TextField } from "../ui/kit";
+import { Button, Card, Chip, EmptyState, IconButton, Row, Screen, Segmented, Sheet, Spinner, T, TextField, useConfirm } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 import { TabTitle } from "../ui/TopBar";
 
@@ -44,6 +45,7 @@ export default function Diet() {
   const [mealId, setMealId] = useState<string | null>(null);
   const [tools, setTools] = useState<Tool | null>(null);
   const [info, setInfo] = useState(false);
+  const { confirm, dialog } = useConfirm();
   const { data, loading } = useData((rt) => rt.app.diet.week(date, profile.weekStartsOn), [date, profile.weekStartsOn]);
 
   if (loading && !data) {
@@ -72,6 +74,20 @@ export default function Diet() {
   const isFuture = date > today();
   const meal = protocol.meals.find((m) => m.id === mealId);
   const hasTools = protocol.equivalences.length > 0 || protocol.cookingLoss.length > 0;
+  const removeDiet = async () => {
+    setInfo(false);
+    const ok = await confirm({
+      title: t("Delete this diet?"),
+      body: t("The plan and every day logged with it are deleted from this phone and from your account. This cannot be undone."),
+      confirmLabel: t("Delete"),
+      danger: true,
+    });
+    if (!ok) return;
+    await run(async (r) => {
+      const { keys } = await r.app.diet.remove(protocol.id);
+      queueCloudDeletions(keys);
+    });
+  };
   const run = (fn: (r: typeof rt) => Promise<unknown>) => act(() => fn(rt));
 
   return (
@@ -173,7 +189,8 @@ export default function Diet() {
 
       {meal ? <MealSheet meal={meal} log={day?.meals[meal.id]} outcome={mealOutcome(protocol, day, meal.id)} cooking={protocol.cookingLoss.length > 0} onCooked={() => { setMealId(null); setTools("cook"); }} onClose={() => setMealId(null)} onSave={(log) => { setMealId(null); void run((rt) => rt.app.diet.logMeal(date, meal.id, log)); }} /> : null}
       {tools ? <ToolsSheet tool={tools} protocol={protocol} onTool={setTools} onClose={() => setTools(null)} /> : null}
-      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} onRename={(name) => run((rt) => rt.app.diet.update({ ...protocol, name }))} />
+      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} onRename={(name) => run((rt) => rt.app.diet.update({ ...protocol, name }))} onDelete={removeDiet} />
+      {dialog}
     </Screen>
   );
 }
@@ -533,7 +550,7 @@ function CookCalculator({ protocol }: { protocol: DietProtocol }) {
   );
 }
 
-function PlanSheet({ visible, protocol, onClose, onImport, onRename }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void; onRename: (name: string) => void }) {
+function PlanSheet({ visible, protocol, onClose, onImport, onRename, onDelete }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void; onRename: (name: string) => void; onDelete: () => void }) {
   const tg = protocol.targets;
   const mismatch = macroMismatch(tg);
   const parts = [
@@ -543,7 +560,12 @@ function PlanSheet({ visible, protocol, onClose, onImport, onRename }: { visible
     tg.fiberG !== undefined ? `${t("Fiber")} ${fmtNum(tg.fiberG, 0)} g` : undefined,
   ].filter(Boolean);
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("Diet plan")} footer={<Button label={t("Import a new PDF")} kind="primary" onPress={onImport} />}>
+    <Sheet visible={visible} onClose={onClose} title={t("Diet plan")} footer={
+        <View style={{ gap: space.sm }}>
+          <Button label={t("Import a new PDF")} kind="primary" onPress={onImport} />
+          <Button label={t("Delete diet")} kind="surfaceDanger" onPress={onDelete} />
+        </View>
+      }>
       <TextField
         label={t("Name")}
         defaultValue={protocol.name}

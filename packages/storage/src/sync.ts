@@ -81,7 +81,7 @@ function localDocs(b: BackupFile): Map<string, { kind: DocKind; data: unknown }>
 export interface SyncOptions {
   /**
    * Keys this device removed on purpose (e.g. undoing an import) that must be removed everywhere.
-   * Only these become tombstones for workouts, revisions and exercises: a document merely missing
+   * Only these become tombstones for workouts, revisions, exercises and diets: a document merely missing
    * locally is never treated as deleted, so an empty or reset database cannot wipe the cloud copy.
    */
   deletions?: readonly string[];
@@ -114,7 +114,9 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
     const lh = local ? hashDoc(local.data) : undefined;
     if (lh === rh) continue; // already equal
     const localChanged = lh !== base;
-    if (localChanged && local && doc.kind !== "workout" && doc.kind !== "revision") continue; // both changed: keep local, push below
+    // A diet removed on another device stays removed, even if this one logged something on it meanwhile.
+    const removedDiet = doc.deleted && (doc.kind === "diet_protocol" || doc.kind === "diet_day");
+    if (localChanged && local && !removedDiet && doc.kind !== "workout" && doc.kind !== "revision") continue; // both changed: keep local, push below
     incoming.push(doc);
   }
   report.applied = await applyIncoming(storage, incoming, before, report);
@@ -252,12 +254,14 @@ async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<strin
     await storage.recommendations.save(rec);
     applied += 1;
   }
-  for (const p of of<never>("diet_protocol")) {
-    await storage.diet.protocols.save(p);
+  for (const d of docs.filter((x) => x.kind === "diet_protocol")) {
+    if (d.deleted) await storage.diet.protocols.remove(d.key.slice("diet_protocol:".length));
+    else await storage.diet.protocols.save(d.data as never);
     applied += 1;
   }
-  for (const day of of<never>("diet_day")) {
-    await storage.diet.days.save(day);
+  for (const d of docs.filter((x) => x.kind === "diet_day")) {
+    if (d.deleted) await storage.diet.days.remove(d.key.slice("diet_day:".length));
+    else await storage.diet.days.save(d.data as never);
     applied += 1;
   }
   return applied;

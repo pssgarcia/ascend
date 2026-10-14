@@ -99,6 +99,10 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## 2026-10-14 (diet equivalences, D54)
 - Equivalence tables read by position (`extractPdfLayout` + `dietTables.ts`, 5 domain tests); swap calculator in the Diet tab (UI test); review screen lists the tables. On the user's real PDF: fruits (11), carbohydrates (10), proteins (5) and the egg chain (3) read. Free-meal card reduced to name + button; diet rename from the plan sheet. Diets imported before this need a re-import to get their tables.
 
+## 2026-10-14 (delete a diet, D55)
+- "Excluir dieta" in the plan sheet with confirmation; removes the protocol and its days on the device and in the cloud (tombstones), and on other devices at their next sync. Tests: storage contract (remove), service, two-device sync (deletion wins over a concurrent log; rows removed straight from the cloud are pushed back), UI.
+- [ ] Create a diet by hand (empty state offers only the PDF import today).
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
