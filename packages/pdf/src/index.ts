@@ -1,2 +1,2 @@
-export { extractPdfPages, linesFromRuns } from "./text";
+export { extractPdfLayout, extractPdfPages, linesFromRuns, type PdfPageLayout, type PdfRun } from "./text";
 export { PdfError } from "./objects";

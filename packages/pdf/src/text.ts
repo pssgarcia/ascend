@@ -272,9 +272,21 @@ const clean = (s: string) =>
  * are encrypted, or have no extractable text (scanned images).
  */
 export function extractPdfPages(bytes: Uint8Array): string[][] {
+  return extractPdfLayout(bytes).map((p) => p.lines);
+}
+
+export interface PdfPageLayout {
+  /** Reading-order lines, as extractPdfPages returns them. */
+  lines: string[];
+  /** Every piece of text with where it was drawn (PDF units, y grows upwards); for reading tables by column. */
+  runs: Run[];
+}
+
+/** Like extractPdfPages, keeping the position of each piece of text as well. */
+export function extractPdfLayout(bytes: Uint8Array): PdfPageLayout[] {
   const doc = new PdfDocument(bytes);
   const pages = doc.pages();
-  const out: string[][] = [];
+  const out: PdfPageLayout[] = [];
   for (const page of pages) {
     const reader = new PageReader(doc);
     const contents = doc.resolve(page.get("Contents"));
@@ -293,10 +305,11 @@ export function extractPdfPages(bytes: Uint8Array): string[][] {
       off += p.length;
     }
     reader.run(all, doc.dict(page.get("Resources")), IDENTITY, 0);
-    out.push(linesFromRuns(reader.runs));
+    const runs = reader.runs.filter((r) => r.text.trim() !== "").map((r) => ({ ...r, text: clean(r.text) }));
+    out.push({ lines: linesFromRuns(reader.runs), runs });
   }
-  if (out.every((p) => p.length === 0)) throw new PdfError("no_text");
+  if (out.every((p) => p.lines.length === 0)) throw new PdfError("no_text");
   return out;
 }
 
-export type { Run };
+export type { Run, Run as PdfRun };

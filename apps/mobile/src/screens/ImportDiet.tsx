@@ -1,11 +1,12 @@
-import { dietDate, macroMismatch, parseDietPlan, type DietPhase, type MacroTargets, type ParsedDiet } from "@ascend/domain";
-import { extractPdfPages, PdfError } from "@ascend/pdf";
+import { dietDate, macroMismatch, parseDietPlan, parseEquivalenceTables, type DietPhase, type EquivalenceGroup, type MacroTargets, type ParsedDiet } from "@ascend/domain";
+import { extractPdfLayout, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { readPickedBytes } from "../core/files";
+import { foodLine } from "../lib/diet";
 import { fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { Button, Card, Chip, IconButton, NavHeader, Row, Screen, Spinner, T, TextField } from "../ui/kit";
@@ -13,6 +14,7 @@ import { colors, radius, space } from "../ui/theme";
 
 interface Review extends ParsedDiet {
   name: string;
+  equivalences: EquivalenceGroup[];
 }
 
 /** "Protocolo Nutricional - 08.10.2026.pdf" -> "Protocolo Nutricional - 08.10.2026" */
@@ -57,6 +59,7 @@ export default function ImportDiet() {
   const [problem, setProblem] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [openTable, setOpenTable] = useState<number | null>(null);
 
   const choose = async () => {
     if (busy) return;
@@ -65,12 +68,13 @@ export default function ImportDiet() {
       const res = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "*/*"], copyToCacheDirectory: true });
       if (res.canceled || !res.assets[0]) return;
       setBusy(true);
-      const parsed = parseDietPlan(extractPdfPages(await readPickedBytes(res.assets[0].uri)));
+      const layout = extractPdfLayout(await readPickedBytes(res.assets[0].uri));
+      const parsed = parseDietPlan(layout.map((p) => p.lines));
       if (parsed.meals.length === 0) {
         setProblem(t('No meals found in this PDF. The reader looks for headings like "Refeição 1" or "Almoço" followed by the foods.'));
         return;
       }
-      setReview({ ...parsed, name: nameFromFile(res.assets[0].name) || t("Diet plan") });
+      setReview({ ...parsed, name: nameFromFile(res.assets[0].name) || t("Diet plan"), equivalences: parseEquivalenceTables(layout) });
     } catch (e) {
       setProblem(pdfErrorMessage(e));
     } finally {
@@ -98,6 +102,7 @@ export default function ImportDiet() {
         supplements: review.supplements,
         freeMeal: review.freeMeal,
         cookingLoss: review.cookingLoss,
+        equivalences: review.equivalences,
         startsOn: dietDate(Date.now(), -new Date().getTimezoneOffset()),
         source: "pdf",
       });
@@ -243,10 +248,34 @@ export default function ImportDiet() {
           </View>
         ) : null}
 
+        {review.equivalences.length > 0 ? (
+          <View style={{ gap: space.sm }}>
+            <T v="tiny" color={colors.muted}>{tn(review.equivalences.length, "{n} EQUIVALENCE TABLE", "{n} EQUIVALENCE TABLES")}</T>
+            {review.equivalences.map((g, i) => (
+              <Card key={i} style={{ gap: space.sm }}>
+                <Row>
+                  <Pressable onPress={() => setOpenTable(openTable === i ? null : i)} accessibilityRole="button" accessibilityLabel={g.label} style={{ flex: 1 }}>
+                    <T style={{ fontWeight: "600" }}>{g.label}</T>
+                    <T v="small" color={colors.accent}>{openTable === i ? t("Hide foods") : t("Show foods")} <T v="small" color={colors.muted}>· {tn(g.items.length, "{n} item", "{n} items")}</T></T>
+                  </Pressable>
+                  <IconButton icon={<Icon name="trash" size={20} color={colors.danger} />} label={t("Remove table")} onPress={() => update((r) => void r.equivalences.splice(i, 1))} />
+                </Row>
+                {openTable === i ? (
+                  <View style={{ gap: 2 }}>
+                    {g.items.map((it, j) => (
+                      <T key={j} v="small" color={colors.muted}>• {foodLine(it)}</T>
+                    ))}
+                  </View>
+                ) : null}
+              </Card>
+            ))}
+          </View>
+        ) : null}
+
         <Card style={{ gap: space.sm }}>
           <Found ok={!!review.freeMeal} text={review.freeMeal ? `${t("Free meal")}: ${tn(review.freeMeal.perWeek, "{n} per week", "{n} per week")}, ${tn(review.freeMeal.replacesLastMeals, "replaces the last meal of the day", "replaces the last {n} meals of the day")}` : t("No free meal rule found")} />
           <Found ok={review.cookingLoss.length > 0} text={review.cookingLoss.length ? `${t("Cooking losses")}: ${review.cookingLoss.map((c) => `${c.method} ${fmtNum(c.lossPct, 1)}%`).join(", ")}` : t("No cooking losses found")} />
-          {review.equivalencesMentioned ? <Found ok={false} text={t("Equivalence tables are not read from PDFs yet. Keep using the PDF for swaps.")} /> : null}
+          {review.equivalencesMentioned && review.equivalences.length === 0 ? <Found ok={false} text={t("The equivalence tables in this PDF could not be read. Keep using the PDF for swaps.")} /> : null}
         </Card>
       </View>
     </Screen>

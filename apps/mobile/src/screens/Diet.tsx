@@ -8,6 +8,7 @@ import {
   nextDietMeal,
   rawWeightFor,
   supplementDose,
+  swapAmount,
   weekday,
   type DietMeal,
   type DietProtocol,
@@ -21,6 +22,7 @@ import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useAction, useApp, useData } from "../core/AppProvider";
 import { fmtNum, t, tn } from "../i18n";
+import { foodAmount } from "../lib/diet";
 import { Icon, type IconName } from "../ui/graphics";
 import { Button, Card, Chip, EmptyState, IconButton, Row, Screen, Segmented, Sheet, Spinner, T, TextField } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
@@ -40,7 +42,7 @@ export default function Diet() {
   const act = useAction();
   const [date, setDate] = useState(today);
   const [mealId, setMealId] = useState<string | null>(null);
-  const [tools, setTools] = useState(false);
+  const [tools, setTools] = useState<Tool | null>(null);
   const [info, setInfo] = useState(false);
   const { data, loading } = useData((rt) => rt.app.diet.week(date, profile.weekStartsOn), [date, profile.weekStartsOn]);
 
@@ -69,6 +71,7 @@ export default function Diet() {
   const { protocol, day } = data;
   const isFuture = date > today();
   const meal = protocol.meals.find((m) => m.id === mealId);
+  const hasTools = protocol.equivalences.length > 0 || protocol.cookingLoss.length > 0;
   const run = (fn: (r: typeof rt) => Promise<unknown>) => act(() => fn(rt));
 
   return (
@@ -77,7 +80,7 @@ export default function Diet() {
         title={t("Diet")}
         actions={
           <>
-            {protocol.cookingLoss.length > 0 ? <IconButton icon={<Icon name="flame" size={24} />} label={t("Raw to cooked")} onPress={() => setTools(true)} /> : null}
+            {hasTools ? <IconButton icon={<Icon name="swap" size={24} />} label={t("Calculators")} onPress={() => setTools(protocol.equivalences.length > 0 ? "swap" : "cook")} /> : null}
             <IconButton icon={<Icon name="clipboard" size={24} />} label={t("Diet plan")} onPress={() => setInfo(true)} />
           </>
         }
@@ -118,7 +121,6 @@ export default function Diet() {
       {data.free ? (
         <FreeMealCard
           data={data}
-          replaces={protocol.freeMeal!.replacesLastMeals}
           disabled={isFuture}
           onToggle={(on) => run((rt) => rt.app.diet.setFreeMeal(date, on, profile.weekStartsOn))}
         />
@@ -156,15 +158,22 @@ export default function Diet() {
         </Card>
       ) : null}
 
+      {hasTools ? (
+        <Row>
+          {protocol.equivalences.length > 0 ? <ToolTile icon="swap" title={t("Swap a food")} body={t("Equivalences from your plan")} onPress={() => setTools("swap")} /> : null}
+          {protocol.cookingLoss.length > 0 ? <ToolTile icon="flame" title={t("Raw to cooked")} body={t("How much to weigh once cooked")} onPress={() => setTools("cook")} /> : null}
+        </Row>
+      ) : null}
+
       <T v="small" color={colors.faint} style={{ textAlign: "center", paddingHorizontal: space.lg }}>
         {t("Ascend follows your nutritionist's protocol. It does not create or change diets.")}
       </T>
       {/* room for the coach button over the corner */}
       <View style={{ height: 56 }} />
 
-      {meal ? <MealSheet meal={meal} log={day?.meals[meal.id]} outcome={mealOutcome(protocol, day, meal.id)} cooking={protocol.cookingLoss.length > 0} onCooked={() => { setMealId(null); setTools(true); }} onClose={() => setMealId(null)} onSave={(log) => { setMealId(null); void run((rt) => rt.app.diet.logMeal(date, meal.id, log)); }} /> : null}
-      <CookSheet visible={tools} protocol={protocol} onClose={() => setTools(false)} />
-      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} />
+      {meal ? <MealSheet meal={meal} log={day?.meals[meal.id]} outcome={mealOutcome(protocol, day, meal.id)} cooking={protocol.cookingLoss.length > 0} onCooked={() => { setMealId(null); setTools("cook"); }} onClose={() => setMealId(null)} onSave={(log) => { setMealId(null); void run((rt) => rt.app.diet.logMeal(date, meal.id, log)); }} /> : null}
+      {tools ? <ToolsSheet tool={tools} protocol={protocol} onTool={setTools} onClose={() => setTools(null)} /> : null}
+      <PlanSheet visible={info} protocol={protocol} onClose={() => setInfo(false)} onImport={() => { setInfo(false); router.push("/import-diet"); }} onRename={(name) => run((rt) => rt.app.diet.update({ ...protocol, name }))} />
     </Screen>
   );
 }
@@ -391,41 +400,119 @@ function MealSheet({ meal, log, outcome, cooking, onCooked, onClose, onSave }: {
   );
 }
 
-function FreeMealCard({ data, replaces, disabled, onToggle }: { data: DietWeek; replaces: number; disabled: boolean; onToggle: (on: boolean) => void }) {
+/** The week's free meal: its name and one button (use today, undo, or why it cannot be used). */
+function FreeMealCard({ data, disabled, onToggle }: { data: DietWeek; disabled: boolean; onToggle: (on: boolean) => void }) {
   const f = data.free!;
-  const title = f.usedToday ? t("Free meal used today") : f.lost ? t("Free meal lost this week") : f.available ? t("Free meal available") : t("Free meal already used this week");
-  const body = f.usedToday
-    ? tn(replaces, "It replaces the last meal of the day.", "It replaces the last {n} meals of the day.")
-    : f.lost
-      ? t("A meal was off plan this week. A new one comes next week.")
-      : f.available
-        ? `${tn(f.perWeek, "{n} per week", "{n} per week")} · ${tn(replaces, "replaces the last meal of the day", "replaces the last {n} meals of the day")}`
-        : t("A new one comes next week.");
   return (
     <Card>
       <Row gap={space.md}>
         <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.warnSoft, alignItems: "center", justifyContent: "center" }}>
           <Icon name="star" size={24} color={colors.pr} />
         </View>
-        <View style={{ flex: 1 }}>
-          <T style={{ fontWeight: "600" }}>{title}</T>
-          <T v="small" color={colors.muted}>{body}</T>
-        </View>
-        {f.usedToday ? <Button label={t("Undo")} kind="surface" small disabled={disabled} onPress={() => onToggle(false)} /> : f.available ? <Button label={t("Use today")} kind="primary" small disabled={disabled} onPress={() => onToggle(true)} /> : null}
+        <T style={{ fontWeight: "600", flex: 1 }}>{t("Free meal")}</T>
+        {f.usedToday ? (
+          <Button label={t("Undo")} kind="surface" small disabled={disabled} onPress={() => onToggle(false)} />
+        ) : (
+          <Button label={f.available ? t("Use today") : f.lost ? t("Lost this week") : t("Used this week")} kind="primary" small disabled={disabled || !f.available} onPress={() => onToggle(true)} />
+        )}
       </Row>
     </Card>
   );
 }
 
-function CookSheet({ visible, protocol, onClose }: { visible: boolean; protocol: DietProtocol; onClose: () => void }) {
+type Tool = "swap" | "cook";
+
+function ToolTile({ icon, title, body, onPress }: { icon: IconName; title: string; body: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => ({ flex: 1, gap: 4, padding: space.md, borderRadius: radius.md, backgroundColor: pressed ? colors.surface2 : colors.surface })}>
+      <Icon name={icon} size={22} color={colors.accent} />
+      <T style={{ fontWeight: "600" }}>{title}</T>
+      <T v="small" color={colors.muted}>{body}</T>
+    </Pressable>
+  );
+}
+
+const parseAmount = (s: string) => Number(s.replace(",", ".")) || 0;
+
+/** Calculators that only use numbers from the protocol: food swaps (equivalence tables) and raw/cooked weights. */
+function ToolsSheet({ tool, protocol, onTool, onClose }: { tool: Tool; protocol: DietProtocol; onTool: (t: Tool) => void; onClose: () => void }) {
+  const both = protocol.equivalences.length > 0 && protocol.cookingLoss.length > 0;
+  return (
+    <Sheet visible onClose={onClose} title={tool === "swap" ? t("Swap a food") : t("Raw to cooked")} tall>
+      {both ? (
+        <Segmented
+          options={[
+            { value: "swap" as Tool, label: t("Swap a food") },
+            { value: "cook" as Tool, label: t("Raw to cooked") },
+          ]}
+          value={tool}
+          onChange={onTool}
+        />
+      ) : null}
+      {tool === "swap" ? <SwapCalculator protocol={protocol} /> : <CookCalculator protocol={protocol} />}
+    </Sheet>
+  );
+}
+
+function SwapCalculator({ protocol }: { protocol: DietProtocol }) {
+  const [group, setGroup] = useState(0);
+  const [from, setFrom] = useState(0);
+  const g = protocol.equivalences[group] ?? protocol.equivalences[0]!;
+  const source = g.items[from] ?? g.items[0]!;
+  const [amount, setAmount] = useState(String(source.amount));
+  const pickGroup = (i: number) => {
+    setGroup(i);
+    setFrom(0);
+    setAmount(String(protocol.equivalences[i]!.items[0]!.amount));
+  };
+  const pickFood = (i: number) => {
+    setFrom(i);
+    setAmount(String(g.items[i]!.amount));
+  };
+  const unitLabel = source.unit === "un" ? t("units") : source.unit;
+  return (
+    <>
+      <T v="small" color={colors.muted}>{t("Uses the equivalence tables from your protocol.")}</T>
+      {protocol.equivalences.length > 1 ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+          {protocol.equivalences.map((e, i) => (
+            <Chip key={i} label={e.label} selected={i === group} onPress={() => pickGroup(i)} />
+          ))}
+        </View>
+      ) : null}
+      <T v="tiny" color={colors.muted}>{t("IN MY PLAN")}</T>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+        {g.items.map((it, i) => (
+          <Chip key={i} label={it.food} selected={i === from} onPress={() => pickFood(i)} />
+        ))}
+      </View>
+      <TextField label={t("Amount ({unit})", { unit: unitLabel })} keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+      <View style={{ backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: space.md }}>
+        {g.items.map((it, i) => ({ it, i })).filter(({ i }) => i !== from).map(({ it, i }, k) => {
+          const v = swapAmount(g, from, parseAmount(amount), i);
+          return (
+            <Row key={i} style={{ justifyContent: "space-between", paddingVertical: space.sm, borderTopWidth: k ? 1 : 0, borderColor: colors.border }}>
+              <View style={{ flex: 1 }}>
+                <T>{it.food}</T>
+                {it.note ? <T v="tiny" color={colors.faint}>{it.note}</T> : null}
+              </View>
+              <T style={{ fontWeight: "700", fontVariant: ["tabular-nums"] }}>{v === undefined ? "—" : foodAmount(v, it.unit)}</T>
+            </Row>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
+function CookCalculator({ protocol }: { protocol: DietProtocol }) {
   const [method, setMethod] = useState(0);
   const [raw, setRaw] = useState("160");
   const [cooked, setCooked] = useState("120");
   const loss = protocol.cookingLoss[method] ?? protocol.cookingLoss[0];
   if (!loss) return null;
-  const n = (s: string) => Number(s.replace(",", ".")) || 0;
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("Raw to cooked")}>
+    <>
       <T v="small" color={colors.muted}>{t("Uses the cooking losses from your protocol.")}</T>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
         {protocol.cookingLoss.map((c, i) => (
@@ -435,18 +522,18 @@ function CookSheet({ visible, protocol, onClose }: { visible: boolean; protocol:
       <TextField label={t("Raw weight (g)")} keyboardType="decimal-pad" value={raw} onChangeText={setRaw} />
       <View style={{ backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md }}>
         <T v="small" color={colors.muted}>{t("Weigh after cooking")}</T>
-        <T style={{ fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] }}>≈ {fmtNum(cookedWeight(n(raw), loss.lossPct), 0)} g</T>
+        <T style={{ fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] }}>≈ {fmtNum(cookedWeight(parseAmount(raw), loss.lossPct), 0)} g</T>
       </View>
       <TextField label={t("I want to eat cooked (g)")} keyboardType="decimal-pad" value={cooked} onChangeText={setCooked} />
       <View style={{ backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md }}>
         <T v="small" color={colors.muted}>{t("Weigh raw")}</T>
-        <T style={{ fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] }}>≈ {fmtNum(rawWeightFor(n(cooked), loss.lossPct), 0)} g</T>
+        <T style={{ fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"] }}>≈ {fmtNum(rawWeightFor(parseAmount(cooked), loss.lossPct), 0)} g</T>
       </View>
-    </Sheet>
+    </>
   );
 }
 
-function PlanSheet({ visible, protocol, onClose, onImport }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void }) {
+function PlanSheet({ visible, protocol, onClose, onImport, onRename }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void; onRename: (name: string) => void }) {
   const tg = protocol.targets;
   const mismatch = macroMismatch(tg);
   const parts = [
@@ -456,7 +543,16 @@ function PlanSheet({ visible, protocol, onClose, onImport }: { visible: boolean;
     tg.fiberG !== undefined ? `${t("Fiber")} ${fmtNum(tg.fiberG, 0)} g` : undefined,
   ].filter(Boolean);
   return (
-    <Sheet visible={visible} onClose={onClose} title={protocol.name} footer={<Button label={t("Import a new PDF")} kind="primary" onPress={onImport} />}>
+    <Sheet visible={visible} onClose={onClose} title={t("Diet plan")} footer={<Button label={t("Import a new PDF")} kind="primary" onPress={onImport} />}>
+      <TextField
+        label={t("Name")}
+        defaultValue={protocol.name}
+        returnKeyType="done"
+        onEndEditing={(e) => {
+          const name = e.nativeEvent.text.trim();
+          if (name && name !== protocol.name) onRename(name);
+        }}
+      />
       <T v="small" color={colors.muted}>{t("Since {date}", { date: protocol.startsOn.split("-").reverse().join("/") })}</T>
       {tg.kcal ? <T style={{ fontWeight: "600" }}>{`${fmtNum(tg.kcal, 0)} kcal`}</T> : null}
       {parts.length ? <T v="small" color={colors.muted}>{parts.join(" · ")}</T> : null}

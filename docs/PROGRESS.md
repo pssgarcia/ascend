@@ -96,6 +96,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Before shipping: run `0004_entity_tables.sql` in the Supabase SQL editor **before** pushing to main, or every sync from the new version fails (tables missing).
 - Later: a migration that drops `documents` and its triggers once no installed app is older than this version.
 
+## 2026-10-14 (diet equivalences, D54)
+- Equivalence tables read by position (`extractPdfLayout` + `dietTables.ts`, 5 domain tests); swap calculator in the Diet tab (UI test); review screen lists the tables. On the user's real PDF: fruits (11), carbohydrates (10), proteins (5) and the egg chain (3) read. Free-meal card reduced to name + button; diet rename from the plan sheet. Diets imported before this need a re-import to get their tables.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
@@ -103,7 +106,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Set-limit typo alerts (SPEC S7 second half)
 - [ ] Accounts / cloud sync; real authentication for the coach server
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone
-- [ ] Diet: entry for equivalence tables (manual or opt-in AI) to enable the swap calculator; editing meal items after import
+- [ ] Diet: editing meal items and equivalence tables after import; equivalence tables in layouts other than columns/grid
 - [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media
 
 ## Blockers
