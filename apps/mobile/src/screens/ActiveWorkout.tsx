@@ -135,7 +135,7 @@ export default function ActiveWorkout() {
               </Pressable>
               <View style={{ alignItems: "center" }}>
                 <T v="tiny" color={restExpired ? colors.success : colors.muted}>{restExpired ? t("REST OVER") : t("REST")}</T>
-                <T v="title" color={restExpired ? colors.success : colors.accent} testID="rest-remaining">{formatClock(restRemaining)}</T>
+                <T v="title" color={restExpired ? colors.success : colors.rest} testID="rest-remaining">{formatClock(restRemaining)}</T>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={t("Add 15 seconds")} onPress={addRest} style={{ padding: space.sm }}>
                 <T v="h3">+15</T>
@@ -273,8 +273,8 @@ function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { sessi
       <RirInfo notes={ex.notes} />
       <ProgressionBanner index={index} ex={ex} />
       <Pressable onPress={onRest} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 }}>
-        <Icon name="timer" size={20} color={colors.accent} />
-        <T color={colors.accent}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>
+        <Icon name="timer" size={20} color={colors.rest} />
+        <T color={colors.rest}>{ex.restSeconds ? t("Rest timer: {time}", { time: formatRest(ex.restSeconds) }) : t("Rest timer: off")}</T>
       </Pressable>
 
       <Row style={{ paddingHorizontal: 2 }} gap={6}>

@@ -132,7 +132,23 @@ export default function RoutineEditor() {
     if (ei > 0) out.push({ label: t("Move up"), icon: <Icon name="arrowUp" size={22} />, onPress: () => update((d) => void d.exercises.splice(ei - 1, 0, d.exercises.splice(ei, 1)[0]!)) });
     if (ei < n - 1) out.push({ label: t("Move down"), icon: <Icon name="arrowDown" size={22} />, onPress: () => update((d) => void d.exercises.splice(ei + 1, 0, d.exercises.splice(ei, 1)[0]!)) });
     out.push({
-      label: t("Remove {name}", { name: def ? defName(def) : t("exercise") }),
+      label: t("Replace exercise"),
+      icon: <Icon name="copy" size={22} />,
+      onPress: async () => {
+        const ids = await pick({ title: t("Replace with") });
+        const next = ids?.[0];
+        if (!next) return;
+        const sameKind = (defs[next]?.kind ?? "weight_reps") === (def?.kind ?? "weight_reps");
+        // Targets only carry over when the new exercise is measured the same way (kg × reps stays, cardio resets).
+        update((d) => {
+          const ex = d.exercises[ei]!;
+          ex.exerciseId = next;
+          if (!sameKind) ex.sets = ex.sets.map((s) => ({ ...s, target: {} }));
+        });
+      },
+    });
+    out.push({
+      label: t("Remove exercise"),
       icon: <Icon name="x" size={22} color={colors.danger} />,
       danger: true,
       onPress: async () => {
@@ -205,8 +221,8 @@ export default function RoutineEditor() {
               style={{ color: colors.text, fontSize: 16, padding: 0 }}
             />
             <Pressable onPress={() => setRestFor(ei)} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 }}>
-              <Icon name="timer" size={20} color={colors.accent} />
-              <T color={colors.accent}>{e.restSeconds ? t("Rest timer: {time}", { time: formatRest(e.restSeconds) }) : t("Rest timer: off")}</T>
+              <Icon name="timer" size={20} color={colors.rest} />
+              <T color={colors.rest}>{e.restSeconds ? t("Rest timer: {time}", { time: formatRest(e.restSeconds) }) : t("Rest timer: off")}</T>
             </Pressable>
             <Row gap={space.sm}>
               <T v="tiny" color={colors.faint} style={{ width: 40, textAlign: "center" }} numberOfLines={1} adjustsFontSizeToFit>{t("SET")}</T>
