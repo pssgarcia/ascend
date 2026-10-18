@@ -7,7 +7,8 @@ import { createKvStore, type KvStore } from "./kvStore";
  * Anonymous usage and error reports (D68, supabase/migrations/0009). The install gets a random id kept on the device;
  * nothing else identifies the person (no e-mail, account id or training data). Once a day the app says it was opened
  * (platform, version, signed in or not), and uncaught errors send their message, the screen's route template and a
- * short stack. Reports never block or fail the app, and the user can switch them off in Settings.
+ * short stack. Reports never block or fail the app. They are always on (D70: the owner needs complete numbers);
+ * Settings → Privacy says what is sent.
  */
 
 const KEY = "aft.telemetry";
@@ -18,7 +19,6 @@ interface Stored {
   installId?: string;
   /** "<day>:<signed in>" of the last ping that reached the server. */
   lastPing?: string;
-  off?: boolean;
 }
 
 export interface TelemetryDeps {
@@ -57,18 +57,14 @@ export function createTelemetry(deps: TelemetryDeps) {
   const sentMessages = new Set<string>();
 
   return {
-    enabled: () => !stored.off,
-    setEnabled(on: boolean) {
-      stored.off = !on;
-      save();
-    },
+    /** Who is sending, for messages that go with the reports (feedback, D70). */
+    origin: () => ({ install_id: installId(), platform: deps.platform, app_version: deps.version }),
     /** The route template of the current screen (e.g. "/history/[id]"), sent with errors. */
     setScreen(s: string) {
       screen = s;
     },
     /** Says the app is in use today; sent once a day, and again the same day if the account state changed. */
     async ping(signedIn: boolean) {
-      if (stored.off) return;
       const mark = `${deps.today()}:${signedIn ? 1 : 0}`;
       if (stored.lastPing === mark) return;
       try {
@@ -80,7 +76,7 @@ export function createTelemetry(deps: TelemetryDeps) {
       }
     },
     reportError(error: unknown, fatal: boolean) {
-      if (stored.off || sentMessages.size >= MAX_ERRORS_PER_RUN) return;
+      if (sentMessages.size >= MAX_ERRORS_PER_RUN) return;
       const e = error instanceof Error ? error : new Error(String(error));
       const message = `${e.name}: ${e.message}`.slice(0, 500);
       if (sentMessages.has(message)) return;

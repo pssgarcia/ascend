@@ -17,6 +17,9 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    0009 is the anonymous usage and error reports (D68): `app_ping` / `app_report_error` (callable without an account)
    and the views `app_usage_summary`, `app_usage_daily`, `app_installs`, `app_error_groups`. Run it before the app
    version that sends reports reaches users.
+   0010 is in-app feedback (D70): `app_submit_feedback` (callable without an account), the view `app_feedback_recent`
+   (mark `handled` in `app_feedback` once answered) and an e-mail per message with the Vault secrets of step 7.
+   Run it before the app version with the feedback form reaches users.
    The data lives in one table per entity (D53): `profiles`, `custom_exercises`, `routine_folders`, `routines`,
    `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
    `diet_days`. Each has Row Level Security (each user reads/writes only their own rows); completed workouts and

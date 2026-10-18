@@ -8,7 +8,6 @@ import { Platform, Pressable, Switch, View } from "react-native";
 import { errorMessage, useAction, useApp } from "../core/AppProvider";
 import { readPickedText } from "../core/files";
 import { FEATURES } from "../core/features";
-import { telemetry } from "../core/telemetry";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
@@ -206,8 +205,11 @@ export default function Settings() {
       {toggle(t('Show "What is RIR?" under exercise notes'), !settings.get().hideRirInfo, (v) => { settings.save({ hideRirInfo: !v }); bump(); })}
       {toggle(t("Update routine weights after a workout"), profile.autoUpdateRoutine, (v) => save({ autoUpdateRoutine: v }), t("When you finish a routine workout, its targets follow what you lifted (saved as a new routine version)."), true)}
 
+      <ListHeader title={t("Feedback")} />
+      <ListRow icon={<Icon name="compose" />} label={t("Send feedback")} hint={t("Suggestions, problems or criticism. Every message is read.")} onPress={() => router.push("/feedback")} chevron={chevron} last />
+
       <ListHeader title={t("Privacy")} />
-      {toggle(t("Send anonymous usage and error reports"), telemetry().enabled(), (v) => { telemetry().setEnabled(v); bump(); }, t("A count of days the app is opened and the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail."), true)}
+      <ListRow icon={<Icon name="info" />} label={t("Anonymous usage and error reports")} hint={t("To keep the app working well, it counts the days it is opened and sends the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail.")} last />
 
       {FEATURES.coach ? (
         <>

@@ -83,6 +83,7 @@ export default function Profile() {
             <SurfaceButton label={t("Statistics")} icon={<Icon name="chart" size={22} />} style={{ flex: 1 }} onPress={() => router.push("/statistics")} />
             <SurfaceButton label={t("Exercises")} icon={<Icon name="dumbbell" size={22} />} style={{ flex: 1 }} onPress={() => router.push("/exercises")} />
           </Row>
+          <SurfaceButton label={t("Send feedback")} icon={<Icon name="compose" size={22} />} onPress={() => router.push("/feedback")} />
         </View>
 
         <T color={colors.muted} style={{ fontSize: 17 }}>{t("Workouts")}</T>

@@ -56,14 +56,19 @@ describe("anonymous usage reports", () => {
     expect(s.calls).toHaveLength(10);
   });
 
-  it("switched off: nothing is sent, and the choice is kept", async () => {
-    const s = setup();
+  it("always on: an install that had switched reports off before D70 sends them again", async () => {
+    const s = setup({ stored: JSON.stringify({ installId: "old-id", off: true }) });
     const tm = s.make();
-    tm.setEnabled(false);
     await tm.ping(true);
     tm.reportError(new Error("boom"), true);
-    expect(s.calls).toHaveLength(0);
-    expect(s.make().enabled()).toBe(false);
+    expect(s.calls.map((c) => [c.fn, c.body.install_id])).toEqual([["app_ping", "old-id"], ["app_report_error", "old-id"]]);
+  });
+
+  it("gives feedback the same install id, platform and version", () => {
+    const s = setup();
+    const tm = s.make();
+    expect(tm.origin()).toEqual({ install_id: "id-1", platform: "android", app_version: "0.3.0+abc" });
+    expect(s.make().origin().install_id).toBe("id-1");
   });
 
   it("a broken stored value starts over instead of failing", async () => {
