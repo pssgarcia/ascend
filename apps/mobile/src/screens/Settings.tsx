@@ -8,6 +8,7 @@ import { Platform, Pressable, Switch, View } from "react-native";
 import { errorMessage, useAction, useApp } from "../core/AppProvider";
 import { readPickedText } from "../core/files";
 import { FEATURES } from "../core/features";
+import { telemetry } from "../core/telemetry";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
@@ -204,6 +205,9 @@ export default function Settings() {
       {toggle(t("Double dumbbell weight in volume"), profile.doubleDumbbellVolume, (v) => save({ doubleDumbbellVolume: v }), t("Counts both hands for dumbbell exercises."))}
       {toggle(t('Show "What is RIR?" under exercise notes'), !settings.get().hideRirInfo, (v) => { settings.save({ hideRirInfo: !v }); bump(); })}
       {toggle(t("Update routine weights after a workout"), profile.autoUpdateRoutine, (v) => save({ autoUpdateRoutine: v }), t("When you finish a routine workout, its targets follow what you lifted (saved as a new routine version)."), true)}
+
+      <ListHeader title={t("Privacy")} />
+      {toggle(t("Send anonymous usage and error reports"), telemetry().enabled(), (v) => { telemetry().setEnabled(v); bump(); }, t("A count of days the app is opened and the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail."), true)}
 
       {FEATURES.coach ? (
         <>

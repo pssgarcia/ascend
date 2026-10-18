@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { t } from "../i18n";
 import { colors, radius, space } from "../ui/theme";
+import { telemetry } from "./telemetry";
 
 /**
  * In a release build an uncaught JS error closes the app (or leaves a blank screen) with no message. Instead, the
@@ -23,7 +24,17 @@ interface ErrorUtilsLike {
 export function installCrashReport() {
   const eu = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;
   if (__DEV__ || !eu) return;
-  eu.setGlobalHandler((error) => report(error));
+  eu.setGlobalHandler((error, isFatal) => {
+    telemetry().reportError(error, isFatal ?? false);
+    report(error);
+  });
+}
+
+/** A render error caught by the root error boundary: reported once when the error screen shows. */
+export function useReportRenderError(error: Error) {
+  useEffect(() => {
+    if (!__DEV__) telemetry().reportError(error, true);
+  }, [error]);
 }
 
 /** Full-screen error with its stack (selectable, so it can be copied) and a way back. */

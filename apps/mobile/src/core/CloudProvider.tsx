@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { useApp } from "./AppProvider";
 import { cloudConfigured, supabase, supabaseRemote } from "./cloud";
 import { createKvStore } from "./kvStore";
+import { telemetry } from "./telemetry";
 
 /** "foreign": the data on this phone belongs to another account; nothing syncs until the user chooses. */
 export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "foreign";
@@ -150,6 +151,16 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       running.current = false;
     }
   }, [configured, session, rt, bump]);
+
+  // Anonymous "app in use today" report (D68): once the stored session is known, and on every return to the app (a
+  // new day, or a sign-in, sends again; otherwise it is a no-op).
+  useEffect(() => {
+    if (!ready) return;
+    const ping = () => void telemetry().ping(!!session);
+    ping();
+    const sub = AppState.addEventListener("change", (s) => s === "active" && ping());
+    return () => sub.remove();
+  }, [ready, session]);
 
   useEffect(() => {
     if (status === "foreign") toast(t("This phone has another account's data. Open Settings → Account to choose what to do."), "error");

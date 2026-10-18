@@ -134,6 +134,11 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Cache writes recorded per call (`cache_write_input_tokens`) and priced apart in `coach_daily_stats` (migration 0008, checked on PGlite: 8 checks). Migration 0008 and cache-write prices run on Supabase by the user (2026-10-18).
 - [ ] Cache hit rate not yet measured with live calls.
 
+## 2026-10-18 (anonymous usage and error reports, D68)
+- [x] App sends a daily anonymous "in use" ping and uncaught errors (`src/core/telemetry.ts`, hooked into the crash handler, the root error boundary and `CloudProvider`); Settings → Privacy switch. 5 unit tests.
+- [x] Migration 0009 (`app_pings`, `app_errors`, owner views), checked on PGlite: 21 checks. **Not yet run on Supabase.**
+- [ ] Privacy policy text (mention anonymous usage and error reports).
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
