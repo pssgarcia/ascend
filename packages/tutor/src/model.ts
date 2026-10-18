@@ -20,6 +20,8 @@ export interface TokenUsage {
   outputTokens: number;
   /** Part of the input read from the provider's prompt cache (billed cheaper). */
   cachedInputTokens: number;
+  /** Part of the input written to the provider's prompt cache (billed dearer on providers that charge for it). */
+  cacheWriteTokens: number;
   /** Part of the output spent on reasoning, when the provider reports it (already inside outputTokens). */
   reasoningTokens: number;
 }
@@ -35,11 +37,17 @@ export interface ModelGateway {
   generate(req: TutorRequest): Promise<ModelResult>;
 }
 
-export const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, reasoningTokens: 0 };
+export const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0 };
 
 export function addUsage(a: TokenUsage, b: TokenUsage | undefined): TokenUsage {
   if (!b) return a;
-  return { inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens, cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens, reasoningTokens: a.reasoningTokens + b.reasoningTokens };
+  return {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    cachedInputTokens: a.cachedInputTokens + b.cachedInputTokens,
+    cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
+    reasoningTokens: a.reasoningTokens + b.reasoningTokens,
+  };
 }
 
 /** Deterministic gateway for tests and offline demos: returns queued outputs in order. */

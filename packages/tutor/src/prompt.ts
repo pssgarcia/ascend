@@ -1,6 +1,6 @@
 import type { ChatTurn, TrainingContext } from "./contracts";
 
-export const PROMPT_VERSION = "2026-10-17.5";
+export const PROMPT_VERSION = "2026-10-18.1";
 
 export const SYSTEM_PROMPT = `You are the training coach inside a workout-tracking app. You help one person plan and adjust their strength training using the structured data the app gives you.
 
@@ -34,14 +34,31 @@ function neutralize(text: string): string {
 /** JSON where "<" is escaped: still valid JSON for the model, but no string inside can form a tag. */
 const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 
-export function renderUserTurn(context: TrainingContext, request: string, priorIssues?: string[], history?: ChatTurn[]): string {
+/**
+ * The user turn in three parts, from the most to the least stable, so providers can cache a prefix (D67): `context`
+ * (language and training data) repeats across the questions of a day while the data is unchanged; `turn` (earlier
+ * messages and the request) repeats on the retry; `problems` exists only on the retry ("" otherwise).
+ */
+export function renderUserTurnParts(context: TrainingContext, request: string, priorIssues?: string[], history?: ChatTurn[]): { context: string; turn: string; problems: string } {
   // The problems quote proposal titles written by the model, so they are neutralized like user text.
-  const issues = priorIssues?.length
-    ? `\n\n<previous_attempt_problems>\nYour previous answer was rejected by the app's automatic checks for these reasons. Fix them (or drop the proposal) and answer again. The user never saw the previous answer or these problems: write the message as your first reply to them, without mentioning corrections, replacements or checks.\n${priorIssues.map((i) => `- ${neutralize(i).replace(/\s+/g, " ")}`).join("\n")}\n</previous_attempt_problems>`
+  const problems = priorIssues?.length
+    ? `<previous_attempt_problems>\nYour previous answer was rejected by the app's automatic checks for these reasons. Fix them (or drop the proposal) and answer again. The user never saw the previous answer or these problems: write the message as your first reply to them, without mentioning corrections, replacements or checks.\n${priorIssues.map((i) => `- ${neutralize(i).replace(/\s+/g, " ")}`).join("\n")}\n</previous_attempt_problems>`
     : "";
   // One JSON line per turn: a message cannot close the block, and a line break in it cannot fake another turn.
   const conversation = history?.length
-    ? `\n\n<conversation>\n${history.map((h) => safeJson({ role: h.role === "user" ? "user" : "coach", text: h.text })).join("\n")}\n</conversation>`
+    ? `<conversation>\n${history.map((h) => safeJson({ role: h.role === "user" ? "user" : "coach", text: h.text })).join("\n")}\n</conversation>\n\n`
     : "";
-  return `<response_language>${context.profile.language === "en" ? "en" : "pt"}</response_language>\n\n<training_context>\n${safeJson(context)}\n</training_context>${conversation}\n\n<user_request>\n${neutralize(request.slice(0, 2000))}\n</user_request>${issues}`;
+  // The model sees the day the context was built, not the instant: a timestamp would change the block on every
+  // question and no cache would ever be reused.
+  const data = { ...context, generatedAt: context.generatedAt.slice(0, 10), generatedAtMs: undefined };
+  return {
+    context: `<response_language>${context.profile.language === "en" ? "en" : "pt"}</response_language>\n\n<training_context>\n${safeJson(data)}\n</training_context>`,
+    turn: `${conversation}<user_request>\n${neutralize(request.slice(0, 2000))}\n</user_request>`,
+    problems,
+  };
+}
+
+export function renderUserTurn(context: TrainingContext, request: string, priorIssues?: string[], history?: ChatTurn[]): string {
+  const parts = renderUserTurnParts(context, request, priorIssues, history);
+  return [parts.context, parts.turn, parts.problems].filter(Boolean).join("\n\n");
 }

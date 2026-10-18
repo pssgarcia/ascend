@@ -12,6 +12,8 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    0007 is the coach's usage metrics (D64, D66): question tickets (`consume_coach_quota` returns a ticket; `finish_coach_call`
    records the question and gives it back when the answer failed), `coach_calls` and the views `coach_daily_stats`, `coach_guardrail_issues`,
    `coach_suggestion_outcomes`, `coach_dismiss_notes`. Fill `coach_model_prices` (USD per million tokens) to see cost.
+   0008 records prompt-cache writes per question (D67) and adds `coach_model_prices.cache_write_usd_per_mtok`
+   (leave it empty when the provider does not charge extra for writes); run it before deploying the coach server.
    The data lives in one table per entity (D53): `profiles`, `custom_exercises`, `routine_folders`, `routines`,
    `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
    `diet_days`. Each has Row Level Security (each user reads/writes only their own rows); completed workouts and

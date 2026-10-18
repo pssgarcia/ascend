@@ -3,7 +3,7 @@ import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
 import { GatewayError, TutorOutputSchema, type TrainingContext } from "../src";
-import { AnthropicGateway, DEFAULT_MODEL, DEFAULT_OPENAI_MODEL, OpenAIGateway, SYSTEM_PROMPT, createGateway, renderUserTurn, tutorStatus } from "../src/server";
+import { AnthropicGateway, DEFAULT_MODEL, DEFAULT_OPENAI_MODEL, OpenAIGateway, SYSTEM_PROMPT, createGateway, renderUserTurn, renderUserTurnParts, tutorStatus } from "../src/server";
 import { world } from "./fixtures";
 
 type ParseArgs = Record<string, unknown>;
@@ -30,10 +30,10 @@ async function ctx(): Promise<TrainingContext> {
 
 describe("AnthropicGateway request shape", () => {
   it("uses the default model, structured outputs and none of the parameters current models reject", async () => {
-    const { client, calls } = fakeClient({ stop_reason: "end_turn", parsed_output: emptyOutput, usage: { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 200, cache_creation_input_tokens: 0 } });
+    const { client, calls } = fakeClient({ stop_reason: "end_turn", parsed_output: emptyOutput, usage: { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 200, cache_creation_input_tokens: 300 } });
     const gw = new AnthropicGateway({ client });
     const out = await gw.generate({ request: "help", context: await ctx() });
-    expect(out).toEqual({ output: emptyOutput, usage: { inputTokens: 1200, outputTokens: 500, cachedInputTokens: 200, reasoningTokens: 0 } });
+    expect(out).toEqual({ output: emptyOutput, usage: { inputTokens: 1500, outputTokens: 500, cachedInputTokens: 200, cacheWriteTokens: 300, reasoningTokens: 0 } });
     expect(gw.info).toMatchObject({ provider: "anthropic", model: DEFAULT_MODEL });
     const a = calls[0]!;
     expect(a.model).toBe("claude-opus-5-5");
@@ -42,9 +42,26 @@ describe("AnthropicGateway request shape", () => {
     expect((a.output_config as Record<string, unknown>).format).toBeDefined();
     // Forced tool use, sampling parameters, thinking budgets and prefill are rejected (400) by current models.
     for (const key of ["tool_choice", "tools", "temperature", "top_p", "top_k", "thinking"]) expect(a).not.toHaveProperty(key);
-    const messages = a.messages as Array<{ role: string; content: string }>;
+    const messages = a.messages as Array<{ role: string; content: unknown }>;
     expect(messages.at(-1)!.role).toBe("user");
     expect(a.max_tokens).toBeGreaterThanOrEqual(16000);
+  });
+
+  it("caches the training context and the request, and sends the same text as the other providers", async () => {
+    const { client, calls } = fakeClient({ stop_reason: "end_turn", parsed_output: emptyOutput });
+    const gw = new AnthropicGateway({ client });
+    const context = await ctx();
+    await gw.generate({ request: "help", context, history: [{ role: "user", text: "oi" }] });
+    await gw.generate({ request: "help", context, history: [{ role: "user", text: "oi" }], priorIssues: ["bad weight"] });
+    type Block = { type: string; text: string; cache_control?: { type: string } };
+    const [first, retry] = calls.map((c) => (c.messages as Array<{ content: Block[] }>)[0]!.content);
+    expect(first!.map((b) => b.cache_control?.type)).toEqual(["ephemeral", "ephemeral"]);
+    expect(first![0]!.text).toMatch(/^<response_language>pt<\/response_language>\n\n<training_context>[\s\S]*<\/training_context>$/);
+    expect(first![1]!.text).toMatch(/^<conversation>[\s\S]*<user_request>\nhelp\n<\/user_request>$/);
+    // The retry repeats both cached blocks byte for byte and adds the problems after the last breakpoint.
+    expect(retry!.slice(0, 2)).toEqual(first);
+    expect(retry![2]).toEqual({ type: "text", text: expect.stringMatching(/^<previous_attempt_problems>[\s\S]*bad weight/) });
+    expect(retry!.map((b) => b.text).join("\n\n")).toBe(renderUserTurn(context, "help", ["bad weight"], [{ role: "user", text: "oi" }]));
   });
 
   it("the model can be overridden", async () => {
@@ -75,6 +92,13 @@ describe("prompt rendering", () => {
     expect(text).toMatch(/<user_request>\nmake me stronger\n<\/user_request>/);
     expect(text).toMatch(/previous_attempt_problems[\s\S]*bad weight/);
   });
+  it("the training context block does not change within a day, so caches can reuse it", async () => {
+    const morning = await ctx();
+    const later = { ...morning, generatedAt: morning.generatedAt.slice(0, 10) + "T23:59:59.000Z", generatedAtMs: morning.generatedAtMs + 3_600_000 };
+    expect(renderUserTurnParts(later, "b").context).toBe(renderUserTurnParts(morning, "a").context);
+    expect(renderUserTurnParts(morning, "a").context).toContain(`"generatedAt":"${morning.generatedAt.slice(0, 10)}"`);
+    expect(renderUserTurnParts(morning, "a").context).not.toContain("generatedAtMs");
+  });
   it("truncates an overlong request", async () => {
     expect(renderUserTurn(await ctx(), "x".repeat(5000)).length).toBeLessThan(200_000);
     expect(renderUserTurn(await ctx(), "x".repeat(5000))).not.toContain("x".repeat(2001));
@@ -99,9 +123,9 @@ const message = (content: Array<Record<string, unknown>>) => [{ type: "message",
 
 describe("OpenAIGateway", () => {
   it("sends the same prompt with a strict structured output and reads the parsed result", async () => {
-    const { client, calls } = fakeOpenAI({ status: "completed", output: message([{ type: "output_text" }]), output_parsed: emptyOutput, usage: { input_tokens: 1000, output_tokens: 600, input_tokens_details: { cached_tokens: 300 }, output_tokens_details: { reasoning_tokens: 400 } } });
+    const { client, calls } = fakeOpenAI({ status: "completed", output: message([{ type: "output_text" }]), output_parsed: emptyOutput, usage: { input_tokens: 1000, output_tokens: 600, input_tokens_details: { cached_tokens: 300, cache_write_tokens: 200 }, output_tokens_details: { reasoning_tokens: 400 } } });
     const gw = new OpenAIGateway({ client });
-    expect(await gw.generate({ request: "help", context: await ctx(), priorIssues: ["bad weight"] })).toEqual({ output: emptyOutput, usage: { inputTokens: 1000, outputTokens: 600, cachedInputTokens: 300, reasoningTokens: 400 } });
+    expect(await gw.generate({ request: "help", context: await ctx(), priorIssues: ["bad weight"] })).toEqual({ output: emptyOutput, usage: { inputTokens: 1000, outputTokens: 600, cachedInputTokens: 300, cacheWriteTokens: 200, reasoningTokens: 400 } });
     expect(gw.info).toMatchObject({ provider: "openai", model: DEFAULT_OPENAI_MODEL });
     const a = calls[0]!;
     expect(a.instructions).toBe(SYSTEM_PROMPT);

@@ -128,6 +128,12 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Code review fixes (D66): quota tickets with refunds of failed answers and `finish_coach_call` replacing `log_coach_call` (migration 0007 rewritten, checked on PGlite: 12 checks incl. double close, foreign ticket, refund cap, grants); record written after the response (`waitUntil`); retry keeps the better attempt; prompt 2026-10-17.5 (JSON turns, tags neutralized); chats cleared on sign-out; late replies stay in their conversation; failed training check leaves no orphan question; `nextOrder` with `folderId: null`. New tests: server (ticket, response before record), coach (retry), prompt (injection), domain (null folder), 2 UI. Migration 0007 run on Supabase by the user (2026-10-18).
 - [ ] `apps/api` not deployed.
 
+## 2026-10-18 (prompt caching, cache-write cost, D67)
+- [x] Prices filled in `coach_model_prices` by the user (Anthropic and OpenAI, 2026-10-18).
+- [x] Anthropic gateway caches the training context and the request (`cache_control`); the context block no longer carries a timestamp, so it stays identical within a day (prompt 2026-10-18.1). 2 gateway tests (block shape and retry reuse; same context block within a day).
+- [x] Cache writes recorded per call (`cache_write_input_tokens`) and priced apart in `coach_daily_stats` (migration 0008, checked on PGlite: 8 checks). Migration 0008 and cache-write prices run on Supabase by the user (2026-10-18).
+- [ ] Cache hit rate not yet measured with live calls.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

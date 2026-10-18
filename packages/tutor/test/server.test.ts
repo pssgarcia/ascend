@@ -203,7 +203,7 @@ describe("conversation history", () => {
 });
 
 describe("usage and quality metrics (one record per question)", () => {
-  const usage = { inputTokens: 1000, outputTokens: 400, cachedInputTokens: 100, reasoningTokens: 50 };
+  const usage = { inputTokens: 1000, outputTokens: 400, cachedInputTokens: 100, cacheWriteTokens: 30, reasoningTokens: 50 };
 
   async function trainedBody(request = "Build me a routine") {
     const w = world();
@@ -243,6 +243,7 @@ describe("usage and quality metrics (one record per question)", () => {
       input_tokens: 2000,
       output_tokens: 800,
       cached_input_tokens: 200,
+      cache_write_input_tokens: 60,
       reasoning_tokens: 100,
       proposals: 0,
       rejected: 1,
@@ -280,7 +281,7 @@ describe("usage and quality metrics (one record per question)", () => {
       calls.push({ url, init });
       return { ok: true, status: 204 } as Response;
     }) as unknown as typeof fetch;
-    const record = { provider: "openai", model: "m", prompt_version: "1", status: "ok", duration_ms: 1, attempts: 1, input_tokens: 1, output_tokens: 1, cached_input_tokens: 0, reasoning_tokens: 0, proposals: 0, rejected: 0, issue_codes: [], history_turns: 0 };
+    const record = { provider: "openai", model: "m", prompt_version: "1", status: "ok", duration_ms: 1, attempts: 1, input_tokens: 1, output_tokens: 1, cached_input_tokens: 0, cache_write_input_tokens: 0, reasoning_tokens: 0, proposals: 0, rejected: 0, issue_codes: [], history_turns: 0 };
     await supabaseCallLog(env, impl)("user-jwt", "tk", record);
     expect(calls[0]!.url).toBe("https://proj.supabase.co/rest/v1/rpc/finish_coach_call");
     expect(calls[0]!.init.headers).toMatchObject({ apikey: "anon", authorization: "Bearer user-jwt" });

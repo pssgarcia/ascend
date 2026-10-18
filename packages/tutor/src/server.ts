@@ -7,14 +7,14 @@ import { runCoach, type CoachRun } from "./ask";
 import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, TutorOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
 import { GatewayError } from "./gateway";
 import type { ModelGateway, ModelResult, TutorRequest } from "./model";
-import { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn } from "./prompt";
+import { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } from "./prompt";
 
 // Server-only entry (@ascend/tutor/server). Holds the API key, the prompt and the coach loop; never import this
 // from app code (test/boundary.test.ts and scripts/check-web-bundle.mjs enforce it).
 
 export { InProcessCoach, runCoach, type CoachRun } from "./ask";
 export { ScriptedGateway, type ModelGateway, type ModelResult, type TokenUsage, type TutorRequest } from "./model";
-export { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn } from "./prompt";
+export { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } from "./prompt";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
@@ -34,13 +34,21 @@ export class AnthropicGateway implements ModelGateway {
   }
 
   async generate(req: TutorRequest): Promise<ModelResult> {
+    // Prompt caching (D67): breakpoints after the training context (reused by the next questions of the chat while the
+    // data is unchanged) and after the request (reused by the retry). The system prompt is part of both prefixes.
+    const parts = renderUserTurnParts(req.context, req.request, req.priorIssues, req.history);
+    const content: Anthropic.TextBlockParam[] = [
+      { type: "text", text: parts.context, cache_control: { type: "ephemeral" } },
+      { type: "text", text: parts.turn, cache_control: { type: "ephemeral" } },
+    ];
+    if (parts.problems) content.push({ type: "text", text: parts.problems });
     let response;
     try {
       response = await this.client.messages.parse({
         model: this.model,
         max_tokens: 16000,
         system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: renderUserTurn(req.context, req.request, req.priorIssues, req.history) }],
+        messages: [{ role: "user", content }],
         output_config: { effort: "high", format: zodOutputFormat(TutorOutputSchema) },
       });
     } catch (e) {
@@ -51,7 +59,10 @@ export class AnthropicGateway implements ModelGateway {
     if (response.stop_reason === "max_tokens") throw new GatewayError("truncated", "The model response was cut off");
     if (!response.parsed_output) throw new GatewayError("unparseable", "The model response did not match the expected format");
     const u = response.usage;
-    return { output: response.parsed_output, usage: u && { inputTokens: u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), outputTokens: u.output_tokens, cachedInputTokens: u.cache_read_input_tokens ?? 0, reasoningTokens: 0 } };
+    // Anthropic reports uncached input apart from cache reads and writes; inputTokens is the total, as for OpenAI.
+    const read = u?.cache_read_input_tokens ?? 0;
+    const written = u?.cache_creation_input_tokens ?? 0;
+    return { output: response.parsed_output, usage: u && { inputTokens: u.input_tokens + read + written, outputTokens: u.output_tokens, cachedInputTokens: read, cacheWriteTokens: written, reasoningTokens: 0 } };
   }
 }
 
@@ -88,7 +99,7 @@ export class OpenAIGateway implements ModelGateway {
     if (response.status === "incomplete") throw new GatewayError("truncated", "The model response was cut off");
     if (!response.output_parsed) throw new GatewayError("unparseable", "The model response did not match the expected format");
     const u = response.usage;
-    return { output: response.output_parsed, usage: u && { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cachedInputTokens: u.input_tokens_details?.cached_tokens ?? 0, reasoningTokens: u.output_tokens_details?.reasoning_tokens ?? 0 } };
+    return { output: response.output_parsed, usage: u && { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cachedInputTokens: u.input_tokens_details?.cached_tokens ?? 0, cacheWriteTokens: u.input_tokens_details?.cache_write_tokens ?? 0, reasoningTokens: u.output_tokens_details?.reasoning_tokens ?? 0 } };
   }
 }
 
@@ -262,6 +273,7 @@ export async function handleTutorRequest(
     input_tokens: run?.usage.inputTokens ?? 0,
     output_tokens: run?.usage.outputTokens ?? 0,
     cached_input_tokens: run?.usage.cachedInputTokens ?? 0,
+    cache_write_input_tokens: run?.usage.cacheWriteTokens ?? 0,
     reasoning_tokens: run?.usage.reasoningTokens ?? 0,
     proposals: run?.output.proposals.length ?? 0,
     rejected: run?.rejected.length ?? 0,
@@ -289,6 +301,7 @@ export interface CoachCallRecord {
   input_tokens: number;
   output_tokens: number;
   cached_input_tokens: number;
+  cache_write_input_tokens: number;
   reasoning_tokens: number;
   proposals: number;
   rejected: number;
