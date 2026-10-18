@@ -9,7 +9,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --forceExit",
-    "build:web": "expo export --platform web --output-dir dist",
+    "build:web": "expo export --platform web --output-dir dist && node ../../scripts/check-web-bundle.mjs dist",
     "deploy:web": "vercel deploy ../.. --prod --yes --project ascend"
   },
   "dependencies": {

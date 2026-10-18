@@ -198,6 +198,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       },
       async signOut() {
         await supabase().auth.signOut();
+        // Coach chats are not synced and may hold health details: they leave with the account, never pass to the next one.
+        rt.chats.clear();
         setSession(null);
       },
       syncNow,
@@ -205,6 +207,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         const userId = session?.user.id;
         if (!userId) return;
         await rt.storage.wipe();
+        rt.chats.clear();
         rt.app.history.invalidate();
         kv.set(DELETIONS_KEY, "[]");
         kv.set(stateKey(userId), JSON.stringify(emptySyncState()));

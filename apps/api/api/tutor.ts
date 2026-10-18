@@ -1,14 +1,19 @@
 // Vercel serverless function. The API key lives only in the server environment.
 import { createRateLimiter, handleTutorRequest, tutorStatus } from "@ascend/tutor/server";
+import { waitUntil } from "@vercel/functions";
 
 const env = () => ({
+  TUTOR_PROVIDER: process.env.TUTOR_PROVIDER || undefined,
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   TUTOR_MODEL: process.env.TUTOR_MODEL || undefined,
-  APP_TOKEN: process.env.APP_TOKEN || undefined,
+  SUPABASE_URL: process.env.SUPABASE_URL,
+  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+  COACH_DAILY_LIMIT: process.env.COACH_DAILY_LIMIT || undefined,
 });
 
-// Per-instance limiters (best effort on serverless; use a shared store for strict limits): per caller, plus a
-// ceiling for the whole instance so rotating addresses cannot run up the model bill.
+// Per-instance limiters in front of the per-user daily quota (which lives in Supabase): per caller, plus a
+// ceiling for the whole instance so rotating addresses cannot hammer the auth check.
 const allow = createRateLimiter(30, 60_000);
 const allowInstance = createRateLimiter(120, 60_000);
 
@@ -37,6 +42,8 @@ export async function POST(request: Request) {
   } catch {
     return json(400, { error: "bad_request", message: "Invalid JSON" });
   }
-  const result = await handleTutorRequest(body, env(), undefined, { token: request.headers.get("x-app-token") });
+  const result = await handleTutorRequest(body, env(), { authorization: request.headers.get("authorization") });
+  // The call record (and the refund of a failed answer) is written after the response, off the user's wait.
+  if (result.after) waitUntil(result.after);
   return json(result.status, result.json);
 }

@@ -104,6 +104,27 @@ describe("AI3 applying recommendations", () => {
     expect(created.lastVersionSource).toBe("tutor_approved");
   });
 
+  it("routines of one plan go into one folder, named once; an existing folder of that name is reused", () => {
+    const day = (name: string, folder?: string) => ({ op: "create_routine" as const, name, folder, exercises: [{ exerciseId: "row", restSeconds: 90, sets: [{ type: "normal" as const, target: { reps: 10 } }] }] });
+    const plan = rec(baseRoutine(), { kind: "new_routine", basedOn: {}, changes: [day("Push", "Push/Pull/Legs 3x"), day("Pull", "Push/Pull/Legs 3x"), day("Legs", "push/pull/legs 3X "), day("Mobility")] });
+    const out = applyRecommendation({ actor: "user", recommendation: plan, routines: [], ctx: ctx() });
+    expect(out.folders).toHaveLength(1);
+    expect(out.folders[0]!.name).toBe("Push/Pull/Legs 3x");
+    const inFolder = out.routines.filter((r) => r.folderId === out.folders[0]!.id);
+    expect(inFolder.map((r) => [r.name, r.order])).toEqual([["Push", 0], ["Pull", 1], ["Legs", 2]]);
+    expect(out.routines.find((r) => r.name === "Mobility")!.folderId).toBeUndefined();
+
+    const existing = { id: "f1", name: "Push/Pull/Legs 3x", order: 0 };
+    const again = applyRecommendation({ actor: "user", recommendation: plan, routines: [], folders: [existing], ctx: ctx() });
+    expect(again.folders).toEqual([]);
+    expect(again.routines.filter((r) => r.folderId === "f1")).toHaveLength(3);
+
+    // A synced root routine comes back with folderId: null; new root routines still go after it.
+    const synced = { ...baseRoutine(), folderId: null as unknown as undefined, order: 4 };
+    const afterSynced = applyRecommendation({ actor: "user", recommendation: plan, routines: [synced], ctx: ctx() });
+    expect(afterSynced.routines.find((r) => r.name === "Mobility")!.order).toBe(5);
+  });
+
   it("an invalid change aborts the whole application (no partial result)", () => {
     const r = baseRoutine();
     const bad = rec(r, { changes: [{ op: "set_set_target", routineId: r.id, rowId: "row-bench", setIndex: 0, target: { weightKg: 90 } }, { op: "remove_set", routineId: r.id, rowId: "nope", setIndex: 0 }] });

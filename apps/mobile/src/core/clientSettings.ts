@@ -4,7 +4,6 @@ import { createKvStore } from "./kvStore";
 /** Device-local settings that are not part of the training data. */
 export interface ClientSettings {
   coachUrl: string;
-  coachToken: string;
   theme: "system" | "light" | "dark";
   /** Hides the "What is RIR?" link under exercise notes (for people who already know the term). */
   hideRirInfo?: boolean;
@@ -22,7 +21,7 @@ export function defaultCoachUrl(): string {
 
 export function createClientSettings() {
   const store = createKvStore();
-  let current: ClientSettings = { coachUrl: defaultCoachUrl(), coachToken: process.env.EXPO_PUBLIC_TUTOR_TOKEN ?? "", theme: "system" };
+  let current: ClientSettings = { coachUrl: defaultCoachUrl(), theme: "system" };
   try {
     const raw = store.get(KEY);
     if (raw) current = { ...current, ...(JSON.parse(raw) as Partial<ClientSettings>) };

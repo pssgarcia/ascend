@@ -18,8 +18,14 @@ export const runtime = () => {
   return captured;
 };
 
-/** Screens render in English in tests (the app default is Portuguese); i18n.test.ts covers Portuguese. */
-export async function renderScreen(ui: React.ReactElement, opts: { seed?: (rt: Runtime) => Promise<void>; language?: "en" | "pt" } = {}) {
+/**
+ * Screens render in English in tests (the app default is Portuguese); i18n.test.ts covers Portuguese.
+ * The coach server sees a signed-in user ("test-token") unless `accessToken` says otherwise.
+ */
+export async function renderScreen(
+  ui: React.ReactElement,
+  opts: { seed?: (rt: Runtime) => Promise<void>; language?: "en" | "pt"; accessToken?: () => Promise<string | undefined> } = {},
+) {
   mockRouter.push.mockClear();
   mockRouter.replace.mockClear();
   mockRouter.back.mockClear();
@@ -28,7 +34,7 @@ export async function renderScreen(ui: React.ReactElement, opts: { seed?: (rt: R
       <AppProvider
         initialTheme="dark"
         runtimeFactory={async (settings) => {
-          const rt = await createRuntime(settings, { forceMemory: true });
+          const rt = await createRuntime(settings, { forceMemory: true, accessToken: opts.accessToken ?? (async () => "test-token") });
           captured = rt;
           await rt.app.profile.save({ language: opts.language ?? "en" });
           if (opts.seed) await opts.seed(rt);

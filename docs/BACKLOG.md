@@ -3,12 +3,21 @@
 Feature ideas not yet scheduled. When one starts, record the decision in DECISIONS.md and progress in PROGRESS.md.
 Personal data from the user's documents (names, registration numbers, PDFs) is never committed; describe only the shape.
 
-## Suggested order
-1. Bodyweight + trend
-2. Diet v1 (import, daily checklist, water, supplements, free meal)
-3. Diet v2 (swap and cooked-weight calculators)
-4. Phase-aware coach + strength-loss alert
-5. Check-in report for the nutritionist/coach
+## Done (moved out of the backlog)
+- Diet v1 (D51) and v2: import, manual creation and editing (D56-D57), daily checklist, water, supplements with per-kg
+  dose, free meal, swap calculator from the equivalence tables (D54), raw→cooked calculator.
+- Suggested load for today: "Hora de subir" on the exercise card (D49) and per-set rep goals with "+1 rep" (D50).
+- Free questions to the coach: the Coach is a chat with multi-turn history (D63), on its own server with real auth and
+  a daily quota (D61), Anthropic or OpenAI (D62).
+- Coach usage metrics: per-call tokens and outcomes, acceptance of suggestions (D64).
+
+## Suggested order (updated 2026-10-17)
+1. Weekly coach summary (proactive; one model call per user per week)
+2. Bodyweight log + trend (today there is only one bodyweight in the profile)
+3. Phase-aware coach + strength-loss alert (needs 2)
+4. Coach memory across conversations (it proposes saving a preference or limit to the profile; the user accepts)
+5. Session-only adjustments ("only 30 minutes today", travel routine) without changing the saved routine
+6. Check-in report for the nutritionist/coach (B2B2C entry point)
 
 ## Bodyweight + trend
 - Log weight (any frequency); show 7-day moving average and weekly rate ("-0.6 kg/week").
@@ -58,10 +67,10 @@ Shape of a typical protocol PDF (checked on the user's real file, 9 pages, not c
 - Plate calculator and warm-up generator (already pending in PROGRESS.md).
 
 ## Second round (non-diet)
-Suggested priority: suggested load for today (+ RIR) → weekly volume per muscle vs target → free questions to the coach.
+Suggested priority: RIR per set → weekly volume per muscle vs target (suggested load and free questions are done).
 
 ### During the workout
-- **Suggested load for today**: instead of only "last time: 80 kg × 10", show the target "today: 82.5 kg × 8"
+- ~~**Suggested load for today**~~ (done, D49/D50): instead of only "last time: 80 kg × 10", show the target "today: 82.5 kg × 8"
   from the existing double-progression rule. Brings the coach into every session.
 - **RIR per set (optional)**: one tap (0 / 1 / 2 / 3+) so the coach stops guessing effort.
 - **"I only have 30 minutes"**: coach condenses today's routine (drops accessory sets, pairs into supersets).
@@ -78,7 +87,7 @@ Suggested priority: suggested load for today (+ RIR) → weekly volume per muscl
   (today deload is decided per exercise).
 
 ### Coach
-- **Free questions about your history** ("how much did my squat go up since August?"). Read-only; every answer cites
+- ~~**Free questions about your history**~~ (done: the chat, D63) ("how much did my squat go up since August?"). Read-only; every answer cites
   the workouts that support it.
 - **Temporary travel routine** ("hotel with dumbbells up to 20 kg"): provisional routine that does not replace the main one.
 
@@ -95,10 +104,9 @@ sessions + last 12 workouts ≈ 10–15k input tokens, 3–8k output incl. think
 - Output tokens dominate the bill.
 
 ### Prerequisites before opening to other people
-- **Real auth on the coach server**: `apps/api` validates the Supabase JWT (accounts already exist) instead of the
-  shared `APP_TOKEN` (anyone who extracts it can spend the key; no per-user limits possible).
-- **Per-account usage counting and quotas** on the server.
-- **Log `response.usage` per call** from the first live call, to replace these estimates with measured cost.
+- ~~**Real auth on the coach server**~~ and ~~**per-account quotas**~~: done in D61 (Supabase token checked through
+  `consume_coach_quota`, daily limit per user). Still to do: publish `apps/api` next to the PWA on Vercel.
+- ~~**Log `response.usage` per call**~~: done in D64 (`coach_calls` table and views). Fill `coach_model_prices` to see cost.
 
 ### Cost levers
 - Rule-based recommendations (double progression, plateau, deload, layoff note) cost nothing: keep them free.

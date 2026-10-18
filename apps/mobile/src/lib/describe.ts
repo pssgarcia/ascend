@@ -42,61 +42,105 @@ function patchText(target: SetTarget, before: SetTarget | undefined, ctx: Ctx): 
 
 const name = (ctx: Ctx, id: string) => ctx.names[id] ?? id;
 
-/** Plain-language description of one proposed change, with before -> after where the routine is known. */
-export function describeChange(c: RoutineChange, ctx: Ctx): string {
-  if (c.op === "create_routine") {
-    const list = c.exercises.map((e) => `${name(ctx, e.exerciseId)} (${tn(e.sets.length, "{n} set", "{n} sets")})`).join(", ");
-    return t('Create routine "{name}": {list}', { name: c.name, list });
-  }
-  const routine = ctx.routines.find((r) => r.id === c.routineId);
-  const rname = routine?.name ?? t("routine");
-  if (c.op === "add_exercise") {
-    return t("{routine}: add {exercise} ({sets}, rest {rest})", { routine: rname, exercise: name(ctx, c.exercise.exerciseId), sets: tn(c.exercise.sets.length, "{n} set", "{n} sets"), rest: formatClock(c.exercise.restSeconds) });
-  }
-  const row = routine?.exercises.find((e) => e.id === c.rowId);
-  const ex = row ? name(ctx, row.exerciseId) : t("exercise");
-  switch (c.op) {
-    case "set_set_target": {
-      const before = row?.sets[c.setIndex]?.target;
-      return `${rname} · ${ex} · ${t("set {n}", { n: c.setIndex + 1 })}: ${patchText(c.target, before, ctx) || t("update target")}`;
-    }
-    case "add_set":
-      return t("{routine} · {exercise}: add a set ({type})", { routine: rname, exercise: ex, type: L.setType(c.set.type).toLowerCase() });
-    case "remove_set":
-      return t("{routine} · {exercise}: remove set {n}", { routine: rname, exercise: ex, n: c.setIndex + 1 });
-    case "set_rest":
-      return t("{routine} · {exercise}: rest {rest}", { routine: rname, exercise: ex, rest: `${row ? `${formatClock(row.restSeconds)} → ` : ""}${formatClock(c.restSeconds)}` });
-    case "swap_exercise":
-      return t("{routine} · swap {a} for {b}", { routine: rname, a: ex, b: name(ctx, c.newExerciseId) });
-    case "remove_exercise":
-      return t("{routine}: remove {exercise}", { routine: rname, exercise: ex });
-  }
+/** One exercise in a proposal preview: the name, a compact set summary ("3 × 8-12") and details (load, rest). */
+export interface ExerciseLine {
+  name: string;
+  sets?: string;
+  detail?: string;
+  /** What changes for this exercise (edits to an existing routine). */
+  changes: string[];
 }
 
-/** Groups consecutive identical set-target changes on one exercise to keep long proposals readable. */
-export function describeChanges(changes: RoutineChange[], ctx: Ctx): string[] {
-  const out: string[] = [];
-  let i = 0;
-  while (i < changes.length) {
+/** A proposal grouped by routine: a whole new routine, or the edits to one existing routine. */
+export interface ProposalBlock {
+  kind: "new" | "edit";
+  routine: string;
+  /** Folder a new routine goes into (the plan it belongs to). */
+  folder?: string;
+  exercises: ExerciseLine[];
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** "3 × 8-12" when the working sets share a target, otherwise "3 sets"; warm-ups are counted apart. */
+function setSummary(sets: Array<{ type: string; target: SetTarget }>, rest: number | undefined, ctx: Ctx): Pick<ExerciseLine, "sets" | "detail"> {
+  const work = sets.filter((s) => s.type !== "warmup");
+  const warm = sets.length - work.length;
+  const first = work[0]?.target;
+  const uniform = !!first && work.every((s) => same(s.target, first));
+  const reps = uniform ? (first.repRange ? `${first.repRange.min}–${first.repRange.max}` : first.reps !== undefined ? String(first.reps) : targetField("durationSeconds", first, ctx) ?? targetField("distanceMeters", first, ctx)) : undefined;
+  const detail = [uniform ? targetField("weightKg", first, ctx) : undefined, warm ? tn(warm, "+{n} warm-up", "+{n} warm-ups") : undefined, rest !== undefined ? t("rest {time}", { time: formatClock(rest) }) : undefined].filter(Boolean);
+  return { sets: reps ? `${work.length} × ${reps}` : tn(work.length, "{n} set", "{n} sets"), detail: detail.length ? detail.join(" · ") : undefined };
+}
+
+/** "Set 2" or "Sets 1-3" for a run of set indexes. */
+const setLabel = (from: number, count: number) => (count > 1 ? t("Sets {a}-{b}", { a: from + 1, b: from + count }) : t("Set {n}", { n: from + 1 }));
+
+/** Plain-language preview of a proposal, grouped by routine and exercise, with before -> after where known. */
+export function proposalBlocks(changes: RoutineChange[], ctx: Ctx): ProposalBlock[] {
+  const blocks: ProposalBlock[] = [];
+  const edits = new Map<string, ProposalBlock>();
+  // Exercise lines of each edited routine, by row id, so several changes to one exercise share its line.
+  const lines = new Map<ProposalBlock, Map<string, ExerciseLine>>();
+  const line = (block: ProposalBlock, key: string, make: () => ExerciseLine): ExerciseLine => {
+    const rows = lines.get(block) ?? new Map<string, ExerciseLine>();
+    lines.set(block, rows);
+    const found = rows.get(key);
+    if (found) return found;
+    const l = make();
+    rows.set(key, l);
+    block.exercises.push(l);
+    return l;
+  };
+
+  for (let i = 0; i < changes.length; i++) {
     const c = changes[i]!;
-    if (c.op === "set_set_target") {
-      let n = 0;
-      while (i + n < changes.length) {
-        const x = changes[i + n]!;
-        if (x.op === "set_set_target" && x.routineId === c.routineId && x.rowId === c.rowId && JSON.stringify(x.target) === JSON.stringify(c.target)) n += 1;
-        else break;
-      }
-      if (n > 1) {
-        const routine = ctx.routines.find((r) => r.id === c.routineId);
-        const row = routine?.exercises.find((e) => e.id === c.rowId);
-        const ex = row ? name(ctx, row.exerciseId) : t("exercise");
-        out.push(`${routine?.name ?? t("routine")} · ${ex} · ${tn(n, "{n} set", "{n} sets")}: ${patchText(c.target, row?.sets[c.setIndex]?.target, ctx)}`);
-        i += n;
-        continue;
-      }
+    if (c.op === "create_routine") {
+      blocks.push({ kind: "new", routine: c.name, ...(c.folder ? { folder: c.folder } : {}), exercises: c.exercises.map((e) => ({ name: name(ctx, e.exerciseId), ...setSummary(e.sets, e.restSeconds, ctx), changes: [] })) });
+      continue;
     }
-    out.push(describeChange(c, ctx));
-    i += 1;
+    const routine = ctx.routines.find((r) => r.id === c.routineId);
+    let block = edits.get(c.routineId);
+    if (!block) {
+      block = { kind: "edit", routine: routine?.name ?? t("routine"), exercises: [] };
+      edits.set(c.routineId, block);
+      blocks.push(block);
+    }
+    if (c.op === "add_exercise") {
+      line(block, `add:${i}`, () => ({ name: name(ctx, c.exercise.exerciseId), ...setSummary(c.exercise.sets, c.exercise.restSeconds, ctx), changes: [t("New in this routine")] }));
+      continue;
+    }
+    const row = routine?.exercises.find((e) => e.id === c.rowId);
+    const ex = line(block, c.rowId, () => ({ name: row ? name(ctx, row.exerciseId) : t("exercise"), changes: [] }));
+    switch (c.op) {
+      case "set_set_target": {
+        // Consecutive sets that get the same target read as one line ("Sets 1-3: 60 kg → 62.5 kg").
+        let n = 1;
+        while (i + n < changes.length) {
+          const x = changes[i + n]!;
+          if (x.op === "set_set_target" && x.routineId === c.routineId && x.rowId === c.rowId && x.setIndex === c.setIndex + n && same(x.target, c.target)) n += 1;
+          else break;
+        }
+        ex.changes.push(`${setLabel(c.setIndex, n)}: ${patchText(c.target, row?.sets[c.setIndex]?.target, ctx) || t("update target")}`);
+        i += n - 1;
+        break;
+      }
+      case "add_set":
+        ex.changes.push(t("Add a set ({type})", { type: L.setType(c.set.type).toLowerCase() }));
+        break;
+      case "remove_set":
+        ex.changes.push(t("Remove set {n}", { n: c.setIndex + 1 }));
+        break;
+      case "set_rest":
+        ex.changes.push(t("Rest {rest}", { rest: `${row ? `${formatClock(row.restSeconds)} → ` : ""}${formatClock(c.restSeconds)}` }));
+        break;
+      case "swap_exercise":
+        ex.changes.push(t("Swap for {exercise}", { exercise: name(ctx, c.newExerciseId) }));
+        break;
+      case "remove_exercise":
+        ex.changes.push(t("Remove from this routine"));
+        break;
+    }
   }
-  return out;
+  return blocks;
 }

@@ -112,12 +112,28 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Colours: "O que é RIR?" in the yellow info colour; rest timer line and rest countdown in teal (`colors.rest`).
 - [x] Bug: typing fewer reps than the goal and tapping ✓ with the keyboard open recorded the goal and showed "+1 rep". The typed value is now sent first, without closing the keyboard. Test in `apps/mobile/test/workout.test.tsx` (fails without the fix). **Not yet tried on the phone.**
 
+## 2026-10-17 (coach brain on the server, real auth, D61)
+- [x] Prompt, model gateways and the ask/check/retry loop moved to `@ascend/tutor/server` (`prompt.ts`, `model.ts`, `ask.ts`); the app only sends `{ request, context }` (`RemoteCoach`) and re-checks returned proposals against local history before storing. Rule-based suggestions and the in-workout "Hora de subir" stay offline in the app.
+- [x] Coach server requires a Supabase access token; `consume_coach_quota` (migration 0006) authenticates and counts in one call (daily limit, default 30; no service key on the server). `APP_TOKEN` / `EXPO_PUBLIC_TUTOR_TOKEN` removed; GET status says only `configured`.
+- [x] Coach screen: signed-out users see "Entre na sua conta" with a button to the login modal.
+- [x] Guards: tutor boundary test (the app entry never reaches prompt/model/loop/SDK) and `scripts/check-web-bundle.mjs` in `build:web` (Vercel build fails if the prompt is in the bundle). Web and Android exports checked clean.
+- [x] Migration 0006 run on Supabase by the user; checked: anonymous calls get 401 "permission denied".
+- [x] OpenAI provider (D62): `TUTOR_PROVIDER=openai`, `OpenAIGateway`, fake-client tests.
+- [x] First live call (OpenAI `gpt-5.4-mini`) through the coach loop, then on the user's phone over the LAN: works.
+- [x] Coach as a chat (D63): bubbles, inline proposal cards, composer, help/conversations/new buttons, multi-turn history, conversations saved on the phone. 7 UI tests. **Not yet reviewed on the phone.**
+- [x] Fixes from the first chat on the phone: the coach catalog now always includes exercises the user already logs or has in a routine (custom/imported ones are often "other" and were filtered out by equipment, so the model used them and got rejected); the retry no longer mentions corrections to the user (prompt 2026-10-17.2); the dev server logs why proposals were sent back or discarded.
+- [x] Proposal cards show a routine as rows (exercise, "3 × 8–12", load and rest underneath) and edits grouped by exercise (`proposalBlocks`, 2 tests); the prompt keeps the message to 2–4 sentences and leaves lists to the cards (prompt 2026-10-17.3).
+- [x] Rotating suggested questions in the empty chat (three themes per new conversation).
+- [x] Coach metrics (D64): token usage per call, `coach_calls` via `log_coach_call`, owner views for cost, guardrail issues and suggestion outcomes. 3 server tests; migration 0007 checked on PGlite. **Prices not filled.**
+- [x] Code review fixes (D66): quota tickets with refunds of failed answers and `finish_coach_call` replacing `log_coach_call` (migration 0007 rewritten, checked on PGlite: 12 checks incl. double close, foreign ticket, refund cap, grants); record written after the response (`waitUntil`); retry keeps the better attempt; prompt 2026-10-17.5 (JSON turns, tags neutralized); chats cleared on sign-out; late replies stay in their conversation; failed training check leaves no orphan question; `nextOrder` with `folderId: null`. New tests: server (ticket, response before record), coach (retry), prompt (injection), domain (null folder), 2 UI. Migration 0007 run on Supabase by the user (2026-10-18).
+- [ ] `apps/api` not deployed.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
 - [ ] Live Anthropic call (needs `ANTHROPIC_API_KEY` on `apps/api`)
 - [ ] Set-limit typo alerts (SPEC S7 second half)
-- [ ] Accounts / cloud sync; real authentication for the coach server
+- [ ] Coach server deployed on Vercel (auth and quota done, D61)
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone
 - [ ] Diet: equivalence tables in layouts other than columns/grid (editing a saved diet: done, D57)
 - [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media

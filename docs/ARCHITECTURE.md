@@ -50,6 +50,6 @@ Dependency rules (enforced by tests where possible):
 ## Known limits
 
 - No accounts or sync. Data is per device; use Settings > Export backup to move it.
-- The app token on the coach server is a deterrent, not authentication.
+- The coach server accepts signed-in users only (Supabase access token) with a per-user daily quota (D61); the per-IP limiter is per instance.
 - Rest-timer alerts are in-app only (no background notification yet).
 - Set-limit typo alerts from the original spec (S7) are not implemented.

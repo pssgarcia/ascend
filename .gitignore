@@ -18,3 +18,6 @@ ios/
 *.ipa
 coverage/
 *.tsbuildinfo
+
+# Claude Code agent worktrees (local, temporary)
+.claude/worktrees/

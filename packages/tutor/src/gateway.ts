@@ -1,17 +1,8 @@
-import type { ModelInfo } from "@ascend/domain";
-import { TutorOutputSchema, type TrainingContext, type TutorOutput } from "./contracts";
-import { PROMPT_VERSION } from "./prompt";
-
-export interface TutorRequest {
-  request: string;
-  context: TrainingContext;
-  /** Problems found with a previous attempt; present on the single retry. */
-  priorIssues?: string[];
-}
+import { CoachAnswerSchema, MAX_HISTORY_TURNS, MAX_TURN_CHARS, type ChatTurn, type CoachAnswer, type TrainingContext } from "./contracts";
 
 export class GatewayError extends Error {
   constructor(
-    readonly code: "refusal" | "truncated" | "unparseable" | "api",
+    readonly code: "refusal" | "truncated" | "unparseable" | "api" | "unauthorized" | "rate_limited",
     message: string,
   ) {
     super(message);
@@ -19,79 +10,80 @@ export class GatewayError extends Error {
   }
 }
 
-/** The tutor talks to a model only through this interface. Implementations hold no write access to app data. */
-export interface ModelGateway {
-  readonly info: ModelInfo;
-  generate(req: TutorRequest): Promise<TutorOutput>;
+/**
+ * Where the app sends a question for the AI coach. The prompt, the model call and the retry loop live on the
+ * server (@ascend/tutor/server), so none of them ship in the app.
+ */
+export interface CoachQuestion {
+  request: string;
+  context: TrainingContext;
+  /** Earlier messages of the same conversation, oldest first. */
+  history?: ChatTurn[];
 }
 
-/** Deterministic gateway for tests and offline demos: returns queued outputs in order. */
-export class ScriptedGateway implements ModelGateway {
-  readonly info: ModelInfo = { provider: "scripted", model: "scripted", promptVersion: PROMPT_VERSION };
-  readonly requests: TutorRequest[] = [];
-  constructor(private outputs: Array<TutorOutput | Error | ((req: TutorRequest) => TutorOutput)>) {}
+export interface CoachBackend {
+  ask(req: CoachQuestion): Promise<CoachAnswer>;
+}
 
-  async generate(req: TutorRequest): Promise<TutorOutput> {
-    this.requests.push(structuredClone(req));
-    const next = this.outputs.shift();
-    if (!next) throw new GatewayError("api", "ScriptedGateway has no more outputs");
-    if (next instanceof Error) throw next;
-    return typeof next === "function" ? next(req) : next;
-  }
+/** The most recent turns, each cut to the length the server accepts. */
+export function trimHistory(history: ChatTurn[] = []): ChatTurn[] {
+  return history.slice(-MAX_HISTORY_TURNS).map((h) => ({ role: h.role, text: h.text.slice(0, MAX_TURN_CHARS) }));
 }
 
 /**
- * Browser-side gateway: sends the request to the app's own server route, which holds the API key.
- * The response is re-validated here, so a bad or tampered response can never become a proposal.
+ * App-side backend: sends the request to the coach server, which holds the API key, signed with the user's
+ * Supabase session. The response is re-validated here, so a bad or tampered response can never become a proposal.
  */
 export interface RemoteConfig {
   endpoint: string;
-  /** Sent as the x-app-token header when present. */
-  token?: string;
+  /** The signed-in user's access token (Supabase); undefined when signed out. */
+  accessToken: () => Promise<string | undefined>;
 }
 
-export class RemoteGateway implements ModelGateway {
-  readonly info: ModelInfo = { provider: "anthropic", model: "server-configured", promptVersion: PROMPT_VERSION };
+export class RemoteCoach implements CoachBackend {
   private config: () => RemoteConfig;
   constructor(
-    config: RemoteConfig | (() => RemoteConfig) = { endpoint: "/api/tutor" },
+    config: RemoteConfig | (() => RemoteConfig),
     private fetchImpl: typeof fetch = (...a) => fetch(...a),
   ) {
     this.config = typeof config === "function" ? config : () => config;
   }
 
-  private headers(extra: Record<string, string> = {}): Record<string, string> {
-    const token = this.config().token;
-    return { ...extra, ...(token ? { "x-app-token": token } : {}) };
-  }
-
-  async status(): Promise<{ configured: boolean; model?: string }> {
+  async status(): Promise<{ configured: boolean }> {
     try {
-      const res = await this.fetchImpl(this.config().endpoint, { method: "GET", headers: this.headers() });
+      const res = await this.fetchImpl(this.config().endpoint, { method: "GET" });
       if (!res.ok) return { configured: false };
-      return (await res.json()) as { configured: boolean; model?: string };
+      const body = (await res.json()) as { configured?: unknown };
+      return { configured: body.configured === true };
     } catch {
       return { configured: false };
     }
   }
 
-  async generate(req: TutorRequest): Promise<TutorOutput> {
+  async ask(req: CoachQuestion): Promise<CoachAnswer> {
+    const { endpoint, accessToken } = this.config();
+    const token = await accessToken();
+    if (!token) throw new GatewayError("unauthorized", "Sign in to use the AI coach");
     let res: Response;
     try {
-      res = await this.fetchImpl(this.config().endpoint, {
+      res = await this.fetchImpl(endpoint, {
         method: "POST",
-        headers: this.headers({ "content-type": "application/json" }),
-        body: JSON.stringify({ request: req.request, context: req.context, priorIssues: req.priorIssues }),
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ request: req.request, context: req.context, history: trimHistory(req.history) }),
       });
     } catch {
       throw new GatewayError("api", "Could not reach the coach service (are you offline?)");
     }
-    const payload = (await res.json().catch(() => undefined)) as { output?: unknown; error?: string; message?: string; model?: ModelInfo } | undefined;
+    const payload = (await res.json().catch(() => undefined)) as { error?: string; message?: string } | undefined;
     if (!res.ok) {
+      if (res.status === 401) throw new GatewayError("unauthorized", "Sign in to use the AI coach");
+      if (res.status === 429) {
+        throw new GatewayError("rate_limited", payload?.error === "quota_exceeded" ? "You reached today's limit of coach questions. Try again tomorrow." : "Too many requests; try again in a minute");
+      }
       const code = payload?.error === "refusal" ? "refusal" : payload?.error === "truncated" ? "truncated" : "api";
       throw new GatewayError(code, payload?.message ?? `Coach service error (${res.status})`);
     }
-    const parsed = TutorOutputSchema.safeParse(payload?.output);
+    const parsed = CoachAnswerSchema.safeParse(payload);
     if (!parsed.success) throw new GatewayError("unparseable", "The coach response was not in the expected format");
     return parsed.data;
   }

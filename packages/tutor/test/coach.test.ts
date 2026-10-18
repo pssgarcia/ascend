@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GatewayError, ScriptedGateway, type ProposalOutput, type TutorOutput } from "../src";
+import { CoachService, GatewayError, type ProposalOutput, type TutorOutput } from "../src";
+import { ScriptedGateway } from "../src/server";
 import { BENCH, OHP, forbidHistoryWrites, historySnapshot, pushRoutine, runSessions, setup, sets, world, type World } from "./fixtures";
 import { T } from "./guardrails.test";
 
@@ -107,6 +108,19 @@ describe("asking the model", () => {
     expect((await w.storage.recommendations.list()).every((r) => r.title !== "Big jump")).toBe(true);
   });
 
+  it("a retry that keeps fewer valid proposals than the first answer does not replace it", async () => {
+    const { w, routine, ids } = await steadyWorld();
+    const row = routine.exercises[0]!.id;
+    const good = (title: string) => ({ ...goodProposal(routine.id, row, ids[2]!), title });
+    const bad = { ...goodProposal(routine.id, row, ids[2]!), title: "bad", evidence: [] };
+    const gateway = new ScriptedGateway([out([good("A"), good("B"), bad], { message: "first" }), out([good("C")], { message: "second" })]);
+    const reply = await w.coach(gateway).ask("x");
+    expect(reply.retried).toBe(true);
+    expect(reply.message).toBe("first");
+    expect(reply.recommendations.map((r) => r.title)).toEqual(["A", "B"]);
+    expect(reply.rejected.map((r) => r.title)).toEqual(["bad"]);
+  });
+
   it("a gateway failure on retry keeps what was valid; a failure on the first call surfaces", async () => {
     const { w, routine, ids } = await steadyWorld();
     const row = routine.exercises[0]!.id;
@@ -115,6 +129,29 @@ describe("asking the model", () => {
     expect(reply.recommendations).toHaveLength(1);
     expect(reply.rejected).toHaveLength(1);
     await expect(w.coach(new ScriptedGateway([new GatewayError("refusal", "The model declined this request")])).ask("x")).rejects.toThrow(/declined/);
+  });
+
+  it("SAFETY: a proposal the server let through is checked again against local history before it is stored", async () => {
+    const { w, routine, ids } = await steadyWorld();
+    const forged = { ...goodProposal(routine.id, routine.exercises[0]!.id, ids[2]!), title: "Forged", evidence: [{ type: "workout" as const, workoutId: "not-on-this-phone" }] };
+    const backend = { ask: async () => ({ output: out([forged]), rejected: [], retried: false, model: { provider: "anthropic", model: "m", promptVersion: "1" } }) };
+    const coach = new CoachService({ history: w.storage.history, plans: w.plans, recommendations: w.storage.recommendations, backend, clock: w.clock, ids: { next: () => "x" } });
+    const reply = await coach.ask("x");
+    expect(reply.recommendations).toEqual([]);
+    expect(reply.rejected[0]!.issues.map((i) => i.code)).toContain("unresolved_evidence");
+    expect(await w.storage.recommendations.list()).toEqual([]);
+  });
+
+  it("a plan of several new routines is applied into one folder named after the plan", async () => {
+    const { w } = await steadyWorld();
+    const day = (name: string, exerciseId: string) => ({ op: "create_routine" as const, name, folder: "Push/Pull/Legs 3x", notes: null, exercises: [{ exerciseId, restSeconds: 90, notes: null, sets: [{ type: "normal" as const, target: T({ repMin: 8, repMax: 12 }) }] }] });
+    const plan: ProposalOutput = { kind: "new_routine", title: "PPL", summary: "s", rationale: "r", confidence: "medium", assumptions: [], evidence: [{ type: "profile", field: "goals" }], changes: [day("Push", BENCH), day("Pull", OHP)] };
+    const reply = await w.coach(new ScriptedGateway([out([plan])])).ask("Build me a push/pull/legs plan");
+    await w.app.recommendations.apply(reply.recommendations[0]!.id);
+    const folders = await w.storage.routines.folders.list();
+    expect(folders.map((f) => f.name)).toEqual(["Push/Pull/Legs 3x"]);
+    const inFolder = (await w.app.routines.list()).filter((r) => r.folderId === folders[0]!.id);
+    expect(inFolder.map((r) => r.name).sort()).toEqual(["Pull", "Push"]);
   });
 
   it("can ask follow-up questions instead of proposing", async () => {

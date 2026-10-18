@@ -43,7 +43,13 @@ const NewRoutineExerciseSchema = z.object({
 });
 
 export const RoutineChangeSchema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("create_routine"), name: z.string(), notes: z.string().nullable(), exercises: z.array(NewRoutineExerciseSchema) }),
+  z.object({
+    op: z.literal("create_routine"),
+    name: z.string().describe("Short name for this day, e.g. \"Push\" or \"Upper A\""),
+    folder: z.string().nullable().describe("Plan name shared by routines created together, e.g. \"Push/Pull/Legs 3x\"; null for a single routine"),
+    notes: z.string().nullable(),
+    exercises: z.array(NewRoutineExerciseSchema),
+  }),
   z.object({ op: z.literal("set_set_target"), routineId: z.string(), rowId: z.string(), setIndex: num, target: TargetPatchSchema }),
   z.object({ op: z.literal("add_set"), routineId: z.string(), rowId: z.string(), set: PrescribedSetSchema, index: nullableNum }),
   z.object({ op: z.literal("remove_set"), routineId: z.string(), rowId: z.string(), setIndex: num }),
@@ -72,6 +78,26 @@ export const TutorOutputSchema = z.object({
 
 export type TutorOutput = z.infer<typeof TutorOutputSchema>;
 export type ProposalOutput = z.infer<typeof ProposalSchema>;
+
+/** One earlier message of a coach conversation, sent with a new question so the coach can follow the thread. */
+export interface ChatTurn {
+  role: "user" | "coach";
+  text: string;
+}
+
+/** Earlier turns sent with a question: the most recent ones, each cut to a fixed length. */
+export const MAX_HISTORY_TURNS = 12;
+export const MAX_TURN_CHARS = 4000;
+
+/** What the coach server returns: the proposals that passed its checks, and what it discarded. */
+export const CoachAnswerSchema = z.object({
+  output: TutorOutputSchema,
+  rejected: z.array(z.object({ title: z.string(), issues: z.array(z.object({ code: z.string(), message: z.string() })) })),
+  retried: z.boolean(),
+  model: z.object({ provider: z.string(), model: z.string(), promptVersion: z.string() }),
+});
+
+export type CoachAnswer = z.infer<typeof CoachAnswerSchema>;
 
 // ---------------------------------------------------------------------------
 // Training context (input to the model and to the rule engine). Plain JSON.

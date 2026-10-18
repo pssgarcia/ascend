@@ -26,7 +26,6 @@ export default function Settings() {
   const themeChoice = settings.get().theme;
   const act = useAction();
   const [url, setUrl] = useState(settings.get().coachUrl);
-  const [token, setToken] = useState(settings.get().coachToken);
   const [testing, setTesting] = useState<string | null>(null);
   const [restOpen, setRestOpen] = useState(false);
   const [csvBusy, setCsvBusy] = useState(false);
@@ -147,10 +146,10 @@ export default function Settings() {
   };
 
   const testCoach = async () => {
-    settings.save({ coachUrl: url.trim(), coachToken: token.trim() });
+    settings.save({ coachUrl: url.trim() });
     setTesting(t("Checking…"));
-    const s = await rt.gateway.status();
-    setTesting(s.configured ? `${t("Connected")} (${s.model ?? "default"})` : t("Could not reach a configured coach server at that address."));
+    const s = await rt.coachServer.status();
+    setTesting(s.configured ? t("Connected") : t("Could not reach a configured coach server at that address."));
   };
 
   return (
@@ -211,7 +210,6 @@ export default function Settings() {
           <ListHeader title={t("Coach server")} />
           <ListRow icon={<Icon name="server" />} label={t("Server address")} hint={t("The AI coach runs on a small server that holds your Anthropic API key. Your key is never stored in this app.")} last>
             <TextField label={t("Server address")} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-            <TextField label={t("App token (optional)")} value={token} onChangeText={setToken} autoCapitalize="none" autoCorrect={false} secureTextEntry />
             <Button label={t("Save and test connection")} onPress={testCoach} />
             {testing ? <T v="small" color={testing.startsWith(t("Connected")) ? colors.accent : colors.warn}>{testing}</T> : null}
           </ListRow>

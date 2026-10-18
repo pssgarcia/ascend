@@ -32,9 +32,22 @@ describe("SAFETY: architectural boundary of the tutor package", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the package depends only on the domain, the SDK and zod", () => {
+  it("the package depends only on the domain, the model SDKs and zod", () => {
     const pkg = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf8")) as { dependencies: Record<string, string> };
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(["@anthropic-ai/sdk", "@ascend/domain", "zod"]);
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(["@anthropic-ai/sdk", "@ascend/domain", "openai", "zod"]);
+  });
+
+  it("the app entry never reaches the prompt, the model gateways, the coach loop or the SDK", () => {
+    const reached = new Set<string>();
+    const visit = (file: string) => {
+      if (reached.has(file)) return;
+      reached.add(file);
+      const text = readFileSync(join(SRC, file), "utf8");
+      expect(text, `${file} imports a model SDK`).not.toMatch(/from "(@anthropic-ai\/|openai)/);
+      for (const m of text.matchAll(/from "\.\/([\w-]+)"/g)) visit(`${m[1]}.ts`);
+    };
+    visit("index.ts");
+    for (const serverOnly of ["prompt.ts", "model.ts", "ask.ts", "server.ts"]) expect(reached.has(serverOnly), serverOnly).toBe(false);
   });
 
   it("a HistoryReader exposes no write methods (compile-time check)", () => {

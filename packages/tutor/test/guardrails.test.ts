@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { TutorOutputSchema, normalizeProposal, validateDraft, type ProposalOutput, type TrainingContext } from "../src";
+import { TutorOutputSchema, historyEvidence, normalizeProposal, validateDraft, type ProposalOutput, type TrainingContext } from "../src";
 import { BENCH, OHP, pushRoutine, runSessions, setup, sets, world, type World } from "./fixtures";
 
 export const T = (p: Partial<Record<string, number | null>> = {}) => ({
@@ -45,7 +45,7 @@ function proposal(over: Partial<ProposalOutput> = {}): ProposalOutput {
 }
 
 async function issues(p: ProposalOutput) {
-  return (await validateDraft(normalizeProposal(p, ctx), ctx, w.storage.history)).map((i) => i.code);
+  return (await validateDraft(normalizeProposal(p, ctx), ctx, historyEvidence(w.storage.history))).map((i) => i.code);
 }
 
 describe("schema", () => {
@@ -122,9 +122,20 @@ describe("guardrails", () => {
     expect(await issues(add("lib:made-up-exercise"))).toContain("unknown_exercise");
     await w.app.profile.save({ availableEquipment: ["dumbbell"] });
     const dumbbellOnly = await w.coach().buildContext();
-    const out = await validateDraft(normalizeProposal(add("lib:barbell-row"), dumbbellOnly), dumbbellOnly, w.storage.history);
+    const out = await validateDraft(normalizeProposal(add("lib:barbell-row"), dumbbellOnly), dumbbellOnly, historyEvidence(w.storage.history));
     expect(out.map((i) => i.code)).toContain("unknown_exercise");
+    // The bench press is logged, so it stays available even though barbells are not listed.
+    expect(dumbbellOnly.catalog.map((c) => c.id)).toContain(BENCH);
     await w.app.profile.save({ availableEquipment: ["barbell", "dumbbell", "machine", "none"] });
+  });
+
+  it("exercises already in a routine are in the catalog whatever their equipment; unused ones still follow the filter", async () => {
+    const cable = await w.app.exercises.createCustom({ name: "Cable fly", kind: "weight_reps", equipment: "other", primaryMuscle: "chest" });
+    const unused = await w.app.exercises.createCustom({ name: "Band pull-apart", kind: "weight_reps", equipment: "resistance_band", primaryMuscle: "shoulders" });
+    await w.app.routines.revise(routineId, (d) => void d.exercises.push({ id: "row-cable", exerciseId: cable.id, restSeconds: 60, notes: "", sets: [{ type: "normal", target: { reps: 12 } }] }));
+    const ids = (await w.coach().buildContext()).catalog.map((c) => c.id);
+    expect(ids).toContain(cable.id);
+    expect(ids).not.toContain(unused.id);
   });
 
   it("validates brand-new routines", async () => {
@@ -132,7 +143,7 @@ describe("guardrails", () => {
       proposal({
         kind: "new_routine",
         evidence: [{ type: "profile", field: "goals" }],
-        changes: [{ op: "create_routine", name: "Pull", notes: null, exercises: Array.from({ length: exs }, () => ({ exerciseId: OHP, restSeconds: 90, notes: null, sets: [{ type: "normal" as const, target: T({ reps: 8, weightKg: 40 }) }] })) }],
+        changes: [{ op: "create_routine", name: "Pull", folder: null, notes: null, exercises: Array.from({ length: exs }, () => ({ exerciseId: OHP, restSeconds: 90, notes: null, sets: [{ type: "normal" as const, target: T({ reps: 8, weightKg: 40 }) }] })) }],
       });
     expect(await issues(create(4))).toEqual([]);
     expect(await issues(create(0))).toContain("bad_value");
