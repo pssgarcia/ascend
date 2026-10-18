@@ -1,7 +1,7 @@
 // Service worker for the installed web app (PWA).
 // - Page loads: network first, so a new deploy shows up on the next open; the cached shell is the offline fallback.
 // - Hashed bundles and static files: cache first (their names change when the content does).
-// - Other origins (Supabase, the coach server) are never touched.
+// - Other origins (Supabase, the coach server) and Vercel's own paths (/_vercel/, Web Analytics) are never touched.
 const CACHE = "ascend-v1";
 const SHELL = "/index.html";
 
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/_vercel/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(

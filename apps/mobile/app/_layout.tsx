@@ -9,6 +9,7 @@ import { CrashOverlay, CrashScreen, installCrashReport, useReportRenderError } f
 import { PickerProvider } from "../src/core/PickerProvider";
 import { SessionProvider } from "../src/core/SessionProvider";
 import { telemetry } from "../src/core/telemetry";
+import { WebAnalytics } from "../src/core/WebAnalytics";
 import { WorkoutNotification } from "../src/core/WorkoutNotification";
 import { StackWorkoutBar } from "../src/ui/ActiveWorkoutBar";
 import { colors } from "../src/ui/theme";
@@ -46,6 +47,7 @@ export default function RootLayout() {
               <WorkoutNotification />
               <CrashOverlay />
               <ScreenTracker />
+              <WebAnalytics />
             </View>
           </PickerProvider>
         </SessionProvider>
