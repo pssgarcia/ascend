@@ -1,0 +1,74 @@
+import { createTelemetry, type TelemetryDeps } from "../src/core/telemetry";
+
+function setup(opts: { fail?: boolean; stored?: string } = {}) {
+  const store = new Map<string, string>(opts.stored ? [["aft.telemetry", opts.stored]] : []);
+  const calls: Array<{ fn: string; body: Record<string, unknown> }> = [];
+  let day = "2026-10-18";
+  let ids = 0;
+  const deps: TelemetryDeps = {
+    kv: { get: (k) => store.get(k) ?? null, set: (k, v) => void store.set(k, v) },
+    rpc: async (fn, body) => {
+      calls.push({ fn, body });
+      if (opts.fail) throw new Error("offline");
+    },
+    platform: "android",
+    version: "0.3.0+abc",
+    newId: () => `id-${++ids}`,
+    today: () => day,
+  };
+  return { deps, calls, store, setDay: (d: string) => void (day = d), make: () => createTelemetry(deps) };
+}
+
+describe("anonymous usage reports", () => {
+  it("pings once a day with a stable random id, and again when the account state changes", async () => {
+    const s = setup();
+    const tm = s.make();
+    await tm.ping(false);
+    await tm.ping(false);
+    expect(s.calls).toEqual([{ fn: "app_ping", body: { install_id: "id-1", platform: "android", app_version: "0.3.0+abc", signed_in: false } }]);
+    await tm.ping(true);
+    expect(s.calls).toHaveLength(2);
+    // A new app run on the same day sends nothing; the next day it pings with the same id.
+    await s.make().ping(true);
+    expect(s.calls).toHaveLength(2);
+    s.setDay("2026-10-19");
+    await s.make().ping(true);
+    expect(s.calls.at(-1)!.body.install_id).toBe("id-1");
+  });
+
+  it("a failed ping is tried again later and never throws", async () => {
+    const s = setup({ fail: true });
+    const tm = s.make();
+    await expect(tm.ping(false)).resolves.toBeUndefined();
+    await tm.ping(false);
+    expect(s.calls).toHaveLength(2);
+  });
+
+  it("errors carry the screen, are sent once per message and capped per run", async () => {
+    const s = setup();
+    const tm = s.make();
+    tm.setScreen("/history/[id]");
+    tm.reportError(new TypeError("x is undefined"), true);
+    tm.reportError(new TypeError("x is undefined"), true);
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0]).toMatchObject({ fn: "app_report_error", body: { screen: "/history/[id]", fatal: true, message: "TypeError: x is undefined", platform: "android" } });
+    for (let i = 0; i < 20; i++) tm.reportError(new Error(`e${i}`), false);
+    expect(s.calls).toHaveLength(10);
+  });
+
+  it("switched off: nothing is sent, and the choice is kept", async () => {
+    const s = setup();
+    const tm = s.make();
+    tm.setEnabled(false);
+    await tm.ping(true);
+    tm.reportError(new Error("boom"), true);
+    expect(s.calls).toHaveLength(0);
+    expect(s.make().enabled()).toBe(false);
+  });
+
+  it("a broken stored value starts over instead of failing", async () => {
+    const s = setup({ stored: "{not json" });
+    await s.make().ping(false);
+    expect(s.calls).toHaveLength(1);
+  });
+});
