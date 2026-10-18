@@ -17,7 +17,9 @@ export class RecommendationService {
     const rec = await this.deps.storage.recommendations.get(id);
     if (!rec) throw err.notFound("Recommendation");
     const routines = await this.deps.storage.routines.list({ includeArchived: true });
-    const result = applyRecommendation({ actor: "user", recommendation: rec, routines, ctx: this.deps });
+    const folders = await this.deps.storage.routines.folders.list();
+    const result = applyRecommendation({ actor: "user", recommendation: rec, routines, folders, ctx: this.deps });
+    for (const f of result.folders) await this.deps.storage.routines.folders.save(f);
     for (const r of result.routines) await this.deps.storage.routines.saveVersion(r);
     await this.deps.storage.recommendations.save(result.recommendation);
     return { recommendation: result.recommendation, routines: result.routines };

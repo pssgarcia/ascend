@@ -28,7 +28,7 @@ Regras inegociáveis do projeto:
 | `packages/storage` | Adaptadores dos ports: memory, IndexedDB (web), SQLite (`SqlDriver`), backup JSON, **sync** (merge em três vias com um remoto; D21). Uma suíte de contrato roda em todos. |
 | `packages/app` | Serviços (inclui `history.importCsv`, D25): Session (rascunho persistido, finish idempotente, write-back na rotina), History, Routine, Exercise, Profile, Recommendation. |
 | `packages/tutor` | Contexto, regras (dupla progressão, platô/deload, nota após pausa ≥28 dias), guardrails (evidência resolve, limites, catálogo/equipamento), prompt (`response_language`), gateways (`AnthropicGateway`, `RemoteGateway`, `ScriptedGateway`), `CoachService`. `@ascend/tutor/server` é o único lugar com o SDK Anthropic. Mensagens pt/en em `messages.ts`. |
-| `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.ts` ou `src/dev-server.ts`), APP_TOKEN + rate limit. |
+| `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.ts` ou `src/dev-server.ts`). Só usuário logado: token do Supabase validado via `consume_coach_quota` (cota diária, migration 0006, D61) + rate limit por IP. |
 | `apps/mobile` | App Expo SDK 57 / RN 0.86 / React 19.2.3 / expo-router. |
 | `docs/` | SPEC, DECISIONS (D1–D35), PROGRESS, ARCHITECTURE, UI-REFERENCE (observações de layout das capturas do usuário). |
 
@@ -58,7 +58,7 @@ npm test                 # todos os workspaces (domain 131, pdf 5, storage 57, a
 npm run typecheck
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)
 # nunca rode "npx expo start" na raiz: o Expo cai em expo/AppEntry e falha com "Unable to resolve ../../App"
-cd apps/api && cp .env.example .env.local   # ANTHROPIC_API_KEY, APP_TOKEN, TUTOR_MODEL, PORT=8787
+cd apps/api && cp .env.example .env.local   # ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, TUTOR_MODEL, PORT=8787
 npm run dev                                 # servidor do coach
 ```
 - Celular Android via adb: `adb reverse tcp:8081 tcp:8081` (Metro) e `adb reverse tcp:8787 tcp:8787` (coach). Este PC não tem Android SDK (nem `adb`): `npm run android` falha; use `npm start` + Expo Go na mesma Wi-Fi (ou `--tunnel`). Para USB/emulador, instalar Platform-Tools e definir `ANDROID_HOME` (passos no README).

@@ -7,7 +7,13 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
 
 1. Create a free project at https://supabase.com (region: South America / São Paulo).
 2. **SQL Editor** → paste and run, in order, `supabase/migrations/0001_documents.sql`,
-   `0002_protect_history.sql` and `0004_entity_tables.sql` (0003 is the optional e-mail in step 7).
+   `0002_protect_history.sql`, `0004_entity_tables.sql`, `0005_profiles_email.sql` and `0006_coach_quota.sql` (0003 is the optional e-mail in step 7).
+   0006 is the AI coach's daily quota (D61): the coach server calls it with the user's token on every question.
+   0007 is the coach's usage metrics (D64, D66): question tickets (`consume_coach_quota` returns a ticket; `finish_coach_call`
+   records the question and gives it back when the answer failed), `coach_calls` and the views `coach_daily_stats`, `coach_guardrail_issues`,
+   `coach_suggestion_outcomes`, `coach_dismiss_notes`. Fill `coach_model_prices` (USD per million tokens) to see cost.
+   0008 records prompt-cache writes per question (D67) and adds `coach_model_prices.cache_write_usd_per_mtok`
+   (leave it empty when the provider does not charge extra for writes); run it before deploying the coach server.
    The data lives in one table per entity (D53): `profiles`, `custom_exercises`, `routine_folders`, `routines`,
    `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
    `diet_days`. Each has Row Level Security (each user reads/writes only their own rows); completed workouts and

@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@ascend/domain": "*",
     "@anthropic-ai/sdk": "^0.133.0",
+    "@ascend/domain": "*",
+    "openai": "^7.38.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {

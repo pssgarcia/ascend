@@ -1,6 +1,6 @@
 import { err } from "./errors";
 import type { HistoryReader } from "./history";
-import { createRoutine, reviseRoutine, type PrescribedSet, type Routine } from "./planning";
+import { createFolder, createRoutine, reviseRoutine, type PrescribedSet, type Routine, type RoutineFolder } from "./planning";
 import type { Clock, IdGenerator } from "./ports";
 import type { Actor, EpochMs, SetTarget } from "./types";
 import type { PRType } from "./analytics/records";
@@ -33,7 +33,14 @@ export interface NewRoutineExerciseSpec {
 
 /** Typed edits against routines. `rowId` is RoutineExercise.id of the routine version the proposal is based on. */
 export type RoutineChange =
-  | { op: "create_routine"; name: string; notes?: string; exercises: NewRoutineExerciseSpec[] }
+  | {
+      op: "create_routine";
+      name: string;
+      notes?: string;
+      /** Folder that groups the routines of one plan (e.g. "Push/Pull/Legs 3x"); found by name or created on apply. */
+      folder?: string;
+      exercises: NewRoutineExerciseSpec[];
+    }
   | { op: "set_set_target"; routineId: string; rowId: string; setIndex: number; target: Partial<SetTarget> }
   | { op: "add_set"; routineId: string; rowId: string; set: PrescribedSet; index?: number }
   | { op: "remove_set"; routineId: string; rowId: string; setIndex: number }
@@ -104,7 +111,11 @@ export interface ApplyResult {
   recommendation: Recommendation;
   /** Routines to persist: new routines (version 1) and revised routines (version + 1). */
   routines: Routine[];
+  /** Folders to persist: those named by new routines that did not exist yet. */
+  folders: RoutineFolder[];
 }
+
+const folderKey = (name: string) => name.trim().toLocaleLowerCase();
 
 function rowIndex(r: Routine, rowId: string): number {
   const i = r.exercises.findIndex((e) => e.id === rowId);
@@ -159,6 +170,8 @@ export function applyRecommendation(input: {
   actor: Actor;
   recommendation: Recommendation;
   routines: readonly Routine[];
+  /** Existing folders, so a new routine joins a folder of the same name instead of a duplicate. */
+  folders?: readonly RoutineFolder[];
   ctx: Ctx;
 }): ApplyResult {
   const { actor, recommendation: rec, ctx } = input;
@@ -177,12 +190,31 @@ export function applyRecommendation(input: {
   const touched = new Map<string, Routine>();
   const created: Routine[] = [];
   const grouped = new Map<string, RoutineChange[]>();
+  const folders = new Map((input.folders ?? []).map((f) => [folderKey(f.name), f]));
+  const newFolders: RoutineFolder[] = [];
+  /** Next position inside a folder (or at the root), after what is already there and what this proposal adds. */
+  const nextOrder = (folderId: string | undefined) => {
+    // Stored or synced routines may carry folderId: null for the root.
+    const inFolder = [...input.routines, ...created].filter((r) => (r.folderId ?? undefined) === folderId);
+    return inFolder.length === 0 ? 0 : Math.max(...inFolder.map((r) => r.order)) + 1;
+  };
   for (const change of rec.changes) {
     if (change.op === "create_routine") {
+      let folderId: string | undefined;
+      if (change.folder?.trim()) {
+        let folder = folders.get(folderKey(change.folder));
+        if (!folder) {
+          folder = createFolder(change.folder, ctx, (input.folders?.length ?? 0) + newFolders.length);
+          folders.set(folderKey(change.folder), folder);
+          newFolders.push(folder);
+        }
+        folderId = folder.id;
+      }
       created.push(
         createRoutine(
-          { name: change.name, notes: change.notes, exercises: change.exercises.map((e) => ({ exerciseId: e.exerciseId, restSeconds: e.restSeconds, notes: e.notes ?? "", supersetGroup: e.supersetGroup, sets: e.sets })) },
+          { name: change.name, notes: change.notes, folderId, exercises: change.exercises.map((e) => ({ exerciseId: e.exerciseId, restSeconds: e.restSeconds, notes: e.notes ?? "", supersetGroup: e.supersetGroup, sets: e.sets })) },
           ctx,
+          nextOrder(folderId),
         ),
       );
       continue;
@@ -213,6 +245,7 @@ export function applyRecommendation(input: {
   for (const r of routines) appliedVersions[r.id] = r.version;
   return {
     routines,
+    folders: newFolders,
     recommendation: { ...structuredClone(rec), status: "applied", decidedAt: ctx.clock.now(), appliedVersions },
   };
 }

@@ -12,9 +12,9 @@ import {
   type UserProfile,
 } from "@ascend/domain";
 import { buildTrainingContext } from "./context";
-import type { TrainingContext } from "./contracts";
-import { GatewayError, type ModelGateway } from "./gateway";
-import { DEFAULT_LIMITS, normalizeProposal, validateDraft, type GuardrailIssue, type GuardrailLimits } from "./guardrails";
+import type { ChatTurn, TrainingContext } from "./contracts";
+import { GatewayError, type CoachBackend } from "./gateway";
+import { DEFAULT_LIMITS, historyEvidence, normalizeProposal, validateDraft, type GuardrailIssue, type GuardrailLimits } from "./guardrails";
 import { ruleBasedRecommendations, type RecommendationDraft } from "./rules";
 
 /**
@@ -32,7 +32,8 @@ export interface CoachDeps {
   history: HistoryReader;
   plans: PlanReader;
   recommendations: RecommendationRepository;
-  gateway?: ModelGateway;
+  /** The AI coach (the server in the app). Without one, only rule-based suggestions work. */
+  backend?: CoachBackend;
   clock: Clock;
   ids: IdGenerator;
   limits?: GuardrailLimits;
@@ -102,7 +103,7 @@ export class CoachService {
     for (const [key, d] of wanted) {
       if (haveKeys.has(key)) continue;
       // Rule output goes through the same validation as model output.
-      const issues = await validateDraft(d, ctx, this.deps.history, this.limits);
+      const issues = await validateDraft(d, ctx, historyEvidence(this.deps.history), this.limits);
       if (issues.length > 0) continue;
       const rec: Recommendation = { ...d, id: this.deps.ids.next(), createdAt: this.deps.clock.now(), status: "proposed", model: { ...RULES_MODEL } };
       await this.deps.recommendations.save(rec);
@@ -111,31 +112,21 @@ export class CoachService {
     return created;
   }
 
-  /** Asks the model. Proposals are validated; invalid ones trigger one retry with the problems listed. */
-  async ask(request: string): Promise<CoachReply> {
-    const gateway = this.deps.gateway;
-    if (!gateway) throw new GatewayError("api", "No model is configured for the tutor");
+  /**
+   * Asks the AI coach. The server runs the model and its checks (with one retry); the proposals it returns are
+   * checked again here against recorded history before anything is stored.
+   */
+  async ask(request: string, history: ChatTurn[] = []): Promise<CoachReply> {
+    const backend = this.deps.backend;
+    if (!backend) throw new GatewayError("api", "No model is configured for the tutor");
     const ctx = await this.buildContext();
-
-    let output = await gateway.generate({ request, context: ctx });
-    let retried = false;
-    let evaluated = await this.evaluate(output.proposals.slice(0, 3), ctx);
-
-    if (evaluated.rejected.length > 0) {
-      retried = true;
-      const problems = evaluated.rejected.flatMap((r) => r.issues.map((i) => `${r.title}: ${i.message}`));
-      try {
-        output = await gateway.generate({ request, context: ctx, priorIssues: problems });
-        evaluated = await this.evaluate(output.proposals.slice(0, 3), ctx);
-      } catch (e) {
-        if (!(e instanceof GatewayError)) throw e;
-        // Keep what was valid on the first attempt; report the rest as rejected.
-      }
-    }
+    const answer = await backend.ask({ request, context: ctx, history });
+    const { output } = answer;
+    const evaluated = await this.evaluate(output.proposals.slice(0, 3), ctx);
 
     const saved: Recommendation[] = [];
     for (const d of evaluated.valid) {
-      const rec: Recommendation = { ...d, id: this.deps.ids.next(), createdAt: this.deps.clock.now(), status: "proposed", model: gateway.info };
+      const rec: Recommendation = { ...d, id: this.deps.ids.next(), createdAt: this.deps.clock.now(), status: "proposed", model: { ...answer.model } };
       await this.deps.recommendations.save(rec);
       saved.push(rec);
     }
@@ -143,17 +134,18 @@ export class CoachService {
       message: output.message.slice(0, 4000),
       followUpQuestions: output.followUpQuestions.slice(0, 5).map((q) => q.slice(0, 300)),
       recommendations: saved,
-      rejected: evaluated.rejected,
-      retried,
+      rejected: [...answer.rejected, ...evaluated.rejected],
+      retried: answer.retried,
     };
   }
 
   private async evaluate(proposals: Parameters<typeof normalizeProposal>[0][], ctx: TrainingContext) {
     const valid: RecommendationDraft[] = [];
     const rejected: RejectedProposal[] = [];
+    const check = historyEvidence(this.deps.history);
     for (const p of proposals) {
       const draft = normalizeProposal(p, ctx);
-      const issues = await validateDraft(draft, ctx, this.deps.history, this.limits);
+      const issues = await validateDraft(draft, ctx, check, this.limits);
       if (issues.length === 0) valid.push(draft);
       else rejected.push({ title: draft.title || p.title, issues });
     }

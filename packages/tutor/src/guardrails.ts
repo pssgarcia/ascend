@@ -1,5 +1,6 @@
 import {
   unresolvedEvidence,
+  type EvidenceRef,
   type HistoryReader,
   type NewRoutineExerciseSpec,
   type PrescribedSet,
@@ -42,7 +43,7 @@ export function normalizeProposal(p: ProposalOutput, ctx: TrainingContext): Reco
   const changes: RoutineChange[] = p.changes.map((c): RoutineChange => {
     switch (c.op) {
       case "create_routine":
-        return { op: "create_routine", name: clean(c.name, 100), notes: c.notes ?? undefined, exercises: c.exercises.map(toSpec) };
+        return { op: "create_routine", name: clean(c.name, 100), folder: clean(c.folder ?? "", 60) || undefined, notes: c.notes ?? undefined, exercises: c.exercises.map(toSpec) };
       case "set_set_target":
         return { op: "set_set_target", routineId: c.routineId, rowId: c.rowId, setIndex: c.setIndex, target: toTarget(c.target) };
       case "add_set":
@@ -85,6 +86,26 @@ export function normalizeProposal(p: ProposalOutput, ctx: TrainingContext): Reco
 export interface GuardrailIssue {
   code: string;
   message: string;
+}
+
+/** Returns the evidence references that do not point at recorded data. */
+export type EvidenceCheck = (evidence: EvidenceRef[]) => Promise<EvidenceRef[]>;
+
+/** Checks evidence against the full recorded history (the app, which holds the data). */
+export const historyEvidence =
+  (history: HistoryReader): EvidenceCheck =>
+  (evidence) =>
+    unresolvedEvidence({ evidence }, history);
+
+/**
+ * Checks evidence against the training context (the coach server, which only sees the context). The app checks
+ * again against its history before anything is stored, so a forged context cannot produce a stored proposal.
+ */
+export function contextEvidence(ctx: TrainingContext): EvidenceCheck {
+  const workouts = new Set([...ctx.recentWorkouts.map((w) => w.id), ...ctx.exercises.flatMap((e) => e.recent.map((s) => s.workoutId))]);
+  const trained = new Set(ctx.exercises.filter((e) => e.sessions > 0).map((e) => e.exerciseId));
+  return async (evidence) =>
+    evidence.filter((ref) => (ref.type === "workout" ? !workouts.has(ref.workoutId) : ref.type === "exercise_trend" || ref.type === "record" ? !trained.has(ref.exerciseId) : false));
 }
 
 export interface GuardrailLimits {
@@ -150,13 +171,13 @@ function checkSpec(spec: NewRoutineExerciseSpec, where: string, catalogIds: Set<
 }
 
 /**
- * Validates a proposal against the context the model was given and against recorded history.
+ * Validates a proposal against the context the model was given and against recorded data (`checkEvidence`).
  * Anything that fails never reaches the user as an actionable recommendation (SPEC AI2).
  */
 export async function validateDraft(
   draft: RecommendationDraft,
   ctx: TrainingContext,
-  history: HistoryReader,
+  checkEvidence: EvidenceCheck,
   limits: GuardrailLimits = DEFAULT_LIMITS,
 ): Promise<GuardrailIssue[]> {
   const issues: GuardrailIssue[] = [];
@@ -166,7 +187,7 @@ export async function validateDraft(
   if (draft.evidence.length === 0) issues.push({ code: "no_evidence", message: "Every proposal must cite evidence" });
   if (draft.evidence.length > limits.maxEvidence) issues.push({ code: "too_much_evidence", message: `More than ${limits.maxEvidence} evidence references` });
 
-  for (const ref of await unresolvedEvidence(draft, history)) {
+  for (const ref of await checkEvidence(draft.evidence)) {
     issues.push({ code: "unresolved_evidence", message: `Evidence does not resolve against recorded history: ${JSON.stringify(ref)}` });
   }
 

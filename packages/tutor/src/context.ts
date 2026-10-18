@@ -136,9 +136,13 @@ export function buildTrainingContext(input: ContextInput): TrainingContext {
       })),
     }));
 
+  // Exercises the user already logs or has in a routine count as available whatever their equipment (custom and
+  // imported exercises are often "other"), and come first so the cap never drops them.
+  const used = new Set<string>([...all.flatMap((w) => w.exercises.map((e) => e.exercise.exerciseId)), ...routines.flatMap((r) => r.exercises.map((e) => e.exerciseId))]);
   const available = new Set<string>([...profile.availableEquipment, "none"]);
   const catalog = input.exercises
-    .filter((e) => !e.archived && available.has(e.equipment))
+    .filter((e) => !e.archived && (used.has(e.id) || available.has(e.equipment)))
+    .sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id)))
     .slice(0, 150)
     .map((e) => ({ id: e.id, name: label(e.id, e.name), kind: e.kind, equipment: e.equipment, primaryMuscle: e.primaryMuscle }));
 

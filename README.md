@@ -74,13 +74,13 @@ The rule-based suggestions need nothing. For the AI coach, start the key-holding
 
 ```bash
 cd apps/api
-cp .env.example .env.local      # add ANTHROPIC_API_KEY (and optionally APP_TOKEN, TUTOR_MODEL)
+cp .env.example .env.local      # provider key (ANTHROPIC_API_KEY, or TUTOR_PROVIDER=openai + OPENAI_API_KEY), SUPABASE_URL, SUPABASE_ANON_KEY (optional: TUTOR_MODEL, COACH_DAILY_LIMIT)
 npm run dev                     # http://localhost:8787/api/tutor
 ```
 
 In the app open **Settings > Coach server** and enter the address. Android emulator: `http://10.0.2.2:8787/api/tutor`. Physical phone on the same Wi-Fi: `http://<your PC's LAN IP>:8787/api/tutor`. The API key never ships in the app. Default model is `claude-opus-5-5`; override with `TUTOR_MODEL`.
 
-When deploying `apps/api` (for example on Vercel), set `APP_TOKEN` on the server and the same token in the app's settings. The token deters casual use of your key; it is **not** user authentication, so add real authentication before sharing the app publicly.
+The coach answers signed-in users only: the app sends the user's Supabase access token, and the server checks it and counts the question against a daily limit through `consume_coach_quota` (`supabase/migrations/0006_coach_quota.sql`, run it first; D61). The prompt, the model call and the retry loop live only on the server (`@ascend/tutor/server`); `build:web` fails if any of it reaches the app bundle (`scripts/check-web-bundle.mjs`).
 
 ## Status
 

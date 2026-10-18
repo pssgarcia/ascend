@@ -1,7 +1,8 @@
 import { createAppServices, type AppServices } from "@ascend/app";
 import type { IdGenerator, Storage } from "@ascend/domain";
 import { createMemoryStorage } from "@ascend/storage";
-import { CoachService, type ModelGateway, type PlanReader } from "../src";
+import { CoachService, type PlanReader } from "../src";
+import { InProcessCoach, type ModelGateway } from "../src/server";
 
 export const BENCH = "lib:barbell-bench-press";
 export const OHP = "lib:overhead-press-barbell";
@@ -47,7 +48,7 @@ export function world(): World {
     clock,
     app,
     plans,
-    coach: (gateway) => new CoachService({ history: storage.history, plans, recommendations: storage.recommendations, gateway, clock, ids }),
+    coach: (gateway) => new CoachService({ history: storage.history, plans, recommendations: storage.recommendations, backend: gateway && new InProcessCoach(gateway), clock, ids }),
   };
 }
 

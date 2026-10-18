@@ -1,12 +1,28 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createRateLimiter, handleTutorRequest, tutorStatus, type TutorEnv } from "@ascend/tutor/server";
+import { createGateway, createRateLimiter, handleTutorRequest, tutorStatus, type ModelGateway, type TutorEnv } from "@ascend/tutor/server";
 
 const env: TutorEnv = {
+  TUTOR_PROVIDER: process.env.TUTOR_PROVIDER || undefined,
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   TUTOR_MODEL: process.env.TUTOR_MODEL || undefined,
-  APP_TOKEN: process.env.APP_TOKEN || undefined,
+  SUPABASE_URL: process.env.SUPABASE_URL,
+  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+  COACH_DAILY_LIMIT: process.env.COACH_DAILY_LIMIT || undefined,
 };
 const port = Number(process.env.PORT ?? 8787);
+
+/** Local development only: logs why a first attempt was sent back (the problems the retry receives). */
+function loggingGateway(e: TutorEnv): ModelGateway {
+  const inner = createGateway(e);
+  return {
+    info: inner.info,
+    generate(req) {
+      for (const p of req.priorIssues ?? []) console.log(`[coach]   retry because: ${p}`);
+      return inner.generate(req);
+    },
+  };
+}
 const allow = createRateLimiter(30, 60_000);
 
 function send(res: ServerResponse, status: number, body: unknown) {
@@ -14,7 +30,7 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.setHeader("content-type", "application/json");
   // Local development: the Expo web preview runs on another origin. Native apps are not affected by CORS.
   res.setHeader("access-control-allow-origin", "*");
-  res.setHeader("access-control-allow-headers", "content-type,x-app-token");
+  res.setHeader("access-control-allow-headers", "content-type,authorization");
   res.end(JSON.stringify(body));
 }
 
@@ -37,12 +53,16 @@ createServer(async (req, res) => {
   const caller = req.socket.remoteAddress ?? "unknown";
   if (!allow(caller)) return send(res, 429, { error: "rate_limited", message: "Too many requests; try again in a minute" });
   try {
-    const token = req.headers["x-app-token"];
-    const result = await handleTutorRequest(await readJson(req), env, undefined, { token: Array.isArray(token) ? token[0] : token });
+    const result = await handleTutorRequest(await readJson(req), env, { authorization: req.headers.authorization, gatewayFactory: loggingGateway });
+    const answer = result.json as { rejected?: Array<{ title: string; issues: Array<{ code: string; message: string }> }>; retried?: boolean; output?: { proposals: unknown[] } };
+    console.log(`[coach] ${result.status} proposals=${answer.output?.proposals.length ?? "-"} retried=${answer.retried ?? "-"} rejected=${answer.rejected?.length ?? "-"}`);
+    for (const r of answer.rejected ?? []) for (const i of r.issues) console.log(`[coach]   final reject "${r.title}": ${i.code} ${i.message}`);
     send(res, result.status, result.json);
   } catch {
     send(res, 400, { error: "bad_request", message: "Invalid request" });
   }
 }).listen(port, () => {
-  console.log(`Coach API listening on http://localhost:${port}/api/tutor (${env.ANTHROPIC_API_KEY ? "key configured" : "NO API KEY - coach disabled"})`);
+  const openai = env.TUTOR_PROVIDER?.trim().toLowerCase() === "openai";
+  const missing = [openai ? !env.OPENAI_API_KEY && "OPENAI_API_KEY" : !env.ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY", !env.SUPABASE_URL && "SUPABASE_URL", !env.SUPABASE_ANON_KEY && "SUPABASE_ANON_KEY"].filter(Boolean);
+  console.log(`Coach API listening on http://localhost:${port}/api/tutor (${missing.length ? `coach disabled, missing ${missing.join(", ")}` : "configured"})`);
 });
