@@ -140,6 +140,12 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Vercel Web Analytics on the PWA (D69): route templates only, follows the privacy switch; `/_vercel/` excluded from the rewrite and the service worker. **Enable Web Analytics on the Vercel project.**
 - [ ] Privacy policy text (mention anonymous usage and error reports).
 
+## 2026-10-18 (feedback, reports always on, D70)
+- [x] Feedback screen (Settings → Feedback, Profile): kind, message, optional reply e-mail without an account; errors keep the text. 2 UI tests.
+- [x] Usage/error reports and Web Analytics always on (Privacy switch removed; Settings → Privacy only explains). Telemetry tests updated (old "off" ignored, feedback origin).
+- [x] Migration 0010 (`app_feedback`, `app_submit_feedback`, owner e-mail trigger, `app_feedback_recent`), checked on PGlite. **Run it on Supabase before the push.**
+- [ ] Privacy policy text must say reports cannot be turned off.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
