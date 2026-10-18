@@ -136,7 +136,8 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 
 ## 2026-10-18 (anonymous usage and error reports, D68)
 - [x] App sends a daily anonymous "in use" ping and uncaught errors (`src/core/telemetry.ts`, hooked into the crash handler, the root error boundary and `CloudProvider`); Settings → Privacy switch. 5 unit tests.
-- [x] Migration 0009 (`app_pings`, `app_errors`, owner views), checked on PGlite: 21 checks. **Not yet run on Supabase.**
+- [x] Migration 0009 (`app_pings`, `app_errors`, owner views), checked on PGlite: 21 checks. Run on Supabase and merged by the user (2026-10-18).
+- [x] Vercel Web Analytics on the PWA (D69): route templates only, follows the privacy switch; `/_vercel/` excluded from the rewrite and the service worker. **Enable Web Analytics on the Vercel project.**
 - [ ] Privacy policy text (mention anonymous usage and error reports).
 
 ## Not done / not verified
