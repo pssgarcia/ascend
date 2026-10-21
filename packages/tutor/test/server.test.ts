@@ -36,6 +36,26 @@ describe("tutor request handler", () => {
     expect((await handleTutorRequest(await body({ context: { big: "x".repeat(700_000) } }), env, opts)).status).toBe(413);
   });
 
+  it("rejects a context that is not shaped like a training context, before counting the question", async () => {
+    let counted = 0;
+    const quota = async () => {
+      counted++;
+      return { ticket: "t" };
+    };
+    const opts = { authorization: auth, quota, callLog: noLog, gatewayFactory: () => new ScriptedGateway([output]) };
+    const real = (await body()).context as TrainingContext;
+    const send = (context: unknown) => handleTutorRequest({ request: "help me", context }, env, opts);
+    expect((await send({ anything: 1 })).status).toBe(400);
+    expect((await send({ ...real, catalog: Array.from({ length: 301 }, (_, i) => ({ id: `e${i}` })) })).status).toBe(400);
+    expect((await send({ ...real, profile: { ...real.profile, notes: "x".repeat(2001) } })).status).toBe(400);
+    let deep: unknown = 1;
+    for (let i = 0; i < 20; i++) deep = { deep };
+    expect((await send({ ...real, setsPerMuscleGroup: {}, extra: deep })).status).toBe(400);
+    expect(counted).toBe(0);
+    expect((await send(real)).status).toBe(200);
+    expect(counted).toBe(1);
+  });
+
   it("returns the checked answer and maps gateway failures to HTTP statuses", async () => {
     const run = (g: ScriptedGateway) => handleTutorRequest(body0, env, { authorization: auth, quota: allowAll, callLog: noLog, gatewayFactory: () => g });
     const body0 = await body();

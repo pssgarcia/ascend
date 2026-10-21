@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { ModelInfo } from "@ascend/domain";
 import OpenAI from "openai";
+import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import { runCoach, type CoachRun } from "./ask";
 import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, TutorOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
@@ -139,7 +140,11 @@ export interface HandlerResult {
  */
 export type QuotaCheck = (accessToken: string) => Promise<{ ticket: string } | "over" | "unauthorized">;
 
-const MAX_BODY_CHARS = 600_000;
+// A real context is well under 100k characters (buildContext caps exercises, sessions and the catalog); everything past
+// that would only be paid model input (D71).
+export const MAX_CONTEXT_CHARS = 200_000;
+const MAX_STRING_CHARS = 2_000;
+const MAX_DEPTH = 12;
 export const DEFAULT_DAILY_LIMIT = 30;
 
 const authConfigured = (env: TutorEnv) => Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
@@ -183,6 +188,35 @@ export function supabaseQuota(env: TutorEnv, fetchImpl: typeof fetch = (...a) =>
 }
 
 /** Earlier turns as the app sends them: at most the turns kept, each within the accepted length. */
+/**
+ * Shape of a TrainingContext as buildContext makes it, with ceilings on every list: a caller with a valid token can
+ * still send anything, and the context goes to the model as input. Entries keep their own fields (loose objects); the
+ * ceilings and a size check on every string bound the cost.
+ */
+const item = z.looseObject({});
+const ContextShape = z.looseObject({
+  profile: z.looseObject({ goals: z.array(z.string()).max(20), availableEquipment: z.array(z.string()).max(30), constraints: z.array(z.string()).max(20) }),
+  adherence: z.looseObject({ workoutsPerWeek: z.array(z.number()).max(60) }),
+  routines: z.array(z.looseObject({ exercises: z.array(z.looseObject({ sets: z.array(item).max(50) })).max(60) })).max(150),
+  programs: z.array(z.looseObject({ slots: z.array(item).max(30) })).max(20),
+  recentWorkouts: z.array(item).max(30),
+  exercises: z.array(z.looseObject({ recent: z.array(item).max(20) })).max(60),
+  setsPerMuscleGroup: z.record(z.string(), z.number()),
+  catalog: z.array(item).max(300),
+});
+
+/** No string longer than MAX_STRING_CHARS and no nesting deeper than MAX_DEPTH anywhere in the value. */
+function boundedValue(v: unknown, depth = 0): boolean {
+  if (typeof v === "string") return v.length <= MAX_STRING_CHARS;
+  if (v === null || typeof v !== "object") return true;
+  if (depth >= MAX_DEPTH) return false;
+  return Object.entries(v).every(([k, x]) => k.length <= MAX_STRING_CHARS && boundedValue(x, depth + 1));
+}
+
+export function isTrainingContext(v: unknown): v is TrainingContext {
+  return ContextShape.safeParse(v).success && boundedValue(v);
+}
+
 function isHistory(v: unknown): v is ChatTurn[] {
   return (
     Array.isArray(v) &&
@@ -234,7 +268,8 @@ export async function handleTutorRequest(
     return { status: 400, json: { error: "bad_request", message: "request must be 1-2000 characters" } };
   }
   if (!o.context || typeof o.context !== "object" || Array.isArray(o.context)) return { status: 400, json: { error: "bad_request", message: "context is required" } };
-  if (JSON.stringify(o.context).length > MAX_BODY_CHARS) return { status: 413, json: { error: "too_large", message: "context is too large" } };
+  if (JSON.stringify(o.context).length > MAX_CONTEXT_CHARS) return { status: 413, json: { error: "too_large", message: "context is too large" } };
+  if (!isTrainingContext(o.context)) return { status: 400, json: { error: "bad_request", message: "context is invalid" } };
   if (o.history !== undefined && !isHistory(o.history)) return { status: 400, json: { error: "bad_request", message: "history is invalid" } };
 
   let quota: Awaited<ReturnType<QuotaCheck>>;

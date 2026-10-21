@@ -3,7 +3,8 @@ import { TabList, TabSlot, TabTrigger, Tabs } from "expo-router/ui";
 import React from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { loginPromptDismissed, useCloud } from "../../src/core/CloudProvider";
+import { useApp } from "../../src/core/AppProvider";
+import { loginPromptDismissed, namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
 import { t } from "../../src/i18n";
 import { ActiveWorkoutBar } from "../../src/ui/ActiveWorkoutBar";
 import { Icon, type IconName } from "../../src/ui/graphics";
@@ -63,6 +64,25 @@ function LoginPrompt() {
   return null;
 }
 
+/**
+ * Asks signed-in people without a name what to call them (D71), once, after the first sync of the session (a name
+ * given on another phone arrives with it) and until they answer or pick "Not now".
+ */
+function NamePrompt() {
+  const router = useRouter();
+  const cloud = useCloud();
+  const { profile } = useApp();
+  const shown = React.useRef(false);
+  const missing = !!cloud.email && cloud.status === "idle" && !!cloud.lastSyncAt && !profile.displayName && !cloud.accountName;
+  React.useEffect(() => {
+    if (shown.current || !missing || namePromptDismissed()) return;
+    shown.current = true;
+    const id = setTimeout(() => router.push("/your-name"), 600);
+    return () => clearTimeout(id);
+  }, [missing, router]);
+  return null;
+}
+
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   return (
@@ -72,6 +92,7 @@ export default function TabsLayout() {
         <CoachFab />
       </View>
       <LoginPrompt />
+      <NamePrompt />
       <ActiveWorkoutBar />
       <TabList style={{ flexDirection: "row", backgroundColor: colors.tabBar, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 4) }}>
         {TABS.map((tab) => (

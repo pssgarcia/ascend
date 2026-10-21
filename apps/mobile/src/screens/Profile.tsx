@@ -1,7 +1,7 @@
 import { workoutRecordCounts, workoutVolume, type CompletedWorkout } from "@ascend/domain";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { formatDuration } from "../lib/format";
@@ -42,6 +42,10 @@ export default function Profile() {
     <Screen padded={false}>
       <NavHeader title={t("Profile")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} right={<IconButton icon={<Icon name="gear" size={26} />} label={t("Settings")} onPress={() => router.push("/settings")} />} />
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg }}>
+
+        <Pressable onPress={() => router.push("/your-name")} accessibilityRole="button" accessibilityLabel={profile.displayName ? t("Change your name") : t("Add your name")} testID="profile-name">
+          <T v="h2" color={profile.displayName ? colors.text : colors.accent}>{profile.displayName ?? t("Add your name")}</T>
+        </Pressable>
 
         {loading || !data ? <Spinner /> : null}
 
