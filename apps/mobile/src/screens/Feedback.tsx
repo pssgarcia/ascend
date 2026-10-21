@@ -5,6 +5,7 @@ import { useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { FeedbackFailed, submitFeedback, type FeedbackKind } from "../core/feedback";
 import { t } from "../i18n";
+import { isEmail } from "../lib/email";
 import { Icon } from "../ui/graphics";
 import { Button, Chip, NavHeader, Row, Screen, T, TextField } from "../ui/kit";
 import { colors, space } from "../ui/theme";
@@ -31,6 +32,8 @@ export default function Feedback() {
   ];
   const placeholder =
     kind === "problem" ? t("What happened, and what were you doing when it happened?") : kind === "praise" ? t("What do you like about the app?") : kind === "criticism" ? t("What bothers you? Be honest.") : t("What would make the app better for you?");
+
+  const contactBad = !cloud.email && contact.trim() !== "" && !isEmail(contact);
 
   const send = async () => {
     setBusy(true);
@@ -92,11 +95,13 @@ export default function Feedback() {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
+              maxLength={254}
+              error={contactBad ? t("Check the e-mail address.") : undefined}
               testID="feedback-contact"
             />
           )}
           {error ? <T color={colors.danger}>{error}</T> : null}
-          <Button label={busy ? t("Sending…") : t("Send")} kind="primary" disabled={busy || !message.trim()} onPress={() => void send()} testID="feedback-send" />
+          <Button label={busy ? t("Sending…") : t("Send")} kind="primary" disabled={busy || !message.trim() || contactBad} onPress={() => void send()} testID="feedback-send" />
           <T v="small" color={colors.faint}>{t("Your app version and phone type go with the message, to help find problems. Never your workouts or diet.")}</T>
         </View>
       )}

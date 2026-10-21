@@ -637,7 +637,6 @@ const pt: Record<string, string> = {
   "Wrong e-mail or password.": "E-mail ou senha incorretos.",
   "This e-mail already has an account. Use Sign in.": "Este e-mail já tem conta. Use Entrar.",
   "Confirm your e-mail first: open the link we sent you, then sign in.": "Confirme seu e-mail primeiro: abra o link que enviamos e depois entre.",
-  "Use a password with at least 6 characters.": "Use uma senha com pelo menos 6 caracteres.",
   "Too many attempts. Wait a few minutes and try again.": "Muitas tentativas. Espere alguns minutos e tente de novo.",
   "No connection. Check your internet and try again.": "Sem conexão. Verifique sua internet e tente de novo.",
   "Check the e-mail address.": "Confira o endereço de e-mail.",
@@ -961,6 +960,16 @@ const pt: Record<string, string> = {
   "What you changed here has not been saved.": "O que você mudou aqui ainda não foi salvo.",
   "Take a screenshot of this screen and send it to the developer. Then tap the button to go back.": "Tire um print desta tela e envie ao desenvolvedor. Depois toque no botão para voltar.",
   "Back to the app": "Voltar ao app",
+  // Name and sign-up checks (D71)
+  "Use a password with at least {n} characters.": "Use uma senha com pelo menos {n} caracteres.",
+  "Your name": "Seu nome",
+  "Did you mean {email}? Tap to fix.": "Você quis dizer {email}? Toque para corrigir.",
+  "What should we call you?": "Como podemos te chamar?",
+  "Your name shows on your profile. You can change it later in Settings.": "Seu nome aparece no seu perfil. Você pode mudar depois em Configurações.",
+  "Saved.": "Salvo.",
+  "Name: {name}": "Nome: {name}",
+  "Add your name": "Adicionar seu nome",
+  "Change your name": "Mudar seu nome",
 };
 
 export default pt;

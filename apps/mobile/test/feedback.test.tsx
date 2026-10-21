@@ -25,6 +25,16 @@ describe("Feedback screen", () => {
     expect(await screen.findByText("Thank you!")).toBeTruthy();
   });
 
+  it("does not send a malformed reply e-mail", async () => {
+    await renderScreen(<Feedback />);
+    await fireEvent.changeText(await screen.findByTestId("feedback-message"), "Hi");
+    await fireEvent.changeText(screen.getByTestId("feedback-contact"), "me@example");
+    expect(screen.getByText("Check the e-mail address.")).toBeTruthy();
+    expect(screen.getByTestId("feedback-send").props.accessibilityState.disabled).toBe(true);
+    await fireEvent.changeText(screen.getByTestId("feedback-contact"), "");
+    expect(screen.getByTestId("feedback-send").props.accessibilityState.disabled).toBe(false);
+  });
+
   it("keeps the message and explains when sending fails", async () => {
     submit.mockRejectedValue(new FeedbackFailed("offline"));
     await renderScreen(<Feedback />);

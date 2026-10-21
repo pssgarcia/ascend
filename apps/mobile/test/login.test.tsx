@@ -13,11 +13,36 @@ describe("Login screen", () => {
     expect(screen.getByTestId("login-submit").props.accessibilityState.disabled).toBe(false);
 
     await fireEvent.press(screen.getByText("Create account"));
-    expect(screen.getByTestId("login-submit").props.accessibilityState.disabled).toBe(true);
-    await fireEvent.changeText(screen.getByTestId("login-confirm"), "secret2");
+    const submitEnabled = () => !screen.getByTestId("login-submit").props.accessibilityState.disabled;
+    expect(submitEnabled()).toBe(false);
+    // New accounts need 8+ characters (sign-in still takes the 6 older accounts were made with).
+    expect(screen.getByText("Use a password with at least 8 characters.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("login-password"), "secret12");
+    await fireEvent.changeText(screen.getByTestId("login-confirm"), "secret13");
     expect(screen.getByText("The passwords do not match.")).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId("login-confirm"), "secret1");
-    expect(screen.getByTestId("login-submit").props.accessibilityState.disabled).toBe(false);
+    await fireEvent.changeText(screen.getByTestId("login-confirm"), "secret12");
+    // ...and a name.
+    expect(submitEnabled()).toBe(false);
+    await fireEvent.changeText(screen.getByTestId("login-name"), "  ");
+    expect(submitEnabled()).toBe(false);
+    await fireEvent.changeText(screen.getByTestId("login-name"), "Ana");
+    expect(submitEnabled()).toBe(true);
+  });
+
+  it("rejects malformed e-mails and offers a fix for a mistyped provider", async () => {
+    await renderScreen(<Login />);
+    await fireEvent.press(await screen.findByText("Create account"));
+    await fireEvent.changeText(screen.getByTestId("login-name"), "Ana");
+    await fireEvent.changeText(screen.getByTestId("login-password"), "secret12");
+    await fireEvent.changeText(screen.getByTestId("login-confirm"), "secret12");
+    for (const bad of ["ana@gmail", "ana gmail.com", "ana@@gmail.com", "ana@gmail.c0m"]) {
+      await fireEvent.changeText(screen.getByTestId("login-email"), bad);
+      expect(screen.getByTestId("login-submit").props.accessibilityState.disabled).toBe(true);
+    }
+    await fireEvent.changeText(screen.getByTestId("login-email"), "ana@gmail.ckm");
+    await fireEvent.press(screen.getByTestId("login-email-suggestion"));
+    expect(screen.getByTestId("login-email").props.value).toBe("ana@gmail.com");
+    expect(screen.queryByTestId("login-email-suggestion")).toBeNull();
   });
 
   it("can be skipped", async () => {

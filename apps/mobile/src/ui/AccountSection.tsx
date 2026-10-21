@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import React from "react";
+import { useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { fmtTime, t } from "../i18n";
 import { Icon } from "./graphics";
@@ -9,6 +10,7 @@ import { colors } from "./theme";
 /** Settings block for the cloud account: sign in with an e-mailed code, sync status, sign out. */
 export function AccountSection() {
   const cloud = useCloud();
+  const { profile } = useApp();
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
   const chevron = <Icon name="chevronRight" size={20} color={colors.faint} />;
@@ -41,6 +43,7 @@ export function AccountSection() {
         </>
       ) : cloud.email ? (
         <>
+          <ListRow icon={<Icon name="edit" />} label={profile.displayName ? t("Name: {name}", { name: profile.displayName }) : t("Add your name")} onPress={() => router.push("/your-name")} chevron={chevron} />
           <ListRow icon={<Icon name="user" />} label={cloud.email} hint={status} right={cloud.status === "error" ? <Icon name="info" color={colors.danger} /> : <Icon name="check" color={colors.success} />} />
           <ListRow icon={<Icon name="history" />} label={t("Sync now")} onPress={() => void cloud.syncNow()} chevron={chevron} />
           <ListRow icon={<Icon name="x" color={colors.danger} />} label={t("Sign out")} onPress={() => void cloud.signOut()} chevron={chevron} last />

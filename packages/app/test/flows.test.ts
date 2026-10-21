@@ -289,6 +289,16 @@ describe("exercise and routine management", () => {
     await expect(app.profile.save({ bodyweightKg: -1 })).rejects.toThrow();
     expect((await app.profile.save({ weightUnit: "lb" })).weightUnit).toBe("lb");
   });
+
+  it("display name is cleaned on save and cleared when blank", async () => {
+    const { app } = setup();
+    expect((await app.profile.save({ displayName: "  Ana ​  Lima " })).displayName).toBe("Ana Lima");
+    expect((await app.profile.get()).displayName).toBe("Ana Lima");
+    expect((await app.profile.save({ weightUnit: "lb" })).displayName).toBe("Ana Lima");
+    const cleared = await app.profile.save({ displayName: "   " });
+    expect(cleared.displayName).toBeUndefined();
+    expect("displayName" in (await app.profile.get())).toBe(false);
+  });
 });
 
 describe("session edits", () => {

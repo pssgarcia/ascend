@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   let body: unknown;
   try {
     const text = await request.text();
-    if (text.length > 1_000_000) return json(413, { error: "too_large", message: "Request is too large" });
+    if (text.length > 300_000) return json(413, { error: "too_large", message: "Request is too large" });
     body = JSON.parse(text);
   } catch {
     return json(400, { error: "bad_request", message: "Invalid JSON" });
