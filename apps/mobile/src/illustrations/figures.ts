@@ -12,7 +12,6 @@ export const FLOOR = 90;
 const L = { torso: 26, neck: 4, head: 5.5, upper: 13, fore: 12, hand: 3.5, thigh: 17, shin: 16, foot: 5.5 };
 
 type Pt = [number, number];
-export type Part = "torsoUpper" | "torsoLower" | "upperArm" | "foreArm" | "thigh" | "shin" | "neck" | "deltoid" | "glute";
 
 export interface SidePose {
   view?: "side";
@@ -50,11 +49,33 @@ export type Pose = SidePose | FrontPose;
 type JointName = "hip" | "shoulder" | "head" | "elbow" | "hand" | "knee" | "ankle" | "toe" | "elbow2" | "hand2" | "knee2" | "ankle2" | "toe2";
 export type Joints = Record<JointName, Pt> & { neck: Pt; mid: Pt; tip: Pt; tip2: Pt; view: "side" | "front"; shoulderL?: Pt; shoulderR?: Pt; hipL?: Pt; hipR?: Pt };
 
-export type Tone = "body" | "far" | "hl" | "hlFar" | "prop" | "propSoft" | "floor" | "accent";
+export type Tone =
+  | "body"
+  | "far"
+  | "shorts"
+  | "shortsFar"
+  | "crease"
+  | "hl"
+  | "hlFar"
+  | "hlSoft"
+  | "hlSoftFar"
+  | "shadow"
+  | "prop"
+  | "propSoft"
+  | "floor"
+  | "accent";
 export type Shape =
   | { t: "line"; a: Pt; b: Pt; w: number; tone: Tone }
   | { t: "circle"; c: Pt; r: number; tone: Tone; fill?: boolean; w?: number }
-  | { t: "poly"; pts: Pt[]; tone: Tone; fill?: boolean; w?: number };
+  | { t: "poly"; pts: Pt[]; tone: Tone; fill?: boolean; w?: number }
+  /** Body segment: a capsule from a (radius ra) to b (radius rb), shaded across its width. */
+  | { t: "limb"; a: Pt; b: Pt; ra: number; rb: number; tone: Tone }
+  /** Shaded sphere (head, joints, hands). */
+  | { t: "ball"; c: Pt; r: number; tone: Tone }
+  /** Glowing muscle (or a soft shadow): an ellipse rotated by rot degrees. */
+  | { t: "muscle"; c: Pt; rx: number; ry: number; rot: number; tone: Tone }
+  /** Filled outline (front-view torso); shaded along axis. pts are the outline's control points. */
+  | { t: "path"; d: string; pts: Pt[]; axis: [Pt, Pt]; tone: Tone };
 
 export interface FigureSpec {
   frames: Pose[];
@@ -211,97 +232,260 @@ export function poseAt(spec: FigureSpec, t: number): Pose {
 // Drawing
 // ---------------------------------------------------------------------------
 
-const W = { torso: 8.5, upper: 5.6, fore: 5, thigh: 7.2, shin: 6, foot: 4, hand: 3.6 };
+// The figure is a shaded mannequin: every body segment is a tapered capsule ("limb") that the renderer fills
+// with a gradient across its width, joints and the head are shaded spheres ("ball"), and the trained muscle
+// is a glowing ellipse ("muscle") laid on the segment it belongs to.
 
-function body(j: Joints, hl: Set<Part>): Shape[] {
-  const tone = (part: Part, far = false): Tone => (hl.has(part) ? (far ? "hlFar" : "hl") : far ? "far" : "body");
+/** Capsule radii at each end of a segment (side view). */
+const R = {
+  torso: [4.7, 5.5],
+  neck: [2.1, 1.9],
+  upper: [2.8, 2.2],
+  fore: [2.3, 1.6],
+  thigh: [4.2, 2.9],
+  shin: [2.9, 1.8],
+  foot: [1.5, 1.1],
+  hand: 1.8,
+  deltoid: 3,
+} as const;
+
+const unit = (a: Pt, b: Pt): Pt => {
+  const d = [b[0] - a[0], b[1] - a[1]];
+  const n = Math.hypot(d[0]!, d[1]!) || 1;
+  return [d[0]! / n, d[1]! / n];
+};
+const angleOf = (a: Pt, b: Pt) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+
+type MuscleSpot = { c: Pt; rx: number; ry: number; rot: number };
+
+/**
+ * A spot on segment a -> b: `f` along it, `off` towards the front (+) or back (-) of the body.
+ * In the side view the figure faces right, so the front of a limb is its direction turned clockwise;
+ * the torso runs hip -> shoulder (upwards), which flips that.
+ */
+function spot(a: Pt, b: Pt, f: number, off: number, rx: number, ry: number, torso = false): MuscleSpot {
+  const d = unit(a, b);
+  const front: Pt = torso ? [-d[1], d[0]] : [d[1], -d[0]];
+  const c = add(lerpPt(a, b, f), [front[0] * off, front[1] * off]);
+  return { c, rx, ry, rot: angleOf(a, b) };
+}
+
+function sideMuscles(j: Joints, muscle: string, far: boolean): MuscleSpot[] {
+  const elbow = far ? j.elbow2 : j.elbow;
+  const hand = far ? j.hand2 : j.hand;
+  const knee = far ? j.knee2 : j.knee;
+  const ankle = far ? j.ankle2 : j.ankle;
+  const torsoOnly = (s: MuscleSpot[]) => (far ? [] : s);
+  switch (muscle) {
+    case "chest":
+      return torsoOnly([spot(j.hip, j.shoulder, 0.8, 3.4, 3.8, 2.6, true)]);
+    case "abdominals":
+      return torsoOnly([spot(j.hip, j.shoulder, 0.38, 3.3, 5, 1.9, true)]);
+    case "lats":
+      return torsoOnly([spot(j.hip, j.shoulder, 0.62, -2.2, 5.4, 2.8, true)]);
+    case "upper_back":
+      return torsoOnly([spot(j.hip, j.shoulder, 0.8, -3.4, 4.2, 2.5, true)]);
+    case "lower_back":
+      return torsoOnly([spot(j.hip, j.shoulder, 0.26, -3.4, 3.6, 1.8, true)]);
+    case "traps":
+    case "neck":
+      return torsoOnly([spot(j.shoulder, j.neck, 0.1, -2.2, 2.8, 2, true)]);
+    case "shoulders":
+      return [spot(j.shoulder, elbow, 0.12, 0, 3.6, 3.1)];
+    case "biceps":
+      return [spot(j.shoulder, elbow, 0.55, 1.1, 4.2, 1.9)];
+    case "triceps":
+      return [spot(j.shoulder, elbow, 0.5, -1.1, 4.4, 1.9)];
+    case "forearms":
+      return [spot(elbow, hand, 0.32, 0.3, 3.8, 1.9)];
+    case "quadriceps":
+    case "cardio":
+      return [spot(j.hip, knee, 0.55, 1.3, 6.6, 2.7)];
+    case "hamstrings":
+      return [spot(j.hip, knee, 0.55, -1.4, 6.2, 2.3)];
+    case "glutes":
+      return far ? [] : [spot(j.hip, knee, 0.08, -2.8, 3.9, 3.4)];
+    case "abductors":
+      return far ? [] : [spot(j.hip, knee, 0.2, 0.2, 4.4, 2.8)];
+    case "adductors":
+      return [spot(j.hip, knee, 0.38, -0.4, 4.6, 2)];
+    case "calves":
+      return [spot(knee, ankle, 0.3, -1.1, 4.2, 1.9)];
+    case "full_body":
+      return [...sideMuscles(j, "quadriceps", far), ...sideMuscles(j, "chest", far), ...sideMuscles(j, "glutes", far)];
+    default:
+      return [];
+  }
+}
+
+function frontMuscles(j: Joints, muscle: string): MuscleSpot[] {
+  const x = j.hip[0];
+  const sy = j.shoulder[1];
+  const torsoH = j.hip[1] - sy;
+  const both = (f: (shoulder: Pt, elbow: Pt, hand: Pt, hipP: Pt, knee: Pt, ankle: Pt) => MuscleSpot): MuscleSpot[] => [
+    f(j.shoulderL!, j.elbow, j.hand, j.hipL!, j.knee, j.ankle),
+    f(j.shoulderR!, j.elbow2, j.hand2, j.hipR!, j.knee2, j.ankle2),
+  ];
+  const pair = (dx: number, y: number, rx: number, ry: number, rot = 0): MuscleSpot[] => [
+    { c: [x - dx, y], rx, ry, rot: -rot },
+    { c: [x + dx, y], rx, ry, rot },
+  ];
+  switch (muscle) {
+    case "chest":
+      return pair(4.2, sy + torsoH * 0.2, 4.2, 3, 8);
+    case "abdominals":
+      return [{ c: [x, sy + torsoH * 0.62], rx: 3.4, ry: torsoH * 0.26, rot: 0 }];
+    case "lats":
+      return pair(7.2, sy + torsoH * 0.36, 2.2, torsoH * 0.22, -10);
+    case "upper_back":
+    case "traps":
+    case "neck":
+      return pair(4.2, sy - 0.6, 3.4, 1.6, -18);
+    case "lower_back":
+      return pair(5.6, sy + torsoH * 0.78, 1.8, 3.4);
+    case "shoulders":
+      return both((s, e) => spot(s, e, 0.1, 0, 3.6, 3.3));
+    case "biceps":
+    case "triceps":
+      return both((s, e) => spot(s, e, 0.52, 0, 4.2, 2));
+    case "forearms":
+      return both((_s, e, h) => spot(e, h, 0.32, 0, 3.8, 1.9));
+    case "quadriceps":
+    case "hamstrings":
+    case "cardio":
+      return both((_s, _e, _h, p, k) => spot(p, k, 0.55, 0, 6.4, 2.9));
+    case "glutes":
+      return both((_s, _e, _h, p, k) => spot(p, k, 0.05, 0, 3.6, 3.4));
+    case "abductors":
+      return [spot(j.hipL!, j.knee, 0.22, -1.6, 4.2, 2), spot(j.hipR!, j.knee2, 0.22, 1.6, 4.2, 2)];
+    case "adductors":
+      return [spot(j.hipL!, j.knee, 0.35, 1.6, 4.6, 1.9), spot(j.hipR!, j.knee2, 0.35, -1.6, 4.6, 1.9)];
+    case "calves":
+      return both((_s, _e, _h, _p, k, a) => spot(k, a, 0.3, 0, 4.2, 2));
+    case "full_body":
+      return [...frontMuscles(j, "chest"), ...frontMuscles(j, "quadriceps"), ...frontMuscles(j, "shoulders")];
+    default:
+      return [];
+  }
+}
+
+/** Smooth closed outline through `pts` (Catmull-Rom turned into cubic Béziers). */
+function smoothPath(pts: Pt[]): string {
+  const n = pts.length;
+  const f = (p: Pt) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
+  let d = `M${f(pts[0]!)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n]!;
+    const p1 = pts[i]!;
+    const p2 = pts[(i + 1) % n]!;
+    const p3 = pts[(i + 2) % n]!;
+    const c1: Pt = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2: Pt = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${f(c1)} ${f(c2)} ${f(p2)}`;
+  }
+  return `${d}Z`;
+}
+
+function body(j: Joints, muscles: Array<{ muscle: string; tone: "hl" | "hlSoft" }>): Shape[] {
   const s: Shape[] = [];
-  const line = (a: Pt, b: Pt, w: number, t: Tone) => s.push({ t: "line", a, b, w, tone: t });
+  const limb = (a: Pt, b: Pt, r: readonly [number, number], tone: Tone) => s.push({ t: "limb", a, b, ra: r[0], rb: r[1], tone });
+  const ball = (c: Pt, r: number, tone: Tone) => s.push({ t: "ball", c, r, tone });
+  const glow = (spots: MuscleSpot[], tone: Tone) => {
+    for (const m of spots) s.push({ t: "muscle", ...m, tone });
+  };
+  const hlTone = (base: "hl" | "hlSoft", far: boolean): Tone => (far ? (base === "hl" ? "hlFar" : "hlSoftFar") : base);
+
   if (j.view === "front") {
     const sL = j.shoulderL!;
     const sR = j.shoulderR!;
-    // legs, pelvis, torso, arms, head
-    line(j.hipL!, j.knee, W.thigh, tone("thigh"));
-    line(j.knee, j.ankle, W.shin, tone("shin"));
-    line(j.ankle, j.toe, W.foot, "body");
-    line(j.hipR!, j.knee2, W.thigh, tone("thigh"));
-    line(j.knee2, j.ankle2, W.shin, tone("shin"));
-    line(j.ankle2, j.toe2, W.foot, "body");
-    line(j.hipL!, j.hipR!, 7, tone("torsoLower"));
-    line(j.hip, j.mid, 13, tone("torsoLower"));
-    line(j.mid, [j.shoulder[0], j.shoulder[1] + 2], 15, tone("torsoUpper"));
-    line(sL, sR, 6, tone("torsoUpper"));
-    line(j.neck, sL, 4, tone("neck"));
-    line(j.neck, sR, 4, tone("neck"));
-    line(sL, j.elbow, W.upper, tone("upperArm"));
-    line(j.elbow, j.hand, W.fore, tone("foreArm"));
-    line(j.hand, j.tip, W.hand, "body");
-    line(sR, j.elbow2, W.upper, tone("upperArm"));
-    line(j.elbow2, j.hand2, W.fore, tone("foreArm"));
-    line(j.hand2, j.tip2, W.hand, "body");
-    if (hl.has("deltoid")) {
-      s.push({ t: "circle", c: sL, r: 3.8, tone: "hl", fill: true });
-      s.push({ t: "circle", c: sR, r: 3.8, tone: "hl", fill: true });
+    const x = j.hip[0];
+    const sy = j.shoulder[1];
+    const h = j.hip[1] - sy;
+    // legs (shorts over the upper thigh), then the torso over them, then arms
+    for (const [hp, k, a, toe] of [[j.hipL!, j.knee, j.ankle, j.toe], [j.hipR!, j.knee2, j.ankle2, j.toe2]] as const) {
+      limb(hp, k, [4.4, 3], "body");
+      limb(k, a, R.shin, "body");
+      limb(a, toe, R.foot, "body");
+      limb(hp, lerpPt(hp, k, 0.42), [4.9, 4.3], "shorts");
     }
-    s.push({ t: "circle", c: j.head, r: L.head, tone: "body", fill: true });
+    const outline: Pt[] = [
+      [x - 2.6, sy - 3.2],
+      [sL[0] - 1.5, sy - 0.6],
+      [sL[0] - 0.8, sy + h * 0.32],
+      [x - 6, sy + h * 0.68],
+      [x - 6.6, j.hip[1] + 1],
+      [x + 6.6, j.hip[1] + 1],
+      [x + 6, sy + h * 0.68],
+      [sR[0] + 0.8, sy + h * 0.32],
+      [sR[0] + 1.5, sy - 0.6],
+      [x + 2.6, sy - 3.2],
+    ];
+    s.push({ t: "path", d: smoothPath(outline), pts: outline, axis: [[sL[0] - 2, sy], [sR[0] + 2, sy]], tone: "body" });
+    const pelvis: Pt[] = [[x - 6.6, j.hip[1] - 3], [x + 6.6, j.hip[1] - 3], [x + 6.2, j.hip[1] + 3.6], [x, j.hip[1] + 5], [x - 6.2, j.hip[1] + 3.6]];
+    s.push({ t: "path", d: smoothPath(pelvis), pts: pelvis, axis: [[x - 7, j.hip[1]], [x + 7, j.hip[1]]], tone: "shorts" });
+    // light anatomy: sternum, pec line, navel
+    s.push({ t: "line", a: [x, sy + 1.5], b: [x, sy + h * 0.5], w: 0.5, tone: "crease" });
+    s.push({ t: "poly", pts: [[x - 7.4, sy + h * 0.3], [x - 2.5, sy + h * 0.36], [x, sy + h * 0.32], [x + 2.5, sy + h * 0.36], [x + 7.4, sy + h * 0.3]], tone: "crease", w: 0.5 });
+    limb(j.neck, [x, sy - 1], R.neck, "body");
+    for (const [sh, e, hd, tp] of [[sL, j.elbow, j.hand, j.tip], [sR, j.elbow2, j.hand2, j.tip2]] as const) {
+      limb(sh, e, R.upper, "body");
+      limb(e, hd, R.fore, "body");
+      ball(lerpPt(hd, tp, 0.4), R.hand, "body");
+      ball(sh, R.deltoid + 0.4, "body");
+    }
+    ball(j.head, L.head, "body");
+    for (const m of muscles) glow(frontMuscles(j, m.muscle), m.tone);
     return s;
   }
-  // far limbs first
-  line(j.hip, j.knee2, W.thigh, tone("thigh", true));
-  line(j.knee2, j.ankle2, W.shin, tone("shin", true));
-  line(j.ankle2, j.toe2, W.foot, "far");
-  line(j.shoulder, j.elbow2, W.upper, tone("upperArm", true));
-  line(j.elbow2, j.hand2, W.fore, tone("foreArm", true));
-  line(j.hand2, j.tip2, W.hand, "far");
-  // torso, head
-  line(j.hip, j.mid, W.torso, tone("torsoLower"));
-  line(j.mid, j.shoulder, W.torso + 0.8, tone("torsoUpper"));
-  line(j.shoulder, j.neck, 4.2, tone("neck"));
-  s.push({ t: "circle", c: j.head, r: L.head, tone: "body", fill: true });
-  if (hl.has("glute")) s.push({ t: "circle", c: j.hip, r: 4.6, tone: "hl", fill: true });
+
+  // far side first, darker
+  limb(j.hip, j.knee2, R.thigh, "far");
+  limb(j.knee2, j.ankle2, R.shin, "far");
+  limb(j.ankle2, j.toe2, R.foot, "far");
+  limb(j.hip, lerpPt(j.hip, j.knee2, 0.45), [4.5, 3.9], "shortsFar");
+  limb(j.shoulder, j.elbow2, R.upper, "far");
+  limb(j.elbow2, j.hand2, R.fore, "far");
+  ball(lerpPt(j.hand2, j.tip2, 0.4), R.hand, "far");
+  for (const m of muscles) glow(sideMuscles(j, m.muscle, true), hlTone(m.tone, true));
+  // torso, neck, head
+  limb(j.hip, j.shoulder, R.torso, "body");
+  // rib cage / chest: a fuller segment towards the front of the upper torso
+  const chest = spot(j.hip, j.shoulder, 0.5, 0.9, 0, 0, true).c;
+  const chestTop = spot(j.hip, j.shoulder, 0.84, 0.9, 0, 0, true).c;
+  limb(chest, chestTop, [4.6, 4.5], "body");
+  limb(j.shoulder, j.neck, R.neck, "body");
+  ball(j.head, L.head, "body");
+  ball(j.hip, 5, "shorts");
   // near leg, near arm
-  line(j.hip, j.knee, W.thigh, tone("thigh"));
-  line(j.knee, j.ankle, W.shin, tone("shin"));
-  line(j.ankle, j.toe, W.foot, "body");
-  line(j.shoulder, j.elbow, W.upper, tone("upperArm"));
-  if (hl.has("deltoid")) s.push({ t: "circle", c: j.shoulder, r: 4, tone: "hl", fill: true });
-  line(j.elbow, j.hand, W.fore, tone("foreArm"));
-  line(j.hand, j.tip, W.hand, "body");
+  limb(j.hip, j.knee, R.thigh, "body");
+  limb(j.knee, j.ankle, R.shin, "body");
+  limb(j.ankle, j.toe, R.foot, "body");
+  limb(j.hip, lerpPt(j.hip, j.knee, 0.48), [4.9, 4.2], "shorts");
+  ball(j.shoulder, R.deltoid, "body");
+  limb(j.shoulder, j.elbow, R.upper, "body");
+  limb(j.elbow, j.hand, R.fore, "body");
+  ball(lerpPt(j.hand, j.tip, 0.4), R.hand, "body");
+  for (const m of muscles) glow(sideMuscles(j, m.muscle, false), hlTone(m.tone, false));
   return s;
 }
 
-const MUSCLE_PARTS: Record<string, Part[]> = {
-  chest: ["torsoUpper"],
-  upper_back: ["torsoUpper"],
-  lats: ["torsoUpper"],
-  lower_back: ["torsoLower"],
-  abdominals: ["torsoLower"],
-  shoulders: ["deltoid"],
-  traps: ["neck"],
-  neck: ["neck"],
-  biceps: ["upperArm"],
-  triceps: ["upperArm"],
-  forearms: ["foreArm"],
-  quadriceps: ["thigh"],
-  hamstrings: ["thigh"],
-  glutes: ["glute", "thigh"],
-  abductors: ["thigh"],
-  adductors: ["thigh"],
-  calves: ["shin"],
-  cardio: ["thigh", "shin"],
-  full_body: ["torsoUpper", "thigh"],
-};
-
-/** Shapes for one exercise at phase t, back to front. */
-export function draw(spec: FigureSpec, t: number, primaryMuscle: string): Shape[] {
+/** Shapes for one exercise at phase t, back to front. Secondary muscles glow softer than the primary one. */
+export function draw(spec: FigureSpec, t: number, primaryMuscle: string, secondaryMuscles: readonly string[] = []): Shape[] {
   const j = joints(poseAt(spec, t));
-  const hl = new Set(MUSCLE_PARTS[primaryMuscle] ?? []);
+  const muscles = [
+    ...secondaryMuscles.filter((m) => m !== primaryMuscle).map((muscle) => ({ muscle, tone: "hlSoft" as const })),
+    { muscle: primaryMuscle, tone: "hl" as const },
+  ];
   const out: Shape[] = [];
-  if (spec.floor !== false) out.push({ t: "line", a: [4, FLOOR + 2.5], b: [96, FLOOR + 2.5], w: 1.2, tone: "floor" });
+  if (spec.floor !== false) {
+    const feet = (j.ankle[0] + j.ankle2[0] + j.hip[0]) / 3;
+    out.push({ t: "line", a: [2, FLOOR + 2.5], b: [98, FLOOR + 2.5], w: 1, tone: "floor" });
+    out.push({ t: "muscle", c: [feet, FLOOR + 2], rx: 22, ry: 2.6, rot: 0, tone: "shadow" });
+  }
   const props = spec.props?.(j, t) ?? [];
   // props marked "propSoft" sit behind the body (benches, machines); others in front (weights, cables)
   out.push(...props.filter((p) => p.tone === "propSoft"));
-  out.push(...body(j, hl));
+  out.push(...body(j, muscles));
   out.push(...props.filter((p) => p.tone !== "propSoft"));
   return out;
 }
@@ -311,7 +495,7 @@ export function draw(spec: FigureSpec, t: number, primaryMuscle: string): Shape[
 // ---------------------------------------------------------------------------
 
 const P = {
-  plate: (c: Pt, r = 7.5): Shape[] => [
+  plate: (c: Pt, r = 6.5): Shape[] => [
     { t: "circle", c, r, tone: "prop", fill: true },
     { t: "circle", c, r: 1.6, tone: "propSoft", fill: true },
   ],

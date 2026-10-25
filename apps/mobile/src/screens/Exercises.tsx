@@ -6,7 +6,7 @@ import { useApp } from "../core/AppProvider";
 import { CreateExercise } from "../core/PickerProvider";
 import { t, tn } from "../i18n";
 import { L } from "../i18n/labels";
-import { defName } from "../lib/names";
+import { byDisplayName, defName } from "../lib/names";
 import { Icon } from "../ui/graphics";
 import { Button, Card, Chip, EmptyState, Header, Row, Screen, T, TextField } from "../ui/kit";
 import { colors, space } from "../ui/theme";
@@ -25,7 +25,7 @@ export default function Exercises() {
     let alive = true;
     rt.app.exercises
       .search({ query, muscles: muscle ? [muscle] : [], equipment: equipment ? [equipment] : [], includeArchived: showArchived })
-      .then((r) => alive && setList(r));
+      .then((r) => alive && setList(query.trim() ? r : byDisplayName(r)));
     return () => {
       alive = false;
     };

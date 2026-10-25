@@ -129,6 +129,7 @@ function tokens(text: string): string[] {
 
 export interface SearchOptions {
   query?: string;
+  /** Keeps exercises whose PRIMARY muscle is one of these (a bench press is not a shoulder exercise). */
   muscles?: Muscle[];
   equipment?: Equipment[];
   includeArchived?: boolean;
@@ -140,7 +141,7 @@ export function searchExercises(list: readonly ExerciseDefinition[], opts: Searc
   const scored: Array<{ def: ExerciseDefinition; score: number }> = [];
   for (const def of list) {
     if (def.archived && !opts.includeArchived) continue;
-    if (opts.muscles?.length && !opts.muscles.includes(def.primaryMuscle) && !def.secondaryMuscles.some((m) => opts.muscles!.includes(m))) continue;
+    if (opts.muscles?.length && !opts.muscles.includes(def.primaryMuscle)) continue;
     if (opts.equipment?.length && !opts.equipment.includes(def.equipment)) continue;
     if (q.length === 0) {
       scored.push({ def, score: 0 });
@@ -190,7 +191,7 @@ export function recentExerciseIds(
 
 const GROUP_OF: Partial<Record<Muscle, SimplifiedGroup>> = {
   abdominals: "core",
-  lower_back: "core",
+  lower_back: "back",
   shoulders: "shoulders",
   traps: "shoulders",
   neck: "shoulders",
@@ -210,4 +211,9 @@ const GROUP_OF: Partial<Record<Muscle, SimplifiedGroup>> = {
 
 export function simplifiedGroup(muscle: Muscle): SimplifiedGroup | undefined {
   return GROUP_OF[muscle];
+}
+
+/** Muscles that make up a simplified group (the picker's group chips filter by these). */
+export function groupMuscles(group: SimplifiedGroup): Muscle[] {
+  return MUSCLES.filter((m) => GROUP_OF[m] === group);
 }

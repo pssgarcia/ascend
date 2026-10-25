@@ -17,7 +17,9 @@ import {
   renameFolder,
   reviseRoutine,
   routineToSeed,
+  groupMuscles,
   searchExercises,
+  simplifiedGroup,
   startSessionFromRoutine,
   suggestKind,
   toSnapshot,
@@ -78,6 +80,14 @@ describe("catalog C1-C5", () => {
     const archived = [{ ...BUILTIN_EXERCISES[0]!, archived: true }];
     expect(searchExercises(archived, { query: "bench" })).toHaveLength(0);
     expect(searchExercises(archived, { query: "bench", includeArchived: true })).toHaveLength(1);
+  });
+
+  it("C5: muscle filters match the primary muscle only", () => {
+    const shoulders = searchExercises(BUILTIN_EXERCISES, { muscles: groupMuscles("shoulders") });
+    expect(shoulders.length).toBeGreaterThan(0);
+    expect(shoulders.every((e) => simplifiedGroup(e.primaryMuscle) === "shoulders")).toBe(true);
+    expect(shoulders.some((e) => e.id === "lib:barbell-bench-press")).toBe(false);
+    expect(groupMuscles("back")).toContain("lower_back");
   });
 
   it("recent exercises are unique and capped", () => {

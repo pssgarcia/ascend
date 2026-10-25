@@ -1,7 +1,7 @@
 import { formatClock, roundTo, toDisplayDistance, toDisplayWeight, type CompletedWorkout, type ExerciseDefinition, type ExerciseRecords, type ProgressMetric, type ProgressPoint } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { useAction, useApp } from "../core/AppProvider";
 import { fmtNum, t } from "../i18n";
 import { L } from "../i18n/labels";
@@ -12,7 +12,6 @@ import { Button, Card, Chip, EmptyState, Header, Row, Screen, Section, Sheet, Sp
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseFigure } from "../illustrations/ExerciseFigure";
 import { figureFor } from "../illustrations/figures";
-import { muscleColor } from "../ui/ExerciseThumb";
 
 const metricLabel = (m: ProgressMetric): string => ({ weight: t("Heaviest"), one_rm: t("Est. 1RM"), volume: t("Volume"), reps: t("Best reps"), duration: t("Longest time"), distance: t("Distance") })[m];
 const DAY = 86_400_000;
@@ -35,6 +34,7 @@ export default function ExerciseDetail() {
   const id = decodeURIComponent(params.id ?? "");
   const router = useRouter();
   const { rt, profile, rev } = useApp();
+  const { width } = useWindowDimensions();
   const act = useAction();
   const { confirm, dialog } = useConfirm();
   const [def, setDef] = useState<ExerciseDefinition | null | undefined>(undefined);
@@ -97,8 +97,8 @@ export default function ExerciseDetail() {
     <Screen>
       <Header title={defName(def)} subtitle={`${L.muscle(def.primaryMuscle)}${def.secondaryMuscles.length ? ` · ${def.secondaryMuscles.map(L.muscle).join(", ")}` : ""}`} left={<Back />} />
       {figureFor(def.id) ? (
-        <View style={{ alignItems: "center", backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.sm }} accessible accessibilityLabel={t("How to do {name}", { name: defName(def) })}>
-          <ExerciseFigure spec={figureFor(def.id)!} muscle={def.primaryMuscle} highlight={muscleColor(def.primaryMuscle)} size={240} />
+        <View style={{ alignSelf: "center", borderRadius: radius.lg, overflow: "hidden" }} accessible accessibilityLabel={t("How to do {name}", { name: defName(def) })}>
+          <ExerciseFigure spec={figureFor(def.id)!} muscle={def.primaryMuscle} secondary={def.secondaryMuscles} size={Math.min(360, width - 2 * space.lg)} />
         </View>
       ) : null}
       <Row style={{ flexWrap: "wrap" }}>
