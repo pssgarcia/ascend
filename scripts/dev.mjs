@@ -1,12 +1,14 @@
 // Development environment for testing on the phone with Expo Go before publishing a build/update.
 //
-//   npm run dev               Metro for Expo Go (cache cleared) + coach server, if apps/api/.env.local exists
+//   npm run dev               Metro for Expo Go and the web app (cache cleared) + coach server, if apps/api/.env.local exists
 //   npm run dev -- --tunnel   same, through a tunnel (phone on another network, firewall, VPN)
 //
 // Extra arguments go to `expo start`. The coach server is reachable from the phone at the PC's LAN IP;
 // with --tunnel the phone cannot reach it (use `adb reverse tcp:8787 tcp:8787` or set the URL in Settings).
-// An earlier session of this project still holding the Metro or coach port (a closed terminal, a run left in the
-// background) is stopped first; any other program on those ports is reported instead.
+// Every Expo server of this project left from an earlier session (Metro, `expo start --web` on another port, `expo
+// serve` of an export) is stopped first, so no tab keeps showing an old build; any other program on the Metro or coach
+// port is reported instead. The web app is served by the same Metro (http://localhost:8081); there the page removes
+// the PWA service worker, which would otherwise keep serving an old bundle (public/index.html).
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
@@ -71,10 +73,28 @@ function killTree(pid) {
   }
 }
 
-/** Metro or the coach server started from this repository (not some other project's dev server). */
+/** Metro, `expo serve` or the coach server started from this repository (not some other project's dev server). */
 function isOurDevServer(command) {
   const normalized = command.replace(/\\+/g, "/").toLowerCase();
-  return normalized.includes(root.replace(/\\+/g, "/").toLowerCase()) && /expo\/bin\/cli"?\s+start|dev-server\.ts/.test(normalized);
+  return normalized.includes(root.replace(/\\+/g, "/").toLowerCase()) && /expo\/bin\/cli"?\s+(start|serve)|dev-server\.ts/.test(normalized);
+}
+
+/** Expo servers of this repository on any port (an old `start --web --port 8099`, an `expo serve` of an export…). */
+function ourExpoServers() {
+  const out = windows
+    ? spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | ForEach-Object { "$($_.ProcessId)|$($_.CommandLine)" }`], { encoding: "utf8" }).stdout
+    : spawnSync("ps", ["-eo", "pid=,command="], { encoding: "utf8" }).stdout?.replace(/^\s*(\d+)\s+/gm, "$1|");
+  return (out ?? "")
+    .split(/\r?\n/)
+    .map((line) => ({ pid: Number(line.slice(0, line.indexOf("|"))), command: line.slice(line.indexOf("|") + 1) }))
+    .filter((p) => p.pid && p.pid !== process.pid && /expo[\\/]+bin[\\/]+cli/i.test(p.command) && isOurDevServer(p.command));
+}
+
+function stopEarlierExpoServers() {
+  for (const p of ourExpoServers()) {
+    console.log(`[dev] stopping an earlier Expo server of this project (pid ${p.pid}): expo ${p.command.replace(/^.*cli"?\s*/, "")}`);
+    killTree(p.pid);
+  }
 }
 
 /** Frees a port held by an earlier session of this project; exits with an explanation if another program holds it. */
@@ -118,6 +138,7 @@ const mobileEnv = { EXPO_NO_TELEMETRY: "1" };
 const coachEnv = existsSync(coachEnvFile) ? readEnv(coachEnvFile) : undefined;
 const coachPort = Number(coachEnv?.PORT || 8787);
 
+stopEarlierExpoServers();
 freePort(METRO_PORT, "Metro");
 if (coachEnv) freePort(coachPort, "coach server");
 
@@ -130,4 +151,5 @@ if (coachEnv) {
   console.log("[dev] apps/api/.env.local not found: starting without the AI coach server (rule-based coach only).");
 }
 
+console.log(`[dev] web app: http://localhost:${METRO_PORT} (same Metro, cache cleared)`);
 run("metro", ["run", "start", "--workspace", "apps/mobile", "--", "--go", "--clear", ...expoArgs], mobileEnv);

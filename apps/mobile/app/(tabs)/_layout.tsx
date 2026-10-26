@@ -4,6 +4,7 @@ import React from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../../src/core/AppProvider";
+import { useWide } from "../../src/core/device";
 import { loginPromptDismissed, namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
 import { t } from "../../src/i18n";
 import { ActiveWorkoutBar } from "../../src/ui/ActiveWorkoutBar";
@@ -85,16 +86,19 @@ function NamePrompt() {
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  // Desktop layout (D77): the side navigation takes over the tab bar and the coach button. The list stays mounted
+  // (hidden) because its triggers declare the tabs.
+  const wide = useWide();
   return (
     <Tabs style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1 }}>
         <TabSlot style={{ flex: 1 }} />
-        <CoachFab />
+        {wide ? null : <CoachFab />}
       </View>
       <LoginPrompt />
       <NamePrompt />
       <ActiveWorkoutBar />
-      <TabList style={{ flexDirection: "row", backgroundColor: colors.tabBar, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 4) }}>
+      <TabList style={{ display: wide ? "none" : "flex", flexDirection: "row", backgroundColor: colors.tabBar, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 4) }}>
         {TABS.map((tab) => (
           <TabTrigger key={tab.name} name={tab.name} href={tab.href as never} asChild>
             <TabButton label={tab.label()} icon={tab.icon} />

@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { t } from "../i18n";
 import { useConfirm } from "../ui/kit";
+import { canTrainHere } from "./device";
 import { useSession } from "./SessionProvider";
 
 type StartSource = Parameters<ReturnType<typeof useSession>["start"]>[0];
@@ -11,6 +12,8 @@ export function useStartWorkout() {
   const { session, start, discard } = useSession();
   const { confirm, dialog } = useConfirm();
   const begin = async (source: StartSource) => {
+    // A computer's browser does not log workouts (D77); the screens hide their start buttons there.
+    if (!canTrainHere()) return;
     if (session) {
       const ok = await confirm({
         title: t("A workout is already in progress"),

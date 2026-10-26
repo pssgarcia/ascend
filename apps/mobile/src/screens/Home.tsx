@@ -4,6 +4,7 @@ import React, { useCallback, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
+import { canTrainHere, useContentColumn } from "../core/device";
 import { dismissInstallHint, installHintDismissed, useInstallApp } from "../core/installApp";
 import { t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
@@ -22,6 +23,7 @@ export default function Home() {
     return { list, records: workoutRecordCounts(list, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }) };
   });
 
+  const column = useContentColumn();
   const install = useInstallApp();
   const [hintDismissed, setHintDismissed] = useState(installHintDismissed);
   // Web only (the APK is already installed); it waits for the sign-in card to go so only one shows at a time.
@@ -67,15 +69,16 @@ export default function Home() {
         <EmptyState
           title={t("No workouts yet")}
           body={t("Finished workouts appear here, with every set you logged.")}
-          action={<Button label={t("Start a workout")} kind="primary" onPress={() => router.push("/train")} />}
+          action={<Button label={canTrainHere() ? t("Start a workout") : t("Plan a routine")} kind="primary" onPress={() => router.push("/train")} />}
         />
       ) : null}
     </>
   );
 
   return (
-    <Screen scroll={false} padded={false}>
+    <Screen scroll={false} padded={false} fullWidth>
       <FlatList
+        contentContainerStyle={column}
         data={data?.list ?? []}
         keyExtractor={(w) => w.id}
         renderItem={renderItem}

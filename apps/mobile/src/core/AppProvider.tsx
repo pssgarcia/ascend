@@ -120,7 +120,7 @@ export function AppProvider({
       <Fragment key={`${profile.language}-${scheme}`}>{children}</Fragment>
       {message ? (
         <Pressable onPress={() => setMessage(null)} accessibilityLiveRegion="polite" style={{ position: "absolute", left: space.lg, right: space.lg, bottom: 96 }}>
-          <View style={{ backgroundColor: message.tone === "error" ? colors.danger : colors.text, borderRadius: radius.md, padding: space.md }}>
+          <View style={{ backgroundColor: message.tone === "error" ? colors.danger : colors.text, borderRadius: radius.md, padding: space.md, width: "100%", maxWidth: 520, alignSelf: "center" }}>
             <T color={message.tone === "error" ? "#FFFFFF" : colors.bg} style={{ fontWeight: "600" }}>{message.text}</T>
           </View>
         </Pressable>

@@ -17,6 +17,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useContentColumn, useWide } from "../core/device";
 import { t } from "../i18n";
 import { colors, currentScheme, font, MIN_TOUCH, radius, space, thumbRadius, typeface } from "./theme";
 
@@ -34,6 +35,9 @@ function build() {
     backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" },
     sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.lg + 4, borderTopRightRadius: radius.lg + 4, padding: space.lg },
     grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.surface3, marginBottom: space.md },
+    // Desktop layout (D77): sheets become dialogs centred in the window.
+    backdropWide: { justifyContent: "center", alignItems: "center", padding: space.xl },
+    sheetWide: { width: "100%", maxWidth: 520, borderRadius: radius.lg + 4 },
   });
 }
 export function getStyles() {
@@ -129,9 +133,14 @@ export function KeyboardScrollView({ children, contentContainerStyle, onScroll, 
   );
 }
 
-export function Screen({ children, scroll = true, padded = true, style, footer }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; style?: StyleProp<ViewStyle>; footer?: React.ReactNode }) {
+/**
+ * `fullWidth` leaves the desktop column (D77) to the screen itself, e.g. a list that should scroll from anywhere in
+ * the window and centres its own content.
+ */
+export function Screen({ children, scroll = true, padded = true, fullWidth, style, footer }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; fullWidth?: boolean; style?: StyleProp<ViewStyle>; footer?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  const body = padded ? { padding: space.lg, gap: space.md, paddingBottom: space.xxl } : undefined;
+  const column = useContentColumn();
+  const body = [padded ? { padding: space.lg, gap: space.md, paddingBottom: space.xxl } : undefined, fullWidth ? undefined : column];
   return (
     <View style={[getStyles().screen, { paddingTop: insets.top }, style]}>
       {scroll ? (
@@ -141,7 +150,7 @@ export function Screen({ children, scroll = true, padded = true, style, footer }
       ) : (
         <View style={[{ flex: 1 }, body]}>{children}</View>
       )}
-      {footer}
+      {footer ? <View style={fullWidth ? undefined : column}>{footer}</View> : null}
     </View>
   );
 }
@@ -422,13 +431,14 @@ export function CellInput({
 
 export function Sheet({ visible, onClose, title, children, footer, tall }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode; footer?: React.ReactNode; tall?: boolean }) {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   const styles = getStyles();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t("Close")} />
-        <View style={[styles.sheet, tall && { height: "85%" }, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-          <View style={styles.grab} />
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.backdrop, wide && styles.backdropWide]}>
+        <Pressable style={wide ? StyleSheet.absoluteFill : { flex: 1 }} onPress={onClose} accessibilityLabel={t("Close")} />
+        <View style={[styles.sheet, wide && styles.sheetWide, tall && { height: "85%" }, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+          {wide ? null : <View style={styles.grab} />}
           {title ? <T v="h2" style={{ marginBottom: space.md }}>{title}</T> : null}
           <ScrollView keyboardShouldPersistTaps="handled" style={tall ? { flex: 1 } : { maxHeight: 520 }} contentContainerStyle={{ gap: space.md }}>
             {children}
@@ -614,13 +624,14 @@ export interface SheetAction {
 /** Bottom sheet with a centered title and one grouped block of icon rows (overflow menus). */
 export function ActionSheet({ visible, onClose, title, actions }: { visible: boolean; onClose: () => void; title?: string; actions: SheetAction[] }) {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   const styles = getStyles();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t("Close")} />
-        <View style={{ backgroundColor: colors.groupBg, borderTopLeftRadius: radius.lg + 8, borderTopRightRadius: radius.lg + 8, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.lg) }}>
-          <View style={styles.grab} />
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose}>
+      <View style={[styles.backdrop, wide && styles.backdropWide]}>
+        <Pressable style={wide ? StyleSheet.absoluteFill : { flex: 1 }} onPress={onClose} accessibilityLabel={t("Close")} />
+        <View style={[{ backgroundColor: colors.groupBg, borderTopLeftRadius: radius.lg + 8, borderTopRightRadius: radius.lg + 8, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.lg) }, wide && styles.sheetWide, wide && { paddingTop: space.lg }]}>
+          {wide ? null : <View style={styles.grab} />}
           {title ? (
             <View style={{ paddingBottom: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: space.lg }}>
               <T v="h3" numberOfLines={1} style={{ textAlign: "center", fontWeight: "500", paddingHorizontal: space.lg }}>{title}</T>
