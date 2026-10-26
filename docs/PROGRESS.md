@@ -185,6 +185,14 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - New icon set for Expo/iOS, Android adaptive (foreground, background, monochrome), PWA (192, 512, maskable, apple-touch), favicon and splash; vector sources in `apps/mobile/assets/brand/`. `BrandMark`/`AppIcon` in login and the install tutorial (and the D77 side navigation); app.json colours aligned with D75.
 - Tests and typecheck green. **Native icon needs a new APK**; not yet seen on the phone.
 
+## 2026-10-26 (database security tests, D80)
+- `supabase/checks/security.sql` (security check for the SQL editor) and `supabase/checks/usage.sql` (usage overview).
+- New workspace `supabase/`: 76 tests of RLS and the migration rules on PGlite; the security check itself runs in them. Seven injected regressions all caught. Tests and typecheck green.
+- Security check run by the owner on the live Supabase database: all ok. Usage overview run too (21 accounts, 60 installs in 30 days). Vercel Web Analytics is on (`WebAnalytics.web.tsx`), but its query API answers "not found" through the Vercel MCP, so page views are read in the dashboard.
+
+## Legacy `documents` table dropped (2026-10-26, D81)
+- Owner checked in the SQL editor: no write to `documents` since 2026-10-15 and every row present, equal or newer, in the per-entity tables. `0012_drop_documents.sql` drops the table, its forwarding trigger and functions; the security check now verifies it is gone; supabase tests green (76). Pending: run 0012 in the SQL editor.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
