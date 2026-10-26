@@ -1,0 +1,14 @@
+{
+  "name": "@ascend/supabase",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@ascend/storage": "*",
+    "@electric-sql/pglite": "^0.5.12"
+  }
+}
