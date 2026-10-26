@@ -289,9 +289,10 @@ export function Segmented<V extends string>({ options, value, onChange }: { opti
   );
 }
 
-export function TextField({ label, error, style, onFocus, ...rest }: TextInputProps & { label?: string; error?: string }) {
+export function TextField({ label, error, style, onFocus, onBlur, ...rest }: TextInputProps & { label?: string; error?: string }) {
   const input = useRef<TextInput>(null);
   const reportFocus = React.useContext(KeyboardScrollCtx);
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       {label ? <T v="tiny" color={colors.muted}>{label.toUpperCase()}</T> : null}
@@ -301,10 +302,15 @@ export function TextField({ label, error, style, onFocus, ...rest }: TextInputPr
         accessibilityLabel={label}
         {...rest}
         onFocus={(e) => {
+          setFocused(true);
           if (input.current) reportFocus?.(input.current);
           onFocus?.(e);
         }}
-        style={[getStyles().input, error ? { borderColor: colors.danger } : null, style]}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        style={[getStyles().input, focused ? { borderColor: colors.accent } : null, error ? { borderColor: colors.danger } : null, style]}
       />
       {error ? <T v="small" color={colors.danger}>{error}</T> : null}
     </View>

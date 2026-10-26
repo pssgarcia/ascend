@@ -28,7 +28,8 @@ const dark = {
   /** Icons and text on a `success` fill (a completed set's check). */
   successInk: "#04221C",
   pr: "#FFB547",
-  rest: "#2ED3B3",
+  /** Rest timer: sky blue, so time apart from the brand green-teal (D76). */
+  rest: "#5CC8FF",
   tabBar: "#0E161A",
   tabPill: "rgba(46,211,179,0.16)",
   card: "#111A1F",
@@ -60,7 +61,7 @@ const light: typeof dark = {
   successSoft: "rgba(10,125,107,0.10)",
   successInk: "#FFFFFF",
   pr: "#AD6800",
-  rest: "#0A7D6B",
+  rest: "#0A6FA8",
   tabBar: "#FFFFFF",
   tabPill: "rgba(10,125,107,0.10)",
   card: "#FFFFFF",

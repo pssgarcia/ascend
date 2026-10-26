@@ -31,6 +31,11 @@
           background-color: #f2f6f5;
         }
       }
+      /* A focused text field shows only the caret; boxed fields draw their own accent border (kit TextField). */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
       body {
         overflow: hidden;
         overscroll-behavior: none;
