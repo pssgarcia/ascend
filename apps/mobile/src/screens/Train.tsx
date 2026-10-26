@@ -50,14 +50,14 @@ export default function Train() {
     >
       <View style={{ gap: 4 }}>
         <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-          <T v="h2" numberOfLines={1} style={{ flex: 1, fontWeight: "600" }}>{r.name}</T>
+          <T v="h2" numberOfLines={1} style={{ flex: 1, fontSize: 18, fontWeight: "700" }}>{r.name}</T>
           <IconButton icon={<Icon name="more" size={22} strokeWidth={3} />} label={t("Options for {name}", { name: r.name })} onPress={() => setMenuFor(r)} />
         </Row>
         <T color={colors.muted} numberOfLines={2}>
           {r.exercises.length === 0 ? t("No exercises") : r.exercises.map((e) => exName(e.exerciseId)).join(", ")}
         </T>
       </View>
-      <Button label={t("Start routine")} kind="primary" onPress={() => void begin({ kind: "routine", routineId: r.id })} />
+      <Button label={t("Start routine")} kind="secondary" icon={<Icon name="play" size={16} color={colors.accent} strokeWidth={2.5} />} onPress={() => void begin({ kind: "routine", routineId: r.id })} />
     </Pressable>
   );
 

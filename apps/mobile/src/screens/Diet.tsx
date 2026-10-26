@@ -326,8 +326,8 @@ function WaterCard({ goal, ml, disabled, onAdd }: { goal: number; ml: number; di
 
 function CheckCircle({ state, label, onPress, disabled, size = 30 }: { state: MealOutcome; label: string; onPress: () => void; disabled?: boolean; size?: number }) {
   const look: Record<MealOutcome, { bg: string; border: string; icon?: IconName; fg: string }> = {
-    done: { bg: colors.success, border: colors.success, icon: "check", fg: "#FFFFFF" },
-    free: { bg: colors.pr, border: colors.pr, icon: "star", fg: "#FFFFFF" },
+    done: { bg: colors.success, border: colors.success, icon: "check", fg: colors.successInk },
+    free: { bg: colors.pr, border: colors.pr, icon: "star", fg: colors.bg },
     skipped: { bg: colors.dangerSoft, border: colors.danger, icon: "x", fg: colors.danger },
     off: { bg: colors.warnSoft, border: colors.warn, icon: "x", fg: colors.warn },
     pending: { bg: "transparent", border: colors.surface3, fg: colors.faint },

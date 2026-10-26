@@ -166,6 +166,11 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - `install-app` screen: steps for iPhone (Safari, or other iOS browsers), Android (Chrome, Samsung Internet) and computer, opening on the visitor's platform; "Install now" uses the browser prompt when Chrome/Edge offer it; warning for in-app browsers (Instagram, WhatsApp). Dismissible card on Home and a Settings → App row, web only, hidden once installed.
 - Tests: user-agent detection and the screen (platform switch, prompt). Web bundle exports with the capture script. **Not yet seen in a real browser or on an iPhone.**
 
+## 2026-10-26 (own visual identity, D75)
+- Prototype of four visual directions (current, A subtle refinement, B own identity, C performance) plus the A+B middle ground the user chose, as a canvas artifact with Home, Workout, active workout and Diet in dark and light (outside the repo).
+- Applied A+B: green-teal palette and Manrope (theme.ts, kit, root layout), feed cards, square thumbnails, neutral exercise names, tonal routine button, filled set cells, sets progress bar and rest progress line on the active workout; PWA theme colours.
+- Tests and typecheck green; Android and web bundles export with the five Manrope files. **Not yet seen on the phone or in a browser** (no browser automation available in this session).
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

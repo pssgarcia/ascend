@@ -168,7 +168,7 @@ export default function WorkoutDetail() {
             <Row gap={space.md}>
               <Pressable onPress={() => router.push(`/exercise/${encodeURIComponent(e.exercise.exerciseId)}`)} accessibilityRole="button" style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md }}>
                 <ExerciseThumb exercise={{ ...e.exercise, name }} />
-                <T v="h3" color={colors.accent} style={{ flex: 1, fontSize: 18 }}>{name}</T>
+                <T v="h3" style={{ flex: 1, fontSize: 17, fontWeight: "700" }}>{name}</T>
               </Pressable>
               {editing ? (
                 <Pressable

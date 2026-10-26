@@ -12,7 +12,7 @@ import { fromDisplayDistance, fromDisplayWeight, parseClock, roundTo, toDisplayD
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
 import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sheet, T, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
-import { colors, radius, space } from "../ui/theme";
+import { colors, radius, space, typeface } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 
 interface Draft {
@@ -178,7 +178,7 @@ export default function RoutineEditor() {
               placeholder={t("Routine title")}
               placeholderTextColor={colors.faint}
               accessibilityLabel={t("Name")}
-              style={{ flex: 1, color: colors.text, fontSize: 26, fontWeight: "700", padding: 0 }}
+              style={{ flex: 1, color: colors.text, fontSize: 26, padding: 0, ...typeface("800") }}
             />
             {draft.name ? (
               <Pressable onPress={() => update((d) => void (d.name = ""))} accessibilityRole="button" accessibilityLabel={t("Clear name")} hitSlop={10} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }}>
@@ -193,7 +193,7 @@ export default function RoutineEditor() {
             placeholderTextColor={colors.faint}
             multiline
             accessibilityLabel={t("Notes")}
-            style={{ color: colors.text, fontSize: 16, padding: 0 }}
+            style={{ color: colors.text, fontSize: 16, padding: 0, ...typeface() }}
           />
           {!isNew && original ? <T v="small" color={colors.muted}>{t("Saving creates version {n}. Past workouts keep the numbers they were done with.", { n: original.version + 1 })}</T> : null}
         </View>
@@ -208,7 +208,7 @@ export default function RoutineEditor() {
           <View key={e.id} style={{ gap: space.md }}>
             <Row gap={space.md}>
               <ExerciseThumb exercise={{ exerciseId: e.exerciseId, name, equipment: def?.equipment, primaryMuscle: def?.primaryMuscle, isCustom: def?.isCustom }} />
-              <T v="h3" color={colors.accent} style={{ flex: 1, fontSize: 18 }}>{name}</T>
+              <T v="h3" style={{ flex: 1, fontSize: 17, fontWeight: "700" }}>{name}</T>
               <IconButton icon={<Icon name="moreVertical" size={24} strokeWidth={3} />} label={t("Options for {name}", { name })} onPress={() => setMenuFor(ei)} />
             </Row>
             <TextInput
@@ -218,7 +218,7 @@ export default function RoutineEditor() {
               placeholderTextColor={colors.faint}
               multiline
               accessibilityLabel={t("Notes for {name}", { name })}
-              style={{ color: colors.text, fontSize: 16, padding: 0 }}
+              style={{ color: colors.text, fontSize: 16, padding: 0, ...typeface() }}
             />
             <Pressable onPress={() => setRestFor(ei)} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: 32 }}>
               <Icon name="timer" size={20} color={colors.rest} />

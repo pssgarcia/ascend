@@ -3,7 +3,7 @@ import { View } from "react-native";
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { t } from "../i18n";
 import { T } from "./kit";
-import { colors, radius } from "./theme";
+import { colors, FONT_FILES, radius } from "./theme";
 
 const PATHS = {
   dumbbell: "M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11",
@@ -120,13 +120,13 @@ export function LineChart({
     <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
       <Line x1={pad.l} x2={width - pad.r} y1={sy(maxY)} y2={sy(maxY)} stroke={colors.border} strokeWidth={1} />
       <Line x1={pad.l} x2={width - pad.r} y1={sy(minY)} y2={sy(minY)} stroke={colors.border} strokeWidth={1} />
-      <SvgText x={pad.l - 6} y={sy(maxY) + 4} fill={colors.muted} fontSize={10} textAnchor="end">{formatY(maxY)}</SvgText>
-      <SvgText x={pad.l - 6} y={sy(minY) + 4} fill={colors.muted} fontSize={10} textAnchor="end">{formatY(minY)}</SvgText>
+      <SvgText x={pad.l - 6} y={sy(maxY) + 4} fill={colors.muted} fontSize={10} fontFamily={FONT_FILES[400]} textAnchor="end">{formatY(maxY)}</SvgText>
+      <SvgText x={pad.l - 6} y={sy(minY) + 4} fill={colors.muted} fontSize={10} fontFamily={FONT_FILES[400]} textAnchor="end">{formatY(minY)}</SvgText>
       <Polyline points={line} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p, i) => (
         <Circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={i === points.length - 1 ? 4.5 : 2.5} fill={color} />
       ))}
-      <SvgText x={sx(last.x)} y={sy(last.y) - 9} fill={colors.text} fontSize={11} fontWeight="700" textAnchor="end">{formatY(last.y)}</SvgText>
+      <SvgText x={sx(last.x)} y={sy(last.y) - 9} fill={colors.text} fontSize={11} fontFamily={FONT_FILES[700]} textAnchor="end">{formatY(last.y)}</SvgText>
     </Svg>
   );
 }
@@ -144,8 +144,8 @@ export function BarChart({ values, labels, height = 120, color = colors.accent, 
         return (
           <React.Fragment key={i}>
             <Rect x={x} y={h - bh} width={bw} height={Math.max(bh, v > 0 ? 2 : 0)} rx={4} fill={!highlightLast || i === values.length - 1 ? color : colors.surface3} />
-            {showValues && v > 0 ? <SvgText x={x + bw / 2} y={h - bh - 4} fill={colors.muted} fontSize={10} textAnchor="middle">{v}</SvgText> : null}
-            {labels?.[i] ? <SvgText x={x + bw / 2} y={height - 5} fill={colors.faint} fontSize={10} textAnchor="middle">{labels[i]}</SvgText> : null}
+            {showValues && v > 0 ? <SvgText x={x + bw / 2} y={h - bh - 4} fill={colors.muted} fontSize={10} fontFamily={FONT_FILES[400]} textAnchor="middle">{v}</SvgText> : null}
+            {labels?.[i] ? <SvgText x={x + bw / 2} y={height - 5} fill={colors.faint} fontSize={10} fontFamily={FONT_FILES[400]} textAnchor="middle">{labels[i]}</SvgText> : null}
           </React.Fragment>
         );
       })}

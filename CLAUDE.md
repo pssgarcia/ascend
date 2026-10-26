@@ -11,7 +11,7 @@ Duas entregas, uma sobre a outra:
 Origem: engenharia reversa **estática** do APK do Hevy (REA + JADX + decompilador Hermes). Os achados são **hipóteses estáticas, não validadas em runtime**. Notas e evidências ficam **fora** deste repo: `C:\dev\docs\reverse-engineering\hevy\` (README, architecture, workout-lifecycle, exercise-library, routines-and-programs, history-and-progression, persistence-and-sync, evidence-ledger, independent-domain-model, `artifacts/`).
 
 Regras inegociáveis do projeto:
-1. **Clean-room**: nenhum código, dado, imagem, fonte, nome ou marca do Hevy. Biblioteca de exercícios escrita do zero. Só estrutura/comportamento inspirados (abas, paleta azul, claro/escuro).
+1. **Clean-room**: nenhum código, dado, imagem, fonte, nome ou marca do Hevy. Biblioteca de exercícios escrita do zero. Só estrutura/comportamento inspirados (abas, claro/escuro); a identidade visual é própria (D75).
 2. **O tutor nunca altera treinos concluídos.** Histórico é imutável; só o usuário revisa (`reviseWorkout(actor='user')` → `WorkoutRevision`, trilha auditável). O tutor só recebe leitura (`HistoryReader`) e só propõe `Recommendation` com mudanças tipadas em **rotinas**; `applyRecommendation` é apenas do usuário e cria nova versão da rotina.
 3. Evidência separada de decisão de projeto (docs/DECISIONS.md é append-only).
 4. Chave da Anthropic **nunca** vai no app; só em `apps/api`.
@@ -41,7 +41,7 @@ Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada c
 - Nuvem (D21): `src/core/cloud.ts` (cliente Supabase via `EXPO_PUBLIC_SUPABASE_URL`/`_ANON_KEY` em `apps/mobile/.env`), `CloudProvider` (sessão + sync em segundo plano), seção Conta em Configurações. Setup em `docs/CLOUD-SETUP.md`; SQL em `supabase/migrations/`. Schema (D53): **uma tabela por entidade** (`workouts`, `routines`, `diet_days`…), agregado inteiro em `data` jsonb + colunas geradas para consulta; mapeamento tipo → tabela em `packages/storage/src/cloudTables.ts` (`CLOUD_TABLES`). Tipo novo de documento = tabela nova numa migration + entrada em `CLOUD_TABLES` (o TypeScript obriga). Toda migration precisa rodar no Supabase **antes** do push na `main`.
 - `src/core`: `AppProvider` (runtime, perfil, tema, toast; recebe `runtimeFactory` para testes; remonta a árvore ao mudar idioma/tema), `SessionProvider`, `PickerProvider` (seletor/criador de exercício), `runtime.ts`, `clientSettings`, `sqliteDriver.native.ts` vs `.ts` (WASM do expo-sqlite não é usado na web).
 - `src/illustrations`: `figures.ts` (figura 2D por ângulos de articulação, poses-chave + aparelhos por exercício; puro, sem React) e `ExerciseFigure.tsx` (SVG animado). `ExerciseThumb` usa quadro parado; detalhe do exercício anima. Para conferir visualmente, renderizar folhas de contato no Node (esbuild + @resvg/resvg-js no scratchpad).
-- `src/ui`: `theme.ts` (paletas claro/escuro vivas via `applyScheme`, acento #0A84FF), `kit.tsx`, `graphics.tsx` (ícones SVG, LineChart, BarChart).
+- `src/ui`: `theme.ts` (paletas claro/escuro vivas via `applyScheme`; identidade própria D75: verde-água `#2ED3B3`/`#0A7D6B` para marca, ações e progresso, âmbar nos recordes, fundos tinta; fonte Manrope com `typeface(peso)`, nunca `fontWeight` solto num TextInput), `kit.tsx`, `graphics.tsx` (ícones SVG, LineChart, BarChart).
 - `src/i18n`: `index.ts` (`t`, `tn`, `fmtNum`, `fmtDate`, `setLang`), `pt.ts` (dicionário), `labels.ts` (músculos/equipamentos/tipos/PRs), `errors.ts` (erros do domínio → pt).
 
 ### i18n (pt-BR é o idioma principal)

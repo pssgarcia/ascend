@@ -6,7 +6,7 @@ import { EXERCISE_IMAGES } from "../assets/exerciseImages";
 import { ExerciseFigure } from "../illustrations/ExerciseFigure";
 import { figureFor } from "../illustrations/figures";
 import { Initials } from "./kit";
-import { colors, currentScheme } from "./theme";
+import { colors, currentScheme, thumbRadius } from "./theme";
 
 /** One hue per simplified muscle group, so lists can be scanned by colour. */
 export const GROUP_COLOR: Record<SimplifiedGroup | "other", string> = {
@@ -41,14 +41,14 @@ export interface ThumbExercise {
 }
 
 /**
- * Round exercise thumbnail. Uses a bundled photo when the exercise has one; otherwise a drawing of its
+ * Square exercise thumbnail with rounded corners. Uses a bundled photo when the exercise has one; otherwise a drawing of its
  * equipment on its muscle-group colour; custom exercises without data fall back to initials.
  */
 function ExerciseThumbView({ exercise, size = 44 }: { exercise: ThumbExercise; size?: number }) {
   const photo: ImageSourcePropType | undefined = EXERCISE_IMAGES[exercise.exerciseId];
   if (photo) {
     return (
-      <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: "#FFFFFF" }}>
+      <View style={{ width: size, height: size, borderRadius: thumbRadius(size), overflow: "hidden", backgroundColor: "#FFFFFF" }}>
         <Image source={photo} style={{ width: size, height: size }} resizeMode="contain" accessibilityIgnoresInvertColors />
       </View>
     );
@@ -56,7 +56,7 @@ function ExerciseThumbView({ exercise, size = 44 }: { exercise: ThumbExercise; s
   const figure = figureFor(exercise.exerciseId);
   if (figure && exercise.primaryMuscle) {
     return (
-      <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: size, height: size, borderRadius: thumbRadius(size), overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
         <ExerciseFigure spec={figure} muscle={exercise.primaryMuscle} size={size} animate={false} crop={6} />
       </View>
     );
@@ -66,7 +66,7 @@ function ExerciseThumbView({ exercise, size = 44 }: { exercise: ThumbExercise; s
   const hue = GROUP_COLOR[simplifiedGroup(exercise.primaryMuscle) ?? "other"];
   const tint = `${hue}${currentScheme === "dark" ? "33" : "22"}`;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: thumbRadius(size), backgroundColor: tint, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill="none" stroke={hue} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
         <Path d={EQUIPMENT_GLYPH[exercise.equipment]} />
       </Svg>

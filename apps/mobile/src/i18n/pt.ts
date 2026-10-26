@@ -158,6 +158,8 @@ const pt: Record<string, string> = {
   "{n} exercises": "{n} exercícios",
   "{n} set": "{n} série",
   "{n} sets": "{n} séries",
+  "{done} of {n} set": "{done} de {n} série",
+  "{done} of {n} sets": "{done} de {n} séries",
   "{n} rep": "{n} rep",
   "{n} reps": "{n} reps",
   "{a}-{b} reps": "{a}-{b} reps",

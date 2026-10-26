@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../i18n";
-import { colors, currentScheme, font, MIN_TOUCH, radius, space } from "./theme";
+import { colors, currentScheme, font, MIN_TOUCH, radius, space, thumbRadius, typeface } from "./theme";
 
 // Styles depend on the live palette, so they are rebuilt when the scheme changes.
 let cache: { scheme: string; s: ReturnType<typeof build> } | undefined;
@@ -29,8 +29,8 @@ function build() {
     card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
     button: { borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
     chip: { paddingHorizontal: space.md, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface },
-    input: { backgroundColor: colors.surface, color: colors.text, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space.md, minHeight: MIN_TOUCH, fontSize: 16 },
-    cell: { backgroundColor: "transparent", color: colors.text, borderWidth: 1, borderColor: colors.surface3, borderRadius: radius.md, minHeight: 40, minWidth: 52, paddingHorizontal: 8, fontSize: 16, fontWeight: "500" },
+    input: { backgroundColor: colors.surface, color: colors.text, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space.md, minHeight: MIN_TOUCH, fontSize: 16, ...typeface("400") },
+    cell: { backgroundColor: colors.surface, color: colors.text, borderWidth: 1, borderColor: "transparent", borderRadius: 10, minHeight: 40, minWidth: 52, paddingHorizontal: 8, fontSize: 16, ...typeface("600") },
     backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" },
     sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.lg + 4, borderTopRightRadius: radius.lg + 4, padding: space.lg },
     grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.surface3, marginBottom: space.md },
@@ -47,8 +47,10 @@ export function getStyles() {
 
 type Variant = keyof typeof font;
 export function T({ v = "body", color, style, children, ...rest }: { v?: Variant; color?: string; style?: StyleProp<TextStyle>; children?: React.ReactNode } & Omit<React.ComponentProps<typeof Text>, "style">) {
+  // The weight asked for (by the variant or the caller's style) picks the Manrope file.
+  const weight = StyleSheet.flatten([font[v], style])?.fontWeight;
   return (
-    <Text {...rest} style={[font[v], { color: color ?? colors.text }, style]}>
+    <Text {...rest} style={[font[v], { color: color ?? colors.text }, style, typeface(weight)]}>
       {children}
     </Text>
   );
@@ -221,6 +223,7 @@ export function Button({
   style,
   testID,
   accessibilityLabel,
+  icon,
 }: {
   label: string;
   onPress?: () => void;
@@ -230,6 +233,8 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
+  /** Drawn before the label; takes the label's colour from the caller. */
+  icon?: React.ReactNode;
 }) {
   const bg = kind === "primary" ? colors.accent : kind === "danger" ? colors.dangerSoft : kind === "ghost" ? "transparent" : kind === "surface" || kind === "surfaceDanger" ? colors.surface : colors.accentSoft;
   const fg = kind === "primary" ? colors.accentInk : kind === "danger" || kind === "surfaceDanger" ? colors.danger : kind === "surface" ? colors.text : colors.accent;
@@ -241,8 +246,9 @@ export function Button({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [getStyles().button, { backgroundColor: bg, minHeight: small ? 36 : MIN_TOUCH, paddingHorizontal: small ? space.md : space.lg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
+      style={({ pressed }) => [getStyles().button, icon ? { flexDirection: "row", gap: space.sm } : null, { backgroundColor: bg, minHeight: small ? 36 : MIN_TOUCH, paddingHorizontal: small ? space.md : space.lg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
     >
+      {icon}
       <T v={small ? "small" : "h3"} color={fg} style={{ fontWeight: kind === "surface" || kind === "surfaceDanger" ? "500" : "700" }}>{label}</T>
     </Pressable>
   );
@@ -575,7 +581,7 @@ export function ListRow({
   return <View style={style}>{body}</View>;
 }
 
-/** Initials in a grey circle; stands in for exercise thumbnails (we ship no exercise media). */
+/** Initials on a grey square; stands in for exercise thumbnails (we ship no exercise media). */
 export function Initials({ text, size = 44 }: { text: string; size?: number }) {
   const letters = text
     .replace(/\(.*?\)/g, "")
@@ -585,7 +591,7 @@ export function Initials({ text, size = 44 }: { text: string; size?: number }) {
     .map((w) => w[0]!.toUpperCase())
     .join("");
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: thumbRadius(size), backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center" }}>
       <T color={colors.muted} style={{ fontWeight: "600", fontSize: size * 0.36 }}>{letters}</T>
     </View>
   );
