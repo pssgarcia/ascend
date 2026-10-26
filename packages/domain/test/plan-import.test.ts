@@ -197,7 +197,12 @@ describe("matchPlanExercise", () => {
     expect(best("Cadeira adutora")!.exercise.id).toBe("lib:hip-adduction");
     expect(best("Cadeira flexora")!.exercise.id).toBe("lib:leg-curl-seated");
     expect(best("Mesa flexora")!.exercise.id).toBe("lib:leg-curl-lying");
-    expect(best("Rosca Scott")!.exercise.id).toBe("lib:preacher-curl");
+    // machine and EZ-bar preacher curls are both a "Rosca Scott"
+    expect(best("Rosca Scott")!.exercise.id).toMatch(/^lib:(ez-)?preacher-curl$/);
+    expect(best("Rosca Scott máquina")!.exercise.id).toBe("lib:preacher-curl");
+    expect(best("Supino declinado")!.exercise.id).toBe("lib:decline-bench-press");
+    expect(best("Remada cavalinho")!.exercise.id).toBe("lib:t-bar-row");
+    expect(best("Tríceps corda")!.exercise.id).toBe("lib:rope-triceps-pushdown");
     expect(best("Agachamento hack")!.exercise.id).toBe("lib:hack-squat");
     expect(best("Stiff")!.exercise.id).toBe("lib:romanian-deadlift");
     expect(best("Cadeira abdutora")!.score).toBeGreaterThanOrEqual(AUTO_MATCH_SCORE);
@@ -236,16 +241,20 @@ describe("autoMatch", () => {
   it("preselects clear matches", () => {
     expect(pick("Cadeira extensora")).toBe("lib:leg-extension");
     expect(pick("Elevação lateral polia média")).toBe("lib:lateral-raise-cable");
-    expect(pick("Tríceps pulley corda ou barra", ["Tríceps pulley corda", "Tríceps barra"])).toBe("lib:triceps-pushdown");
+    expect(pick("Tríceps pulley")).toBe("lib:triceps-pushdown");
+    expect(pick("Tríceps pulley corda")).toBe("lib:rope-triceps-pushdown");
+    expect(pick("Desenvolvimento máquina")).toBe("lib:shoulder-press-machine");
+    expect(pick("Supino reto máquina")).toBe("lib:chest-press-machine");
   });
 
   it("never preselects an exercise with other equipment", () => {
-    expect(pick("Desenvolvimento máquina")).toBeUndefined();
-    expect(pick("Supino reto máquina")).toBeUndefined();
+    expect(pick("Remada curvada máquina")).toBeUndefined();
+    expect(pick("Rosca concentrada polia")).toBeUndefined();
   });
 
   it("asks when two candidates are equally good", () => {
     expect(pick("Supino inclinado articulado", ["Supino inclinado halter", "Supino inclinado barra guiada"])).toBeUndefined();
+    expect(pick("Tríceps pulley corda ou barra", ["Tríceps pulley corda", "Tríceps barra"])).toBeUndefined();
     expect(pick("Elevação lateral banco inclinado")).toBeUndefined();
   });
 });

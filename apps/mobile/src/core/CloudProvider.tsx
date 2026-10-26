@@ -1,3 +1,4 @@
+import { normalizeDisplayName } from "@ascend/domain";
 import { emptySyncState, syncStorage, type SyncReport, type SyncState } from "@ascend/storage";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +15,8 @@ export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "
 interface CloudValue {
   configured: boolean;
   email?: string;
+  /** Name stored on the account (auth user metadata `full_name`); mirrors the profile's display name. */
+  accountName?: string;
   status: SyncStatus;
   lastSyncAt?: number;
   lastError?: string;
@@ -22,7 +25,7 @@ interface CloudValue {
   ready: boolean;
   signIn(email: string, password: string): Promise<void>;
   /** "confirm_email" when the project requires e-mail confirmation before the first sign-in. */
-  signUp(email: string, password: string): Promise<"signed_in" | "confirm_email">;
+  signUp(email: string, password: string, name: string): Promise<"signed_in" | "confirm_email">;
   signOut(): Promise<void>;
   syncNow(): Promise<void>;
   /** Erases this phone's data and makes the signed-in account its owner (then downloads that account's data). */
@@ -82,13 +85,17 @@ export function queueCloudDeletions(keys: readonly string[]): void {
 // syncs against it (that would copy one person's workouts into someone else's account).
 const OWNER_KEY = "local-data-owner";
 
+const NAME_PROMPT_KEY = "name-prompt-dismissed";
+export const namePromptDismissed = (): boolean => kv.get(NAME_PROMPT_KEY) === "1";
+export const dismissNamePrompt = (): void => kv.set(NAME_PROMPT_KEY, "1");
+
 const PROMPT_KEY = "login-prompt-dismissed";
 export const loginPromptDismissed = (): boolean => kv.get(PROMPT_KEY) === "1";
 export const dismissLoginPrompt = (): void => kv.set(PROMPT_KEY, "1");
 
 /** Account + background sync. Local data stays usable offline and when signed out. */
 export function CloudProvider({ children }: { children: React.ReactNode }) {
-  const { rt, rev, bump, toast } = useApp();
+  const { rt, rev, bump, toast, profile } = useApp();
   const configured = cloudConfigured() && !rt.ephemeral;
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!configured);
@@ -162,6 +169,21 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [ready, session]);
 
+  // Keep the account name and the profile's display name in step (D71). After a sync, so a name typed on another phone
+  // has arrived: a profile without a name takes the account's (it was given at sign-up, maybe on another device); a
+  // profile name the account does not have yet is sent to the account.
+  const accountName = normalizeDisplayName(session?.user.user_metadata?.full_name as string | undefined);
+  useEffect(() => {
+    if (!session || status !== "idle" || !lastSyncAt) return;
+    const local = profile.displayName;
+    if (!local && accountName) {
+      void rt.app.profile.save({ displayName: accountName }).then(bump, () => {});
+    } else if (local && local !== accountName) {
+      // onAuthStateChange("USER_UPDATED") brings the new metadata back into the session.
+      void supabase().auth.updateUser({ data: { full_name: local } }).catch(() => {});
+    }
+  }, [session, status, lastSyncAt, profile.displayName, accountName, rt, bump]);
+
   useEffect(() => {
     if (status === "foreign") toast(t("This phone has another account's data. Open Settings → Account to choose what to do."), "error");
   }, [status, toast]);
@@ -193,6 +215,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     () => ({
       configured,
       email: session?.user.email ?? undefined,
+      accountName,
       status,
       lastSyncAt,
       lastError,
@@ -202,9 +225,15 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw new Error(error.message);
       },
-      async signUp(email, password) {
-        const { data, error } = await supabase().auth.signUp({ email: email.trim(), password });
+      async signUp(email, password, name) {
+        const fullName = normalizeDisplayName(name);
+        const { data, error } = await supabase().auth.signUp({ email: email.trim(), password, options: fullName ? { data: { full_name: fullName } } : undefined });
         if (error) throw new Error(error.message);
+        // Local-first: the name lives in the profile too, so it shows before the first sync and without e-mail confirmation.
+        if (fullName) {
+          await rt.app.profile.save({ displayName: fullName });
+          bump();
+        }
         return data.session ? "signed_in" : "confirm_email";
       },
       async signOut() {
@@ -228,7 +257,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         await syncNow();
       },
     }),
-    [configured, ready, session, status, lastSyncAt, lastError, lastReport, syncNow, rt, bump],
+    [configured, ready, session, accountName, status, lastSyncAt, lastError, lastReport, syncNow, rt, bump],
   );
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>;
 }

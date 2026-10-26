@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import React, { useRef } from "react";
 import { Animated, Pressable, View } from "react-native";
+import { useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { t } from "../i18n";
 import { Icon } from "./graphics";
@@ -8,13 +9,14 @@ import { T, TitleBar } from "./kit";
 import { colors, radius } from "./theme";
 
 /**
- * Avatar in the top-right corner of the tab screens; opens the profile. Shows the account initial when
- * signed in. Header actions that come later (notifications) sit to its left.
+ * Avatar in the top-right corner of the tab screens; opens the profile. Shows the initial of the person's name (or of
+ * the account e-mail) when there is one. Header actions that come later (notifications) sit to its left.
  */
 export function ProfileButton() {
   const router = useRouter();
   const cloud = useCloud();
-  const initial = cloud.email?.trim().charAt(0).toUpperCase();
+  const { profile } = useApp();
+  const initial = Array.from(profile.displayName ?? cloud.email?.trim() ?? "")[0]?.toUpperCase();
   return (
     <Pressable
       onPress={() => router.push("/profile")}

@@ -1,14 +1,20 @@
+import { DISPLAY_NAME_MAX, normalizeDisplayName } from "@ascend/domain";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { dismissLoginPrompt, useCloud } from "../core/CloudProvider";
 import { t } from "../i18n";
+import { isEmail, suggestEmail } from "../lib/email";
 import { Icon } from "../ui/graphics";
 import { Button, Screen, Segmented, T, TextField } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
 type Mode = "signin" | "signup";
+
+/** New accounts need 8+ characters; sign-in still accepts the 6 that older accounts were created with (D71). */
+export const NEW_PASSWORD_MIN = 8;
+const OLD_PASSWORD_MIN = 6;
 
 /** Supabase auth messages are English; show the common ones in the user's language. */
 function friendly(message: string): string {
@@ -16,7 +22,7 @@ function friendly(message: string): string {
   if (m.includes("invalid login credentials")) return t("Wrong e-mail or password.");
   if (m.includes("already registered") || m.includes("already been registered")) return t("This e-mail already has an account. Use Sign in.");
   if (m.includes("email not confirmed")) return t("Confirm your e-mail first: open the link we sent you, then sign in.");
-  if (m.includes("password") && (m.includes("at least") || m.includes("short") || m.includes("weak"))) return t("Use a password with at least 6 characters.");
+  if (m.includes("password") && (m.includes("at least") || m.includes("short") || m.includes("weak"))) return t("Use a password with at least {n} characters.", { n: NEW_PASSWORD_MIN });
   if (m.includes("rate limit") || m.includes("too many")) return t("Too many attempts. Wait a few minutes and try again.");
   if (m.includes("network") || m.includes("fetch")) return t("No connection. Check your internet and try again.");
   if (m.includes("invalid") && m.includes("email")) return t("Check the e-mail address.");
@@ -29,6 +35,7 @@ export default function Login() {
   const { toast } = useApp();
   const cloud = useCloud();
   const [mode, setMode] = useState<Mode>("signin");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -36,8 +43,12 @@ export default function Login() {
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
 
-  const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
-  const canSubmit = emailOk && password.length >= 6 && (mode === "signin" || password === confirm) && !busy;
+  const emailOk = isEmail(email);
+  const suggestion = mode === "signup" && emailOk ? suggestEmail(email) : undefined;
+  const nameOk = normalizeDisplayName(name) !== undefined;
+  const passwordMin = mode === "signup" ? NEW_PASSWORD_MIN : OLD_PASSWORD_MIN;
+  const passwordOk = password.length >= passwordMin && password.length <= 72;
+  const canSubmit = emailOk && passwordOk && (mode === "signin" || (password === confirm && nameOk)) && !busy;
 
   const later = () => {
     dismissLoginPrompt();
@@ -53,7 +64,7 @@ export default function Login() {
       if (mode === "signin") {
         await cloud.signIn(email, password);
       } else {
-        const result = await cloud.signUp(email, password);
+        const result = await cloud.signUp(email, password, name);
         if (result === "confirm_email") {
           setNotice(t("Account created. Open the link we sent to {email}, then come back and sign in.", { email: email.trim() }));
           setMode("signin");
@@ -93,8 +104,23 @@ export default function Login() {
         }}
       />
 
-      <TextField label={t("E-mail")} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" testID="login-email" />
-      <TextField label={t("Password")} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete={mode === "signin" ? "current-password" : "new-password"} textContentType={mode === "signin" ? "password" : "newPassword"} testID="login-password" />
+      {mode === "signup" ? (
+        <TextField label={t("Your name")} value={name} onChangeText={setName} maxLength={DISPLAY_NAME_MAX} autoCapitalize="words" autoComplete="name" textContentType="name" testID="login-name" />
+      ) : null}
+      <TextField label={t("E-mail")} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="emailAddress"
+        maxLength={254}
+        testID="login-email"
+      />
+      {suggestion ? (
+        <T v="small" color={colors.warn} onPress={() => setEmail(suggestion)} accessibilityRole="button" testID="login-email-suggestion">
+          {t("Did you mean {email}? Tap to fix.", { email: suggestion })}
+        </T>
+      ) : null}
+      <TextField label={t("Password")} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete={mode === "signin" ? "current-password" : "new-password"} textContentType={mode === "signin" ? "password" : "newPassword"}
+        maxLength={72}
+        error={mode === "signup" && password && password.length < NEW_PASSWORD_MIN ? t("Use a password with at least {n} characters.", { n: NEW_PASSWORD_MIN }) : undefined}
+        testID="login-password"
+      />
       {mode === "signup" ? (
         <TextField
           label={t("Repeat the password")}

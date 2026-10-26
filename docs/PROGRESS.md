@@ -146,6 +146,18 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Migration 0010 (`app_feedback`, `app_submit_feedback`, owner e-mail trigger, `app_feedback_recent`), checked on PGlite. **Run it on Supabase before the push.**
 - [ ] Privacy policy text must say reports cannot be turned off.
 
+## 2026-10-21 (names, security review fixes, D71)
+- [x] Display name: domain (`displayName`, `normalizeDisplayName`), sign-up field, one-time `your-name` prompt, edit in Settings → Account and Profile, avatar initial from the name, mirrored to auth metadata `full_name`.
+- [x] Sign-up checks: stricter e-mail, typo suggestion, 8+ character passwords for new accounts; feedback reply e-mail validated.
+- [x] Coach server: TrainingContext shape and size checks before the quota is counted (200k characters, list ceilings).
+- [x] Migration 0011 (`profiles.display_name`, global ceilings on anonymous functions, quota clamp, sign-up e-mail cap, 256 KB documents), checked on a throwaway Postgres 16 with all migrations. **Run it on Supabase before the push.**
+- [ ] Dashboard: custom SMTP sender, then Confirm email on; minimum password length 8; bot protection (CAPTCHA) on sign-up.
+
+## 2026-10-25 (larger exercise library, D72)
+- 90 new built-in exercises (155 in all) with Portuguese names, gym-slang aliases and pose figures; `face-pull` primary muscle → shoulders.
+- Plan import: rope ("corda") is a variant word as well as cable equipment. Tests adjusted where the old examples ("Desenvolvimento máquina", "Squat (Smith Machine)") are now in the library.
+- Figures checked on rendered contact sheets.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

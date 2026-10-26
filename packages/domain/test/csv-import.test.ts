@@ -11,7 +11,7 @@ const CSV = [
   `line two",0,"failure",11.25,6,,,`,
   `"Upper","10 Oct 2026, 15:24","10 Oct 2026, 17:06","Good day, ""heavy""","Seated Calf Raise",0,"",0,"normal",50,15,,,`,
   `"Upper","10 Oct 2026, 15:24","10 Oct 2026, 17:06","Good day, ""heavy""","Bench Press (Barbell)",,"",0,"normal",70,10,,,`,
-  `"Legs","9 out 2026, 21:03","9 out 2026, 22:10","","Squat (Smith Machine)",,"",0,"normal",100,5,,,`,
+  `"Legs","9 out 2026, 21:03","9 out 2026, 22:10","","Front Squat (Smith Machine)",,"",0,"normal",100,5,,,`,
   `"Legs","9 out 2026, 21:03","9 out 2026, 22:10","","Running (Treadmill)",,"",0,"normal",,,2.5,900,`,
 ].join("\r\n");
 
@@ -40,7 +40,7 @@ describe("CSV workout import", () => {
     expect(matchExercise("Bench Press (Barbell)", lib)?.id).toBe("lib:barbell-bench-press");
     expect(matchExercise("Seated Calf Raise", lib)?.id).toBe("lib:seated-calf-raise");
     expect(matchExercise("Supino reto (barra)", lib)?.id).toBe("lib:barbell-bench-press");
-    expect(matchExercise("Squat (Smith Machine)", lib)).toBeUndefined();
+    expect(matchExercise("Front Squat (Smith Machine)", lib)).toBeUndefined();
     expect(matchExercise("Manguito", lib)).toBeUndefined();
   });
 
@@ -66,8 +66,8 @@ describe("CSV workout import", () => {
   it("creates custom exercises only for unknown titles, with inferred details", () => {
     const p = plan();
     const names = p.newExercises.map((e) => e.input.name).sort();
-    expect(names).toEqual(["Rotator Cuff", "Squat (Smith Machine)"]);
-    const smith = p.newExercises.find((e) => e.input.name === "Squat (Smith Machine)")!.input;
+    expect(names).toEqual(["Front Squat (Smith Machine)", "Rotator Cuff"]);
+    const smith = p.newExercises.find((e) => e.input.name === "Front Squat (Smith Machine)")!.input;
     expect(smith).toMatchObject({ kind: "weight_reps", equipment: "machine", primaryMuscle: "quadriceps" });
     // the new ids are what the workouts reference
     const ids = new Set(p.newExercises.map((e) => e.id));
@@ -81,7 +81,7 @@ describe("CSV workout import", () => {
   it("uses an existing custom exercise with the same name instead of creating another", () => {
     const mine: ExerciseDefinition = { id: "my-manguito", name: "manguito", kind: "weight_reps", equipment: "dumbbell", primaryMuscle: "shoulders", secondaryMuscles: [], aliases: [], isCustom: true, archived: false };
     const p = planCsvImport(readCsvRows(CSV), [...BUILTIN_EXERCISES, mine], { newExerciseId: () => "x", now: 1 });
-    expect(p.newExercises.map((e) => e.input.name)).toEqual(["Squat (Smith Machine)"]);
+    expect(p.newExercises.map((e) => e.input.name)).toEqual(["Front Squat (Smith Machine)"]);
     expect(p.matched.find((m) => m.title === "Manguito")?.exerciseId).toBe("my-manguito");
   });
 });
@@ -104,8 +104,8 @@ describe("bilingual exercise names", () => {
 
   it("gives imported custom exercises both names", () => {
     const p = plan();
-    const smith = p.newExercises.find((e) => e.input.name === "Squat (Smith Machine)")!.input;
-    expect(smith.namePt).toBe("Agachamento (Smith)");
+    const smith = p.newExercises.find((e) => e.input.name === "Front Squat (Smith Machine)")!.input;
+    expect(smith.namePt).toBe("Agachamento frontal (Smith)");
     const manguito = p.newExercises.find((e) => e.input.namePt === "Manguito")!.input;
     expect(manguito.name).toBe("Rotator Cuff");
     expect(manguito.aliases).toContain("Manguito");

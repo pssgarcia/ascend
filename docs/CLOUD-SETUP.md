@@ -29,10 +29,15 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
 
    **Existing project:** run `0004_entity_tables.sql` once **before** publishing the app version that uses the new
    tables (a push to `main`), or every sync from that version fails. It is safe to run again.
-3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **Confirm email** off for now.
-   The app signs in with e-mail + password (D27), so no e-mail template or SMTP is needed.
-4. Later, before inviting many people: set up a custom SMTP sender (Authentication → Emails → SMTP), then
-   "Confirm email" can be turned back on; the app already shows "open the link we sent you" in that case.
+3. **Authentication → Sign In / Providers → Email**: keep Email enabled, set **Minimum password length** to 8 (the app
+   asks new accounts for 8+, D71) and turn on **Confirm email** once step 4 is done. Without confirmation anyone can
+   create accounts with any address, and each account gets its own coach quota.
+4. **Authentication → Emails → SMTP**: set up a custom sender first (the built-in one only delivers to the project's
+   team and a few messages an hour). With Resend: host `smtp.resend.com`, port 465, user `resend`, password = a Resend
+   API key, sender on a domain verified in Resend. Then turn on Confirm email; the app already shows "open the link we
+   sent you". Set **URL Configuration → Site URL** to the PWA address so the link opens somewhere useful.
+4b. **Authentication → Attack Protection**: turn on bot protection (Turnstile or hCaptcha) for sign-ups once the app
+   sends the captcha token (not yet), and keep the default rate limits.
 5. **Project Settings → API**: copy the Project URL and the `anon` / publishable key into
    `apps/mobile/.env` (see `.env.example`):
 

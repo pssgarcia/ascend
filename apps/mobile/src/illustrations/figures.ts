@@ -579,6 +579,177 @@ function press(incline: boolean, weight: "barbell" | "dumbbell"): FigureSpec {
 // Hinge / pull from the floor.
 const hinge = (torso: number, knee: number): Partial<SidePose> => ({ torso, leg: [knee, -knee * 0.6], leg2: [knee, -knee * 0.6] });
 
+// --- Reaching: two-segment chains solved for an end point (keeps feet planted and hands on the handles) ---
+
+const deg = (r: number) => (r * 180) / Math.PI;
+/** Absolute angle (this file's convention) of the direction a -> b. */
+const angleTo = (a: Pt, b: Pt) => deg(Math.atan2(b[0] - a[0], b[1] - a[1]));
+type Bend = "fwd" | "back" | "up" | "down";
+
+/** Angles [first, second] of a chain from `from` that ends at `to` (or as close as it reaches). */
+function reach(from: Pt, to: Pt, l1: number, l2: number, bend: Bend): [number, number] {
+  const d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(Math.hypot(to[0] - from[0], to[1] - from[1]), l1 + l2 - 0.01));
+  const base = angleTo(from, to);
+  const a = deg(Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))));
+  const m1 = add(from, v(base + a, l1));
+  const m2 = add(from, v(base - a, l1));
+  const first =
+    bend === "fwd" ? (m1[0] >= m2[0] ? m1 : m2) : bend === "back" ? (m1[0] <= m2[0] ? m1 : m2) : bend === "up" ? (m1[1] <= m2[1] ? m1 : m2) : m1[1] >= m2[1] ? m1 : m2;
+  // keep angles in [-90, 270) so poses interpolate without spinning through the "pointing down" direction
+  const norm = (x: number) => ((((x + 90) % 360) + 360) % 360) - 90;
+  return [norm(angleTo(from, first)), norm(angleTo(first, to))];
+}
+const shoulderAt = (hip: Pt, torso: number): Pt => add(hip, v(torso, L.torso));
+const legTo = (hip: Pt, ankle: Pt, bend: Bend = "fwd") => reach(hip, ankle, L.thigh, L.shin, bend);
+const armTo = (shoulder: Pt, hand: Pt, bend: Bend = "down") => reach(shoulder, hand, L.upper, L.fore, bend);
+/** Front view arm angles for a hand target (left arm angles are mirrored). */
+function frontArmTo(side: "L" | "R", hip: Pt, hand: Pt, bend: Bend = "down", torsoScale = 1): [number, number] {
+  const s: Pt = [hip[0] + (side === "L" ? -8.5 : 8.5), hip[1] - L.torso * torsoScale];
+  const [a, b] = reach(s, hand, L.upper, L.fore, bend);
+  return side === "L" ? [-a, -b] : [a, b];
+}
+
+/** Side pose with an explicit hip, the arms reaching `hand` (and `hand2`) and the feet planted on `ankle` (and `ankle2`). */
+function posed(o: {
+  hip: Pt;
+  torso: number;
+  hand?: Pt;
+  hand2?: Pt;
+  armBend?: Bend;
+  arm?: [number, number];
+  arm2?: [number, number];
+  ankle?: Pt;
+  ankle2?: Pt;
+  legBend?: Bend;
+  leg?: [number, number];
+  leg2?: [number, number];
+  extra?: Partial<SidePose>;
+}): SidePose {
+  const sh = shoulderAt(o.hip, o.torso);
+  const arm = o.hand ? armTo(sh, o.hand, o.armBend) : (o.arm ?? [4, 2]);
+  const arm2 = o.hand2 ? armTo(sh, o.hand2, o.armBend) : (o.arm2 ?? arm);
+  const leg = o.ankle ? legTo(o.hip, o.ankle, o.legBend) : (o.leg ?? [0, 0]);
+  const leg2 = o.ankle2 ? legTo(o.hip, o.ankle2, o.legBend) : (o.leg2 ?? leg);
+  return { hip: o.hip, torso: o.torso, arm, arm2, leg, leg2, ...o.extra };
+}
+
+/** Seated on a bench with the feet on the floor in front. */
+const seatedPlanted = (hip: Pt, torso: number, o: Omit<Parameters<typeof posed>[0], "hip" | "torso" | "ankle"> = {}) =>
+  posed({ hip, torso, ankle: [hip[0] + 17, FLOOR - 1.5], legBend: "up", ...o });
+
+/**
+ * Straight body from the feet (`ankle`) to the shoulders, as in a plank or push up, with the hands on `hand`.
+ * The body angle is the one that puts the shoulders `armReach` away from the hands.
+ */
+function plankOn(ankle: Pt, hand: Pt, armReach: number, range: [number, number], extra: Partial<SidePose> = {}, elbow: Bend = "back"): SidePose {
+  const len = L.thigh + L.shin + L.torso;
+  let best = range[0];
+  let err = Infinity;
+  for (let e = range[0]; e <= range[1]; e += 0.25) {
+    const s: Pt = [ankle[0] + Math.cos(rad(e)) * len, ankle[1] - Math.sin(rad(e)) * len];
+    // the shoulders stay above the hands
+    const d = Math.abs(Math.hypot(s[0] - hand[0], s[1] - hand[1]) - armReach) + (s[1] > hand[1] - 4 ? 100 : 0);
+    if (d < err) [err, best] = [d, e];
+  }
+  const hip: Pt = [ankle[0] + Math.cos(rad(best)) * (L.thigh + L.shin), ankle[1] - Math.sin(rad(best)) * (L.thigh + L.shin)];
+  const torso = 90 + best;
+  return { hip, torso, arm: armTo(shoulderAt(hip, torso), hand, elbow), leg: [best - 90, best - 90], foot: 10, ...extra };
+}
+
+const curlFrames = (o: Partial<SidePose> = {}): SidePose[] => [stand({ arm: [4, 6], ...o }), stand({ arm: [-4, 158], ...o })];
+const withProps = (spec: FigureSpec, more: (j: Joints, t: number) => Shape[]): FigureSpec => ({ ...spec, props: (j, t) => [...more(j, t), ...(spec.props?.(j, t) ?? [])] });
+
+const GEAR = {
+  /** Smith machine guide rail behind the bar. */
+  rail: (x: number): Shape[] => [
+    { t: "line", a: [x, 6], b: [x, FLOOR + 2], w: 1.6, tone: "propSoft" },
+    { t: "line", a: [x - 4, 6], b: [x + 4, 6], w: 2, tone: "propSoft" },
+  ],
+  handle: (p: Pt): Shape[] => [{ t: "line", a: [p[0], p[1] - 3], b: [p[0], p[1] + 3], w: 2.4, tone: "prop" }],
+  /** Front view barbell between the hands, plates seen edge-on. */
+  frontBar: (a: Pt, b: Pt): Shape[] => {
+    const y = (a[1] + b[1]) / 2;
+    const x1 = Math.min(a[0], b[0]) - 11;
+    const x2 = Math.max(a[0], b[0]) + 11;
+    return [
+      { t: "line", a: [x1 - 3, y], b: [x2 + 3, y], w: 1.8, tone: "prop" },
+      { t: "line", a: [x1, y - 7], b: [x1, y + 7], w: 3.2, tone: "prop" },
+      { t: "line", a: [x2, y - 7], b: [x2, y + 7], w: 3.2, tone: "prop" },
+    ];
+  },
+  /** Cable rope attachment: two short tails below the hand. */
+  rope: (hand: Pt, down = 1): Shape[] => [
+    { t: "line", a: hand, b: [hand[0] - 2, hand[1] + 4 * down], w: 1.4, tone: "prop" },
+    { t: "line", a: hand, b: [hand[0] + 2, hand[1] + 4 * down], w: 1.4, tone: "prop" },
+  ],
+  box: (x1: number, x2: number, top: number): Shape[] => [{ t: "poly", pts: [[x1, top], [x2, top], [x2, FLOOR + 2], [x1, FLOOR + 2]], tone: "propSoft", fill: true }],
+  backrest: (a: Pt, b: Pt): Shape[] => [{ t: "line", a, b, w: 4, tone: "propSoft" }],
+  ball: (c: Pt, r = 5): Shape[] => [{ t: "circle", c, r, tone: "prop", fill: true }],
+  /** A bar from a floor pivot through the hands (landmine, T-bar), plate at the loaded end. */
+  lever: (pivot: Pt, hand: Pt, beyond = 5): Shape[] => {
+    const d = Math.hypot(hand[0] - pivot[0], hand[1] - pivot[1]) || 1;
+    const end: Pt = [hand[0] + ((hand[0] - pivot[0]) / d) * beyond, hand[1] + ((hand[1] - pivot[1]) / d) * beyond];
+    return [{ t: "line", a: pivot, b: end, w: 2, tone: "prop" }, ...P.plate(end, 5.5)];
+  },
+  wave: (from: Pt, to: Pt, t: number, amp = 3): Shape[] => {
+    const out: Shape[] = [];
+    const n = 8;
+    let prev = from;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n;
+      const p: Pt = [lerp(from[0], to[0], k), lerp(from[1], to[1], k) + Math.sin(k * Math.PI * 3 - t * Math.PI * 4) * amp * (1 - k * 0.6)];
+      out.push({ t: "line", a: prev, b: p, w: 1.2, tone: "accent" });
+      prev = p;
+    }
+    return out;
+  },
+};
+
+const flatBench = () => P.bench(16, 70, 66);
+const seatProps = (x1 = 28, x2 = 56, top = 70, back = true): Shape[] => [...P.bench(x1, x2, top), ...(back ? GEAR.backrest([x1 + 4, top], [x1 + 2, top - 36]) : [])];
+
+/** Seated cable pulldown family: the bar comes down from overhead to the chest. */
+function pulldown(endArm: [number, number], endTorso: number, grip: (hand: Pt) => Shape[]): FigureSpec {
+  return {
+    frames: [seated({ torso: 176, arm: [178, 180], arm2: [178, 180] }), seated({ torso: endTorso, arm: endArm, arm2: endArm })],
+    props: (j) => [...P.bench(30, 58, 70), ...P.pad([j.knee[0] - 2, j.knee[1] - 5], [j.knee[0] + 3, j.knee[1] - 5], 4), ...P.cable(j.hand, [j.hand[0], 4]), ...grip(j.hand)],
+  };
+}
+
+/** Lying on a bench seen from the feet (fly movements): the torso is foreshortened, the arms open out to the sides. */
+const feetView = (torsoScale: number, armL: [number, number]): FrontPose => ({
+  view: "front",
+  hip: [50, 68],
+  torsoScale,
+  thighScale: 0.35,
+  armL,
+  armR: armL,
+  legL: [35, 10],
+  legR: [35, 10],
+});
+
+/** Pedalling poses: the feet go round a crank (`crank` centre, radius `r`), the hands rest on `hand`. */
+const pedalFrames = (hip: Pt, crank: Pt, r: number, torso: number, hand: Pt): SidePose[] =>
+  [0, 1, 2, 3, 4, 5].map((k) => {
+    const a = rad(k * 60);
+    return posed({
+      hip,
+      torso,
+      hand,
+      armBend: "down",
+      ankle: [crank[0] + r * Math.cos(a), crank[1] + r * Math.sin(a)],
+      ankle2: [crank[0] - r * Math.cos(a), crank[1] - r * Math.sin(a)],
+      legBend: "up",
+      extra: { foot: 100 },
+    });
+  });
+
+const treadmill = (): Shape[] => [
+  { t: "poly", pts: [[10, FLOOR - 1], [82, FLOOR - 1], [86, FLOOR + 3], [10, FLOOR + 3]], tone: "propSoft", fill: true },
+  { t: "line", a: [80, FLOOR - 1], b: [74, 40], w: 2.4, tone: "propSoft" },
+  { t: "line", a: [74, 40], b: [64, 44], w: 3, tone: "propSoft" },
+];
+
 // ---------------------------------------------------------------------------
 // Library
 // ---------------------------------------------------------------------------
@@ -962,6 +1133,566 @@ export const FIGURES: Record<string, FigureSpec> = {
     props: (j) => [
       { t: "line", a: [j.hand[0], j.hand[1]], b: [j.hand[0] + 2, FLOOR - 6], w: 2.2, tone: "prop" },
       { t: "poly", pts: [[j.hand[0] + 2, FLOOR - 10], [j.hand[0] + 22, FLOOR - 10], [j.hand[0] + 24, FLOOR], [j.hand[0], FLOOR]], tone: "prop", fill: true },
+    ],
+  },
+
+  // ---- Chest ----
+  "decline-bench-press": {
+    frames: [
+      posed({ hip: [58, 62], torso: 290, hand: [40, 57], armBend: "down", leg: [70, 20], extra: { head: -10, foot: 90 } }),
+      posed({ hip: [58, 62], torso: 290, hand: [38.5, 51.5], armBend: "down", leg: [70, 20], extra: { head: -10, foot: 90 } }),
+      posed({ hip: [58, 62], torso: 290, hand: [37, 46], armBend: "down", leg: [70, 20], extra: { head: -10, foot: 90 } }),
+    ],
+    props: (j) => [
+      { t: "line", a: [j.hip[0] + 4, j.hip[1] + 5], b: [j.shoulder[0] - 4, j.shoulder[1] + 5], w: 4, tone: "propSoft" },
+      ...P.post(j.hip[0], j.hip[1] + 6),
+      ...P.post(j.shoulder[0], j.shoulder[1] + 6),
+      { t: "circle", c: [j.ankle[0] + 1, j.ankle[1] + 3], r: 2.6, tone: "propSoft", fill: true },
+      ...P.plate(j.hand),
+    ],
+  },
+  "smith-bench-press": withProps(press(false, "barbell"), (j) => GEAR.rail(j.hand[0])),
+  "smith-incline-bench-press": withProps(press(true, "barbell"), (j) => GEAR.rail(j.hand[0])),
+  "chest-press-machine": {
+    frames: [seatedPlanted([44, 66], 180, { hand: [56, 47], armBend: "down" }), seatedPlanted([44, 66], 180, { hand: [68, 42], armBend: "down" })],
+    props: (j) => [...seatProps(28, 56, 70), ...P.post(78, 30), { t: "line", a: j.hand, b: [78, 30], w: 2.2, tone: "propSoft" }, ...GEAR.handle(j.hand)],
+  },
+  "incline-chest-press-machine": {
+    frames: [seatedPlanted([44, 66], 182, { hand: [56, 42], armBend: "down" }), seatedPlanted([44, 66], 182, { hand: [64, 22], armBend: "down" })],
+    props: (j) => [...seatProps(28, 56, 70), ...P.post(80, 20), { t: "line", a: j.hand, b: [80, 20], w: 2.2, tone: "propSoft" }, ...GEAR.handle(j.hand)],
+  },
+  "dumbbell-fly": {
+    frames: [feetView(0.3, [100, 118]), feetView(0.3, [168, 196])],
+    props: (j) => [
+      { t: "poly", pts: [[40, j.hip[1] - 9], [60, j.hip[1] - 9], [60, j.hip[1] + 1], [40, j.hip[1] + 1]], tone: "propSoft", fill: true },
+      ...P.post(50, j.hip[1]),
+      ...P.dumbbell(j.hand, true),
+      ...P.dumbbell(j.hand2, true),
+    ],
+  },
+  "incline-dumbbell-fly": {
+    frames: [feetView(0.55, [100, 118]), feetView(0.55, [168, 196])],
+    props: (j) => [
+      { t: "poly", pts: [[39, j.shoulder[1] - 4], [61, j.shoulder[1] - 4], [61, j.hip[1] + 1], [39, j.hip[1] + 1]], tone: "propSoft", fill: true },
+      ...P.post(50, j.hip[1]),
+      ...P.dumbbell(j.hand, true),
+      ...P.dumbbell(j.hand2, true),
+    ],
+  },
+  "low-cable-fly": {
+    frames: [frontStand({ armL: [32, 22], armR: [32, 22] }), frontStand({ armL: [2, 200], armR: [2, 200] })],
+    props: (j) => [...P.cable(j.hand, [10, 86]), ...P.cable(j.hand2, [90, 86])],
+  },
+  "dumbbell-pullover": {
+    frames: [supine({ arm: [182, 182] }), supine({ arm: [262, 266] })],
+    props: (j) => [...flatBench(), ...P.dumbbell(j.hand, true)],
+  },
+  "incline-push-up": {
+    frames: [25, 20, 14].map((r) => plankOn([22, 83.5], [76, 64], r, [5, 70])),
+    props: () => GEAR.box(66, 90, 66),
+  },
+  "decline-push-up": {
+    frames: [25, 20, 14].map((r) => plankOn([18, 50], [76, FLOOR - 1], r, [-60, 0], { foot: 30 })),
+    props: () => GEAR.box(4, 24, 54),
+  },
+
+  // ---- Back ----
+  "sumo-deadlift": {
+    frames: [
+      { view: "front", hip: [50, 68], torsoScale: 0.72, armL: [0, 0], armR: [0, 0], legL: [65, -35], legR: [65, -35] },
+      { view: "front", hip: [50, 56.5], armL: [1, 0], armR: [1, 0], legL: [20, 0], legR: [20, 0] },
+    ],
+    props: (j) => GEAR.frontBar(j.hand, j.hand2),
+  },
+  "trap-bar-deadlift": {
+    frames: [stand({ ...hinge(134, 70), arm: [2, 0] }), stand({ arm: [2, 0] })],
+    props: (j) => [{ t: "poly", pts: [[j.hand[0] - 9, j.hand[1] - 2], [j.hand[0] + 9, j.hand[1] - 2], [j.hand[0] + 9, j.hand[1] + 2], [j.hand[0] - 9, j.hand[1] + 2]], tone: "prop", w: 1.4 }, ...P.plate(j.hand, 6.5)],
+  },
+  "rack-pull": {
+    frames: [stand({ ...hinge(140, 24), arm: [6, 2] }), stand({ arm: [6, 2] })],
+    props: (j) => [...P.post(74, 56), { t: "line", a: [60, 70.5], b: [76, 70.5], w: 2.4, tone: "propSoft" }, ...P.plate(j.hand)],
+  },
+  "good-morning": {
+    frames: [stand({ arm: [-50, 160], relArms: true }), stand({ ...hinge(100, 10), arm: [-50, 160], relArms: true })],
+    props: (j) => P.plate([j.shoulder[0] - 1, j.shoulder[1] + 1]),
+  },
+  "t-bar-row": {
+    frames: [stand({ ...hinge(128, 32), arm: [4, 2] }), stand({ ...hinge(128, 32), arm: [-48, 40] })],
+    props: (j) => GEAR.lever([10, FLOOR - 1], j.hand),
+  },
+  "chest-supported-row-machine": {
+    frames: [seatedPlanted([40, 66], 172, { hand: [70, 50] }), seatedPlanted([40, 66], 172, { hand: [56, 50], armBend: "back" })],
+    props: (j) => [
+      ...P.bench(26, 52, 70),
+      ...P.pad([j.shoulder[0] + 7, j.shoulder[1] + 2], [j.shoulder[0] + 7, j.shoulder[1] + 18], 4),
+      ...P.post(j.shoulder[0] + 8, j.shoulder[1] + 18),
+      { t: "line", a: j.hand, b: [80, 22], w: 2.2, tone: "propSoft" },
+      ...GEAR.handle(j.hand),
+    ],
+  },
+  "high-row-machine": {
+    frames: [seatedPlanted([42, 66], 178, { hand: [64, 14] }), seatedPlanted([42, 66], 172, { hand: [54, 40], armBend: "back" })],
+    props: (j) => [...P.bench(28, 56, 70), ...P.pad([j.knee[0] - 2, j.knee[1] - 5], [j.knee[0] + 3, j.knee[1] - 5], 4), { t: "line", a: j.hand, b: [86, 6], w: 2.2, tone: "propSoft" }, ...GEAR.handle(j.hand)],
+  },
+  "close-grip-lat-pulldown": pulldown([14, 168], 160, (h) => [{ t: "poly", pts: [h, [h[0] - 3, h[1] + 4], [h[0] + 3, h[1] + 4]], tone: "prop", w: 1.2 }]),
+  "reverse-grip-lat-pulldown": pulldown([10, 174], 166, (h) => P.bar([h[0] - 4, h[1]], [h[0] + 4, h[1]])),
+  "straight-arm-pulldown": {
+    frames: [stand({ torso: 162, leg: [8, -4], leg2: [8, -4], arm: [148, 148] }), stand({ torso: 162, leg: [8, -4], leg2: [8, -4], arm: [8, 8] })],
+    props: (j) => [...P.cable(j.hand, [88, 6]), ...P.bar([j.hand[0] - 3, j.hand[1]], [j.hand[0] + 3, j.hand[1]])],
+  },
+  "single-arm-cable-row": {
+    frames: [
+      stand({ torso: 162, leg: [18, -2], leg2: [-16, -10], foot2: 60, arm: [86, 88], arm2: [16, 10] }),
+      stand({ torso: 166, leg: [18, -2], leg2: [-16, -10], foot2: 60, arm: [-60, 86], arm2: [16, 10] }),
+    ],
+    props: (j) => P.cable(j.hand, [94, 50]),
+  },
+  "inverted-row": {
+    frames: [
+      posed({ hip: [47.4, 75.8], torso: 108, hand: [72, 43], armBend: "down", leg: [-72, -72], extra: { foot: 170 } }),
+      posed({ hip: [42.5, 66.3], torso: 126.6, hand: [72, 43], armBend: "down", leg: [-53.4, -53.4], extra: { foot: 170 } }),
+    ],
+    props: (j) => [{ t: "circle", c: [j.hand[0], j.hand[1] - 1], r: 1.8, tone: "prop", fill: true }, ...P.post(j.hand[0] + 4, j.hand[1] - 1)],
+  },
+
+  // ---- Shoulders ----
+  "shoulder-press-machine": {
+    frames: [seatedPlanted([44, 66], 180, { arm: [40, 178] }), seatedPlanted([44, 66], 180, { arm: [168, 180] })],
+    props: (j) => [...seatProps(28, 56, 70), ...P.post(76, 24), { t: "line", a: j.hand, b: [76, 24], w: 2.2, tone: "propSoft" }, ...GEAR.handle(j.hand)],
+  },
+  "smith-shoulder-press": {
+    frames: [seatedPlanted([44, 66], 180, { arm: [40, 172] }), seatedPlanted([44, 66], 180, { arm: [172, 180] })],
+    props: (j) => [...seatProps(28, 56, 70), ...GEAR.rail(j.hand[0]), ...P.plate(j.hand)],
+  },
+  "arnold-press": {
+    frames: [seatedPlanted([44, 66], 180, { arm: [64, 176] }), seatedPlanted([44, 66], 180, { arm: [18, 176] }), seatedPlanted([44, 66], 180, { arm: [172, 180] })],
+    props: (j) => [...seatProps(28, 56, 70), ...P.dumbbell(j.hand, true)],
+  },
+  "landmine-press": {
+    frames: [
+      stand({ torso: 166, leg: [16, -2], leg2: [-18, -12], foot2: 60, arm: [24, 162] }),
+      stand({ torso: 166, leg: [16, -2], leg2: [-18, -12], foot2: 60, arm: [132, 136] }),
+    ],
+    props: (j) => GEAR.lever([97, FLOOR - 1], j.hand, 4),
+  },
+  "lateral-raise-machine": {
+    frames: [
+      { view: "front", hip: [50, 62], thighScale: 0.35, armL: [8, 30], armR: [8, 30], legL: [15, 0], legR: [15, 0] },
+      { view: "front", hip: [50, 62], thighScale: 0.35, armL: [82, 110], armR: [82, 110], legL: [15, 0], legR: [15, 0] },
+    ],
+    props: (j) => [
+      ...P.pad([38, 66], [62, 66], 6),
+      ...P.pad([j.elbow[0] - 2, j.elbow[1] - 2], [j.elbow[0] - 2, j.elbow[1] + 3], 3.5),
+      ...P.pad([j.elbow2[0] + 2, j.elbow2[1] - 2], [j.elbow2[0] + 2, j.elbow2[1] + 3], 3.5),
+    ],
+  },
+  "front-raise-dumbbell": { frames: [stand({ arm: [4, 2] }), stand({ arm: [92, 90] })], props: (j) => P.dumbbell(j.hand) },
+  "front-raise-cable": { frames: [stand({ arm: [8, 6] }), stand({ arm: [92, 90] })], props: (j) => [...P.cable(j.hand, [34, 88]), ...P.bar([j.hand[0] - 3, j.hand[1]], [j.hand[0] + 3, j.hand[1]])] },
+  "front-raise-plate": { frames: [stand({ arm: [10, 8] }), stand({ arm: [96, 94] })], props: (j) => P.plate(j.tip, 6) },
+  "reverse-fly-machine": {
+    frames: [
+      { view: "front", hip: [50, 62], thighScale: 0.35, armL: [70, -60], armR: [70, -60], legL: [15, 0], legR: [15, 0] },
+      { view: "front", hip: [50, 62], thighScale: 0.35, armL: [94, 94], armR: [94, 94], legL: [15, 0], legR: [15, 0] },
+    ],
+    props: (j) => [...P.pad([38, 66], [62, 66], 6), ...P.pad([47, 34], [47, 58], 3), ...P.pad([53, 34], [53, 58], 3), ...P.dumbbell(j.hand, true), ...P.dumbbell(j.hand2, true)],
+  },
+  "cable-rear-delt-fly": {
+    frames: [frontStand({ armL: [64, -50], armR: [64, -50] }), frontStand({ armL: [92, 92], armR: [92, 92] })],
+    props: (j) => [...P.cable(j.hand, [92, 28]), ...P.cable(j.hand2, [8, 28])],
+  },
+  "barbell-shrug": {
+    frames: [frontStand({ armL: [4, 0], armR: [4, 0] }), frontStand({ armL: [4, 0], armR: [4, 0], shoulderLift: 4.5 })],
+    props: (j) => GEAR.frontBar(j.hand, j.hand2),
+  },
+  "upright-row-cable": {
+    frames: [frontStand({ armL: [4, -10], armR: [4, -10] }), frontStand({ armL: [72, 228], armR: [72, 228] })],
+    props: (j) => {
+      const y = (j.hand[1] + j.hand2[1]) / 2;
+      return [...P.cable([50, y], [50, FLOOR - 1]), ...P.bar([j.hand[0] - 4, y], [j.hand2[0] + 4, y])];
+    },
+  },
+
+  // ---- Arms ----
+  "ez-bar-curl": { frames: curlFrames(), props: (j) => P.plate(j.hand, 6) },
+  "alternating-dumbbell-curl": {
+    frames: [
+      stand({ arm: [-4, 158], arm2: [4, 6] }),
+      stand({ arm: [4, 6], arm2: [4, 6] }),
+      stand({ arm: [4, 6], arm2: [-4, 158] }),
+      stand({ arm: [4, 6], arm2: [4, 6] }),
+    ],
+    mode: "cycle",
+    duration: 3200,
+    props: (j) => [...P.dumbbell(j.hand2), ...P.dumbbell(j.hand)],
+  },
+  "rope-hammer-curl": { frames: curlFrames(), props: (j) => [...P.cable(j.hand, [60, FLOOR - 1]), ...GEAR.rope(j.hand)] },
+  "concentration-curl": {
+    frames: [
+      posed({ hip: [40, 66], torso: 145, arm: [12, 4], ankle: [62, FLOOR - 1.5], legBend: "up" }),
+      posed({ hip: [40, 66], torso: 145, arm: [12, 166], ankle: [62, FLOOR - 1.5], legBend: "up" }),
+    ],
+    props: (j) => [...P.bench(22, 48, 70), ...P.dumbbell(j.hand, true)],
+  },
+  "incline-dumbbell-curl": {
+    frames: [seatedPlanted([48, 66], 212, { arm: [0, 0] }), seatedPlanted([48, 66], 212, { arm: [0, 156] })],
+    props: (j) => [...P.bench(36, 60, 70), ...GEAR.backrest([j.hip[0] - 4, j.hip[1] + 4], [j.shoulder[0] - 5, j.shoulder[1] + 2]), ...P.dumbbell(j.hand)],
+  },
+  "spider-curl": {
+    frames: [stand({ torso: 132, leg: [-6, -6], leg2: [-6, -6], arm: [0, 0] }), stand({ torso: 132, leg: [-6, -6], leg2: [-6, -6], arm: [0, 160] })],
+    props: (j) => [...P.pad([j.hip[0] + 5, j.hip[1] + 5], [j.shoulder[0] + 5, j.shoulder[1] + 4], 4), ...P.post(j.hip[0] + 8, j.hip[1] + 6), ...P.dumbbell(j.hand)],
+  },
+  "cable-curl": { frames: curlFrames(), props: (j) => [...P.cable(j.hand, [62, FLOOR - 1]), ...P.bar([j.hand[0] - 3, j.hand[1]], [j.hand[0] + 3, j.hand[1]])] },
+  "ez-preacher-curl": {
+    frames: [seated({ torso: 170, arm: [52, 60] }), seated({ torso: 170, arm: [52, 168] })],
+    props: (j) => [...P.bench(28, 52, 70), ...P.pad([j.shoulder[0] + 3, j.shoulder[1] + 6], [j.elbow[0] + 1, j.elbow[1] + 4], 4), ...P.post(j.elbow[0] - 3, j.elbow[1] + 5), ...P.plate(j.hand, 5.5)],
+  },
+  "reverse-curl": { frames: curlFrames({ wrist: undefined }), props: (j) => P.plate(j.hand, 6.5) },
+  "rope-triceps-pushdown": {
+    frames: [stand({ torso: 174, arm: [6, 150] }), stand({ torso: 174, arm: [8, 4] })],
+    props: (j) => [...P.cable(j.hand, [64, 4]), ...GEAR.rope(j.hand)],
+  },
+  "overhead-cable-triceps-extension": {
+    frames: [
+      stand({ torso: 152, leg: [18, -2], leg2: [-18, -10], foot2: 60, arm: [164, 296] }),
+      stand({ torso: 152, leg: [18, -2], leg2: [-18, -10], foot2: 60, arm: [154, 152] }),
+    ],
+    props: (j) => [...P.cable(j.hand, [8, 34]), ...GEAR.rope(j.hand, -1)],
+  },
+  "triceps-kickback": {
+    frames: [
+      stand({ torso: 104, leg: [12, -6], leg2: [-30, -80], arm: [-74, 4], arm2: [8, 0] }),
+      stand({ torso: 104, leg: [12, -6], leg2: [-30, -80], arm: [-74, -74], arm2: [8, 0] }),
+    ],
+    props: (j) => [...P.bench(j.hand2[0] - 22, j.hand2[0] + 6, j.hand2[1] + 2), ...P.dumbbell(j.hand)],
+  },
+  "close-grip-bench-press": {
+    ...press(false, "barbell"),
+    frames: [supine({ arm: [40, 168] }), supine({ arm: [176, 180] })],
+  },
+  "bench-dip": {
+    frames: [
+      posed({ hip: [38, 64], torso: 180, hand: [33, 64], armBend: "back", ankle: [64, FLOOR - 1.5], legBend: "up", extra: { foot: 175 } }),
+      posed({ hip: [40, 76], torso: 180, hand: [33, 64], armBend: "back", ankle: [64, FLOOR - 1.5], legBend: "up", extra: { foot: 175 } }),
+    ],
+    props: () => P.bench(10, 36, 66),
+  },
+  "reverse-wrist-curl": {
+    frames: [seated({ torso: 160, arm: [30, 92], wrist: 60 }), seated({ torso: 160, arm: [30, 92], wrist: 130 })],
+    props: (j) => [...P.bench(28, 56, 70), ...P.plate(j.tip, 5)],
+  },
+
+  // ---- Legs ----
+  "smith-squat": {
+    frames: [stand({ arm: [-50, 160] }), stand({ torso: 152, leg: [84, -24], leg2: [84, -24], arm: [-34, 168] })],
+    props: (j) => [...GEAR.rail(j.shoulder[0] - 1), ...P.plate([j.shoulder[0] - 1, j.shoulder[1] + 1])],
+  },
+  "sumo-squat-dumbbell": {
+    frames: [
+      { view: "front", hip: [50, 57], armL: [-18, -18], armR: [-18, -18], legL: [25, 0], legR: [25, 0] },
+      { view: "front", hip: [50, 64], torsoScale: 0.92, armL: [-18, -18], armR: [-18, -18], legL: [55, -25], legR: [55, -25] },
+    ],
+    props: (j) => P.dumbbell([(j.hand[0] + j.hand2[0]) / 2, (j.hand[1] + j.hand2[1]) / 2 + 3], true),
+  },
+  "pistol-squat": {
+    frames: [stand({ torso: 172, leg: [0, 0], leg2: [60, 60], arm: [88, 90] }), stand({ torso: 140, leg: [104, -30], leg2: [96, 92], foot2: 140, arm: [96, 92] })],
+  },
+  "sissy-squat": {
+    frames: [
+      stand({ arm: [40, 60], anchor: { joint: "toe", at: [56, FLOOR - 1.5] } }),
+      stand({ torso: 218, leg: [48, -44], leg2: [48, -44], foot: 56, arm: [100, 96], anchor: { joint: "toe", at: [56, FLOOR - 1.5] } }),
+    ],
+    props: () => [...P.post(80, 44), { t: "line", a: [76, 44], b: [84, 44], w: 2, tone: "propSoft" }],
+  },
+  "horizontal-leg-press": {
+    frames: [
+      posed({ hip: [36, 66], torso: 214, arm: [20, 40], ankle: [56, 54], legBend: "up", extra: { foot: 180 } }),
+      posed({ hip: [36, 66], torso: 214, arm: [20, 40], ankle: [68, 58], legBend: "up", extra: { foot: 180 } }),
+    ],
+    props: (j) => [
+      ...GEAR.backrest([j.hip[0] - 3, j.hip[1] + 4], [j.shoulder[0] - 4, j.shoulder[1] + 2]),
+      ...P.bench(22, 46, 70),
+      { t: "line", a: [j.ankle[0] + 3, j.ankle[1] - 9], b: [j.ankle[0] + 3, j.ankle[1] + 6], w: 3, tone: "prop" },
+      { t: "line", a: [j.ankle[0] + 4, j.ankle[1]], b: [92, j.ankle[1]], w: 1.4, tone: "propSoft" },
+    ],
+  },
+  "dumbbell-romanian-deadlift": {
+    frames: [stand({ leg: [6, -4], leg2: [6, -4], arm: [6, 2] }), stand({ ...hinge(104, 14), arm: [2, 0] })],
+    props: (j) => P.dumbbell(j.hand, true),
+  },
+  "standing-leg-curl": {
+    frames: [
+      stand({ torso: 172, leg: [8, 0], arm: [60, 80], anchor: { joint: "ankle2", at: GROUND } }),
+      stand({ torso: 172, leg: [12, -104], foot: 100, arm: [60, 80], anchor: { joint: "ankle2", at: GROUND } }),
+    ],
+    props: (j) => [
+      ...P.post(74, 30),
+      { t: "circle", c: [j.ankle[0] - 2.5, j.ankle[1] - 1], r: 2.8, tone: "prop", fill: true },
+      ...P.pad([j.knee[0] + 5, j.knee[1] - 6], [j.knee[0] + 5, j.knee[1] + 1], 3.5),
+    ],
+  },
+  "nordic-curl": {
+    frames: [
+      { hip: [50, 60], torso: 180, arm: [10, 30], leg: [0, -90], foot: 0, anchor: { joint: "knee", at: [42, FLOOR - 2] } },
+      { hip: [50, 60], torso: 128, arm: [62, 62], leg: [-52, -90], foot: 0, anchor: { joint: "knee", at: [42, FLOOR - 2] } },
+    ],
+    props: (j) => [{ t: "poly", pts: [[16, FLOOR - 1], [50, FLOOR - 1], [50, FLOOR + 2], [16, FLOOR + 2]], tone: "propSoft", fill: true }, ...P.pad([j.ankle[0] - 2, j.ankle[1] - 4], [j.ankle[0] + 3, j.ankle[1] - 4], 3.5)],
+  },
+  "reverse-lunge": {
+    frames: [stand({ arm: [4, 2] }), stand({ torso: 174, leg: [72, -6], leg2: [-36, -96], foot2: 0, arm: [4, 2] })],
+    props: (j) => [...P.dumbbell(j.hand, true), ...P.dumbbell(j.hand2, true)],
+  },
+  "split-squat": {
+    frames: [
+      posed({ hip: [48, 57], torso: 180, ankle: [60, FLOOR - 1.5], ankle2: [31, 85], legBend: "fwd", extra: { foot2: 40 } }),
+      posed({ hip: [46, 70], torso: 178, ankle: [60, FLOOR - 1.5], ankle2: [31, 85], legBend: "fwd", extra: { foot2: 40 } }),
+    ],
+    props: (j) => [...P.dumbbell(j.hand, true), ...P.dumbbell(j.hand2, true)],
+  },
+  "step-up": {
+    frames: [
+      posed({ hip: [48, 58], torso: 172, ankle: [64, 66], ankle2: [40, FLOOR - 1.5], legBend: "fwd" }),
+      posed({ hip: [62, 35], torso: 178, ankle: [64, 66], leg2: [28, -36], legBend: "fwd" }),
+    ],
+    props: (j) => [...GEAR.box(54, 82, 68), ...P.dumbbell(j.hand, true)],
+  },
+  "hip-thrust-machine": {
+    frames: [
+      { hip: [50, 74], torso: 232, arm: [70, 90], leg: [118, 6], foot: 90, anchor: { joint: "ankle", at: [70, FLOOR - 1.5] } },
+      { hip: [50, 74], torso: 268, arm: [80, 90], leg: [92, 4], foot: 90, anchor: { joint: "ankle", at: [70, FLOOR - 1.5] } },
+    ],
+    props: (j) => [...P.bench(8, 30, 66), ...P.pad([j.hip[0] - 5, j.hip[1] - 5], [j.hip[0] + 5, j.hip[1] - 5], 4), { t: "line", a: [j.hip[0] + 5, j.hip[1] - 5], b: [86, FLOOR + 2], w: 2.2, tone: "propSoft" }],
+  },
+  "glute-bridge": {
+    frames: [
+      posed({ hip: [52, 85], torso: 270, arm: [90, 90], ankle: [70, FLOOR - 2], legBend: "up", extra: { head: 0 } }),
+      posed({ hip: [48.5, 72], torso: 300, arm: [96, 92], ankle: [70, FLOOR - 2], legBend: "up", extra: { head: -28 } }),
+    ],
+    props: () => [{ t: "poly", pts: [[14, 88], [80, 88], [80, 90], [14, 90]], tone: "propSoft", fill: true }],
+  },
+  "cable-glute-kickback": {
+    frames: [
+      stand({ torso: 150, leg: [14, 4], arm: [70, 80], anchor: { joint: "ankle2", at: [48, FLOOR - 1.5] } }),
+      stand({ torso: 150, leg: [-42, -24], arm: [70, 80], anchor: { joint: "ankle2", at: [48, FLOOR - 1.5] } }),
+    ],
+    props: (j) => [...P.post(80, 30), ...P.cable(j.ankle, [80, FLOOR - 3])],
+  },
+  "glute-kickback-machine": {
+    frames: [
+      { hip: [42, 62], torso: 95, arm: [0, 90], leg: [42, -80], leg2: [0, -90], foot: 0, foot2: 0 },
+      { hip: [42, 62], torso: 95, arm: [0, 90], leg: [-100, -96], leg2: [0, -90], foot: 0, foot2: 0 },
+    ],
+    props: (j) => [
+      ...P.pad([j.knee2[0] - 4, j.knee2[1] + 4], [j.knee2[0] + 6, j.knee2[1] + 4], 4),
+      ...P.post(j.knee2[0] + 1, j.knee2[1] + 6),
+      ...P.pad([j.elbow[0] - 3, j.elbow[1] + 3], [j.hand[0] + 2, j.elbow[1] + 3], 4),
+      ...P.post(j.hand[0], j.elbow[1] + 5),
+      { t: "line", a: [j.ankle[0] - 2, j.ankle[1] - 3], b: [j.ankle[0] - 2, j.ankle[1] + 5], w: 3, tone: "prop" },
+    ],
+  },
+  "leg-press-calf-raise": {
+    frames: [
+      { hip: [40, 68], torso: 238, arm: [20, 40], leg: [128, 126], foot: 214, anchor: { joint: "hip", at: [40, 70] } },
+      { hip: [40, 68], torso: 238, arm: [20, 40], leg: [128, 126], foot: 168, anchor: { joint: "hip", at: [40, 70] } },
+    ],
+    props: (j) => [
+      { t: "line", a: [j.hip[0] + 2, j.hip[1] + 5], b: [j.shoulder[0] + 2, j.shoulder[1] + 5], w: 4, tone: "propSoft" },
+      { t: "line", a: [j.hip[0] - 6, j.hip[1] + 6], b: [j.hip[0] + 10, j.hip[1] + 6], w: 4, tone: "propSoft" },
+      ...P.post(j.hip[0], j.hip[1] + 6),
+      { t: "line", a: [j.toe[0] - 5, j.toe[1] - 5], b: [j.toe[0] + 5, j.toe[1] + 5], w: 3, tone: "prop" },
+      { t: "line", a: [56, 82], b: [94, 44], w: 1.4, tone: "propSoft" },
+    ],
+  },
+  "donkey-calf-raise": {
+    frames: [
+      stand({ torso: 100, arm: [14, 30], foot: 90, anchor: { joint: "toe", at: [54, 84] } }),
+      stand({ torso: 100, arm: [14, 30], foot: 136, anchor: { joint: "toe", at: [54, 84] } }),
+    ],
+    props: (j) => [...GEAR.box(46, 62, 85), ...P.pad([j.hip[0] - 3, j.hip[1] - 5], [j.hip[0] + 6, j.hip[1] - 5], 4), ...P.post(j.hand[0] + 2, j.hand[1])],
+  },
+  "cable-hip-abduction": {
+    frames: [frontStand({ armL: [40, 40], legR: [3, 0] }), frontStand({ armL: [40, 40], legR: [36, 36] })],
+    props: (j) => [...P.post(14, 40), ...P.cable(j.ankle2, [14, FLOOR - 3])],
+  },
+
+  // ---- Core ----
+  "side-plank": {
+    frames: [
+      { hip: [50, 74], torso: 103, arm: [0, 90], arm2: [180, 180], leg: [-77, -77], foot: 10, anchor: { joint: "elbow", at: [70, FLOOR - 1.5] } },
+      { hip: [50, 74], torso: 106, arm: [0, 90], arm2: [180, 180], leg: [-74, -74], foot: 10, anchor: { joint: "elbow", at: [70, FLOOR - 1.5] } },
+    ],
+    duration: 3200,
+  },
+  "reverse-crunch": {
+    frames: [
+      { hip: [52, 85], torso: 270, head: 0, arm: [90, 90], leg: [176, 92], foot: 180, anchor: { joint: "shoulder", at: [26, 85] } },
+      { hip: [52, 85], torso: 292, head: -22, arm: [94, 92], leg: [222, 128], foot: 200, anchor: { joint: "shoulder", at: [26, 85] } },
+    ],
+    props: () => [{ t: "poly", pts: [[12, 89], [76, 89], [76, 91], [12, 91]], tone: "propSoft", fill: true }],
+  },
+  "bicycle-crunch": {
+    frames: [
+      { ...supine({ hip: [56, 84], torso: 242, arm: [200, 150], relArms: true, leg: [196, 100], leg2: [100, 96], foot: 150 }), anchor: { joint: "hip", at: [56, 84] } },
+      { ...supine({ hip: [56, 84], torso: 242, arm: [200, 150], relArms: true, leg: [100, 96], leg2: [196, 100], foot: 150 }), anchor: { joint: "hip", at: [56, 84] } },
+    ],
+    mode: "cycle",
+    duration: 1600,
+  },
+  "sit-up": {
+    frames: [
+      { ...supine({ hip: [54, 84], arm: [200, 150], relArms: true, leg: [130, 6], leg2: [130, 6] }), anchor: { joint: "hip", at: [54, 84] } },
+      { ...supine({ hip: [54, 84], torso: 196, arm: [200, 150], relArms: true, leg: [130, 6], leg2: [130, 6] }), anchor: { joint: "hip", at: [54, 84] } },
+    ],
+    props: () => [{ t: "poly", pts: [[18, 87], [80, 87], [80, 89], [18, 89]], tone: "propSoft", fill: true }],
+  },
+  "v-up": {
+    frames: [
+      { hip: [50, 84], torso: 270, head: 0, arm: [272, 272], leg: [90, 90], foot: 180, anchor: { joint: "hip", at: [50, 84] } },
+      { hip: [50, 84], torso: 218, head: 0, arm: [146, 146], leg: [142, 142], foot: 160, anchor: { joint: "hip", at: [50, 84] } },
+    ],
+  },
+  "lying-leg-raise": {
+    frames: [
+      { hip: [56, 84], torso: 270, head: 0, arm: [90, 90], leg: [91, 91], foot: 180, anchor: { joint: "hip", at: [56, 84] } },
+      { hip: [56, 84], torso: 270, head: 0, arm: [90, 90], leg: [178, 178], foot: 260, anchor: { joint: "hip", at: [56, 84] } },
+    ],
+  },
+  "hanging-knee-raise": {
+    frames: [
+      { hip: [50, 60], torso: 180, arm: [178, 180], leg: [2, 0], anchor: { joint: "hand", at: [50, 6] } },
+      { hip: [50, 60], torso: 188, arm: [176, 180], leg: [100, 4], anchor: { joint: "hand", at: [50, 6] } },
+    ],
+    props: () => P.pullBar([50, 6]),
+  },
+  "dumbbell-side-bend": {
+    frames: [stand({ leg: [6, 0], leg2: [-6, 0], arm: [2, 0], arm2: [150, 250] }), stand({ torso: 162, leg: [6, 0], leg2: [-6, 0], arm: [-16, -16], arm2: [150, 250], relArms: false })],
+    props: (j) => P.dumbbell(j.hand, true),
+  },
+  "cable-woodchopper": {
+    frames: [
+      frontStand({ armL: frontArmTo("L", [50, 56], [58, 13]), armR: frontArmTo("R", [50, 56], [58, 13]) }),
+      frontStand({ armL: frontArmTo("L", [50, 56], [44, 50]), armR: frontArmTo("R", [50, 56], [44, 50]), legL: [8, 0], legR: [0, 0] }),
+    ],
+    props: (j) => P.cable([(j.hand[0] + j.hand2[0]) / 2, (j.hand[1] + j.hand2[1]) / 2], [92, 6]),
+  },
+  "pallof-press": {
+    frames: [
+      posed({ hip: [50, 56], torso: 180, hand: [58, 40], armBend: "down", leg: [6, -2], leg2: [-6, -2] }),
+      posed({ hip: [50, 56], torso: 180, hand: [74, 38], armBend: "down", leg: [6, -2], leg2: [-6, -2] }),
+    ],
+    duration: 2600,
+    props: (j) => [...P.post(14, 30), ...P.cable(j.hand, [14, 38])],
+  },
+  "dead-bug": {
+    frames: [
+      { hip: [58, 84], torso: 270, head: 0, arm: [180, 180], leg: [180, 90], foot: 180, anchor: { joint: "hip", at: [58, 84] } },
+      { hip: [58, 84], torso: 270, head: 0, arm: [270, 270], arm2: [180, 180], leg: [180, 90], leg2: [92, 92], foot: 180, anchor: { joint: "hip", at: [58, 84] } },
+      { hip: [58, 84], torso: 270, head: 0, arm: [180, 180], leg: [180, 90], foot: 180, anchor: { joint: "hip", at: [58, 84] } },
+      { hip: [58, 84], torso: 270, head: 0, arm: [180, 180], arm2: [270, 270], leg: [92, 92], leg2: [180, 90], foot: 180, anchor: { joint: "hip", at: [58, 84] } },
+    ],
+    mode: "cycle",
+    duration: 3600,
+  },
+  "mountain-climber": {
+    frames: [
+      { hip: [50, 70], torso: 109, arm: [0, 0], leg: [-71, -71], leg2: [84, 4], foot: 10, foot2: 60, anchor: { joint: "hand", at: [74, FLOOR - 1] } },
+      { hip: [50, 70], torso: 109, arm: [0, 0], leg: [30, -75], leg2: [30, -75], foot: 30, foot2: 30, anchor: { joint: "hand", at: [74, FLOOR - 1] } },
+      { hip: [50, 70], torso: 109, arm: [0, 0], leg: [84, 4], leg2: [-71, -71], foot: 60, foot2: 10, anchor: { joint: "hand", at: [74, FLOOR - 1] } },
+      { hip: [50, 70], torso: 109, arm: [0, 0], leg: [30, -75], leg2: [30, -75], foot: 30, foot2: 30, anchor: { joint: "hand", at: [74, FLOOR - 1] } },
+    ],
+    mode: "cycle",
+    duration: 1200,
+  },
+
+  // ---- Full body / conditioning ----
+  thruster: {
+    frames: [stand({ torso: 160, leg: [84, -32], leg2: [84, -32], arm: [96, 220] }), stand({ arm: [176, 180] })],
+    duration: 1800,
+    props: (j) => P.plate(j.hand),
+  },
+  "power-clean": {
+    frames: [stand({ ...hinge(122, 62), arm: [6, 2] }), stand({ torso: 184, arm: [6, 2], foot: 120 }), stand({ torso: 170, leg: [40, -22], leg2: [40, -22], arm: [96, 222] })],
+    mode: "cycle",
+    duration: 2400,
+    props: (j) => P.plate(j.hand),
+  },
+  "wall-ball": {
+    frames: [stand({ torso: 152, leg: [84, -30], leg2: [84, -30], arm: [44, 150] }), stand({ arm: [162, 172] })],
+    duration: 1800,
+    props: (j) => [{ t: "line", a: [92, 8], b: [92, FLOOR + 2], w: 2.4, tone: "propSoft" }, { t: "line", a: [86, 14], b: [92, 14], w: 2, tone: "accent" }, ...GEAR.ball([j.hand[0] + 2, j.hand[1] - 3])],
+  },
+  "box-jump": {
+    frames: [
+      stand({ torso: 140, leg: [70, -32], leg2: [70, -32], arm: [-60, -40], anchor: { joint: "ankle", at: [34, FLOOR - 1.5] } }),
+      stand({ torso: 168, leg: [70, -40], leg2: [70, -40], arm: [130, 130], anchor: { joint: "ankle", at: [50, 64] } }),
+      stand({ torso: 150, leg: [64, -26], leg2: [64, -26], arm: [80, 80], anchor: { joint: "ankle", at: [66, 66] } }),
+    ],
+    duration: 2000,
+    props: () => GEAR.box(56, 84, 68),
+  },
+  burpee: {
+    frames: [
+      stand({ arm: [170, 180], anchor: { joint: "ankle", at: [46, FLOOR - 4] } }),
+      posed({ hip: [39.6, 79.2], torso: 120, hand: [68, FLOOR - 1], armBend: "back", leg: [100, -40], extra: { anchor: { joint: "ankle", at: [46, FLOOR - 1.5] } } }),
+      { hip: [50, 70], torso: 109, arm: [0, 0], leg: [-71, -71], foot: 10, anchor: { joint: "ankle", at: [10, 83.5] } },
+      posed({ hip: [39.6, 79.2], torso: 120, hand: [68, FLOOR - 1], armBend: "back", leg: [100, -40], extra: { anchor: { joint: "ankle", at: [46, FLOOR - 1.5] } } }),
+    ],
+    mode: "cycle",
+    duration: 2400,
+  },
+  "jumping-jack": {
+    frames: [frontStand(), frontStand({ hip: [50, 56.8], armL: [165, 175], armR: [165, 175], legL: [18, 0], legR: [18, 0] })],
+    duration: 900,
+  },
+  "battle-ropes": {
+    frames: [stand({ ...hinge(152, 40), arm: [70, 88] }), stand({ ...hinge(152, 40), arm: [30, 46] })],
+    duration: 600,
+    props: (j, t) => [...GEAR.wave(j.hand, [96, FLOOR - 3], t), ...GEAR.wave(j.hand2, [96, FLOOR - 2], t + 0.5)],
+  },
+  "treadmill-walk": {
+    frames: runCycle({ torso: 178 }).map((p) => ({ ...p, arm: [p.arm[0] * 0.5, p.arm[1] * 0.4] as [number, number], arm2: [p.arm2![0] * 0.5, p.arm2![1] * 0.4] as [number, number], leg: [p.leg[0] * 0.7, p.leg[1] * 0.5] as [number, number], leg2: [p.leg2![0] * 0.7, p.leg2![1] * 0.5] as [number, number], hip: [50, 54.5] as Pt })),
+    mode: "cycle",
+    duration: 1400,
+    floor: false,
+    props: () => treadmill(),
+  },
+  "stationary-bike": {
+    frames: pedalFrames([42, 50], [56, 74], 7, 130, [74, 40]),
+    mode: "cycle",
+    duration: 1000,
+    props: (j) => [
+      { t: "line", a: [24, FLOOR], b: [86, FLOOR], w: 3, tone: "propSoft" },
+      { t: "line", a: [42, 54], b: [48, FLOOR], w: 2.4, tone: "propSoft" },
+      { t: "line", a: [36, 53], b: [47, 53], w: 3, tone: "propSoft" },
+      { t: "line", a: [56, 74], b: [76, 40], w: 2.4, tone: "propSoft" },
+      { t: "line", a: [62, 80], b: [74, FLOOR], w: 2.4, tone: "propSoft" },
+      { t: "circle", c: [70, 78], r: 8, tone: "propSoft", w: 2 },
+      { t: "circle", c: [56, 74], r: 2, tone: "prop", fill: true },
+      { t: "line", a: [56, 74], b: j.ankle, w: 1.4, tone: "prop" },
+      ...GEAR.handle([76, 40]),
+    ],
+  },
+  elliptical: {
+    frames: [0, 1, 2, 3].map((k) => {
+      const a = rad(k * 90);
+      return posed({
+        hip: [46, 50],
+        torso: 176,
+        hand: [62 + 6 * Math.cos(a + Math.PI), 46],
+        hand2: [62 + 6 * Math.cos(a), 46],
+        armBend: "down",
+        ankle: [48 + 10 * Math.cos(a), 80 + 3 * Math.sin(a)],
+        ankle2: [48 - 10 * Math.cos(a), 80 - 3 * Math.sin(a)],
+        legBend: "fwd",
+      });
+    }),
+    mode: "cycle",
+    duration: 1400,
+    props: (j) => [
+      { t: "line", a: [20, FLOOR], b: [80, FLOOR], w: 3, tone: "propSoft" },
+      { t: "line", a: [74, 40], b: [80, FLOOR], w: 2.4, tone: "propSoft" },
+      { t: "line", a: [j.hand2[0], j.hand2[1]], b: [70, 74], w: 2, tone: "propSoft" },
+      { t: "line", a: [j.ankle[0] - 4, j.ankle[1] + 2], b: [j.ankle[0] + 6, j.ankle[1] + 2], w: 2.4, tone: "prop" },
+      { t: "line", a: [j.hand[0], j.hand[1]], b: [70, 74], w: 2.2, tone: "prop" },
     ],
   },
 };

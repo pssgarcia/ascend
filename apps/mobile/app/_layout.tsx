@@ -42,6 +42,7 @@ export default function RootLayout() {
                 <Stack.Screen name="workout" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
                 <Stack.Screen name="coach" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                 <Stack.Screen name="login" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+                <Stack.Screen name="your-name" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
               </Stack>
               <StackWorkoutBar />
               <WorkoutNotification />
