@@ -6,7 +6,7 @@ import { useApp } from "../core/AppProvider";
 import { dismissLoginPrompt, useCloud } from "../core/CloudProvider";
 import { t } from "../i18n";
 import { isEmail, suggestEmail } from "../lib/email";
-import { Icon } from "../ui/graphics";
+import { AppIcon } from "../ui/graphics";
 import { Button, Screen, Segmented, T, TextField } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
@@ -85,9 +85,7 @@ export default function Login() {
   return (
     <Screen>
       <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.xl, paddingBottom: space.md }}>
-        <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="dumbbell" size={36} color={colors.accent} />
-        </View>
+        <AppIcon size={72} />
         <T v="title" style={{ textAlign: "center", fontSize: 28 }}>{mode === "signin" ? t("Welcome back") : t("Create your account")}</T>
         <T color={colors.muted} style={{ textAlign: "center" }}>{t("Your workouts are saved to your account and come back if you reinstall the app or change phones.")}</T>
       </View>

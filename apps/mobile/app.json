@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0f1115",
+    "backgroundColor": "#0A1013",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.pssgarcia.ascend"
@@ -15,7 +15,7 @@
     "android": {
       "package": "com.pssgarcia.ascend",
       "adaptiveIcon": {
-        "backgroundColor": "#0f1115",
+        "backgroundColor": "#0A1013",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -44,7 +44,7 @@
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#0A84FF"
+          "color": "#2ED3B3"
         }
       ]
     ],
