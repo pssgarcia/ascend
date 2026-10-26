@@ -185,6 +185,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - New icon set for Expo/iOS, Android adaptive (foreground, background, monochrome), PWA (192, 512, maskable, apple-touch), favicon and splash; vector sources in `apps/mobile/assets/brand/`. `BrandMark`/`AppIcon` in login and the install tutorial (and the D77 side navigation); app.json colours aligned with D75.
 - Tests and typecheck green. **Native icon needs a new APK**; not yet seen on the phone.
 
+## Smaller Android APK (2026-10-26, D82)
+- `expo-build-properties`: arm64-v8a only, R8 minify and resource shrinking; versionCode 5. Checked that the resolved config writes `reactNativeArchitectures=arm64-v8a` and both release flags to gradle.properties. Pending: build the APK, compare sizes (before: App 192 MB on the S23) and run the full flow on the phone.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
