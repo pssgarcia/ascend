@@ -26,7 +26,7 @@
         "SCHEDULE_EXACT_ALARM",
         "USE_EXACT_ALARM"
       ],
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "output": "single",
