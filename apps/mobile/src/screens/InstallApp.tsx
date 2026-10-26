@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { dismissInstallHint, installEnv, useInstallApp, type InstallPlatform } from "../core/installApp";
 import { t } from "../i18n";
-import { Icon, type IconName } from "../ui/graphics";
+import { AppIcon, Icon, type IconName } from "../ui/graphics";
 import { Button, Card, ListHeader, NavHeader, Screen, Segmented, T } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 
@@ -68,9 +68,7 @@ export default function InstallApp() {
       <NavHeader title={t("Add to home screen")} onBack={back} backIcon={<Icon name="arrowLeft" size={26} />} />
       <View style={{ padding: space.lg, gap: space.lg }}>
         <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.md }}>
-          <View style={{ width: 72, height: 72, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
-            <Icon name="phone" size={36} color={colors.accent} />
-          </View>
+          <AppIcon size={72} />
           <T v="title" style={{ textAlign: "center", fontSize: 26 }}>{install.installed ? t("Ascend is installed") : t("Install Ascend on your phone")}</T>
           <T color={colors.muted} style={{ textAlign: "center" }}>
             {install.installed ? t("You are using the installed app. Nothing else to do.") : t("It takes a few seconds and needs no app store.")}

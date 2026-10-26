@@ -3,7 +3,7 @@ import { View } from "react-native";
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { t } from "../i18n";
 import { T } from "./kit";
-import { colors, FONT_FILES, radius } from "./theme";
+import { colors, FONT_FILES, palettes, radius } from "./theme";
 
 const PATHS = {
   dumbbell: "M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11",
@@ -72,6 +72,31 @@ export function Icon({ name, size = 22, color = colors.text, strokeWidth = 2 }: 
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       <Path d={PATHS[name]} />
     </Svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Brand (D78): the A of Ascend with a loaded bar for its crossbar. Same drawing as assets/brand/mark.svg.
+// ---------------------------------------------------------------------------
+
+/** The bare mark, on a 100-unit grid. */
+export function BrandMark({ size = 32, color = colors.accent }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Path d="M21 84 L50 17 L79 84" fill="none" stroke={color} strokeWidth={11.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Rect x={9} y={60.5} width={82} height={5} rx={2.5} fill={color} />
+      <Rect x={7} y={48} width={9} height={30} rx={3.5} fill={color} />
+      <Rect x={84} y={48} width={9} height={30} rx={3.5} fill={color} />
+    </Svg>
+  );
+}
+
+/** The app icon as the home screen shows it: always the dark tile, whatever the theme. */
+export function AppIcon({ size = 72 }: { size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.225, backgroundColor: palettes.dark.bg, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      <BrandMark size={size * 0.62} color={palettes.dark.accent} />
+    </View>
   );
 }
 
