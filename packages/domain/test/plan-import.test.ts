@@ -198,7 +198,7 @@ describe("matchPlanExercise", () => {
     expect(best("Cadeira flexora")!.exercise.id).toBe("lib:leg-curl-seated");
     expect(best("Mesa flexora")!.exercise.id).toBe("lib:leg-curl-lying");
     // machine and EZ-bar preacher curls are both a "Rosca Scott"
-    expect(best("Rosca Scott")!.exercise.id).toMatch(/^lib:(ez-)?preacher-curl$/);
+    expect(best("Rosca Scott")!.exercise.id).toMatch(/^lib:[a-z-]*preacher-curl$/);
     expect(best("Rosca Scott máquina")!.exercise.id).toBe("lib:preacher-curl");
     expect(best("Supino declinado")!.exercise.id).toBe("lib:decline-bench-press");
     expect(best("Remada cavalinho")!.exercise.id).toBe("lib:t-bar-row");
@@ -221,13 +221,19 @@ describe("matchPlanExercise", () => {
   });
 
   it("penalises a different equipment and rewards the same one", () => {
-    const r = matchPlanExercise(ex("Elevação lateral polia média"), BUILTIN_EXERCISES);
+    const r = matchPlanExercise(ex("Elevação lateral polia média"), BUILTIN_EXERCISES, new Map(), 20);
     expect(r[0]!.exercise.id).toBe("lib:lateral-raise-cable");
     expect(r.find((m) => m.exercise.id === "lib:lateral-raise-dumbbell")!.score).toBeLessThan(r[0]!.score);
   });
 
   it("finds nothing for unrelated names", () => {
-    expect(matchPlanExercise(ex("Manguito polia"), BUILTIN_EXERCISES)).toEqual([]);
+    expect(matchPlanExercise(ex("Frisbee no parque"), BUILTIN_EXERCISES)).toEqual([]);
+  });
+
+  it("finds rotator cuff work by its gym name, without preselecting it", () => {
+    const r = matchPlanExercise(ex("Manguito polia"), BUILTIN_EXERCISES);
+    expect(r[0]!.exercise.id).toBe("lib:external-rotation-cable");
+    expect(autoMatch(r)).toBeUndefined();
   });
 
   it("keeps the straight-arm 'pulldown' apart from the lat pulldown", () => {

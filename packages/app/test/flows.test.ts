@@ -247,10 +247,10 @@ describe("history, records and stats through the services", () => {
 describe("exercise and routine management", () => {
   it("custom exercises appear in search and can be archived; built-ins cannot", async () => {
     const { app } = setup();
-    const c = await app.exercises.createCustom({ name: "Zercher Squat", kind: "weight_reps", equipment: "barbell", primaryMuscle: "quadriceps" });
-    expect((await app.exercises.search({ query: "zercher" }))[0]!.id).toBe(c.id);
+    const c = await app.exercises.createCustom({ name: "Jefferson Squat", kind: "weight_reps", equipment: "barbell", primaryMuscle: "quadriceps" });
+    expect((await app.exercises.search({ query: "jefferson" }))[0]!.id).toBe(c.id);
     await app.exercises.archive(c.id);
-    expect(await app.exercises.search({ query: "zercher" })).toHaveLength(0);
+    expect(await app.exercises.search({ query: "jefferson" })).toHaveLength(0);
     await expect(app.exercises.archive(BENCH)).rejects.toThrow(/Built-in/);
   });
 

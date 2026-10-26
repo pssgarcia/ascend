@@ -185,6 +185,11 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - New icon set for Expo/iOS, Android adaptive (foreground, background, monochrome), PWA (192, 512, maskable, apple-touch), favicon and splash; vector sources in `apps/mobile/assets/brand/`. `BrandMark`/`AppIcon` in login and the install tutorial (and the D77 side navigation); app.json colours aligned with D75.
 - Tests and typecheck green. **Native icon needs a new APK**; not yet seen on the phone.
 
+## Exercise library expansion (2026-10-26, D83)
+- 445 built-in exercises (was 155): barbell 72, dumbbell 68, machine/cable 125, bodyweight 100, kettlebell 17, band 19, suspension 12, plate 13, other 19. Every one has a Portuguese name and a figure (own or borrowed via `looksLike.ts`).
+- Plan import: user's exercise wins ties; bare names prefer the staple over equipment variants. Checked against 80 common Portuguese plan names: no staple lost its preselection; nine names that used to ask now preselect the usual variant (e.g. "Rosca direta" → barbell).
+- Tests and typecheck green (domain 181, app 39, tutor 98, mobile 91). Not seen on the phone yet.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

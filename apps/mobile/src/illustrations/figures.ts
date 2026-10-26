@@ -7,6 +7,8 @@
 // Side view angles (degrees, absolute): 0 = pointing down, 90 = pointing right (the way the figure faces),
 // 180 = up, 270 (or -90) = left. Front view limb angles: 0 = down, positive = away from the body's midline.
 
+import { LOOKS_LIKE } from "./looksLike";
+
 export const FLOOR = 90;
 
 const L = { torso: 26, neck: 4, head: 5.5, upper: 13, fore: 12, hand: 3.5, thigh: 17, shin: 16, foot: 5.5 };
@@ -1697,7 +1699,9 @@ export const FIGURES: Record<string, FigureSpec> = {
   },
 };
 
-/** Spec for a built-in exercise id (`lib:<slug>`), if one is drawn. */
+/** Spec for a built-in exercise id (`lib:<slug>`): its own figure, or a close relative's (LOOKS_LIKE). */
 export function figureFor(exerciseId: string): FigureSpec | undefined {
-  return exerciseId.startsWith("lib:") ? FIGURES[exerciseId.slice(4)] : undefined;
+  if (!exerciseId.startsWith("lib:")) return undefined;
+  const slug = exerciseId.slice(4);
+  return FIGURES[slug] ?? FIGURES[LOOKS_LIKE[slug] ?? ""];
 }
