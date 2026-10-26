@@ -162,6 +162,10 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Picker/Exercises: group chips filter by primary muscle (bench press no longer under Ombros); lower back under Costas; lists sorted by displayed name. Domain test added.
 - Figures redrawn as a shaded mannequin on a dark backdrop with glowing primary (and softer secondary) muscles; detail view fills the width. Contact sheets of all 155 figures checked; **not yet seen on the phone**.
 
+## 2026-10-25 (add to home screen tutorial, D74)
+- `install-app` screen: steps for iPhone (Safari, or other iOS browsers), Android (Chrome, Samsung Internet) and computer, opening on the visitor's platform; "Install now" uses the browser prompt when Chrome/Edge offer it; warning for in-app browsers (Instagram, WhatsApp). Dismissible card on Home and a Settings → App row, web only, hidden once installed.
+- Tests: user-agent detection and the screen (platform switch, prompt). Web bundle exports with the capture script. **Not yet seen in a real browser or on an iPhone.**
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

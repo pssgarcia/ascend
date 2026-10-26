@@ -1,9 +1,10 @@
 import { workoutRecordCounts, type CompletedWorkout } from "@ascend/domain";
 import { useRouter } from "expo-router";
-import React, { useCallback } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import React, { useCallback, useState } from "react";
+import { FlatList, Platform, Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
+import { dismissInstallHint, installHintDismissed, useInstallApp } from "../core/installApp";
 import { t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { Button, EmptyState, Screen, Spinner, T } from "../ui/kit";
@@ -20,6 +21,11 @@ export default function Home() {
     const list = await rt.app.history.list();
     return { list, records: workoutRecordCounts(list, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }) };
   });
+
+  const install = useInstallApp();
+  const [hintDismissed, setHintDismissed] = useState(installHintDismissed);
+  // Web only (the APK is already installed); it waits for the sign-in card to go so only one shows at a time.
+  const showInstall = Platform.OS === "web" && !install.installed && !hintDismissed && !(cloud.configured && cloud.ready && !cloud.email);
 
   const open = useCallback((id: string) => router.push(`/history/${id}`), [router]);
   const renderItem = useCallback(
@@ -41,6 +47,20 @@ export default function Home() {
           </View>
           <Icon name="chevronRight" size={18} color={colors.accent} />
         </Pressable>
+      ) : null}
+      {showInstall ? (
+        <View style={{ marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: colors.accentSoft, flexDirection: "row", alignItems: "center" }}>
+          <Pressable onPress={() => router.push("/install-app")} accessibilityRole="button" testID="install-hint" style={({ pressed }) => ({ flex: 1, padding: space.md, borderRadius: radius.lg, opacity: pressed ? 0.7 : 1, flexDirection: "row", alignItems: "center", gap: space.md })}>
+            <Icon name="addSquare" size={22} color={colors.accent} />
+            <View style={{ flex: 1 }}>
+              <T style={{ fontWeight: "600" }}>{t("Add Ascend to your home screen")}</T>
+              <T v="small" color={colors.muted}>{t("Opens like an app and keeps your data safer. See how.")}</T>
+            </View>
+          </Pressable>
+          <Pressable onPress={() => { dismissInstallHint(); setHintDismissed(true); }} accessibilityRole="button" accessibilityLabel={t("Dismiss")} hitSlop={8} testID="install-hint-dismiss" style={{ padding: space.md }}>
+            <Icon name="x" size={18} color={colors.muted} />
+          </Pressable>
+        </View>
       ) : null}
       {loading ? <Spinner /> : null}
       {data && data.list.length === 0 ? (

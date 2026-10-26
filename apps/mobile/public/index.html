@@ -49,6 +49,16 @@
     <noscript>Ative o JavaScript para usar o Ascend.</noscript>
     <div id="root"></div>
     <script>
+      // Chrome/Edge offer installation once, often before the app bundle runs: keep the event for the
+      // "Add to home screen" tutorial (src/core/installApp.ts) and tell it when it arrives.
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        window.__installPrompt = e;
+        window.dispatchEvent(new Event("installpromptready"));
+      });
+      window.addEventListener("appinstalled", function () {
+        window.__installPrompt = null;
+      });
       // Offline support: the service worker caches the app shell. Only on https (or localhost).
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
         window.addEventListener("load", function () {

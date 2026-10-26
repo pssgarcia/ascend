@@ -8,6 +8,7 @@ import { Platform, Pressable, Switch, View } from "react-native";
 import { errorMessage, useAction, useApp } from "../core/AppProvider";
 import { readPickedText } from "../core/files";
 import { FEATURES } from "../core/features";
+import { useInstallApp } from "../core/installApp";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
@@ -35,6 +36,7 @@ export default function Settings() {
   const cloud = useCloud();
   const { confirm, dialog } = useConfirm();
   const imported = useData((r) => r.app.history.importedCount());
+  const install = useInstallApp();
 
   const save = (patch: Parameters<typeof rt.app.profile.save>[0]) => act(() => rt.app.profile.save(patch));
 
@@ -204,6 +206,13 @@ export default function Settings() {
       {toggle(t("Double dumbbell weight in volume"), profile.doubleDumbbellVolume, (v) => save({ doubleDumbbellVolume: v }), t("Counts both hands for dumbbell exercises."))}
       {toggle(t('Show "What is RIR?" under exercise notes'), !settings.get().hideRirInfo, (v) => { settings.save({ hideRirInfo: !v }); bump(); })}
       {toggle(t("Update routine weights after a workout"), profile.autoUpdateRoutine, (v) => save({ autoUpdateRoutine: v }), t("When you finish a routine workout, its targets follow what you lifted (saved as a new routine version)."), true)}
+
+      {Platform.OS === "web" && !install.installed ? (
+        <>
+          <ListHeader title={t("App")} />
+          <ListRow icon={<Icon name="addSquare" />} label={t("Add to home screen")} hint={t("Step-by-step guide for iPhone, Android and computer.")} onPress={() => router.push("/install-app")} chevron={chevron} last />
+        </>
+      ) : null}
 
       <ListHeader title={t("Feedback")} />
       <ListRow icon={<Icon name="compose" />} label={t("Send feedback")} hint={t("Suggestions, problems or criticism. Every message is read.")} onPress={() => router.push("/feedback")} chevron={chevron} last />
