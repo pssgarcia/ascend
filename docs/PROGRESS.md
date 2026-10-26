@@ -171,6 +171,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Applied A+B: green-teal palette and Manrope (theme.ts, kit, root layout), feed cards, square thumbnails, neutral exercise names, tonal routine button, filled set cells, sets progress bar and rest progress line on the active workout; PWA theme colours.
 - Tests and typecheck green; Android and web bundles export with the five Manrope files. **Not yet seen on the phone or in a browser** (no browser automation available in this session).
 
+## 2026-10-26 (rest colour, text field focus, D76)
+- Rest timer in sky blue instead of the brand green-teal; no browser focus rectangle on text fields (accent border on boxed fields, caret only inline); "+ Add notes" opens the workout notes already focused.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

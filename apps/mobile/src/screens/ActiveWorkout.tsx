@@ -189,7 +189,7 @@ export default function ActiveWorkout() {
           <Pressable onPress={() => setNotesOpen((o) => !o)} accessibilityRole="button">
             <T v="small" color={colors.muted}>{notesOpen ? t("Hide notes") : session.notes ? t("Notes: {text}", { text: session.notes.slice(0, 60) }) : t("+ Add notes")}</T>
           </Pressable>
-          {notesOpen ? <TextField key={`notes-${session.id}`} defaultValue={session.notes} placeholder={t("How did it feel?")} multiline onEndEditing={(e) => run((svc) => svc.notes(e.nativeEvent.text))} accessibilityLabel={t("Workout notes")} /> : null}
+          {notesOpen ? <TextField key={`notes-${session.id}`} defaultValue={session.notes} placeholder={t("How did it feel?")} multiline autoFocus onEndEditing={(e) => run((svc) => svc.notes(e.nativeEvent.text))} accessibilityLabel={t("Workout notes")} /> : null}
         </>
       )}
 
