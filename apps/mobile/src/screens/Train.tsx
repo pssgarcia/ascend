@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useAction, useApp, useData } from "../core/AppProvider";
 import { useSession } from "../core/SessionProvider";
+import { canTrainHere } from "../core/device";
 import { useStartWorkout } from "../core/useStartWorkout";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
@@ -26,6 +27,8 @@ export default function Train() {
   const act = useAction();
   const { session, recovered, discard, elapsedSeconds } = useSession();
   const { begin, confirm, dialog } = useStartWorkout();
+  // A computer's browser plans routines and reviews history but does not start workouts (D77).
+  const canTrain = canTrainHere();
   const [menuFor, setMenuFor] = useState<Routine | null>(null);
   const [folderSheet, setFolderSheet] = useState(false);
   const [programSheet, setProgramSheet] = useState(false);
@@ -57,7 +60,7 @@ export default function Train() {
           {r.exercises.length === 0 ? t("No exercises") : r.exercises.map((e) => exName(e.exerciseId)).join(", ")}
         </T>
       </View>
-      <Button label={t("Start routine")} kind="secondary" icon={<Icon name="play" size={16} color={colors.accent} strokeWidth={2.5} />} onPress={() => void begin({ kind: "routine", routineId: r.id })} />
+      {canTrain ? <Button label={t("Start routine")} kind="secondary" icon={<Icon name="play" size={16} color={colors.accent} strokeWidth={2.5} />} onPress={() => void begin({ kind: "routine", routineId: r.id })} /> : null}
     </Pressable>
   );
 
@@ -78,7 +81,7 @@ export default function Train() {
 
   return (
     <Screen>
-      <TabTitle title={t("Workout")} />
+      <TabTitle title={canTrain ? t("Workout") : t("Routines")} />
 
       {recovered ? (
         <Card style={{ backgroundColor: colors.warnSoft }}>
@@ -103,12 +106,17 @@ export default function Train() {
             />
           </Row>
         </Card>
-      ) : (
+      ) : canTrain ? (
         <SurfaceButton label={t("Start empty workout")} icon={<Icon name="plus" size={24} />} onPress={() => begin({ kind: "empty" })} testID="start-empty" />
+      ) : (
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.accentSoft, borderColor: "transparent" }}>
+          <Icon name="phone" size={24} color={colors.accent} />
+          <T style={{ flex: 1 }} testID="train-on-phone">{t("Workouts are logged in the app on your phone. Here you can plan routines and review your history.")}</T>
+        </Card>
       )}
 
-      <Row style={{ justifyContent: "space-between", marginTop: space.sm }}>
-        <T v="h2">{t("Routines")}</T>
+      <Row style={{ justifyContent: canTrain ? "space-between" : "flex-end", marginTop: space.sm }}>
+        {canTrain ? <T v="h2">{t("Routines")}</T> : null}
         <Row gap={space.xs}>
           <IconButton icon={<Icon name="download" size={24} />} label={t("Import training plan (PDF)")} onPress={() => router.push("/import-plan")} testID="import-plan" />
           <IconButton icon={<Icon name="folderPlus" size={26} />} label={t("New folder")} onPress={() => setFolderSheet(true)} />
@@ -180,12 +188,14 @@ export default function Train() {
                   </Pressable>
                 </Row>
                 <T color={colors.muted}>{t("Next: {label}", { label: slot.label })}{routine ? ` · ${routine.name}` : ` ${t("(routine missing)")}`}</T>
-                <Button
-                  label={t("Start {label}", { label: slot.label })}
-                  small
-                  disabled={!routine}
-                  onPress={() => begin({ kind: "routine", routineId: slot.routineId, program: { programId: p.id, slotIndex: p.nextIndex % p.slots.length } })}
-                />
+                {canTrain ? (
+                  <Button
+                    label={t("Start {label}", { label: slot.label })}
+                    small
+                    disabled={!routine}
+                    onPress={() => begin({ kind: "routine", routineId: slot.routineId, program: { programId: p.id, slotIndex: p.nextIndex % p.slots.length } })}
+                  />
+                ) : null}
               </Card>
             );
           })}

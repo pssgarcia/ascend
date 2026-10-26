@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useAction, useApp, useData } from "../core/AppProvider";
+import { canTrainHere } from "../core/device";
 import { useStartWorkout } from "../core/useStartWorkout";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { FIELDS_BY_KIND, fieldLabel, formatDuration, formatRest, targetText } from "../lib/format";
@@ -74,7 +75,15 @@ export default function RoutineDetail() {
           <T v="title" style={{ fontSize: 28 }}>{routine.name}</T>
           <T color={colors.muted}>{`${tn(routine.exercises.length, "{n} exercise", "{n} exercises")} · ${t("version {n}", { n: routine.version })}`}</T>
         </View>
-        <Button label={t("Start routine")} kind="primary" onPress={() => void begin({ kind: "routine", routineId: routine.id })} testID="routine-start" />
+        {canTrainHere() ? (
+          <Button label={t("Start routine")} kind="primary" onPress={() => void begin({ kind: "routine", routineId: routine.id })} testID="routine-start" />
+        ) : (
+          // A computer's browser does not start workouts (D77).
+          <Row gap={space.sm}>
+            <Icon name="phone" size={18} color={colors.muted} />
+            <T color={colors.muted}>{t("Start this routine in the app on your phone.")}</T>
+          </Row>
+        )}
 
         <View style={{ gap: space.sm }}>
           <Row style={{ justifyContent: "space-between" }}>

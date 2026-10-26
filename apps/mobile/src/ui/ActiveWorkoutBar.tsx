@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "expo-router";
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useContentColumn } from "../core/device";
 import { useSession } from "../core/SessionProvider";
 import { t } from "../i18n";
 import { exerciseName } from "../lib/names";
@@ -15,6 +16,7 @@ export function ActiveWorkoutBar() {
   const router = useRouter();
   const { session, elapsedSeconds, restTimer, restRemaining, restExpired, discard } = useSession();
   const { confirm, dialog } = useConfirm();
+  const column = useContentColumn();
   if (!session) return null;
   const current = session.exercises.find((e) => e.sets.some((x) => !x.completed)) ?? session.exercises[session.exercises.length - 1];
   const status = restTimer
@@ -26,7 +28,7 @@ export function ActiveWorkoutBar() {
       : t("Tap to resume");
   const round = { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center" as const, justifyContent: "center" as const, backgroundColor: colors.surface };
   return (
-    <View style={{ paddingHorizontal: space.md, paddingBottom: space.sm, backgroundColor: "transparent" }}>
+    <View style={[{ paddingHorizontal: space.md, paddingBottom: space.sm, backgroundColor: "transparent" }, column]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg + 8, padding: space.sm, borderWidth: 1, borderColor: colors.cardBorder, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
         <Pressable onPress={() => router.push("/workout")} accessibilityRole="button" accessibilityLabel={t("Open workout")} style={round}>
           <Icon name="chevronUp" size={24} />

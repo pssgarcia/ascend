@@ -174,6 +174,12 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## 2026-10-26 (rest colour, text field focus, D76)
 - Rest timer in sky blue instead of the brand green-teal; no browser focus rectangle on text fields (accent border on boxed fields, caret only inline); "+ Add notes" opens the workout notes already focused.
 
+## Desktop web layout (2026-10-26, D77)
+- [x] Side navigation and centred content column from 900 px on the web; sheets as centred dialogs; bottom tab bar and coach button hidden there
+- [x] Computer browsers do not start workouts (Workout tab becomes "Routines", start buttons hidden, `useStartWorkout` refuses); routines, history, statistics, diet and settings stay usable
+- [x] Tests (`test/desktop.test.tsx`), typecheck, web export
+- [ ] Not yet seen in a desktop browser (the automation browser could not reach the local dev server)
+
 ## 2026-10-26 (brand mark and app icon, D78)
 - Four symbol directions, then six variations of the chosen one, as a canvas artifact (outside the repo); the refined loaded-bar A won.
 - New icon set for Expo/iOS, Android adaptive (foreground, background, monochrome), PWA (192, 512, maskable, apple-touch), favicon and splash; vector sources in `apps/mobile/assets/brand/`. `BrandMark`/`AppIcon` in login and the install tutorial (and the D77 side navigation); app.json colours aligned with D75.
