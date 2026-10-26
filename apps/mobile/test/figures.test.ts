@@ -1,7 +1,8 @@
 import { BUILTIN_EXERCISES } from "@ascend/domain";
 import { draw, figureFor, FIGURES, type Shape } from "../src/illustrations/figures";
 
-const points = (s: Shape): Array<[number, number]> => (s.t === "line" ? [s.a, s.b] : s.t === "circle" ? [s.c] : s.pts);
+const points = (s: Shape): Array<[number, number]> =>
+  s.t === "line" || s.t === "limb" ? [s.a, s.b] : s.t === "circle" || s.t === "ball" || s.t === "muscle" ? [s.c] : s.pts;
 
 describe("exercise figures", () => {
   it("draws every built-in exercise", () => {

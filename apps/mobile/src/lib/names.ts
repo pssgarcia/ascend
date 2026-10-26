@@ -16,3 +16,7 @@ export const exerciseName = (id: string, fallback: string): string => {
   return c?.name ?? fallback;
 };
 export const defName = (d: ExerciseDefinition): string => (getLang() === "pt" ? (d.namePt ?? d.name) : d.name);
+
+/** Alphabetical by the name shown in the app language (the domain sorts by the English name). */
+export const byDisplayName = (defs: readonly ExerciseDefinition[]): ExerciseDefinition[] =>
+  [...defs].sort((a, b) => defName(a).localeCompare(defName(b), getLang() === "pt" ? "pt-BR" : "en"));

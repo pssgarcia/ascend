@@ -1,6 +1,7 @@
 import {
   CUSTOM_EXERCISE_KINDS,
   EQUIPMENT,
+  groupMuscles,
   MUSCLES,
   recentExerciseIds,
   suggestKind,
@@ -17,7 +18,7 @@ import { Icon } from "../ui/graphics";
 import { colors, radius, space } from "../ui/theme";
 import { t } from "../i18n";
 import { L } from "../i18n/labels";
-import { defName } from "../lib/names";
+import { byDisplayName, defName } from "../lib/names";
 import { errorMessage, useApp } from "./AppProvider";
 
 interface PickOptions {
@@ -69,7 +70,7 @@ function PickerSheet({ options, onClose }: { options: PickOptions; onClose: (ids
 
   useEffect(() => {
     let alive = true;
-    rt.app.exercises.search({ query, muscles, equipment }).then((r) => alive && setResults(r.filter((e) => !exclude.has(e.id))));
+    rt.app.exercises.search({ query, muscles, equipment }).then((r) => alive && setResults((query.trim() ? r : byDisplayName(r)).filter((e) => !exclude.has(e.id))));
     return () => {
       alive = false;
     };
@@ -133,9 +134,9 @@ function PickerSheet({ options, onClose }: { options: PickOptions; onClose: (ids
       <TextField placeholder={t("Search exercises")} value={query} onChangeText={setQuery} autoCorrect={false} accessibilityLabel={t("Search exercises")} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
         {(["chest", "back", "legs", "shoulders", "arms", "core"] as const).map((g) => {
-          const groupMuscles = MUSCLES.filter((m) => ({ chest: ["chest"], back: ["lats", "upper_back", "lower_back", "traps"], legs: ["quadriceps", "hamstrings", "glutes", "calves", "abductors", "adductors"], shoulders: ["shoulders"], arms: ["biceps", "triceps", "forearms"], core: ["abdominals"] }[g] as string[]).includes(m));
-          const on = groupMuscles.every((m) => muscles.includes(m));
-          return <Chip key={g} label={L.group(g)} selected={on} onPress={() => setMuscles(on ? muscles.filter((m) => !groupMuscles.includes(m)) : [...new Set([...muscles, ...groupMuscles])])} />;
+          const members = groupMuscles(g);
+          const on = members.every((m) => muscles.includes(m));
+          return <Chip key={g} label={L.group(g)} selected={on} onPress={() => setMuscles(on ? muscles.filter((m) => !members.includes(m)) : [...new Set([...muscles, ...members])])} />;
         })}
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>

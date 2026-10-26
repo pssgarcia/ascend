@@ -56,8 +56,8 @@ function ExerciseThumbView({ exercise, size = 44 }: { exercise: ThumbExercise; s
   const figure = figureFor(exercise.exerciseId);
   if (figure && exercise.primaryMuscle) {
     return (
-      <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }}>
-        <ExerciseFigure spec={figure} muscle={exercise.primaryMuscle} highlight={muscleColor(exercise.primaryMuscle)} size={size} animate={false} crop={6} />
+      <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+        <ExerciseFigure spec={figure} muscle={exercise.primaryMuscle} size={size} animate={false} crop={6} />
       </View>
     );
   }
