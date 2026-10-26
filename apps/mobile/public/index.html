@@ -64,11 +64,24 @@
       window.addEventListener("appinstalled", function () {
         window.__installPrompt = null;
       });
-      // Offline support: the service worker caches the app shell. Only on https (or localhost).
-      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-        window.addEventListener("load", function () {
-          navigator.serviceWorker.register("/sw.js").catch(function () {});
-        });
+      // Offline support: the service worker caches the app shell. Only on https (or localhost), and never under the
+      // Metro dev server (its bundle URL has no hash, so a cached copy would hide every change): there a worker left by
+      // an earlier visit is removed with its caches, and the page reloads once to get the fresh bundle.
+      if ("serviceWorker" in navigator) {
+        var metroDev = !!document.querySelector('script[src*=".bundle"]');
+        if (metroDev) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            if (!regs.length) return;
+            var clear = window.caches ? caches.keys().then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+            Promise.all(regs.map(function (r) { return r.unregister(); }).concat([clear])).then(function () {
+              if (navigator.serviceWorker.controller) location.reload();
+            });
+          });
+        } else if (location.protocol === "https:" || location.hostname === "localhost") {
+          window.addEventListener("load", function () {
+            navigator.serviceWorker.register("/sw.js").catch(function () {});
+          });
+        }
       }
     </script>
   </body>
