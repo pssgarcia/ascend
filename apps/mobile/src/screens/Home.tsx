@@ -82,7 +82,7 @@ export default function Home() {
         ListHeaderComponent={header}
         ListFooterComponent={
           data && data.list.length > 0 ? (
-            <View style={{ backgroundColor: colors.surface, padding: space.lg }}>
+            <View style={{ padding: space.lg, paddingBottom: space.xxl }}>
               <T v="small" color={colors.faint} style={{ textAlign: "center" }}>{tn(data.list.length, "{n} workout logged", "{n} workouts logged")}</T>
             </View>
           ) : null

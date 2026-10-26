@@ -115,7 +115,7 @@ export default function RoutineDetail() {
             <View key={ex.id} style={{ gap: space.md }}>
               <Pressable onPress={() => router.push(`/exercise/${encodeURIComponent(ex.exerciseId)}`)} accessibilityRole="button" accessibilityLabel={t("{name} details", { name })} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
                 <ExerciseThumb exercise={{ exerciseId: ex.exerciseId, name, equipment: def?.equipment, primaryMuscle: def?.primaryMuscle, isCustom: def?.isCustom }} />
-                <T v="h3" color={colors.accent} style={{ flex: 1, fontSize: 18 }}>{name}</T>
+                <T v="h3" style={{ flex: 1, fontSize: 17, fontWeight: "700" }}>{name}</T>
               </Pressable>
               {ex.notes ? <T color={colors.muted}>{ex.notes}</T> : null}
               <RirInfo notes={ex.notes} />

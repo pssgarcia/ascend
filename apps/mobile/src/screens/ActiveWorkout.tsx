@@ -21,10 +21,10 @@ import { fmtNum, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
 import { exerciseName } from "../lib/names";
 import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatWeightUnit, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
-import { Icon } from "../ui/graphics";
+import { Icon, ProgressBar } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
 import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
-import { colors, radius, space } from "../ui/theme";
+import { colors, radius, space, typeface } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
 import { WorkoutTimeSheet } from "../ui/WorkoutTimeSheet";
@@ -112,8 +112,10 @@ export default function ActiveWorkout() {
   };
   let liveKg = 0;
   let liveSets = 0;
+  let totalSets = 0;
   for (const e of session.exercises) {
     for (const s of e.sets) {
+      totalSets += 1;
       if (!s.completed) continue;
       liveSets += 1;
       if (s.type !== "warmup" && s.values.weightKg && s.values.reps) liveKg += s.values.weightKg * s.values.reps;
@@ -128,8 +130,12 @@ export default function ActiveWorkout() {
       footer={
         restTimer ? (
           // The bar keeps the same surface when the rest is over (a solid accent background hid the accent-coloured buttons).
-          <View style={{ backgroundColor: colors.surface2, borderTopWidth: 2, borderColor: restExpired ? colors.success : colors.border, padding: space.md }}>
-            <Row style={{ justifyContent: "space-between" }}>
+          // The line on top shrinks with the time left and turns solid when the rest is over.
+          <View style={{ backgroundColor: colors.card }}>
+            <View style={{ height: 4, backgroundColor: restExpired ? colors.success : colors.surface2 }} testID="rest-progress">
+              <View style={{ height: 4, width: `${Math.round(Math.min(1, restRemaining / Math.max(1, (restTimer.endAt - restTimer.startedAt) / 1000)) * 100)}%`, borderTopRightRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.rest }} />
+            </View>
+            <Row style={{ justifyContent: "space-between", padding: space.md }}>
               <Pressable accessibilityRole="button" accessibilityLabel={t("Subtract 15 seconds")} onPress={subtractRest} style={{ padding: space.sm }}>
                 <T v="h3">-15</T>
               </Pressable>
@@ -153,11 +159,21 @@ export default function ActiveWorkout() {
         <Button label={busy ? t("Saving…") : t("Finish")} kind="primary" onPress={doFinish} disabled={busy} testID="finish" style={{ minHeight: 40 }} />
       </View>
 
-      <Row style={{ paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }} gap={0}>
-        <LiveStat label={t("Duration")} value={formatClock(elapsedSeconds)} color={paused ? colors.warn : colors.accent} testID="elapsed" onPress={() => setDurationOpen(true)} accessibilityLabel={t("Change workout duration")} />
-        <LiveStat label={t("Volume")} value={`${fmtNum(liveVolume)} ${profile.weightUnit}`} />
-        <LiveStat label={t("Sets")} value={String(liveSets)} />
-      </Row>
+      <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
+        <Row gap={0}>
+          <LiveStat label={t("Duration")} value={formatClock(elapsedSeconds)} color={paused ? colors.warn : colors.accent} testID="elapsed" onPress={() => setDurationOpen(true)} accessibilityLabel={t("Change workout duration")} />
+          <LiveStat label={t("Volume")} value={`${fmtNum(liveVolume)} ${profile.weightUnit}`} />
+          <LiveStat label={t("Sets")} value={String(liveSets)} />
+        </Row>
+        {totalSets > 0 ? (
+          <Row gap={10}>
+            <View style={{ flex: 1 }}>
+              <ProgressBar value={liveSets / totalSets} />
+            </View>
+            <T v="small" color={colors.muted} style={{ fontWeight: "700" }}>{tn(totalSets, "{done} of {n} set", "{done} of {n} sets", { done: liveSets })}</T>
+          </Row>
+        ) : null}
+      </View>
 
       {/* Only the exercises scroll: the header (Finish) and the live stats (duration) stay on screen. */}
       <KeyboardScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
@@ -255,7 +271,7 @@ function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { sessi
         <Pressable style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: space.md }} onPress={() => router.push(`/exercise/${encodeURIComponent(ex.exercise.exerciseId)}`)} accessibilityRole="button" accessibilityLabel={t("{name} details", { name: name })}>
           <ExerciseThumb exercise={{ ...ex.exercise, name }} />
           <View style={{ flex: 1 }}>
-            <T v="h3" color={colors.accent} style={{ fontSize: 18 }}>{name}</T>
+            <T v="h3" style={{ fontSize: 17, fontWeight: "700" }}>{name}</T>
             {superset ? <T v="small" color={colors.info}>{t("Superset {letter}", { letter: superset })}</T> : null}
           </View>
         </Pressable>
@@ -268,7 +284,7 @@ function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { sessi
         multiline
         onEndEditing={(e) => run((svc) => svc.exerciseNotes(index, e.nativeEvent.text))}
         accessibilityLabel={t("Notes for {name}", { name })}
-        style={{ color: colors.text, fontSize: 16, padding: 0 }}
+        style={{ color: colors.text, fontSize: 16, padding: 0, ...typeface() }}
       />
       <RirInfo notes={ex.notes} />
       <ProgressionBanner index={index} ex={ex} />
@@ -354,7 +370,7 @@ function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise;
   return (
     <View style={{ gap: 4 }}>
       <Row gap={6} style={{ backgroundColor: set.completed ? colors.successSoft : set.warning ? colors.dangerSoft : "transparent", borderRadius: radius.md, paddingVertical: 4, paddingHorizontal: 2 }}>
-        <Pressable onPress={onType} accessibilityRole="button" accessibilityLabel={t("Set {label} type", { label })} style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: set.completed ? "transparent" : colors.surface, alignItems: "center", justifyContent: "center" }}>
+        <Pressable onPress={onType} accessibilityRole="button" accessibilityLabel={t("Set {label} type", { label })} style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: set.completed ? "transparent" : colors.surface2, alignItems: "center", justifyContent: "center" }}>
           <T v="h3" color={typeColor}>{label}</T>
         </Pressable>
         <T v="small" color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>{prev ? setSummary(kind, prev, profile) : "–"}</T>
@@ -377,9 +393,9 @@ function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise;
           accessibilityLabel={t("Complete set {label} of {name}", { label, name: exerciseName(ex.exercise.exerciseId, ex.exercise.name) })}
           accessibilityState={{ checked: set.completed }}
           onPress={() => complete(i, j, !set.completed)}
-          style={{ width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: set.completed ? colors.success : colors.surface }}
+          style={{ width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: set.completed ? colors.success : colors.surface2 }}
         >
-          <Icon name="check" color={set.completed ? "#FFFFFF" : colors.faint} size={22} strokeWidth={3} />
+          <Icon name="check" color={set.completed ? colors.successInk : colors.faint} size={22} strokeWidth={3} />
         </Pressable>
       </Row>
       {gain ? (

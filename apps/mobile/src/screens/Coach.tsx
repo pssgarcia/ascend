@@ -12,7 +12,7 @@ import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
 import { Button, IconButton, Row, T, useConfirm } from "../ui/kit";
-import { colors, radius, space } from "../ui/theme";
+import { colors, radius, space, typeface } from "../ui/theme";
 import { AboutSheet, ChatsSheet, DismissSheet, HelpSheet } from "./coach/CoachSheets";
 import { ProposalCard } from "./coach/ProposalCard";
 
@@ -426,7 +426,7 @@ const styles = {
     return { flexDirection: "row" as const, alignItems: "flex-end" as const, gap: space.sm, backgroundColor: colors.surface, borderRadius: 24, paddingLeft: space.lg, paddingRight: 6, paddingVertical: 6 };
   },
   get input() {
-    return { flex: 1, color: colors.text, fontSize: 16, maxHeight: 120, paddingTop: 8, paddingBottom: 8 };
+    return { flex: 1, color: colors.text, fontSize: 16, maxHeight: 120, paddingTop: 8, paddingBottom: 8, ...typeface() };
   },
   get send() {
     return { width: 36, height: 36, borderRadius: 18, alignItems: "center" as const, justifyContent: "center" as const };

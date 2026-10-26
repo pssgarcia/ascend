@@ -98,7 +98,7 @@ export default function Profile() {
         <WorkoutPost key={w.id} workout={w} records={data.records.get(w.id) ?? 0} profile={profile} separated={idx > 0} onOpen={(id) => router.push(`/history/${id}`)} />
       ))}
       {data && data.list.length > FEED_LIMIT ? (
-        <View style={{ backgroundColor: colors.surface, padding: space.lg }}>
+        <View style={{ padding: space.lg }}>
           <T v="small" color={colors.faint} style={{ textAlign: "center" }}>{t("Older workouts are on the Home tab.")}</T>
         </View>
       ) : null}

@@ -6,7 +6,7 @@ import { formatDuration, formatWeightUnit } from "../lib/format";
 import { exerciseName } from "../lib/names";
 import { Icon } from "./graphics";
 import { Row, T } from "./kit";
-import { colors, space } from "./theme";
+import { colors, radius, space } from "./theme";
 import { ExerciseThumb } from "./ExerciseThumb";
 
 const PREVIEW_EXERCISES = 3;
@@ -17,24 +17,23 @@ function Stat({ label, value, icon }: { label: string; value: string; icon?: Rea
       <T v="small" color={colors.muted}>{label}</T>
       <Row gap={6}>
         {icon}
-        <T style={{ fontSize: 17 }}>{value}</T>
+        <T style={{ fontSize: 17, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{value}</T>
       </Row>
     </View>
   );
 }
 
-/** One finished workout laid out as a timeline post: title, date, Time/Volume/Records, first exercises. */
+/** One finished workout as a card in the feed: title, date, Time/Volume/Records, first exercises. */
 function WorkoutPostView({ workout: w, records, profile, onOpen, separated }: { workout: CompletedWorkout; records: number; profile: UserProfile; onOpen: (id: string) => void; separated?: boolean }) {
   const volume = workoutVolume(w, { includeWarmups: profile.warmupSetsCount, doubleDumbbell: profile.doubleDumbbellVolume, bodyweightKg: profile.bodyweightKg });
   const more = w.exercises.length - PREVIEW_EXERCISES;
   return (
-    <View>
-      {separated ? <View style={{ height: 10, backgroundColor: colors.surface }} /> : null}
+    <View style={{ paddingHorizontal: space.md, paddingTop: separated ? space.md : space.sm }}>
       <Pressable
         onPress={() => onOpen(w.id)}
         accessibilityRole="button"
         accessibilityLabel={t("Workout {name}", { name: w.title })}
-        style={({ pressed }) => ({ paddingHorizontal: space.lg, paddingVertical: space.lg, gap: space.md, backgroundColor: pressed ? colors.surface : colors.bg })}
+        style={({ pressed }) => ({ padding: space.lg, gap: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: pressed ? colors.surface : colors.card })}
       >
         <View style={{ gap: 2 }}>
           <T v="h2" numberOfLines={2}>{w.title}</T>
@@ -63,5 +62,5 @@ function WorkoutPostView({ workout: w, records, profile, onOpen, separated }: { 
   );
 }
 
-/** Re-renders only when its own workout, record count, units or separator change. */
+/** Re-renders only when its own workout, record count, units or spacing change. */
 export const WorkoutPost = React.memo(WorkoutPostView);

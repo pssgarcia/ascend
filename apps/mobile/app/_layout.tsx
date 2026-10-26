@@ -1,4 +1,5 @@
 import "../src/core/polyfills";
+import { useFonts } from "expo-font";
 import { Stack, useSegments } from "expo-router";
 import React, { useEffect } from "react";
 import { View } from "react-native";
@@ -16,6 +17,15 @@ import { colors } from "../src/ui/theme";
 
 installCrashReport();
 
+// The Manrope weights the app uses (D75), by file: the package's index would also bundle the unused ones.
+const FONTS = {
+  Manrope_400Regular: require("@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf"),
+  Manrope_500Medium: require("@expo-google-fonts/manrope/500Medium/Manrope_500Medium.ttf"),
+  Manrope_600SemiBold: require("@expo-google-fonts/manrope/600SemiBold/Manrope_600SemiBold.ttf"),
+  Manrope_700Bold: require("@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf"),
+  Manrope_800ExtraBold: require("@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf"),
+};
+
 /** Render errors anywhere in the app land here instead of a blank screen. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   useReportRenderError(error);
@@ -30,6 +40,9 @@ function ScreenTracker() {
 }
 
 export default function RootLayout() {
+  // Bundled files, so this takes a moment; if a file fails, text falls back to the system font.
+  const [fontsLoaded, fontError] = useFonts(FONTS);
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
     <SafeAreaProvider>
       <AppProvider>
