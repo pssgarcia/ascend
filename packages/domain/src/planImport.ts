@@ -317,6 +317,8 @@ function stem(w: string): string {
   return s;
 }
 
+const ATTACHMENT_WORDS = new Set(["cord", "rope"]);
+
 /** "barra fixa" is an exercise, not the barbell. */
 const PHRASES: Array<[RegExp, string]> = [
   [/\bbarra fixa\b/g, "barrafixa"],
@@ -345,6 +347,8 @@ function tokenize(name: string): Tokens {
     const e = EQUIP_WORDS[s] ?? EQUIP_WORDS[w];
     if (e) equip.add(e);
     else core.add(s);
+    // the rope is a cable attachment, but it also names a variant ("tríceps corda" is not the bar pushdown)
+    if (ATTACHMENT_WORDS.has(s)) core.add("rope");
   }
   return { core, equip };
 }

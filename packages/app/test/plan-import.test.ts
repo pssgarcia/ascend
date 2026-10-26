@@ -5,8 +5,8 @@ import { createAppServices } from "../src";
 
 const PAGES = [
   ["Descanse entre 60 e 120 segundos."],
-  ["TREINO A", "MANGUITO POLIA", "2X 8-12", "CADEIRA EXTENSORA", "3X 6-10", "DESENVOLVIMENTO MÁQUINA", "2X 5-9"],
-  ["TREINO B", "MANGUITO POLIA", "2X 8-12", "SUPINO RETO MÁQUINA", "1X CLUSTER", "(CARGA 6-8, BLOCOS DE 2-3 REP)"],
+  ["TREINO A", "MANGUITO POLIA", "2X 8-12", "CADEIRA EXTENSORA", "3X 6-10", "DESENVOLVIMENTO ARTICULADO", "2X 5-9"],
+  ["TREINO B", "MANGUITO POLIA", "2X 8-12", "SUPINO RETO ARTICULADO", "1X CLUSTER", "(CARGA 6-8, BLOCOS DE 2-3 REP)"],
 ];
 
 function setup() {
@@ -29,7 +29,7 @@ describe("training plan import", () => {
     expect(extensora).toMatchObject({ exerciseId: "lib:leg-extension", sets: 3, repMin: 6, repMax: 10 });
     expect(manguito!.exerciseId).toBeUndefined();
     expect(manguito!.newExercise).toMatchObject({ namePt: "Manguito (polia)", primaryMuscle: "shoulders" });
-    // a dumbbell press is suggested but not chosen for a machine press
+    // a dumbbell press is suggested but not chosen for a plate-loaded press
     expect(desenvolvimento!.exerciseId).toBeUndefined();
     expect(desenvolvimento!.candidates).toContain("lib:overhead-press-dumbbell");
     expect(await app.routines.list()).toEqual([]);
@@ -41,8 +41,8 @@ describe("training plan import", () => {
     const draft = await app.routines.draftPlan(PAGES);
     const res = await app.routines.importPlan({ routines: draft.routines, restSeconds: 90, folderName: "Plano do treinador" });
     expect(res).toEqual({ created: ["Treino A", "Treino B"], replaced: [], kept: [], exercisesCreated: 3 });
-    const customs = (await app.exercises.all()).filter((e) => e.isCustom).map((e) => e.namePt);
-    expect(customs.sort()).toEqual(["Desenvolvimento (máquina)", "Manguito (polia)", "Supino reto (máquina)"]);
+    const customs = (await app.exercises.all()).filter((e) => e.isCustom).map((e) => e.namePt ?? e.name);
+    expect(customs.sort()).toEqual(["Desenvolvimento articulado", "Manguito (polia)", "Supino reto articulado"]);
     const [folder] = await app.routines.folders();
     expect(folder!.name).toBe("Plano do treinador");
     const [a, b] = await app.routines.list();
