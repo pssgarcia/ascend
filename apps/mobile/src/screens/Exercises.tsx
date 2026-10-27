@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useApp } from "../core/AppProvider";
+import { useWide } from "../core/device";
 import { CreateExercise } from "../core/PickerProvider";
 import { t, tn } from "../i18n";
 import { L } from "../i18n/labels";
@@ -13,6 +14,7 @@ import { colors, space } from "../ui/theme";
 
 export default function Exercises() {
   const router = useRouter();
+  const wide = useWide();
   const { rt, rev, bump } = useApp();
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState<Muscle | null>(null);
@@ -37,11 +39,14 @@ export default function Exercises() {
         title={t("Exercises")}
         subtitle={tn(list.length, "{n} shown", "{n} shown")}
         left={
-          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("Back")} hitSlop={10} style={{ padding: 6 }}>
-            <View style={{ transform: [{ rotate: "90deg" }] }}>
-              <Icon name="chevronDown" size={26} />
-            </View>
-          </Pressable>
+          // Desktop: the side navigation already leads here and away, so no back button (same on Statistics).
+          wide ? undefined : (
+            <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("Back")} hitSlop={10} style={{ padding: 6 }}>
+              <View style={{ transform: [{ rotate: "90deg" }] }}>
+                <Icon name="chevronDown" size={26} />
+              </View>
+            </Pressable>
+          )
         }
         right={<Chip label={t("+ New")} onPress={() => setCreating(true)} />}
       />

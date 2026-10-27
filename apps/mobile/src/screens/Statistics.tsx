@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
+import { useWide } from "../core/device";
 import { fmtNum, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { formatDateShort, formatDuration } from "../lib/format";
@@ -18,6 +19,8 @@ type Range = "4" | "8" | "12";
 /** Statistics: totals, weekly consistency, muscle balance and main lifts. */
 export default function Statistics() {
   const router = useRouter();
+  // Desktop: the side navigation already leads here and away, so no back button (same on Exercises).
+  const wide = useWide();
   const { profile } = useApp();
   const [range, setRange] = useState<Range>("8");
   const weeks = Number(range);
@@ -45,7 +48,7 @@ export default function Statistics() {
 
   return (
     <Screen padded={false}>
-      <NavHeader title={t("Statistics")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
+      <NavHeader title={t("Statistics")} onBack={wide ? undefined : () => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
       <View style={{ padding: space.lg, gap: space.md, paddingBottom: space.xxl }}>
 
       {loading || !data || !stats ? (
