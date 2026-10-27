@@ -22,7 +22,7 @@ Regras inegociáveis do projeto:
 
 | Caminho | Papel |
 |---|---|
-| `packages/domain` | Regras puras (sem I/O): catálogo (60 exercícios, `namePt`), sessão (máquina de estados, rascunho, supersets), timer de descanso, finish, histórico imutável, planejamento (rotinas versionadas, pastas, programas), analytics (1RM, volume, recordes, `detectLivePRs`, `workoutRecordCounts`, sequência, distribuição muscular), modelo de coaching, importação de plano de treino (`planImport.ts`: seções "TREINO A", "3X 6-10", casamento com a biblioteca; D36). |
+| `packages/domain` | Regras puras (sem I/O): catálogo (445 exercícios em `library.ts`, `namePt`, apelidos de academia; D83), sessão (máquina de estados, rascunho, supersets), timer de descanso, finish, histórico imutável, planejamento (rotinas versionadas, pastas, programas), analytics (1RM, volume, recordes, `detectLivePRs`, `workoutRecordCounts`, sequência, distribuição muscular), modelo de coaching, importação de plano de treino (`planImport.ts`: seções "TREINO A", "3X 6-10", casamento com a biblioteca; D36). |
 | `packages/domain` (dieta) | `diet.ts` (protocolo, dia, adesão, refeição livre, dose por kg, cru↔cozido) e `dietImport.ts` (leitor do PDF do nutricionista). A dieta **acompanha** o protocolo, nunca prescreve (D51). |
 | `packages/pdf` | Leitor de PDF em TypeScript puro (fflate para Flate): `extractPdfPages(bytes)` → linhas por página em ordem de leitura; `PdfError` (not_pdf/encrypted/no_text). Sem módulo nativo; roda no celular, web e testes (D36). |
 | `packages/storage` | Adaptadores dos ports: memory, IndexedDB (web), SQLite (`SqlDriver`), backup JSON, **sync** (merge em três vias com um remoto; D21). Uma suíte de contrato roda em todos. |

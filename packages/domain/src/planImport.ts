@@ -353,7 +353,8 @@ function tokenize(name: string): Tokens {
   return { core, equip };
 }
 
-function similarity(q: Tokens, c: Tokens): number {
+/** `explicit`: the candidate name itself states its equipment (not just inherited from the exercise). */
+function similarity(q: Tokens, c: Tokens, explicit = true): number {
   if (q.core.size === 0 || c.core.size === 0) return 0;
   let overlap = 0;
   for (const w of q.core) if (c.core.has(w)) overlap++;
@@ -363,7 +364,7 @@ function similarity(q: Tokens, c: Tokens): number {
     const shared = [...q.equip].some((e) => c.equip.has(e));
     // a different equipment is a different exercise: never good enough to be chosen without asking
     score += shared ? 0.1 : -0.45;
-  } else if (q.equip.size !== c.equip.size) score -= 0.03;
+  } else if (q.equip.size !== c.equip.size) score -= q.equip.size === 0 && explicit ? 0.08 : 0.03;
   return score;
 }
 
@@ -405,16 +406,20 @@ export function matchPlanExercise(
     for (const n of [def.name, def.namePt ?? "", ...def.aliases]) {
       if (!n) continue;
       const c = tokenize(n);
+      const explicit = c.equip.size > 0;
       const defEquip = EQUIP_OF_DEF[def.equipment];
-      if (c.equip.size === 0 && defEquip) c.equip.add(defEquip);
-      for (const q of queries) best = Math.max(best, similarity(q, c));
+      if (!explicit && defEquip) c.equip.add(defEquip);
+      for (const q of queries) best = Math.max(best, similarity(q, c, explicit));
     }
     if (best <= 0.3) continue;
     const times = used.get(def.id) ?? 0;
     const bonus = times > 0 ? Math.min(0.08, 0.02 * Math.log2(1 + times)) : 0;
     results.push({ exercise: def, score: Math.round((best + bonus) * 1000) / 1000 });
   }
-  return results.sort((a, b) => b.score - a.score || a.exercise.name.localeCompare(b.exercise.name)).slice(0, limit);
+  // on a tie the user's own exercise comes first
+  return results
+    .sort((a, b) => b.score - a.score || Number(b.exercise.isCustom) - Number(a.exercise.isCustom) || a.exercise.name.localeCompare(b.exercise.name))
+    .slice(0, limit);
 }
 
 // ---------------------------------------------------------------------------

@@ -29,8 +29,8 @@ describe("training plan import", () => {
     expect(extensora).toMatchObject({ exerciseId: "lib:leg-extension", sets: 3, repMin: 6, repMax: 10 });
     expect(manguito!.exerciseId).toBeUndefined();
     expect(manguito!.newExercise).toMatchObject({ namePt: "Manguito (polia)", primaryMuscle: "shoulders" });
-    // a dumbbell press is suggested but not chosen for a plate-loaded press
-    expect(desenvolvimento!.exerciseId).toBeUndefined();
+    // the library has the plate-loaded press; the dumbbell press is only a candidate
+    expect(desenvolvimento!.exerciseId).toBe("lib:plate-loaded-shoulder-press");
     expect(desenvolvimento!.candidates).toContain("lib:overhead-press-dumbbell");
     expect(await app.routines.list()).toEqual([]);
     expect((await app.exercises.all()).filter((e) => e.isCustom)).toEqual([]);
@@ -40,9 +40,9 @@ describe("training plan import", () => {
     const { app } = setup();
     const draft = await app.routines.draftPlan(PAGES);
     const res = await app.routines.importPlan({ routines: draft.routines, restSeconds: 90, folderName: "Plano do treinador" });
-    expect(res).toEqual({ created: ["Treino A", "Treino B"], replaced: [], kept: [], exercisesCreated: 3 });
+    expect(res).toEqual({ created: ["Treino A", "Treino B"], replaced: [], kept: [], exercisesCreated: 1 });
     const customs = (await app.exercises.all()).filter((e) => e.isCustom).map((e) => e.namePt ?? e.name);
-    expect(customs.sort()).toEqual(["Desenvolvimento articulado", "Manguito (polia)", "Supino reto articulado"]);
+    expect(customs).toEqual(["Manguito (polia)"]);
     const [folder] = await app.routines.folders();
     expect(folder!.name).toBe("Plano do treinador");
     const [a, b] = await app.routines.list();
