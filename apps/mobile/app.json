@@ -26,7 +26,7 @@
         "SCHEDULE_EXACT_ALARM",
         "USE_EXACT_ALARM"
       ],
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "output": "single",
@@ -45,6 +45,18 @@
         {
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#2ED3B3"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
         }
       ]
     ],

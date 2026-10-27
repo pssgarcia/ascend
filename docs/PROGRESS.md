@@ -193,6 +193,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Legacy `documents` table dropped (2026-10-26, D81)
 - Owner checked in the SQL editor: no write to `documents` since 2026-10-15 and every row present, equal or newer, in the per-entity tables. `0012_drop_documents.sql` drops the table, its forwarding trigger and functions; the security check now verifies it is gone; supabase tests green (76). Pending: run 0012 in the SQL editor.
 
+## Smaller Android APK (2026-10-26, D82)
+- `expo-build-properties`: arm64-v8a only, R8 minify and resource shrinking; versionCode 5. Checked that the resolved config writes `reactNativeArchitectures=arm64-v8a` and both release flags to gradle.properties. APK built on EAS (versionCode 5): 40.4 MB, down from 120.1 MB for versionCode 4 (-66%). Installed on the S23: App 192 MB to 58.78 MB (-69%), total 248 MB to 110 MB (Data 44.97 MB, Cache 5.76 MB). Pending: the full flow on the phone.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
