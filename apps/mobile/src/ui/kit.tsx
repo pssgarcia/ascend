@@ -515,12 +515,11 @@ export function IconButton({ icon, onPress, label, size = 24, testID }: { icon: 
 }
 
 /** Stack-screen header: back arrow on the left, centered title, optional right slot. Full-bleed. */
-/** Without `onBack` the back button is left out (the slot stays, so the title keeps centred). */
-export function NavHeader({ title, onBack, right, backIcon }: { title: string; onBack?: () => void; right?: React.ReactNode; backIcon: React.ReactNode }) {
+export function NavHeader({ title, onBack, right, backIcon }: { title: string; onBack: () => void; right?: React.ReactNode; backIcon: React.ReactNode }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: 56, paddingHorizontal: space.sm, backgroundColor: colors.header, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
       <View style={{ width: 56, alignItems: "flex-start" }}>
-        {onBack ? <IconButton icon={backIcon} onPress={onBack} label={t("Back")} /> : null}
+        <IconButton icon={backIcon} onPress={onBack} label={t("Back")} />
       </View>
       <T v="h3" numberOfLines={1} style={{ flex: 1, textAlign: "center", fontSize: 18, fontWeight: "500" }}>{title}</T>
       <View style={{ width: 56, alignItems: "flex-end" }}>{right}</View>
