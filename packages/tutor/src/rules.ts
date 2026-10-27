@@ -1,4 +1,4 @@
-import { doubleProgressionStep, LOAD_INCREMENT_KG, type EvidenceRef, type Recommendation, type RoutineChange } from "@ascend/domain";
+import { doubleProgressionStep, LOAD_INCREMENT_KG, loadIncrementKg, type EvidenceRef, type Recommendation, type RoutineChange } from "@ascend/domain";
 import type { ExerciseSummary, RoutineSummary, TrainingContext } from "./contracts";
 import { messages } from "./messages";
 
@@ -75,7 +75,7 @@ export function ruleBasedRecommendations(ctx: TrainingContext): RecommendationDr
     for (const row of routine.exercises) {
       const ex = byExercise.get(row.exerciseId);
       if (!ex || row.kind !== "weight_reps") continue;
-      const inc = LOAD_INCREMENT_KG[row.equipment] ?? 0;
+      const inc = loadIncrementKg(row);
       if (inc === 0) continue;
       const idx = normalSetIndexes(row);
       if (idx.length === 0) continue;

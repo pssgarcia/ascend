@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   doubleProgressionStep,
+  loadIncrementKg,
   sessionProgressionHint,
   setCompleted,
   setPendingWeight,
@@ -40,6 +41,22 @@ describe("doubleProgressionStep", () => {
     expect(doubleProgressionStep({ ...base, last: { repsPerSet: [10, 10, 9], minWeightKg: 60 } })).toBeUndefined();
     expect(doubleProgressionStep({ ...base, last: { repsPerSet: [10, 10], minWeightKg: 60 } })).toBeUndefined();
     expect(doubleProgressionStep({ ...base, last: { repsPerSet: [10, 10, 10], minWeightKg: 57.5 } })).toBeUndefined();
+  });
+
+  it("adds the increment to the load lifted, off the increment grid too", () => {
+    expect(doubleProgressionStep({ ...base, prescribedWeightKg: 12, incrementKg: 1.25, last: { repsPerSet: [10, 10, 10], minWeightKg: 12 } })?.toKg).toBe(13.25);
+    expect(doubleProgressionStep({ ...base, prescribedWeightKg: 12, last: { repsPerSet: [10, 10, 10], minWeightKg: 12 } })?.toKg).toBe(14.5);
+  });
+});
+
+describe("loadIncrementKg", () => {
+  it("uses smaller steps on cable exercises than on other machines", () => {
+    expect(loadIncrementKg({ exerciseId: "lib:cable-curl", name: "Bicep Curl (Cable)", equipment: "machine" })).toBe(1.25);
+    // Built-in without "cable" in the id or name: the Portuguese name says "polia".
+    expect(loadIncrementKg({ exerciseId: "lib:lat-pulldown", name: "Lat Pulldown", equipment: "machine" })).toBe(1.25);
+    expect(loadIncrementKg({ exerciseId: "custom:1", name: "Tríceps corda polia", equipment: "machine" })).toBe(1.25);
+    expect(loadIncrementKg({ exerciseId: "lib:leg-press", name: "Leg Press", equipment: "machine" })).toBe(2.5);
+    expect(loadIncrementKg({ exerciseId: "lib:barbell-bench-press", name: "Bench Press (Barbell)", equipment: "barbell" })).toBe(2.5);
   });
 });
 

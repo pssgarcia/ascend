@@ -1,5 +1,5 @@
 import type { CookingLoss, DietMeal, DietPhase, DietSupplement, FreeMealRule, MacroTargets } from "./diet";
-import { sentenceCase } from "./planImport";
+import { isPageNumber, sentenceCase } from "./planImport";
 
 // Import of a nutritionist's diet protocol (the PDF the user receives): targets, meals with options or
 // "choose 1" groups, supplements, the free-meal rule and cooking losses. Pure: works on the lines of text the
@@ -39,8 +39,10 @@ function num(s: string): number {
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const TIME = /(?:^|[^\d])([01]?\d|2[0-3])\s*(?::|h)\s*([0-5]\d)?(?:min)?(?!\d)/i;
-const MEAL_NUMBERED = /^(?:refei[cç][aã]o|ref\.)\s*(\d{1,2})(?!\d)\s*(?:[:.\-–—]|\b)\s*(.*)$/i;
-const MEAL_NAMED = /^(caf[eé] da manh[aã]|desjejum|cola[cç][aã]o|lanche(?: da manh[aã]| da tarde| da noite)?|almo[cç]o|jantar|ceia|pr[eé][\s-]?treino|p[oó]s[\s-]?treino)(?![A-Za-zÀ-ÿ])\s*[:.\-–—]?\s*(.*)$/i;
+const MEAL_NUMBERED = /^(?:refei[cç][aã]o|ref\.|meal)\s*(\d{1,2})(?!\d)\s*(?:[:.\-–—|]|\b)\s*(.*)$/i;
+/** "1ª REFEIÇÃO — Café da manhã", "2a refeição", "3º Refeição". */
+const MEAL_ORDINAL = /^(\d{1,2})\s*(?:ª|º|°|a|o)?\.?\s*refei[cç][aã]o(?![A-Za-zÀ-ÿ])\s*[:.\-–—|]?\s*(.*)$/i;
+const MEAL_NAMED = /^(caf[eé] da manh[aã]|caf[eé] da tarde|desjejum|cola[cç][aã]o|merenda|lanche(?: da manh[aã]| da tarde| da noite)?(?:\s*\d{1,2}(?!\d|\s*(?::|h)))?|almo[cç]o|jantar|ceia|pr[eé][\s-]?treino|p[oó]s[\s-]?treino|breakfast|brunch|lunch|dinner|supper|snack(?:\s*\d{1,2})?|pre[\s-]?workout|post[\s-]?workout)(?![A-Za-zÀ-ÿ])\s*[:.\-–—|]?\s*(.*)$/i;
 const OPTION = /^(?:op[cç][aã]o|opt?\.)\s*([A-Za-z]|\d{1,2})(?![A-Za-zÀ-ÿ\d])\s*([:.\-–—)])?\s*(.*)$/i;
 const GROUP = /^(.{2,40}?)\s*\(\s*escolh\w*\s*(?:1|um|uma)?\s*(?:op[cç][aã]o)?\s*\)\s*:?\s*(.*)$/i;
 /** "— O U —" between two options. */
@@ -68,7 +70,7 @@ const METHODS: Array<[string, RegExp]> = [
 function mealHeader(line: string): { name: string; time?: string } | undefined {
   const timeMatch = TIME.exec(line);
   const time = timeMatch ? `${timeMatch[1]!.padStart(2, "0")}:${timeMatch[2] ?? "00"}` : undefined;
-  const numbered = MEAL_NUMBERED.exec(line);
+  const numbered = MEAL_NUMBERED.exec(line) ?? MEAL_ORDINAL.exec(line);
   if (numbered) {
     const rest = clean(numbered[2]!.replace(TIME, " ").replace(/^[\s:.\-–—|]+|[\s:.\-–—|()]+$/g, ""));
     const named = MEAL_NAMED.exec(rest);
@@ -258,7 +260,10 @@ function inlineSupplement(line: string): Omit<DietSupplement, "id"> | undefined 
 }
 
 export function parseDietPlan(input: string[][]): ParsedDiet {
-  const lines = withoutRepeatedLines(input).flat().map(clean).filter(Boolean);
+  const lines = withoutRepeatedLines(input)
+    .flat()
+    .map(clean)
+    .filter((l) => l && !isPageNumber(l));
   const text = fold(lines.join("\n"));
   const meals: Array<Omit<DietMeal, "id">> = [];
   const supplements: Array<Omit<DietSupplement, "id">> = [];
@@ -387,10 +392,15 @@ export function parseDietPlan(input: string[][]): ParsedDiet {
   return result;
 }
 
-/** The targets sit before the meal plan; amounts inside meals ("CARBO: 340G") are not targets. */
+/**
+ * The targets sit before the meal plan; amounts inside meals ("CARBO: 340G") are not targets. A "Plano alimentar"
+ * heading also starts the plan, unless it is the title on top with the targets below it.
+ */
 function beforeMeals(lines: string[]): string[] {
-  const first = lines.findIndex((l) => mealHeader(l) !== undefined || /^plano alimentar$/.test(fold(l)));
-  return first < 0 ? lines : lines.slice(0, first);
+  const firstMeal = lines.findIndex((l) => mealHeader(l) !== undefined);
+  const upToMeals = firstMeal < 0 ? lines : lines.slice(0, firstMeal);
+  const title = upToMeals.findIndex((l) => /^plano alimentar$/.test(fold(l)));
+  return title > 0 ? upToMeals.slice(0, title) : upToMeals;
 }
 
 /** "2 ovos + 1 banana" -> two items; a lone line is one item. */

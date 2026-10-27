@@ -201,6 +201,13 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Plan import: user's exercise wins ties; bare names prefer the staple over equipment variants. Checked against 80 common Portuguese plan names: no staple lost its preselection; nine names that used to ask now preselect the usual variant (e.g. "Rosca direta" → barbell).
 - Tests and typecheck green (domain 181, app 39, tutor 98, mobile 91). Not seen on the phone yet.
 
+## Phone feedback fixes (2026-10-27, D84)
+- Cable lifts step 1.25 kg; next load = lifted load + step (no grid snap). Dismissed progression hint persists per workout. One workout screen at most in the stack. Sheets rise above the Android keyboard.
+- Tests and typecheck green (domain 183, tutor 98, mobile 91); Android bundle exports. Not seen on the phone yet (sheet keyboard fix needs the APK/Expo Go check).
+
+## Import of other plan and diet styles (2026-10-27, D85)
+- The user's generated plan (weekday headings, ReportLab bullets) now gives 5 routines and 37 exercises, each of the 29 distinct names preselects a library exercise; diet reader handles ordinal meals, numbered snacks, page numbers. Tests green (domain 186, pdf 6). Not run on the phone yet.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

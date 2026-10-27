@@ -27,6 +27,7 @@ import { t } from "../i18n";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { commitActiveCell } from "../ui/kit";
 import { errorMessage, useApp } from "./AppProvider";
+import { createKvStore, type KvStore } from "./kvStore";
 
 interface SessionContextValue {
   ready: boolean;
@@ -64,6 +65,31 @@ interface SessionContextValue {
 
 const Ctx = createContext<SessionContextValue | null>(null);
 
+const DISMISSED_KEY = "aft.dismissed-progression";
+let kv: KvStore | undefined;
+function store(): KvStore {
+  return (kv ??= createKvStore());
+}
+
+/** Dismissed progression hints of the current workout only; another workout's ids are dropped. */
+function loadDismissed(sessionId: string): ReadonlySet<string> {
+  try {
+    const raw = store().get(DISMISSED_KEY);
+    const saved = raw ? (JSON.parse(raw) as { sessionId?: string; ids?: string[] }) : undefined;
+    return new Set(saved?.sessionId === sessionId ? (saved.ids ?? []) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDismissed(sessionId: string, ids: ReadonlySet<string>) {
+  try {
+    store().set(DISMISSED_KEY, JSON.stringify({ sessionId, ids: [...ids] }));
+  } catch {
+    // stays dismissed in memory for this run
+  }
+}
+
 export function useSession(): SessionContextValue {
   const v = useContext(Ctx);
   if (!v) throw new Error("useSession must be used inside SessionProvider");
@@ -78,8 +104,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [index, setIndex] = useState<HistoryIndex>(emptyHistoryIndex);
   const [records, setRecords] = useState<Record<string, ExerciseRecords>>({});
   const [restTimer, setRestTimer] = useState<RestTimer | null>(null);
-  // Session-exercise ids whose progression hint was dismissed; lives here so it survives closing the workout screen.
+  // Session-exercise ids whose progression hint was dismissed. Kept on the device per workout, so the hint stays closed
+  // when the workout screen closes and when Android restarts the app in the background.
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (session?.id) setDismissed(loadDismissed(session.id));
+  }, [session?.id]);
   const [now, setNow] = useState(Date.now());
   const buzzed = useRef<number | null>(null);
 
@@ -238,7 +268,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       },
       dismissProgression: (i) => {
         const id = session?.exercises[i]?.id;
-        if (id) setDismissed((d) => new Set(d).add(id));
+        if (!session || !id) return;
+        const next = new Set(dismissed).add(id);
+        setDismissed(next);
+        saveDismissed(session.id, next);
       },
       addRest: () => setRestTimer((t) => (t ? addTime(t) : t)),
       subtractRest: () => setRestTimer((t) => (t ? subtractTime(t, Date.now()) : t)),

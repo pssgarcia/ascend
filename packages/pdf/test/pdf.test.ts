@@ -63,6 +63,17 @@ describe("extractPdfPages", () => {
     expect(extractPdfPages(pdf)).toEqual([["TREINO A", "MANGUITO POLIA", "2X 8-12", "ELEVAÇÃO LATERAL", "3X 6-10"]]);
   });
 
+  it("reads WinAnsi's unused codes as bullets, as ReportLab writes list markers", () => {
+    const pdf = buildPdf([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /F1 4 0 R >> >> /MediaBox [0 0 595 842] >>",
+      "<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+      { dict: "", data: latin1("BT /F1 12 Tf 72 700 Td (\\177 Remada baixa \\227 2 \\327 10\\22612) Tj ET") },
+    ]);
+    expect(extractPdfPages(pdf)).toEqual([["• Remada baixa — 2 × 10–12"]]);
+  });
+
   it("decodes Type0 fonts through ToUnicode, inside compressed form XObjects, and joins runs on one line", () => {
     // glyph ids: 1 T, 2 R, 3 E, 4 I, 5 N, 6 O, 7 space, 8 A, 9 Ç, 10 Ã, 11-13 digits 0-2
     const cmap = flate(

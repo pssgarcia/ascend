@@ -87,7 +87,7 @@ export default function ImportPlan() {
       const pages = extractPdfPages(await readPickedBytes(asset.uri));
       const draft: PlanDraft = await rt.app.routines.draftPlan(pages);
       if (draft.routines.length === 0) {
-        setProblem(t('No workouts found in this PDF. The reader looks for headings like "Treino A" followed by exercises written as "3x 10-12".'));
+        setProblem(t('No workouts found in this PDF. The reader looks for headings like "Treino A" or "Segunda" followed by exercises written as "Supino reto 3x 10-12".'));
         return;
       }
       await loadDefs();
