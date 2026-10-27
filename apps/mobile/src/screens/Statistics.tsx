@@ -3,12 +3,13 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
+import { useWide } from "../core/device";
 import { fmtNum, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { formatDateShort, formatDuration } from "../lib/format";
 import { exerciseName } from "../lib/names";
 import { BarChart, Icon, ProgressBar } from "../ui/graphics";
-import { Card, EmptyState, NavHeader, Row, Screen, Section, Segmented, Spinner, T } from "../ui/kit";
+import { Card, EmptyState, Header, NavHeader, Row, Screen, Section, Segmented, Spinner, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
 const DAY = 86_400_000;
@@ -18,6 +19,9 @@ type Range = "4" | "8" | "12";
 /** Statistics: totals, weekly consistency, muscle balance and main lifts. */
 export default function Statistics() {
   const router = useRouter();
+  // Desktop: the side navigation already leads here and away, so no back button, and the title sits on the left as
+  // on the other pages of the side navigation.
+  const wide = useWide();
   const { profile } = useApp();
   const [range, setRange] = useState<Range>("8");
   const weeks = Number(range);
@@ -45,8 +49,9 @@ export default function Statistics() {
 
   return (
     <Screen padded={false}>
-      <NavHeader title={t("Statistics")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
+      {wide ? null : <NavHeader title={t("Statistics")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />}
       <View style={{ padding: space.lg, gap: space.md, paddingBottom: space.xxl }}>
+      {wide ? <Header title={t("Statistics")} /> : null}
 
       {loading || !data || !stats ? (
         <Spinner />
