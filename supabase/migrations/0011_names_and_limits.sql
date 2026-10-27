@@ -246,6 +246,7 @@ declare
 begin
   foreach t in array array['documents', 'profiles', 'custom_exercises', 'routine_folders', 'routines', 'routine_versions',
                            'programs', 'workouts', 'workout_revisions', 'recommendations', 'diet_protocols', 'diet_days'] loop
+    continue when to_regclass('public.' || t) is null; -- `documents` is gone after 0012
     execute format('alter table public.%I drop constraint if exists %I', t, t || '_data_size');
     execute format('alter table public.%I add constraint %I check (data is null or octet_length(data::text) <= 262144)', t, t || '_data_size');
   end loop;
