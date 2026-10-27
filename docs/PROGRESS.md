@@ -186,7 +186,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - Tests and typecheck green. **Native icon needs a new APK**; not yet seen on the phone.
 
 ## Smaller Android APK (2026-10-26, D82)
-- `expo-build-properties`: arm64-v8a only, R8 minify and resource shrinking; versionCode 5. Checked that the resolved config writes `reactNativeArchitectures=arm64-v8a` and both release flags to gradle.properties. Pending: build the APK, compare sizes (before: App 192 MB on the S23) and run the full flow on the phone.
+- `expo-build-properties`: arm64-v8a only, R8 minify and resource shrinking; versionCode 5. Checked that the resolved config writes `reactNativeArchitectures=arm64-v8a` and both release flags to gradle.properties. APK built on EAS (versionCode 5): 40.4 MB, down from 120.1 MB for versionCode 4 (-66%). Pending: installed size on the S23 (before: App 192 MB) and the full flow on the phone.
 
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
