@@ -206,6 +206,26 @@ describe("parseTrainingPlan", () => {
     expect(p.routines[1]!.exercises.map((e) => e.name)).toEqual(["Agachamento", "Cadeira extensora"]);
   });
 
+  it("keeps reading a workout when a cardio note sits between its exercises", () => {
+    const p = parseTrainingPlan([
+      [
+        "TREINO A",
+        "Cardio 10 min de aquecimento",
+        "Supino reto 3x10",
+        "Crucifixo 3x12",
+        "Aeróbico: 15 min na esteira",
+        "Tríceps corda 3x12-15",
+        "TREINO B",
+        "Agachamento 4x8",
+        "Dicas: aqueça bem os joelhos",
+      ],
+    ]);
+    expect(p.routines.map((r) => [r.name, r.exercises.map((e) => e.name)])).toEqual([
+      ["Treino A", ["Supino reto", "Crucifixo", "Tríceps corda"]],
+      ["Treino B", ["Agachamento"]],
+    ]);
+  });
+
   it("returns nothing for text without workout headings", () => {
     expect(parseTrainingPlan([["Relatório mensal", "Vendas 3x maiores"]]).routines).toEqual([]);
   });

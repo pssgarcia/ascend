@@ -291,17 +291,23 @@ function implicitSections(lines: readonly string[]): { sections: Section[]; outs
   const sections: Section[] = [];
   const outside: string[] = [];
   let current: Section | undefined;
+  let closed: Section | undefined;
   lines.forEach((line, i) => {
     const t = line.trim();
     const next = lines[i + 1];
     if (t.length <= 60 && CAPITAL.test(t) && !LIST_MARKER.test(t) && !hasSpec(t) && next !== undefined && isExerciseLine(next)) {
       current = { name: sentenceCase(t), lines: [] };
       sections.push(current);
+      closed = undefined;
     } else if (isEnd(line)) {
+      closed = current ?? closed;
       current = undefined;
       outside.push(line);
     } else if (current) current.lines.push(line);
-    else outside.push(line);
+    else if (closed && isExerciseLine(line)) {
+      current = closed;
+      current.lines.push(line);
+    } else outside.push(line);
   });
   return { sections, outside };
 }
@@ -335,20 +341,28 @@ export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
   const sections: Section[] = [];
   let outside: string[] = [];
   let current: Section | undefined;
+  // The section a closing line ended: an exercise right after the closing line ("Cardio 10 min de aquecimento",
+  // then "Supino 3x10") shows the line was a note inside the workout, so the section goes on.
+  let closed: Section | undefined;
   for (const line of lines) {
     const h = heading(line);
     if (h) {
       current = { name: h.title, lines: h.carry ? [h.carry] : [] };
       sections.push(current);
+      closed = undefined;
       continue;
     }
     if (isEnd(line)) {
+      closed = current ?? closed;
       current = undefined;
       outside.push(line);
       continue;
     }
     if (current) current.lines.push(line);
-    else outside.push(line);
+    else if (closed && isExerciseLine(line)) {
+      current = closed;
+      current.lines.push(line);
+    } else outside.push(line);
   }
   let read = readSections(sections, outside);
   if (read.routines.length === 0) {
