@@ -1,6 +1,8 @@
 import type { CompletedExercise } from "./history";
 import type { HistoryIndex } from "./historyIndex";
+import { builtinNamePt } from "./library";
 import { placeholderFor, type ActiveSession } from "./session";
+import type { Equipment } from "./types";
 
 /** Smallest practical load step per equipment, in kg [R]. 0 means "not load-progressed". */
 export const LOAD_INCREMENT_KG: Record<string, number> = {
@@ -15,6 +17,18 @@ export const LOAD_INCREMENT_KG: Record<string, number> = {
   resistance_band: 0,
 };
 
+/** Cable stacks usually go up in small steps (or take a 1.25 kg add-on): 2.5 kg is a big jump on a light cable lift. */
+export const CABLE_INCREMENT_KG = 1.25;
+const CABLE = /cable|polia|pulley|\bcabo\b|crossover/i;
+
+/** Load step for one exercise: the equipment's, smaller for cable exercises (by id, name or Portuguese name). */
+export function loadIncrementKg(ex: { exerciseId: string; name: string; equipment: Equipment | string }): number {
+  const inc = LOAD_INCREMENT_KG[ex.equipment] ?? 0;
+  if (ex.equipment !== "machine") return inc;
+  const cable = CABLE.test(ex.exerciseId) || CABLE.test(ex.name) || CABLE.test(builtinNamePt(ex.exerciseId) ?? "");
+  return cable ? Math.min(inc, CABLE_INCREMENT_KG) : inc;
+}
+
 /** What double progression needs from one past session: reps of each working set and the lightest working load. */
 export interface ProgressionSample {
   repsPerSet: number[];
@@ -28,8 +42,9 @@ export interface ProgressionStep {
   toKg: number;
 }
 
-function roundTo(value: number, step: number): number {
-  return step > 0 ? Math.round(value / step) * step : value;
+/** Drops floating-point noise (12 + 1.25) without snapping to a grid the lifted load may not be on (12 kg + 2.5 is 14.5, not 15). */
+function roundKg(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 /**
@@ -49,7 +64,7 @@ export function doubleProgressionStep(input: {
   const hitAll = last.repsPerSet.length >= n && last.repsPerSet.slice(0, n).every((r) => r >= topReps) && (last.minWeightKg ?? 0) >= prescribedWeightKg;
   if (!hitAll) return undefined;
   const fromKg = last.minWeightKg ?? prescribedWeightKg;
-  return { fromKg, toKg: roundTo(fromKg + incrementKg, incrementKg) };
+  return { fromKg, toKg: roundKg(fromKg + incrementKg) };
 }
 
 /** Working sets (normal and failure) of a completed exercise, as a progression sample. */
@@ -73,7 +88,7 @@ export interface ProgressionHint extends ProgressionStep {
 export function sessionProgressionHint(s: ActiveSession, i: number, history: HistoryIndex): ProgressionHint | undefined {
   const ex = s.exercises[i];
   if (!ex || ex.exercise.kind !== "weight_reps") return undefined;
-  const incrementKg = LOAD_INCREMENT_KG[ex.exercise.equipment] ?? 0;
+  const incrementKg = loadIncrementKg(ex.exercise);
   const planned = ex.sets.filter((x) => x.type === "normal" && x.target);
   if (incrementKg === 0 || planned.length === 0) return undefined;
   const tops = planned.map((x) => x.target!.repRange?.max);

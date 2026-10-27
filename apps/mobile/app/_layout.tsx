@@ -69,7 +69,9 @@ export default function RootLayout() {
               <Shell>
                 <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: "slide_from_right" }}>
                   <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="workout" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
+                  {/* One workout screen at most: opening it again (bar, Resume, notification) brings back the open one
+                      instead of stacking a copy that Back would have to close again. */}
+                  <Stack.Screen name="workout" dangerouslySingular options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="coach" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="login" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="your-name" options={{ presentation: "modal", animation: "slide_from_bottom" }} />

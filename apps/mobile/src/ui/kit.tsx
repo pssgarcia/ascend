@@ -73,8 +73,9 @@ const KeyboardScrollCtx = React.createContext<((input: TextInput) => void) | nul
  * ScrollView that keeps the focused field visible: while the keyboard is open it adds the keyboard height below the
  * content and scrolls the field to just above the keyboard (on open, and whenever focus moves to another field).
  * The app draws edge to edge on Android, so the window is not resized for the keyboard and the list must do it.
+ * `keyboardPadding={false}` when the container already moves above the keyboard (sheets): it only scrolls the field.
  */
-export function KeyboardScrollView({ children, contentContainerStyle, onScroll, ...rest }: React.ComponentProps<typeof ScrollView>) {
+export function KeyboardScrollView({ children, contentContainerStyle, onScroll, keyboardPadding = true, ...rest }: React.ComponentProps<typeof ScrollView> & { keyboardPadding?: boolean }) {
   const scroll = useRef<ScrollView>(null);
   const offset = useRef(0);
   const keyboardTop = useRef<number | null>(null);
@@ -125,7 +126,7 @@ export function KeyboardScrollView({ children, contentContainerStyle, onScroll, 
           offset.current = e.nativeEvent.contentOffset.y;
           onScroll?.(e);
         }}
-        contentContainerStyle={[contentContainerStyle, keyboard ? { paddingBottom: basePadding + keyboard } : null]}
+        contentContainerStyle={[contentContainerStyle, keyboard && keyboardPadding ? { paddingBottom: basePadding + keyboard } : null]}
       >
         {children}
       </ScrollView>
@@ -429,20 +430,50 @@ export function CellInput({
 // Overlays
 // ---------------------------------------------------------------------------
 
+/**
+ * Android draws edge to edge, so a modal is not resized for the keyboard: how far a sheet has to rise (the part of
+ * the modal under the keyboard) and the height left above the keyboard. Measured, so a window that does resize gets 0.
+ */
+function useAndroidKeyboardLift(active: boolean) {
+  const insets = useSafeAreaInsets();
+  const backdrop = useRef<View>(null);
+  const [state, setState] = useState({ lift: 0, room: 0 });
+  useEffect(() => {
+    if (Platform.OS !== "android" || !active) return;
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      backdrop.current?.measureInWindow((_x, y, _w, h) => {
+        const lift = Math.max(0, Math.round(y + h - e.endCoordinates.screenY));
+        setState({ lift, room: Math.max(0, h - lift - insets.top - space.sm) });
+      });
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => setState({ lift: 0, room: 0 }));
+    return () => {
+      show.remove();
+      hide.remove();
+      setState({ lift: 0, room: 0 });
+    };
+  }, [active, insets.top]);
+  return { backdrop, ...state };
+}
+
 export function Sheet({ visible, onClose, title, children, footer, tall }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode; footer?: React.ReactNode; tall?: boolean }) {
   const insets = useSafeAreaInsets();
   const wide = useWide();
   const styles = getStyles();
+  const lift = useAndroidKeyboardLift(visible);
+  // Android: the sheet rises above the keyboard and shrinks to the room left, and its list scrolls the field into view.
+  const raised = lift.lift > 0 ? { marginBottom: lift.lift, maxHeight: lift.room, ...(tall ? { height: lift.room } : null) } : null;
   return (
     <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.backdrop, wide && styles.backdropWide]}>
+        <View ref={lift.backdrop} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
         <Pressable style={wide ? StyleSheet.absoluteFill : { flex: 1 }} onPress={onClose} accessibilityLabel={t("Close")} />
-        <View style={[styles.sheet, wide && styles.sheetWide, tall && { height: "85%" }, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+        <View style={[styles.sheet, wide && styles.sheetWide, tall && { height: "85%" }, { paddingBottom: Math.max(insets.bottom, space.lg) }, raised]}>
           {wide ? null : <View style={styles.grab} />}
           {title ? <T v="h2" style={{ marginBottom: space.md }}>{title}</T> : null}
-          <ScrollView keyboardShouldPersistTaps="handled" style={tall ? { flex: 1 } : { maxHeight: 520 }} contentContainerStyle={{ gap: space.md }}>
+          <KeyboardScrollView keyboardPadding={false} style={tall ? { flex: 1 } : { maxHeight: 520, flexShrink: 1 }} contentContainerStyle={{ gap: space.md }}>
             {children}
-          </ScrollView>
+          </KeyboardScrollView>
           {footer ? <View style={{ marginTop: space.md }}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
