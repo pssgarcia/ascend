@@ -30,6 +30,7 @@ Regras inegociáveis do projeto:
 | `packages/tutor` | Contexto, regras (dupla progressão, platô/deload, nota após pausa ≥28 dias), guardrails (evidência resolve, limites, catálogo/equipamento), prompt (`response_language`), gateways (`AnthropicGateway`, `RemoteGateway`, `ScriptedGateway`), `CoachService`. `@ascend/tutor/server` é o único lugar com o SDK Anthropic. Mensagens pt/en em `messages.ts`. |
 | `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.ts` ou `src/dev-server.ts`). Só usuário logado: token do Supabase validado via `consume_coach_quota` (cota diária, migration 0006, D61) + rate limit por IP. |
 | `apps/mobile` | App Expo SDK 57 / RN 0.86 / React 19.2.3 / expo-router. |
+| `supabase/` | `migrations/` (rodar no SQL Editor antes do push), `checks/security.sql` e `checks/usage.sql` (consultas só de leitura para o dono), `test/` (RLS e regras das migrations em PGlite, D80). |
 | `docs/` | SPEC, DECISIONS (D1–D35), PROGRESS, ARCHITECTURE, UI-REFERENCE (observações de layout das capturas do usuário). |
 
 Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada com zod (`output_config`), sem `tool_choice` forçado, sem `temperature`/`thinking` manual.
@@ -54,7 +55,7 @@ Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada c
 
 ```bash
 npm install
-npm test                 # todos os workspaces (domain 179, pdf 5, storage 66, app 39, tutor 98, mobile 84)
+npm test                 # todos os workspaces (domain 179, pdf 5, storage 66, app 39, tutor 98, mobile 84, supabase 76)
 npm run typecheck
 npm run dev              # Metro limpo (Expo Go + web em http://localhost:8081) + coach; derruba servidores Expo antigos do projeto (D79)
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)

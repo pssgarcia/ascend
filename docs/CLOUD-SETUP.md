@@ -24,8 +24,8 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
    `diet_days`. Each has Row Level Security (each user reads/writes only their own rows); completed workouts and
    their revisions cannot be deleted or tombstoned by clients (only CSV-imported ones, for "undo import").
-   `documents` is the old single table: 0004 copies it into the new tables and forwards writes from app versions
-   that still use it. It is dropped later by its own migration.
+   `documents` was the old single table: 0004 copies it into the new tables and forwarded writes from app versions
+   that still used it; 0012 drops it (D81). A new project still runs 0001 and 0002 first, since 0004 reads from it.
 
    **Existing project:** run `0004_entity_tables.sql` once **before** publishing the app version that uses the new
    tables (a push to `main`), or every sync from that version fails. It is safe to run again.

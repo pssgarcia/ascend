@@ -4,7 +4,8 @@
   "version": "0.0.1",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "supabase"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
