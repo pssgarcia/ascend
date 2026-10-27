@@ -56,7 +56,17 @@ export function sentenceCase(s: string): string {
 }
 
 const HEADER = new RegExp(`^\\s*(treino|treinamento|rotina|ficha|dia|workout|day)\\s+([A-Za-z]|\\d{1,2})(?![${LETTER}\\d])\\s*[:.\\-–—]?\\s*(.*)$`, "i");
-const END = /^\s*(considera[cç][oõ]es|observa[cç][oõ]es|orienta[cç][oõ]es|notes|remarks)\b/i;
+/** "SEGUNDA — PUSH | Peito", "Terça-feira: costas", "Monday": a weekday on its own or followed by a separator. */
+const DAY_HEADER = new RegExp(
+  `^\\s*((?:segunda|ter[cç]a|quarta|quinta|sexta)(?:[\\s-]*feira)?|s[aá]bado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s*[:.\\-–—|]\\s*(.*))?\\s*$`,
+  "i",
+);
+const END_WORDS = /^\s*(considera[cç][oõ]es|observa[cç][oõ]es|orienta[cç][oõ]es|instru[cç][oõ]es|recomenda[cç][oõ]es|regras|dicas|cardio|aer[oó]bicos?|notes|remarks)\b/i;
+/** A closing heading ("Considerações", "CARDIO TODOS OS DIAS", "REGRAS DE EXECUÇÃO"); a line with a scheme is an exercise. */
+const isEnd = (line: string) => END_WORDS.test(line) && !hasSpec(line);
+/** "Página 2", "Pág. 2 de 5", "Page 2 of 5", "2 / 5": page numbers, left out wherever they are (not a bare number). */
+const PAGE_NUMBER = /^\s*(?:(?:p[aá]g(?:ina)?|page)\.?\s*\d{1,3}(?:\s*(?:de|of|\/)\s*\d{1,3})?|\d{1,3}\s*(?:\/|de|of)\s*\d{1,3})\s*$/i;
+export const isPageNumber = (line: string): boolean => PAGE_NUMBER.test(line);
 
 /**
  * A set scheme: "3X 6-10", "2 x 12", "4x8 a 12", "1X CLUSTER", "3 séries de 10 a 12 repetições".
@@ -172,7 +182,7 @@ function buildExercise(text: string, spec: Spec): PlanExercise | undefined {
   const { name: bare, notes } = splitNotes(raw);
   // "NAME, qualifier" -> the qualifier is a note ("halter ou barra guiada", "banco afastado")
   const comma = bare.indexOf(",");
-  const name = (comma >= 0 ? bare.slice(0, comma) : bare).replace(/[\s:;.\-–]+$/, "").trim();
+  const name = (comma >= 0 ? bare.slice(0, comma) : bare).replace(/[\s:;.\-–—|]+$/, "").trim();
   const qualifier = comma >= 0 ? bare.slice(comma + 1).trim() : "";
   if (!name) return undefined;
   const ex: PlanExercise = {
@@ -230,7 +240,7 @@ function repeatedLines(pages: readonly string[][]): Set<string> {
   return new Set([...counts].filter(([l, n]) => n >= min && !hasSpec(l)).map(([l]) => l));
 }
 
-const REST = /descans\w*\s+(?:de\s+|entre\s+)?(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?\s*(?:(?:a|e|-|–|até|ate)\s*(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?)?/i;
+const REST = /descans\w*[\s:]+(?:de\s+|entre\s+)?(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?\s*(?:(?:a|e|-|–|até|ate)\s*(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?)?/i;
 
 function restFrom(text: string): number | undefined {
   const m = REST.exec(text.replace(/\s+/g, " "));
@@ -243,47 +253,111 @@ function restFrom(text: string): number | undefined {
   return mid >= 10 && mid <= 600 ? mid : undefined;
 }
 
+interface Section {
+  name: string;
+  lines: string[];
+}
+
+/** A section title from a heading line ("TREINO A – Peito", "Segunda – Push"), plus scheme text written on it. */
+function heading(line: string): { title: string; carry?: string } | undefined {
+  const h = HEADER.exec(line);
+  const d = h ? undefined : DAY_HEADER.exec(line);
+  if (!h && !d) return undefined;
+  const label = h ? `${sentenceCase(h[1]!.toUpperCase())} ${h[2]!.toUpperCase()}` : sentenceCase(d![1]!.toUpperCase());
+  const rest = ((h ? h[3] : d![2]) ?? "").trim();
+  if (hasSpec(rest)) return { title: label, carry: rest };
+  // "PULL | Costas e bíceps" -> "Pull · Costas e bíceps"; a long subtitle keeps its first part.
+  const parts = rest
+    .split(/\s*\|\s*/)
+    .filter(Boolean)
+    .map((p) => sentenceCase(p).replace(/^./, (c) => c.toLocaleUpperCase("pt-BR")));
+  const sub = parts.join(" · ").length <= 60 ? parts.join(" · ") : (parts[0] ?? "");
+  return { title: sub && sub.length <= 60 ? `${label} – ${sub}` : label };
+}
+
+/** A line with an exercise name and its scheme ("• Remada baixa — 2 × 10–12"), not a scheme alone. */
+function isExerciseLine(line: string): boolean {
+  const spec = findSpecs(line)[0];
+  return !!spec && /[A-Za-zÀ-ÿ]{2}/.test(line.slice(0, spec.start).replace(LIST_MARKER, ""));
+}
+
+const CAPITAL = /^[A-ZÀ-ÖØ-Þ]/;
+
 /**
- * Reads a training plan from the lines of each page. A section starts at a heading such as "TREINO A" (also
- * "Rotina 1", "Dia B", "Workout A") and ends at the next heading or at a closing heading ("Considerações").
- * Text outside sections is only used to find the rest interval.
+ * Plans without "Treino A" style headings ("PUSH | Peito e tríceps", "Superiores"): a short line that starts with
+ * a capital, has no scheme and no list marker, and is followed by an exercise written on one line with its scheme.
  */
-export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
-  const noise = repeatedLines(pages);
-  const sections: Array<{ name: string; lines: string[] }> = [];
+function implicitSections(lines: readonly string[]): { sections: Section[]; outside: string[] } {
+  const sections: Section[] = [];
   const outside: string[] = [];
-  let current: { name: string; lines: string[] } | undefined;
-  for (const page of pages) {
-    for (const line of page) {
-      if (noise.has(fold(line).trim())) continue;
-      const h = HEADER.exec(line);
-      if (h) {
-        const rest = h[3]!.trim();
-        const restHasSpec = hasSpec(rest);
-        const label = `${sentenceCase(h[1]!.toUpperCase())} ${h[2]!.toUpperCase()}`;
-        const title = rest && !restHasSpec && rest.length <= 40 ? `${label} – ${sentenceCase(rest)}` : label;
-        current = { name: title, lines: restHasSpec ? [rest] : [] };
-        sections.push(current);
-        continue;
-      }
-      if (END.test(line)) {
-        current = undefined;
-        outside.push(line);
-        continue;
-      }
-      if (current) current.lines.push(line);
-      else outside.push(line);
-    }
-  }
+  let current: Section | undefined;
+  lines.forEach((line, i) => {
+    const t = line.trim();
+    const next = lines[i + 1];
+    if (t.length <= 60 && CAPITAL.test(t) && !LIST_MARKER.test(t) && !hasSpec(t) && next !== undefined && isExerciseLine(next)) {
+      current = { name: sentenceCase(t), lines: [] };
+      sections.push(current);
+    } else if (isEnd(line)) {
+      current = undefined;
+      outside.push(line);
+    } else if (current) current.lines.push(line);
+    else outside.push(line);
+  });
+  return { sections, outside };
+}
+
+/** Routines of the sections that have exercises; text of the others (schedules, cardio, rules) counts as outside. */
+function readSections(sections: readonly Section[], outside: string[]): { routines: PlanRoutine[]; unread: string[] } {
   const unread: string[] = [];
   const routines: PlanRoutine[] = [];
   for (const s of sections) {
-    const exercises = parseSection(s.lines.join("\n"), unread);
-    if (exercises.length === 0) continue;
+    const local: string[] = [];
+    const exercises = parseSection(s.lines.join("\n"), local);
+    if (exercises.length === 0) {
+      outside.push(...s.lines);
+      continue;
+    }
+    unread.push(...local);
     routines.push({ name: s.name.slice(0, LIMITS.maxTitle), exercises: exercises.slice(0, LIMITS.maxExercises) });
   }
+  return { routines, unread };
+}
+
+/**
+ * Reads a training plan from the lines of each page. A section starts at a heading such as "TREINO A" (also
+ * "Rotina 1", "Dia B", "Workout A", or a weekday: "SEGUNDA — PUSH") and ends at the next heading or at a closing
+ * heading ("Considerações"). When no such heading leads to exercises, short title lines right above exercise lines
+ * are taken as headings instead. Text outside sections is only used to find the rest interval.
+ */
+export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
+  const noise = repeatedLines(pages);
+  const lines = pages.flat().filter((line) => !noise.has(fold(line).trim()) && !isPageNumber(line));
+  const sections: Section[] = [];
+  let outside: string[] = [];
+  let current: Section | undefined;
+  for (const line of lines) {
+    const h = heading(line);
+    if (h) {
+      current = { name: h.title, lines: h.carry ? [h.carry] : [] };
+      sections.push(current);
+      continue;
+    }
+    if (isEnd(line)) {
+      current = undefined;
+      outside.push(line);
+      continue;
+    }
+    if (current) current.lines.push(line);
+    else outside.push(line);
+  }
+  let read = readSections(sections, outside);
+  if (read.routines.length === 0) {
+    const implicit = implicitSections(lines);
+    outside = implicit.outside;
+    read = readSections(implicit.sections, outside);
+  }
   const rest = restFrom(outside.join(" "));
-  return { routines, ...(rest !== undefined ? { restSeconds: rest } : {}), unread };
+  return { routines: read.routines, ...(rest !== undefined ? { restSeconds: rest } : {}), unread: read.unread };
 }
 
 // ---------------------------------------------------------------------------
@@ -349,6 +423,8 @@ function tokenize(name: string): Tokens {
     else core.add(s);
     // the rope is a cable attachment, but it also names a variant ("tríceps corda" is not the bar pushdown)
     if (ATTACHMENT_WORDS.has(s)) core.add("rope");
+    // "crossover" names the cable station and the fly done on it
+    if (s === "cross" || s === "crossover") core.add("crossover");
   }
   return { core, equip };
 }

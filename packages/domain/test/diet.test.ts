@@ -289,6 +289,32 @@ describe("diet PDF import, designed layout", () => {
   });
 });
 
+describe("diet PDF import, other writing styles", () => {
+  const parsed = parseDietPlan([
+    [
+      "PLANO ALIMENTAR",
+      "Meta diária: 2.200 kcal • Proteínas: 160 g • Carboidratos: 250 g • Gorduras: 60 g",
+      "1ª REFEIÇÃO — Café da manhã (07h00)",
+      "• 3 ovos mexidos",
+      "• 1 banana",
+      "2ª Refeição - Lanche da manhã | 10h",
+      "• 30 g de aveia",
+      "Página 1",
+    ],
+    ["3ª Refeição – Almoço (13h)", "• 150 g de arroz", "Lanche 2 — 16h", "• 1 scoop de whey", "Página 2 de 2"],
+  ]);
+
+  it("reads ordinal meal headings, numbered snacks and targets under a title, without page numbers", () => {
+    expect(parsed.targets).toEqual({ kcal: 2200, proteinG: 160, carbsG: 250, fatG: 60 });
+    expect(parsed.meals.map((m) => [m.name, m.time, m.fixed])).toEqual([
+      ["Café da manhã", "07:00", ["3 ovos mexidos", "1 banana"]],
+      ["Lanche da manhã", "10:00", ["30 g de aveia"]],
+      ["Almoço", "13:00", ["150 g de arroz"]],
+      ["Lanche 2", "16:00", ["1 scoop de whey"]],
+    ]);
+  });
+});
+
 describe("editing a saved protocol", () => {
   const draftOf = (p: DietProtocol): DietProtocolDraft => {
     const { id: _id, createdAt: _c, startsOn: _s, source: _src, ...rest } = structuredClone(p);

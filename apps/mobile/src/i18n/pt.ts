@@ -719,8 +719,8 @@ const pt: Record<string, string> = {
   "This file is not a PDF.": "Este arquivo não é um PDF.",
   "This PDF is password-protected. Save a copy without a password and try again.": "Este PDF tem senha. Salve uma cópia sem senha e tente de novo.",
   "This PDF has no text to read (it looks like a scanned image).": "Este PDF não tem texto para ler (parece uma imagem escaneada).",
-  'No workouts found in this PDF. The reader looks for headings like "Treino A" followed by exercises written as "3x 10-12".':
-    'Nenhum treino encontrado neste PDF. O leitor procura títulos como "Treino A" seguidos de exercícios escritos como "3x 10-12".',
+  'No workouts found in this PDF. The reader looks for headings like "Treino A" or "Segunda" followed by exercises written as "Supino reto 3x 10-12".':
+    'Nenhum treino encontrado neste PDF. O leitor procura títulos como "Treino A" ou "Segunda" seguidos de exercícios escritos como "Supino reto 3x 10-12".',
   "Check the exercise chosen for each line of the PDF. Tap one to change it.": "Confira o exercício escolhido para cada linha do PDF. Toque em um para trocar.",
   "Not understood (add these yourself if needed):": "Não entendi (adicione você mesmo, se precisar):",
   "Rest between sets": "Descanso entre séries",

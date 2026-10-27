@@ -165,6 +165,47 @@ describe("parseTrainingPlan", () => {
     expect(p.unread).toEqual(["Prancha 3X 30S"]);
   });
 
+  it("reads weekday headings, bullets with dashes, page numbers and closing sections (a generated plan)", () => {
+    const p = parseTrainingPlan([
+      [
+        "FICHA DE TREINO",
+        "Estrutura: musculação de segunda a sexta, cardio todos os dias.",
+        "SEGUNDA — PUSH | Peito, ombros e tríceps",
+        "• Supino inclinado com halteres — 3 × 6–10",
+        "• Crucifixo na polia — 2 × 12–15",
+        "TERÇA — PULL | Costas, deltoide posterior e bíceps",
+        "• Puxada alta — 3 × 8–12",
+        "Página 1",
+      ],
+      [
+        "Sexta-feira: inferiores",
+        "• Levantamento terra romeno — 3 × 6–10",
+        "Página 2",
+        "CARDIO TODOS OS DIAS",
+        "Segunda a sexta — após a musculação",
+        "Sábado — cardio + abdômen opcional",
+        "Esteira por 20–30 minutos; faça 2–3 séries de abdominal.",
+        "REGRAS DE EXECUÇÃO",
+        "• Descanso: 2–3 min nos exercícios compostos.",
+        "Página 3",
+      ],
+    ]);
+    expect(p.routines.map((r) => r.name)).toEqual(["Segunda – Push · Peito, ombros e tríceps", "Terça – Pull · Costas, deltoide posterior e bíceps", "Sexta-feira – Inferiores"]);
+    expect(p.routines[0]!.exercises).toMatchObject([
+      { name: "Supino inclinado com halteres", sets: 3, repMin: 6, repMax: 10 },
+      { name: "Crucifixo na polia", sets: 2, repMin: 12, repMax: 15 },
+    ]);
+    expect(p.routines[2]!.exercises).toMatchObject([{ name: "Levantamento terra romeno", sets: 3 }]);
+    expect(p.unread).toEqual([]);
+    expect(p.restSeconds).toBe(150);
+  });
+
+  it("takes title lines right above exercise lines as headings when there are no workout headings", () => {
+    const p = parseTrainingPlan([["Meu plano", "PUSH", "Supino reto 4x8-10", "Desenvolvimento 3x10", "Pernas e glúteos", "1. Agachamento 4x6-8", "2. Cadeira extensora 3x12", "Bom treino!"]]);
+    expect(p.routines.map((r) => r.name)).toEqual(["Push", "Pernas e glúteos"]);
+    expect(p.routines[1]!.exercises.map((e) => e.name)).toEqual(["Agachamento", "Cadeira extensora"]);
+  });
+
   it("returns nothing for text without workout headings", () => {
     expect(parseTrainingPlan([["Relatório mensal", "Vendas 3x maiores"]]).routines).toEqual([]);
   });
