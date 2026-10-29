@@ -1,4 +1,4 @@
-import { normalizeDisplayName } from "@ascend/domain";
+import { normalizeDisplayName, type Storage } from "@ascend/domain";
 import { emptySyncState, syncStorage, type SyncReport, type SyncState } from "@ascend/storage";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -9,8 +9,16 @@ import { cloudConfigured, supabase, supabaseRemote } from "./cloud";
 import { createKvStore } from "./kvStore";
 import { telemetry } from "./telemetry";
 
-/** "foreign": the data on this phone belongs to another account; nothing syncs until the user chooses. */
-export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "foreign";
+/**
+ * "foreign": the data on this phone belongs to another account; "unclaimed": it belongs to no account yet. Either way
+ * nothing syncs until the user chooses.
+ */
+export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "foreign" | "unclaimed";
+
+export interface SignOutOptions {
+  /** Also erase this device's workouts, diet, body weight, profile and sync state. */
+  removeData?: boolean;
+}
 
 interface CloudValue {
   configured: boolean;
@@ -26,10 +34,13 @@ interface CloudValue {
   signIn(email: string, password: string): Promise<void>;
   /** "confirm_email" when the project requires e-mail confirmation before the first sign-in. */
   signUp(email: string, password: string, name: string): Promise<"signed_in" | "confirm_email">;
-  signOut(): Promise<void>;
+  /** Signs out this device only (other devices stay signed in). */
+  signOut(options?: SignOutOptions): Promise<void>;
   syncNow(): Promise<void>;
   /** Erases this phone's data and makes the signed-in account its owner (then downloads that account's data). */
   adoptDevice(): Promise<void>;
+  /** Keeps this phone's data (it belonged to no account) and makes the signed-in account its owner, then syncs. */
+  claimDevice(): Promise<void>;
 }
 
 const CloudContext = createContext<CloudValue | null>(null);
@@ -81,9 +92,31 @@ export function queueCloudDeletions(keys: readonly string[]): void {
   kv.set(DELETIONS_KEY, JSON.stringify([...new Set([...pendingDeletions(), ...keys])]));
 }
 
-// Which account the data on this phone belongs to. Set by the first successful sync; a different account never
-// syncs against it (that would copy one person's workouts into someone else's account).
+// Which account the data on this phone belongs to. The owner lives in the storage next to the data (so wiping the data
+// clears it), is set at sign-in before any sync, and a different account never syncs against it (that would copy one
+// person's workouts into someone else's account). OWNER_KEY is where older versions kept it; read once, then emptied.
 const OWNER_KEY = "local-data-owner";
+
+async function deviceOwner(storage: Storage): Promise<string | undefined> {
+  const owner = await storage.owner.get();
+  if (owner) return owner;
+  const legacy = kv.get(OWNER_KEY);
+  if (!legacy) return undefined;
+  await storage.owner.set(legacy);
+  kv.set(OWNER_KEY, "");
+  return legacy;
+}
+
+async function hasLocalData(storage: Storage): Promise<boolean> {
+  const lists = await Promise.all([
+    storage.history.listWorkouts({ includeDeleted: true }),
+    storage.routines.list({ includeArchived: true }),
+    storage.exercises.list(),
+    storage.diet.protocols.list(),
+    storage.diet.days.list(),
+  ]);
+  return lists.some((list) => list.length > 0);
+}
 
 const NAME_PROMPT_KEY = "name-prompt-dismissed";
 export const namePromptDismissed = (): boolean => kv.get(NAME_PROMPT_KEY) === "1";
@@ -105,6 +138,10 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const [lastReport, setLastReport] = useState<SyncReport>();
   const running = useRef(false);
   const again = useRef(false);
+  // Settles when the sync in progress ends, so a sign-out that erases data can wait for it.
+  const inflight = useRef<Promise<void>>(undefined);
+  // No sync (and so no re-binding of the device) between the start of a sign-out and the session being dropped.
+  const signingOut = useRef(false);
   const ownBump = useRef(false);
 
   useEffect(() => {
@@ -120,25 +157,34 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
 
   const syncNow = useCallback(async () => {
     const userId = session?.user.id;
-    if (!configured || !userId) return;
+    if (!configured || !userId || signingOut.current) return;
     if (running.current) {
       again.current = true;
       return;
     }
-    const owner = kv.get(OWNER_KEY);
-    if (owner && owner !== userId) {
-      setStatus("foreign");
-      return;
-    }
     running.current = true;
-    setStatus("syncing");
+    let release!: () => void;
+    inflight.current = new Promise<void>((resolve) => (release = resolve));
     try {
+      // Bind the device before anything is pulled or pushed: only an empty device may become this account's.
+      const owner = await deviceOwner(rt.storage);
+      if (owner && owner !== userId) {
+        setStatus("foreign");
+        return;
+      }
+      if (!owner) {
+        if (await hasLocalData(rt.storage)) {
+          setStatus("unclaimed");
+          return;
+        }
+        await rt.storage.owner.set(userId);
+      }
+      setStatus("syncing");
       do {
         again.current = false;
         const deletions = pendingDeletions();
         const { state, report } = await syncStorage(rt.storage, supabaseRemote(supabase()), loadState(userId), Date.now(), { deletions });
         kv.set(stateKey(userId), JSON.stringify(state));
-        if (!kv.get(OWNER_KEY)) kv.set(OWNER_KEY, userId);
         // Sync writes straight to storage; drop cached history lookups so placeholders see the new data.
         rt.app.history.invalidate();
         if (deletions.length > 0) kv.set(DELETIONS_KEY, JSON.stringify(pendingDeletions().filter((k) => !deletions.includes(k))));
@@ -156,6 +202,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       setStatus("error");
     } finally {
       running.current = false;
+      release();
     }
   }, [configured, session, rt, bump]);
 
@@ -186,6 +233,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (status === "foreign") toast(t("This phone has another account's data. Open Settings → Account to choose what to do."), "error");
+    if (status === "unclaimed") toast(t("This phone has data that is not in any account. Open Settings → Account to choose what to do."), "error");
   }, [status, toast]);
 
   // Sync on sign-in / app start, when the app comes back to the foreground, and shortly after local changes.
@@ -236,11 +284,29 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         }
         return data.session ? "signed_in" : "confirm_email";
       },
-      async signOut() {
-        await supabase().auth.signOut();
-        // Coach chats are not synced and may hold health details: they leave with the account, never pass to the next one.
-        rt.chats.clear();
-        setSession(null);
+      async signOut(options) {
+        const userId = session?.user.id;
+        signingOut.current = true;
+        try {
+          // This device only: the person's other phones and browsers stay signed in.
+          const { error } = await supabase().auth.signOut({ scope: "local" });
+          if (error) throw new Error(error.message);
+          // Coach chats are not synced and may hold health details: they leave with the account, never pass to the next one.
+          rt.chats.clear();
+          if (options?.removeData) {
+            // A sync still running would write the cloud copy back after the wipe.
+            await inflight.current;
+            await rt.storage.wipe();
+            kv.set(DELETIONS_KEY, "[]");
+            kv.set(OWNER_KEY, "");
+            if (userId) kv.set(stateKey(userId), "");
+            rt.app.history.invalidate();
+            bump();
+          }
+          setSession(null);
+        } finally {
+          signingOut.current = false;
+        }
       },
       syncNow,
       async adoptDevice() {
@@ -251,8 +317,19 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         rt.app.history.invalidate();
         kv.set(DELETIONS_KEY, "[]");
         kv.set(stateKey(userId), JSON.stringify(emptySyncState()));
-        kv.set(OWNER_KEY, userId);
+        kv.set(OWNER_KEY, "");
+        await rt.storage.owner.set(userId);
         bump();
+        setStatus("idle");
+        await syncNow();
+      },
+      async claimDevice() {
+        const userId = session?.user.id;
+        if (!userId) return;
+        // Only a device nobody owns can be claimed: another account's data is never merged into this one.
+        if (await deviceOwner(rt.storage)) return;
+        kv.set(stateKey(userId), JSON.stringify(emptySyncState()));
+        await rt.storage.owner.set(userId);
         setStatus("idle");
         await syncNow();
       },
@@ -271,6 +348,7 @@ const OFF: CloudValue = {
   signOut: async () => {},
   syncNow: async () => {},
   adoptDevice: async () => {},
+  claimDevice: async () => {},
 };
 
 /** Cloud state; outside the provider (tests, or no project configured) cloud features are simply off. */

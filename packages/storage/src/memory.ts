@@ -28,6 +28,7 @@ export function createMemoryStorage(): Storage {
   const dietDays = new Map<string, DietDay>();
   let profile: UserProfile | undefined;
   let draft: string | undefined;
+  let owner: string | undefined;
 
   return {
     exercises: {
@@ -87,11 +88,16 @@ export function createMemoryStorage(): Storage {
         return gone.size;
       },
     },
+    owner: {
+      get: async () => owner,
+      set: async (id) => void (owner = id),
+    },
     wipe: async () => {
       for (const m of [exercises, routines, versions, folders, programs, workouts, recs, dietProtocols, dietDays]) m.clear();
       revisions.length = 0;
       profile = undefined;
       draft = undefined;
+      owner = undefined;
     },
     recommendations: {
       list: async () => [...recs.values()].sort((a, b) => b.createdAt - a.createdAt).map(copy),

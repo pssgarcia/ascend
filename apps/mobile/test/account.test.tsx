@@ -1,0 +1,223 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import type { SyncDoc, SyncRemote } from "@ascend/storage";
+import React from "react";
+import { Platform } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AppProvider, useApp } from "../src/core/AppProvider";
+import { CloudProvider, useCloud } from "../src/core/CloudProvider";
+import { createRuntime, type Runtime } from "../src/core/runtime";
+import { AccountSection } from "../src/ui/AccountSection";
+
+// A Supabase stand-in: the session is whatever `auth.user` says, and every sync goes through `remote`.
+const mockAuth = {
+  user: undefined as { id: string; email: string } | undefined,
+  listener: undefined as ((event: string, session: unknown) => void) | undefined,
+  signOut: jest.fn(),
+};
+const mockRemote: { pull: jest.Mock; push: jest.Mock } = { pull: jest.fn(), push: jest.fn() };
+
+jest.mock("../src/core/cloud", () => ({
+  cloudConfigured: () => true,
+  supabase: () => ({
+    auth: {
+      getSession: async () => ({ data: { session: mockAuth.user ? { user: mockAuth.user } : null } }),
+      onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
+        mockAuth.listener = cb;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      signOut: (opts: unknown) => mockAuth.signOut(opts),
+      updateUser: async () => ({}),
+    },
+  }),
+  supabaseRemote: () => mockRemote as SyncRemote,
+}));
+const mockKv = new Map<string, string>();
+jest.mock("../src/core/kvStore", () => ({ createKvStore: () => ({ get: (k: string) => mockKv.get(k) ?? null, set: (k: string, v: string) => void mockKv.set(k, v) }) }));
+jest.mock("../src/core/telemetry", () => ({ telemetry: () => ({ ping: async () => {} }) }));
+
+const A = { id: "user-a", email: "a@example.com" };
+const B = { id: "user-b", email: "b@example.com" };
+
+let rtRef: Runtime;
+let cloudRef: ReturnType<typeof useCloud>;
+function Probe() {
+  cloudRef = useCloud();
+  useApp();
+  return null;
+}
+
+async function mount(seed?: (rt: Runtime) => Promise<void>) {
+  await render(
+    <SafeAreaProvider>
+      <AppProvider
+        initialTheme="dark"
+        runtimeFactory={async (settings) => {
+          const rt = await createRuntime(settings, { forceMemory: true, accessToken: async () => "t" });
+          rt.ephemeral = false; // cloud features are off on an in-memory runtime
+          await rt.app.profile.save({ language: "en" });
+          if (seed) await seed(rt);
+          rtRef = rt;
+          return rt;
+        }}
+      >
+        <CloudProvider>
+          <Probe />
+          <AccountSection />
+        </CloudProvider>
+      </AppProvider>
+    </SafeAreaProvider>,
+  );
+  await waitFor(() => expect(cloudRef?.ready).toBe(true));
+}
+
+async function signInAs(user: { id: string; email: string } | undefined) {
+  mockAuth.user = user;
+  await act(async () => mockAuth.listener?.(user ? "SIGNED_IN" : "SIGNED_OUT", user ? { user } : null));
+}
+
+const seedWorkout = async (rt: Runtime) => {
+  await rt.app.routines.create({ name: "Mine" });
+};
+const pushedKeys = () => mockRemote.push.mock.calls.flatMap((c) => (c[0] as SyncDoc[]).map((d) => d.key));
+
+beforeEach(() => {
+  mockKv.clear();
+  mockAuth.user = undefined;
+  // A real sign-out drops the stored session, which is what a remounted provider reads back.
+  mockAuth.signOut.mockReset().mockImplementation(async () => {
+    mockAuth.user = undefined;
+    return { error: null };
+  });
+  mockRemote.pull.mockReset().mockResolvedValue([]);
+  mockRemote.push.mockReset().mockResolvedValue({ rejected: [] });
+});
+
+describe("device owner", () => {
+  it("binds an empty device to the account before the first sync, so a failed sync cannot leave it unowned", async () => {
+    await mount();
+    mockRemote.pull.mockRejectedValue(new Error("offline"));
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("error"));
+    expect(await rtRef.storage.owner.get()).toBe(A.id);
+  });
+
+  it("a second account after a failed first sync is foreign and none of the first account's documents are pushed", async () => {
+    await mount();
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await rtRef.app.routines.create({ name: "A's routine" });
+    mockRemote.push.mockReset().mockRejectedValue(new Error("rejected"));
+    await act(async () => cloudRef.syncNow());
+    expect(cloudRef.status).toBe("error");
+    mockRemote.push.mockClear();
+    mockRemote.pull.mockClear();
+
+    await act(async () => cloudRef.signOut());
+    await signInAs(B);
+    await waitFor(() => expect(cloudRef.status).toBe("foreign"));
+    expect(mockRemote.push).not.toHaveBeenCalled();
+    expect(mockRemote.pull).not.toHaveBeenCalled();
+  });
+
+  it("asks before taking local data that belongs to no account, and syncs it only after the user agrees", async () => {
+    await mount(seedWorkout);
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("unclaimed"));
+    expect(mockRemote.pull).not.toHaveBeenCalled();
+    expect(mockRemote.push).not.toHaveBeenCalled();
+    expect(await rtRef.storage.owner.get()).toBeUndefined();
+
+    await fireEvent.press(await screen.findByText("Add this phone's data to a@example.com"));
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    expect(await rtRef.storage.owner.get()).toBe(A.id);
+    expect(pushedKeys().length).toBeGreaterThan(0);
+  });
+
+  it("reads the owner older versions kept outside the storage, once", async () => {
+    await mount(seedWorkout);
+    mockKv.set("local-data-owner", A.id);
+    await signInAs(B);
+    await waitFor(() => expect(cloudRef.status).toBe("foreign"));
+    expect(await rtRef.storage.owner.get()).toBe(A.id);
+  });
+
+  it("adoptDevice erases the other account's data, makes the signed-in account the owner and downloads its data", async () => {
+    await mount(seedWorkout);
+    await rtRef.storage.owner.set(A.id);
+    await signInAs(B);
+    await waitFor(() => expect(cloudRef.status).toBe("foreign"));
+    await act(async () => cloudRef.adoptDevice());
+    expect(await rtRef.app.routines.list()).toEqual([]);
+    expect(await rtRef.storage.owner.get()).toBe(B.id);
+    expect(mockRemote.pull).toHaveBeenCalled();
+    expect(cloudRef.status).toBe("idle");
+  });
+});
+
+describe("sign out", () => {
+  const openSheet = async () => {
+    await fireEvent.press(await screen.findByText("Sign out"));
+    return screen.findByTestId("signout-confirm");
+  };
+
+  it("signs out this device only", async () => {
+    await mount();
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await act(async () => cloudRef.signOut());
+    expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("removing the data empties the device and clears the owner and sync state", async () => {
+    await mount(seedWorkout);
+    await rtRef.storage.owner.set(A.id);
+    await rtRef.app.profile.save({ displayName: "Ana" });
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await fireEvent.press(await screen.findByText("Sign out"));
+    await fireEvent.press(await screen.findByTestId("signout-remove"));
+    await fireEvent.press(screen.getByTestId("signout-confirm"));
+    await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: "local" }));
+    await waitFor(async () => expect(await rtRef.storage.profile.get()).toBeUndefined());
+    expect(await rtRef.storage.history.listWorkouts({ includeDeleted: true })).toEqual([]);
+    expect(await rtRef.storage.diet.protocols.list()).toEqual([]);
+    expect(await rtRef.app.routines.list({ includeArchived: true })).toEqual([]);
+    expect(await rtRef.storage.owner.get()).toBeUndefined();
+    expect(mockKv.get("local-data-owner") || null).toBeNull();
+    expect(mockKv.get(`sync-state:${A.id}`) || null).toBeNull();
+  });
+
+  it("keeping the data leaves it and the owner in place", async () => {
+    await mount(seedWorkout);
+    await rtRef.storage.owner.set(A.id);
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await fireEvent.press(await screen.findByText("Sign out"));
+    await fireEvent.press(await screen.findByTestId("signout-keep"));
+    await fireEvent.press(screen.getByTestId("signout-confirm"));
+    await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalled());
+    expect((await rtRef.app.routines.list()).length).toBe(1);
+    expect(await rtRef.storage.owner.get()).toBe(A.id);
+  });
+
+  it("pre-selects keeping the data on a phone", async () => {
+    await mount();
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await openSheet();
+    expect(screen.getByTestId("signout-keep").props.accessibilityState.selected).toBe(true);
+  });
+
+  it("pre-selects removing the data on the web, where computers are shared", async () => {
+    jest.replaceProperty(Platform, "OS", "web");
+    try {
+      await mount();
+      await signInAs(A);
+      await waitFor(() => expect(cloudRef.status).toBe("idle"));
+      await openSheet();
+      expect(screen.getByTestId("signout-remove").props.accessibilityState.selected).toBe(true);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+});

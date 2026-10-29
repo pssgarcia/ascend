@@ -733,6 +733,14 @@ const pt: Record<string, string> = {
   "Workouts, routines and settings saved only on this phone will be deleted.": "Treinos, rotinas e configurações salvos só neste celular serão apagados.",
   "Erase": "Apagar",
   "This phone has another account's data. Open Settings → Account to choose what to do.": "Este celular tem dados de outra conta. Abra Configurações → Conta para escolher o que fazer.",
+  "This phone has data that is not in any account. Open Settings → Account to choose what to do.": "Este celular tem dados que não estão em nenhuma conta. Abra Configurações → Conta para escolher o que fazer.",
+  "This phone has data that is not in any account": "Este celular tem dados que não estão em nenhuma conta",
+  "To keep accounts private, nothing syncs until you choose. Adding keeps this phone's workouts and routines and saves them to {email}.": "Para manter as contas privadas, nada sincroniza até você escolher. Adicionar mantém os treinos e rotinas deste celular e os salva em {email}.",
+  "Add this phone's data to {email}": "Adicionar os dados deste celular a {email}",
+  "Keep data on this device": "Manter os dados neste dispositivo",
+  "Your workouts, diet and profile stay here. Anyone who opens the app on this device can see them.": "Seus treinos, dieta e perfil continuam aqui. Qualquer pessoa que abrir o app neste dispositivo pode vê-los.",
+  "Remove my data from this device": "Remover meus dados deste dispositivo",
+  "Erases workouts, diet, body weight and profile from this device. What is backed up stays in your account.": "Apaga treinos, dieta, peso corporal e perfil deste dispositivo. O que está salvo na nuvem continua na sua conta.",
 
   // --- training plan import (PDF)
   "Import training plan (PDF)": "Importar plano de treino (PDF)",

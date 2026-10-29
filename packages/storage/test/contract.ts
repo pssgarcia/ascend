@@ -185,6 +185,15 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect((await s.recommendations.get("old"))!.status).toBe("rejected");
     });
 
+    it("the owner is stored with the data and a wipe clears it", async () => {
+      expect(await s.owner.get()).toBeUndefined();
+      await s.owner.set("user-a");
+      await s.owner.set("user-b");
+      expect(await s.owner.get()).toBe("user-b");
+      await s.wipe();
+      expect(await s.owner.get()).toBeUndefined();
+    });
+
     it("wipe deletes everything on the device", async () => {
       await s.history.append(makeWorkout("x1", 100));
       await s.routines.saveVersion(createRoutine({ name: "R" }, { clock, ids }));
