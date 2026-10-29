@@ -315,6 +315,80 @@ describe("diet PDF import, other writing styles", () => {
   });
 });
 
+describe("diet PDF import, foods on the heading line and repeated labels", () => {
+  it("starts the meal at a heading and keeps the text after it as its first items", () => {
+    const d = parseDietPlan([["Café da manhã: 2 ovos", "Almoço: 150 g de arroz + 120 g de frango", "Lanche: 1 banana", "Jantar: 4 ovos", "Ceia: 1 iogurte"]]);
+    expect(d.meals.map((m) => [m.name, m.fixed])).toEqual([
+      ["Café da manhã", ["2 ovos"]],
+      ["Almoço", ["150 g de arroz", "120 g de frango"]],
+      ["Lanche", ["1 banana"]],
+      ["Jantar", ["4 ovos"]],
+      ["Ceia", ["1 iogurte"]],
+    ]);
+  });
+
+  it("reads numbered headings that carry their foods, with or without a meal name", () => {
+    const d = parseDietPlan([["Refeição 1: 2 ovos e 1 banana", "Refeição 2 - Almoço: arroz e frango", "Refeição 3: ovos e banana", "• 1 fatia de pão"]]);
+    expect(d.meals.map((m) => [m.name, m.fixed])).toEqual([
+      ["Refeição 1", ["2 ovos e 1 banana"]],
+      ["Almoço", ["arroz e frango"]],
+      ["ovos e banana", ["1 fatia de pão"]],
+    ]);
+  });
+
+  it("takes a numbered title with no items after it as the food", () => {
+    const d = parseDietPlan([["Refeição 1: ovos e banana"]]);
+    expect(d.meals.map((m) => [m.name, m.fixed])).toEqual([["Refeição 1", ["ovos e banana"]]]);
+  });
+
+  it("does not take '1 hambúrguer' for a time, and keeps the time of a heading with foods", () => {
+    const d = parseDietPlan([["Jantar: 1 hambúrguer caseiro", "Ceia (22h): 1 iogurte"]]);
+    expect(d.meals.map((m) => [m.name, m.time, m.fixed])).toEqual([
+      ["Jantar", undefined, ["1 hambúrguer caseiro"]],
+      ["Ceia", "22:00", ["1 iogurte"]],
+    ]);
+  });
+
+  it("keeps a supplement line that starts with a meal word in the supplement section", () => {
+    const d = parseDietPlan([["Almoço", "• arroz", "Suplementação", "Pré-treino: 5 g de creatina junto com a refeição"]]);
+    expect(d.meals.map((m) => m.name)).toEqual(["Almoço"]);
+    expect(d.supplements.map((s) => s.dose)).toEqual(["5 g"]);
+  });
+
+  it("keeps the options of every meal when their labels repeat on most pages", () => {
+    const page = (meal: string, a: string, b: string) => [meal, "OPÇÃO A", a, "OPÇÃO B", b];
+    const d = parseDietPlan([page("CAFÉ DA MANHÃ", "2 ovos", "1 iogurte"), page("LANCHE", "1 banana", "1 maçã"), page("JANTAR", "frango", "peixe"), page("LANCHE", "1 pão", "1 queijo")]);
+    expect(d.meals.map((m) => [m.name, m.fixed, m.options.map((o) => [o.label, o.items])])).toEqual([
+      ["Café da manhã", [], [["A", ["2 ovos"]], ["B", ["1 iogurte"]]]],
+      ["Lanche", [], [["A", ["1 banana"]], ["B", ["1 maçã"]]]],
+      ["Jantar", [], [["A", ["frango"]], ["B", ["peixe"]]]],
+      ["Lanche", [], [["A", ["1 pão"]], ["B", ["1 queijo"]]]],
+    ]);
+  });
+
+  it("keeps 'choose 1' groups that repeat, and still drops a footer repeated on most pages", () => {
+    const page = (meal: string, food: string) => [meal, "Proteína (escolha 1): frango ou peixe", food, "CREF 000000-G/XX"];
+    const d = parseDietPlan([page("Almoço", "• arroz"), page("Jantar", "• batata"), page("Ceia", "• 1 iogurte")]);
+    expect(d.meals.map((m) => [m.name, m.groups.map((g) => g.choices), m.fixed])).toEqual([
+      ["Almoço", [["frango", "peixe"]], ["arroz"]],
+      ["Jantar", [["frango", "peixe"]], ["batata"]],
+      ["Ceia", [["frango", "peixe"]], ["1 iogurte"]],
+    ]);
+  });
+});
+
+describe("diet PDF import, repeated footers that start with a meal word", () => {
+  it("drops them as noise instead of reading a meal", () => {
+    const page = (meal: string, food: string) => [meal, food, "Almoço e jantar conforme orientação do nutricionista"];
+    const d = parseDietPlan([page("Café da manhã", "2 ovos"), page("Lanche", "1 banana"), page("Ceia", "1 iogurte")]);
+    expect(d.meals.map((m) => [m.name, m.fixed])).toEqual([
+      ["Café da manhã", ["2 ovos"]],
+      ["Lanche", ["1 banana"]],
+      ["Ceia", ["1 iogurte"]],
+    ]);
+  });
+});
+
 describe("editing a saved protocol", () => {
   const draftOf = (p: DietProtocol): DietProtocolDraft => {
     const { id: _id, createdAt: _c, startsOn: _s, source: _src, ...rest } = structuredClone(p);

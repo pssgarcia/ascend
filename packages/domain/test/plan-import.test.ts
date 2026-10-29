@@ -146,7 +146,8 @@ describe("parseTrainingPlan", () => {
     const all = plan.routines.flatMap((r) => r.exercises.map((e) => e.source)).join(" ");
     expect(all).not.toContain("CREF");
     expect(all).not.toContain("volume");
-    expect(plan.unread).toEqual([]);
+    // what was left out inside the workouts is listed (once) so the review can show it
+    expect(plan.unread).toEqual([FOOTER]);
   });
 
   it("takes the rest interval from the general instructions (midpoint), not from a method's notes", () => {
@@ -369,5 +370,47 @@ describe("planRoutineInput", () => {
       { type: "normal", target: { reps: 10 } },
     ]);
     expect(planSets({ sets: 1 })).toEqual([{ type: "normal", target: {} }]);
+  });
+});
+
+describe("an exercise printed at the top or bottom of every page", () => {
+  const names = (p: ReturnType<typeof parseTrainingPlan>) => p.routines.map((r) => r.exercises.map((e) => e.name));
+
+  it("keeps a warm-up that opens every workout, and shows the registration line that was left out", () => {
+    const page = (h: string, other: string) => [h, "MANGUITO POLIA", "2X 8-12", other, "3X 6-10", FOOTER];
+    const p = parseTrainingPlan([page("TREINO A", "SUPINO RETO"), page("TREINO B", "REMADA BAIXA"), page("TREINO C", "AGACHAMENTO"), page("TREINO D", "STIFF")]);
+    expect(names(p)).toEqual([
+      ["Manguito polia", "Supino reto"],
+      ["Manguito polia", "Remada baixa"],
+      ["Manguito polia", "Agachamento"],
+      ["Manguito polia", "Stiff"],
+    ]);
+    expect(p.routines[0]!.exercises[0]).toMatchObject({ sets: 2, repMin: 8, repMax: 12 });
+    expect(p.unread).toEqual([FOOTER]);
+  });
+
+  it("keeps an exercise that closes every page", () => {
+    const page = (h: string, other: string) => [h, other, "3X 6-10", "ABDOMINAL INFRA", "2X 15-20", FOOTER];
+    const p = parseTrainingPlan([page("TREINO A", "SUPINO RETO"), page("TREINO B", "REMADA BAIXA"), page("TREINO C", "AGACHAMENTO"), page("TREINO D", "STIFF")]);
+    expect(names(p)).toEqual([
+      ["Supino reto", "Abdominal infra"],
+      ["Remada baixa", "Abdominal infra"],
+      ["Agachamento", "Abdominal infra"],
+      ["Stiff", "Abdominal infra"],
+    ]);
+    expect(p.unread).toEqual([FOOTER]);
+  });
+
+  it("keeps it in the last three lines of each page too", () => {
+    const page = (h: string, other: string) => [h, other, "3X 6-10", "MANGUITO POLIA", "2X 8-12", FOOTER];
+    const p = parseTrainingPlan([page("TREINO A", "SUPINO RETO"), page("TREINO B", "REMADA BAIXA"), page("TREINO C", "AGACHAMENTO")]);
+    expect(names(p).map((r) => r[1])).toEqual(["Manguito polia", "Manguito polia", "Manguito polia"]);
+  });
+
+  it("lists a repeated line that is left out, once, and still drops page noise before a full exercise line", () => {
+    const page = (h: string, other: string) => ["Personal X", h, other, "3X 6-10", FOOTER];
+    const p = parseTrainingPlan([page("TREINO A", "SUPINO RETO"), page("TREINO B", "REMADA BAIXA"), page("TREINO C", "AGACHAMENTO")]);
+    expect(names(p)).toEqual([["Supino reto"], ["Remada baixa"], ["Agachamento"]]);
+    expect(p.unread).toEqual([FOOTER, "Personal X"]);
   });
 });

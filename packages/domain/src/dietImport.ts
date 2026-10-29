@@ -38,7 +38,7 @@ function num(s: string): number {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const TIME = /(?:^|[^\d])([01]?\d|2[0-3])\s*(?::|h)\s*([0-5]\d)?(?:min)?(?!\d)/i;
+const TIME = /(?:^|[^\d])([01]?\d|2[0-3])\s*(?::|h)\s*([0-5]\d)?(?:min)?(?![A-Za-zÀ-ÿ\d])/i;
 const MEAL_NUMBERED = /^(?:refei[cç][aã]o|ref\.|meal)\s*(\d{1,2})(?!\d)\s*(?:[:.\-–—|]|\b)\s*(.*)$/i;
 /** "1ª REFEIÇÃO — Café da manhã", "2a refeição", "3º Refeição". */
 const MEAL_ORDINAL = /^(\d{1,2})\s*(?:ª|º|°|a|o)?\.?\s*refei[cç][aã]o(?![A-Za-zÀ-ÿ])\s*[:.\-–—|]?\s*(.*)$/i;
@@ -67,22 +67,34 @@ const METHODS: Array<[string, RegExp]> = [
   ["Grelha", /\bgrelha(?:do)?\b/],
 ];
 
-function mealHeader(line: string): { name: string; time?: string } | undefined {
+interface MealHeader {
+  name: string;
+  time?: string;
+  /** Text written after the heading on the same line ("Almoço: 150 g de arroz"): the meal's first items. */
+  rest: string;
+  /** A numbered heading whose text may be a title ("Refeição 1: Pré-aula") or foods; this is the name it gets if no item follows. */
+  title?: { fallback: string; foods: string };
+}
+
+/** What follows a heading name, without its time, separators and the brackets around the time. */
+const afterHeading = (s: string) => clean(s.replace(TIME, " ").replace(/^[\s:.\-–—|()]+|[\s:.\-–—|]+$/g, ""));
+
+function mealHeader(line: string): MealHeader | undefined {
   const timeMatch = TIME.exec(line);
   const time = timeMatch ? `${timeMatch[1]!.padStart(2, "0")}:${timeMatch[2] ?? "00"}` : undefined;
   const numbered = MEAL_NUMBERED.exec(line) ?? MEAL_ORDINAL.exec(line);
   if (numbered) {
-    const rest = clean(numbered[2]!.replace(TIME, " ").replace(/^[\s:.\-–—|]+|[\s:.\-–—|()]+$/g, ""));
+    const n = `Refeição ${Number(numbered[1])}`;
+    const rest = afterHeading(numbered[2]!);
     const named = MEAL_NAMED.exec(rest);
-    const name = named ? sentenceCase(named[1]!) : rest && rest.length <= 30 && !/\d/.test(rest) ? sentenceCase(rest) : `Refeição ${Number(numbered[1])}`;
-    return { name, time };
+    if (named) return { name: sentenceCase(named[1]!), time, rest: afterHeading(named[2]!) };
+    // A short text without digits names the meal; a longer one, or one with amounts, is what it consists of.
+    if (rest && rest.length <= 30 && !/\d/.test(rest)) return { name: sentenceCase(rest), time, rest: "", title: { fallback: n, foods: rest } };
+    return { name: n, time, rest };
   }
   const named = MEAL_NAMED.exec(line);
   if (!named) return undefined;
-  // A long line that merely starts with "almoço" is text, not a heading.
-  const rest = clean(named[2]!.replace(TIME, " ").replace(/[\s:.\-–—|()]+/g, " "));
-  if (rest.length > 12) return undefined;
-  return { name: sentenceCase(named[1]!), time };
+  return { name: sentenceCase(named[1]!), time, rest: afterHeading(named[2]!) };
 }
 
 /** "• 2 OVOS", "- arroz" -> "2 ovos", "Arroz". */
@@ -94,13 +106,21 @@ const splitChoices = (s: string) =>
     .map(item)
     .filter(Boolean);
 
-/** Lines repeated on most pages (a footer with the professional's registration) are not content. */
+/**
+ * Lines repeated at the top or bottom of most pages (a footer with the professional's registration) are not
+ * content. Labels that every meal has ("OPÇÃO A", "LANCHE", "Proteína (escolha 1)") repeat on most pages too and
+ * are kept: they say how the meals are laid out.
+ */
 function withoutRepeatedLines(pages: string[][]): string[][] {
   if (pages.length < 3) return pages;
   const count = new Map<string, number>();
-  for (const p of pages) for (const l of new Set(p.map(clean))) count.set(l, (count.get(l) ?? 0) + 1);
+  for (const p of pages) {
+    const edges = new Set([...p.slice(0, 3), ...p.slice(-3)].map(clean));
+    for (const l of edges) if (l) count.set(l, (count.get(l) ?? 0) + 1);
+  }
   const min = Math.max(3, Math.ceil(pages.length / 2));
-  return pages.map((p) => p.filter((l) => (count.get(clean(l)) ?? 0) < min));
+  const structure = (l: string) => OPTION.test(l) || GROUP.test(l) || mealHeader(l)?.rest === "";
+  return pages.map((p) => p.filter((l) => (count.get(clean(l)) ?? 0) < min || structure(clean(l))));
 }
 
 const MACROS: Array<[keyof MacroTargets, string]> = [
@@ -268,6 +288,8 @@ export function parseDietPlan(input: string[][]): ParsedDiet {
   const meals: Array<Omit<DietMeal, "id">> = [];
   const supplements: Array<Omit<DietSupplement, "id">> = [];
   const unread: string[] = [];
+  /** Numbered meals whose title may really have been foods ("Refeição 1: ovos e banana"). */
+  const titled = new Map<Omit<DietMeal, "id">, NonNullable<MealHeader["title"]>>();
   let mode: "none" | "meal" | "supplements" = "none";
   let meal: Omit<DietMeal, "id"> | undefined;
   let target: "fixed" | "option" | "group" = "fixed";
@@ -291,15 +313,19 @@ export function parseDietPlan(input: string[][]): ParsedDiet {
   };
 
   for (const line of lines) {
-    const header = mealHeader(line);
+    const found = mealHeader(line);
+    // In the supplement section only a bare heading counts: "Pré-treino: 5 g de creatina" is a supplement.
+    const header = found && (mode !== "supplements" || !found.rest) ? found : undefined;
     if (header) {
       closeGroup();
       meal = { name: header.name, options: [], groups: [], fixed: [] };
       if (header.time) meal.time = header.time;
+      if (header.title) titled.set(meal, header.title);
       meals.push(meal);
       mode = "meal";
       target = "fixed";
       prefix = "";
+      addItems(splitItems(header.rest));
       continue;
     }
     if (SECTION_END.test(fold(line))) {
@@ -374,6 +400,12 @@ export function parseDietPlan(input: string[][]): ParsedDiet {
     addItems(splitItems(line));
   }
   closeGroup();
+  // "Refeição 1: ovos e banana" with nothing after it: the text was the food, not the name.
+  for (const [m, t] of titled) {
+    if (m.options.length + m.groups.length + m.fixed.length > 0) continue;
+    m.name = t.fallback;
+    m.fixed.push(...splitItems(t.foods));
+  }
 
   const phase = PHASES.find(([re]) => re.test(text))?.[1];
   const result: ParsedDiet = {
