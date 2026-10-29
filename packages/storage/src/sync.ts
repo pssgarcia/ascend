@@ -1,4 +1,19 @@
-import type { CompletedWorkout, Routine, Storage, WorkoutRevision } from "@ascend/domain";
+import {
+  completedWorkoutSchema,
+  dietDaySchema,
+  dietProtocolSchema,
+  exerciseDefinitionSchema,
+  programSchema,
+  recommendationSchema,
+  routineFolderSchema,
+  routineSchema,
+  sanitizeProfilePatch,
+  workoutRevisionSchema,
+  type CompletedWorkout,
+  type Routine,
+  type Storage,
+  type WorkoutRevision,
+} from "@ascend/domain";
 import { exportBackup, importBackup, type BackupFile } from "./backup";
 import { sameSnapshot, stableStringify } from "./util";
 
@@ -21,10 +36,21 @@ export interface SyncDoc {
   updatedAt: number;
 }
 
+/** A document the remote refused (a value its table cannot hold); the rest of the batch was stored. */
+export interface PushRejection {
+  key: string;
+  message: string;
+}
+
 export interface SyncRemote {
   /** Every document of the signed-in user, tombstones included. */
   pull(): Promise<SyncDoc[]>;
-  push(docs: SyncDoc[]): Promise<void>;
+  /**
+   * Stores the documents. A remote that can tell which documents it refuses (and still stored the others) lists
+   * them instead of throwing, so one bad document cannot stop the sync of everything else. Throw for failures
+   * that are not about a document (network, sign-in).
+   */
+  push(docs: SyncDoc[]): Promise<{ rejected?: PushRejection[] } | void>;
 }
 
 /** Hash of each document as of the last successful sync. Persist it between runs (per user). */
@@ -35,6 +61,21 @@ export interface SyncState {
    * replaced. Such a workout is not pushed again until it is edited again locally (no ping-pong).
    */
   held?: Record<string, string>;
+  /**
+   * Documents the remote refused, by the local hash that was refused. They are not offered again until they change
+   * (a retry would fail the same way); they stay listed in the report meanwhile.
+   */
+  quarantined?: Record<string, { hash: string; message: string }>;
+}
+
+/** A document that was left out of a sync, with why. */
+export interface SkippedDoc {
+  key: string;
+  /** "pull": the cloud copy has the wrong shape, not stored here. "push": the local copy is not sent. */
+  direction: "pull" | "push";
+  /** "invalid": fails the document schema. "refused": the remote rejected it. */
+  reason: "invalid" | "refused";
+  message?: string;
 }
 
 export interface SyncReport {
@@ -43,6 +84,30 @@ export interface SyncReport {
   pushed: number;
   /** Remote workout edits that could not be replayed because this device edited the same workout. */
   historyConflicts: number;
+  /** Documents left out because they are malformed or refused by the cloud; everything else was synced. */
+  skipped: SkippedDoc[];
+}
+
+const DOC_SCHEMAS: Partial<Record<DocKind, { safeParse(data: unknown): { success: boolean } }>> = {
+  exercise: exerciseDefinitionSchema,
+  folder: routineFolderSchema,
+  routine: routineSchema,
+  routine_version: routineSchema,
+  program: programSchema,
+  workout: completedWorkoutSchema,
+  revision: workoutRevisionSchema,
+  recommendation: recommendationSchema,
+  diet_protocol: dietProtocolSchema,
+  diet_day: dietDaySchema,
+  // A profile syncs as a whole but is checked field by field: a missing field is fine (older app), a wrong one is not.
+  profile: { safeParse: (data) => ({ success: sanitizeProfilePatch(data).rejected.length === 0 }) },
+};
+
+/** Does this document have the shape of its kind? Tombstones carry no data and always pass. */
+export function isValidDoc(doc: Pick<SyncDoc, "kind" | "data" | "deleted">): boolean {
+  if (doc.deleted) return true;
+  const schema = DOC_SCHEMAS[doc.kind];
+  return !schema || schema.safeParse(doc.data).success;
 }
 
 export const emptySyncState = (): SyncState => ({ base: {} });
@@ -89,9 +154,14 @@ export interface SyncOptions {
 
 export async function syncStorage(storage: Storage, remote: SyncRemote, state: SyncState, now: number, opts: SyncOptions = {}): Promise<{ state: SyncState; report: SyncReport }> {
   const deletions = new Set(opts.deletions ?? []);
-  const report: SyncReport = { pulled: 0, applied: 0, pushed: 0, historyConflicts: 0 };
+  const report: SyncReport = { pulled: 0, applied: 0, pushed: 0, historyConflicts: 0, skipped: [] };
   const remoteDocs = new Map<string, SyncDoc>();
-  for (const doc of await remote.pull()) remoteDocs.set(doc.key, doc);
+  for (const doc of await remote.pull()) {
+    // A cloud copy with the wrong shape is never stored here (it would break screens and analytics); it is left
+    // out as if the cloud did not have it, so this device's own copy, if any, replaces it below.
+    if (!isValidDoc(doc)) report.skipped.push({ key: doc.key, direction: "pull", reason: "invalid" });
+    else remoteDocs.set(doc.key, doc);
+  }
   report.pulled = remoteDocs.size;
   const remoteHash = (doc: SyncDoc | undefined) => (doc ? (doc.deleted ? "deleted" : hashDoc(doc.data)) : undefined);
 
@@ -125,10 +195,21 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
   const after = localDocs(await exportBackup(storage, now));
   const outgoing: SyncDoc[] = [];
   const held: Record<string, string> = { ...(state.held ?? {}) };
+  const quarantined: NonNullable<SyncState["quarantined"]> = {};
   for (const [key, local] of after) {
     const lh = hashDoc(local.data);
     if (lh === remoteHash(remoteDocs.get(key))) {
       delete held[key];
+      continue;
+    }
+    if (!isValidDoc({ kind: local.kind, data: local.data, deleted: false })) {
+      report.skipped.push({ key, direction: "push", reason: "invalid" });
+      continue;
+    }
+    const refused = state.quarantined?.[key];
+    if (refused?.hash === lh) {
+      quarantined[key] = refused;
+      report.skipped.push({ key, direction: "push", reason: "refused", message: refused.message });
       continue;
     }
     if (local.kind === "workout") {
@@ -159,14 +240,28 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
     if (after.has(key) || (doc && doc.deleted)) continue;
     outgoing.push({ key, kind: key.slice(0, key.indexOf(":")) as DocKind, data: null, deleted: true, updatedAt: now });
   }
-  if (outgoing.length > 0) await remote.push(outgoing);
-  report.pushed = outgoing.length;
+  const rejected = new Map<string, string>();
+  if (outgoing.length > 0) {
+    const result = await remote.push(outgoing);
+    for (const r of result?.rejected ?? []) rejected.set(r.key, r.message);
+  }
+  const accepted = outgoing.filter((d) => !rejected.has(d.key));
+  report.pushed = accepted.length;
+  for (const doc of outgoing) {
+    const message = rejected.get(doc.key);
+    if (message === undefined) continue;
+    report.skipped.push({ key: doc.key, direction: "push", reason: "refused", message });
+    if (!doc.deleted) quarantined[doc.key] = { hash: hashDoc(doc.data), message };
+  }
 
   // 3) New base: what the remote now holds.
   const base: Record<string, string> = {};
   for (const [key, doc] of remoteDocs) base[key] = remoteHash(doc)!;
-  for (const doc of outgoing) base[doc.key] = doc.deleted ? "deleted" : hashDoc(doc.data);
-  return { state: { base, ...(Object.keys(held).length ? { held } : {}) }, report };
+  for (const doc of accepted) base[doc.key] = doc.deleted ? "deleted" : hashDoc(doc.data);
+  return {
+    state: { base, ...(Object.keys(held).length ? { held } : {}), ...(Object.keys(quarantined).length ? { quarantined } : {}) },
+    report,
+  };
 }
 
 async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<string, { kind: DocKind; data: unknown }>, report: SyncReport): Promise<number> {

@@ -8,8 +8,13 @@ import { EQUIPMENT, EXERCISE_KINDS, MUSCLES, SET_TYPES } from "./types";
 // keys are tolerated (a newer app may add fields); missing or mistyped known ones are not.
 // ---------------------------------------------------------------------------
 
+// The cloud tables derive typed columns from these fields (supabase/migrations/0004): a number outside the range of
+// its column makes Postgres refuse the whole upsert, so the limits here mirror those casts.
+const INT32_MAX = 2147483647;
+const EPOCH_MAX = 8.64e15; // the largest instant a JS Date holds (year 275760); to_timestamp stops at year 294276
+
 const id = z.string().min(1);
-const epoch = z.number();
+const epoch = z.number().min(-EPOCH_MAX).max(EPOCH_MAX);
 const count = z.number().min(0);
 const text = z.string();
 const strings = z.array(text);
@@ -124,8 +129,8 @@ export const completedWorkoutSchema = z.object({
   notes: text,
   startedAt: epoch,
   endedAt: epoch,
-  durationSeconds: count,
-  routineRef: z.object({ id, version: z.number(), nameAtTime: text }).optional(),
+  durationSeconds: count.max(INT32_MAX),
+  routineRef: z.object({ id, version: z.number().int().min(0).max(INT32_MAX), nameAtTime: text }).optional(),
   programRef: z.object({ programId: id, slotIndex: z.number() }).optional(),
   exercises: z.array(completedExercise),
   createdAt: epoch,
@@ -163,7 +168,7 @@ export const routineSchema = z.object({
   notes: text,
   folderId: text.optional(),
   order: z.number(),
-  version: z.number().int().min(1),
+  version: z.number().int().min(1).max(INT32_MAX),
   exercises: z.array(routineExercise),
   createdAt: epoch,
   updatedAt: epoch,

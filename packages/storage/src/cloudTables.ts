@@ -61,3 +61,42 @@ export function rowToDoc(kind: DocKind, row: CloudRecord): SyncDoc {
   const id = CLOUD_TABLES[kind].toId(row as KeyValues);
   return { key: `${kind}:${id}`, kind, data: row.data, deleted: row.deleted, updatedAt: Number(row.updated_at) };
 }
+
+/** What a failed upsert reports; `code` is the Postgres SQLSTATE when the database refused the statement. */
+export interface UpsertFailure {
+  code?: string;
+  message: string;
+}
+
+/**
+ * The database refused these values (SQLSTATE class 22: out of range, bad text for the column type; class 23:
+ * constraint violation). That is about the documents sent, so retrying one by one tells which one it is; anything
+ * else (network, expired sign-in, permissions) would fail every row alike.
+ */
+export const isRowFailure = (e: UpsertFailure): boolean => /^2[23]/.test(e.code ?? "");
+
+/**
+ * Sends documents in chunks of `size`. When a chunk fails because of its content, its documents are sent one by one:
+ * the good ones are stored and the refused ones are returned, so a single malformed document cannot hold back the
+ * rest. Failures that are not about a document throw.
+ */
+export async function upsertWithFallback(
+  docs: readonly SyncDoc[],
+  size: number,
+  send: (docs: SyncDoc[]) => Promise<UpsertFailure | null>,
+): Promise<{ key: string; message: string }[]> {
+  const rejected: { key: string; message: string }[] = [];
+  for (let i = 0; i < docs.length; i += size) {
+    const chunk = docs.slice(i, i + size);
+    const failure = await send(chunk);
+    if (!failure) continue;
+    if (!isRowFailure(failure)) throw new Error(failure.message);
+    for (const doc of chunk) {
+      const one = await send([doc]);
+      if (!one) continue;
+      if (!isRowFailure(one)) throw new Error(one.message);
+      rejected.push({ key: doc.key, message: one.message });
+    }
+  }
+  return rejected;
+}

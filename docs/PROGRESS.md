@@ -214,6 +214,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Storage quota (2026-10-29, D88)
 - [x] Per-account quota (20 000 documents, 50 MB) by trigger on every synced table, tighter size cap per table (`0013_storage_quota.sql`); PGlite tests: counting, both ceilings (single insert and upsert), another account unaffected, closed to the app, account deletion, re-run of the migration. **The migration must run in the SQL editor before the push to `main`.** Dashboard items left: Confirm email, bot protection, database size alert.
 
+## Sync tolerates a malformed document (2026-10-29, D89)
+- Schemas check documents on pull and push, refused documents are quarantined, `supabaseRemote` retries a refused chunk row by row; Settings → Account lists what was skipped. Tests in `packages/storage` (sync, `upsertWithFallback`) and `supabase/test/sync-fallback.test.ts`.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

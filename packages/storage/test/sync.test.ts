@@ -15,6 +15,22 @@ function memoryRemote(): SyncRemote & { rows: Map<string, SyncDoc> } {
   };
 }
 
+/** A remote that stores every document except the keys in `refuse`, and says which ones it refused. */
+function pickyRemote(refuse: Set<string>): ReturnType<typeof memoryRemote> & { pushes: string[][] } {
+  const remote = memoryRemote();
+  const pushes: string[][] = [];
+  return {
+    ...remote,
+    pushes,
+    push: async (docs) => {
+      pushes.push(docs.map((d) => d.key));
+      const rejected = docs.filter((d) => refuse.has(d.key)).map((d) => ({ key: d.key, message: "out of range" }));
+      await remote.push(docs.filter((d) => !refuse.has(d.key)));
+      return { rejected };
+    },
+  };
+}
+
 class Device {
   state: SyncState = emptySyncState();
   constructor(readonly storage: Storage, private readonly remote: SyncRemote) {}
@@ -193,5 +209,67 @@ describe("sync", () => {
     remote.rows.delete("diet_protocol:p2");
     await a.sync(5000);
     expect(remote.rows.get("diet_protocol:p2")!.deleted).toBe(false);
+  });
+
+  describe("one malformed document", () => {
+    it("is quarantined when the cloud refuses it; the rest syncs, and it is offered again only after an edit", async () => {
+      const remote = pickyRemote(new Set(["workout:bad"]));
+      const a = new Device(createMemoryStorage(), remote);
+      await a.storage.history.append(makeWorkout("good", 100));
+      await a.storage.history.append(makeWorkout("bad", 200));
+      await a.storage.routines.folders.save({ id: "f1", name: "PPL", order: 0 } as never);
+
+      const first = await a.sync();
+      expect(first.skipped).toEqual([{ key: "workout:bad", direction: "push", reason: "refused", message: "out of range" }]);
+      expect(first.pushed).toBe(2);
+      expect([...remote.rows.keys()].sort()).toEqual(["folder:f1", "workout:good"]);
+
+      // Later syncs keep going, do not send it again, and keep reporting it.
+      await a.storage.routines.folders.save({ id: "f2", name: "Upper", order: 1 } as never);
+      remote.pushes.length = 0;
+      const second = await a.sync();
+      expect(second.skipped.map((x) => x.key)).toEqual(["workout:bad"]);
+      expect(remote.pushes).toEqual([["folder:f2"]]);
+      expect(remote.rows.has("folder:f2")).toBe(true);
+
+      // An edit (a revision changes the workout) makes it eligible again.
+      await a.storage.history.applyRevision(reviseWorkout({ actor: "user", revisionId: "rv1", at: 5, before: makeWorkout("bad", 200), change: (d) => void (d.title = "Fixed") }));
+      remote.pushes.length = 0;
+      await a.sync();
+      expect(remote.pushes[0]).toContain("workout:bad");
+    });
+
+    it("is never sent when it does not match its schema, and the others still are", async () => {
+      const remote = memoryRemote();
+      const a = new Device(createMemoryStorage(), remote);
+      await a.storage.history.append(makeWorkout("good", 100));
+      await a.storage.history.append(makeWorkout("frac", 200, { routineRef: { id: "r", version: 1.5, nameAtTime: "R" } }));
+      await a.storage.history.append(makeWorkout("huge", 300, { durationSeconds: 2 ** 31 }));
+      await a.storage.history.append(makeWorkout("iso", 400, { startedAt: "2026-10-29T10:00:00Z" as never }));
+      const report = await a.sync();
+      expect(report.skipped.map((x) => `${x.key}:${x.reason}`).sort()).toEqual(["workout:frac:invalid", "workout:huge:invalid", "workout:iso:invalid"]);
+      expect([...remote.rows.keys()]).toEqual(["workout:good"]);
+      expect(report.pushed).toBe(1);
+    });
+
+    it("is not stored when it arrives from the cloud, and this device's valid copy replaces it", async () => {
+      const remote = memoryRemote();
+      const a = new Device(createMemoryStorage(), remote);
+      const bad = { id: "w9", startedAt: 1, endedAt: 2 };
+      remote.rows.set("workout:w9", { key: "workout:w9", kind: "workout", data: bad, deleted: false, updatedAt: 1 });
+      remote.rows.set("folder:ok", { key: "folder:ok", kind: "folder", data: { id: "ok", name: "A", order: 0 }, deleted: false, updatedAt: 1 });
+      remote.rows.set("diet_day:2026-10-01", { key: "diet_day:2026-10-01", kind: "diet_day", data: { date: "2026-10-01" }, deleted: false, updatedAt: 1 });
+      const report = await a.sync();
+      expect(report.skipped.map((x) => x.key).sort()).toEqual(["diet_day:2026-10-01", "workout:w9"]);
+      expect(report.skipped.every((x) => x.direction === "pull" && x.reason === "invalid")).toBe(true);
+      expect(await a.storage.history.listWorkouts()).toEqual([]);
+      expect((await a.storage.routines.folders.list()).map((f) => f.id)).toEqual(["ok"]);
+
+      // The same id logged here (valid) takes the place of the broken cloud copy.
+      const b = new Device(createMemoryStorage(), remote);
+      await b.storage.history.append(makeWorkout("w9", 100));
+      await b.sync();
+      expect((remote.rows.get("workout:w9")!.data as { title: string }).title).toBe("W");
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { CLOUD_KINDS, CLOUD_TABLES, cloudColumns, cloudConflict, docToRow, rowToDoc, type CloudRecord, type DocKind, type SyncDoc, type SyncRemote } from "@ascend/storage";
+import { CLOUD_KINDS, CLOUD_TABLES, cloudColumns, cloudConflict, docToRow, rowToDoc, upsertWithFallback, type CloudRecord, type DocKind, type SyncDoc, type SyncRemote } from "@ascend/storage";
 import { installLocalStorage } from "./installLocalStorage";
 
 // Supabase project settings. The anon/publishable key is meant for clients: Row Level Security on the
@@ -47,13 +47,17 @@ export function supabaseRemote(db: SupabaseClient): SyncRemote {
     async push(docs) {
       const byKind = new Map<DocKind, SyncDoc[]>();
       for (const d of docs) byKind.set(d.kind, [...(byKind.get(d.kind) ?? []), d]);
+      const rejected: { key: string; message: string }[] = [];
       for (const [kind, list] of byKind) {
-        for (let i = 0; i < list.length; i += CHUNK) {
-          const rows = list.slice(i, i + CHUNK).map(docToRow);
-          const { error } = await db.from(CLOUD_TABLES[kind].table).upsert(rows, { onConflict: cloudConflict(kind) });
-          if (error) throw new Error(`${CLOUD_TABLES[kind].table}: ${error.message}`);
-        }
+        const { table } = CLOUD_TABLES[kind];
+        // A chunk the database refuses is retried row by row, so one malformed document does not stop the others.
+        const failed = await upsertWithFallback(list, CHUNK, async (chunk) => {
+          const { error } = await db.from(table).upsert(chunk.map(docToRow), { onConflict: cloudConflict(kind) });
+          return error ? { code: error.code, message: `${table}: ${error.message}` } : null;
+        });
+        rejected.push(...failed);
       }
+      return { rejected };
     },
   };
 }
