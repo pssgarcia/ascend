@@ -76,7 +76,32 @@ describe("upsertWithFallback", () => {
     await expect(upsertWithFallback([doc(1), doc(2)], 2, async () => ({ message: "Failed to fetch" }))).rejects.toThrow("Failed to fetch");
     await expect(upsertWithFallback([doc(1)], 2, async () => ({ code: "42501", message: "permission denied" }))).rejects.toThrow("permission denied");
     expect(isRowFailure({ code: "22003", message: "" })).toBe(true);
-    expect(isRowFailure({ code: "23514", message: "" })).toBe(true);
     expect(isRowFailure({ message: "" })).toBe(false);
+  });
+
+  const quota = { code: "23514", message: "storage quota exceeded: at most 20000 documents and 50 MB per account" };
+
+  it("fails the whole sync on the account quota, without retrying row by row", async () => {
+    const calls: number[] = [];
+    const send = async (docs: SyncDoc[]) => {
+      calls.push(docs.length);
+      return quota;
+    };
+    await expect(upsertWithFallback([1, 2, 3].map(doc), 3, send)).rejects.toThrow(/storage is full.*storage quota exceeded/);
+    expect(calls).toEqual([3]);
+    expect(isRowFailure(quota)).toBe(false);
+  });
+
+  it("still treats the per-document size check and NOT NULL as row refusals", async () => {
+    const size = { code: "23514", message: 'new row for relation "folders" violates check constraint "folders_data_size"' };
+    expect(isRowFailure(size)).toBe(true);
+    expect(isRowFailure({ code: "23502", message: "null value" })).toBe(true);
+    expect(isRowFailure({ code: "23505", message: "duplicate" })).toBe(false);
+    const t = table(["folder:2"], "23514");
+    const rejected = await upsertWithFallback([1, 2, 3].map(doc), 3, async (d) => {
+      const f = await t.send(d);
+      return f && { ...f, message: size.message };
+    });
+    expect(rejected.map((r) => r.key)).toEqual(["folder:2"]);
   });
 });

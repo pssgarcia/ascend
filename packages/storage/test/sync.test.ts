@@ -239,6 +239,26 @@ describe("sync", () => {
       expect(remote.pushes[0]).toContain("workout:bad");
     });
 
+    it("is not quarantined when the whole sync fails (account quota); the same documents are offered again", async () => {
+      const remote = memoryRemote();
+      let full = true;
+      const a = new Device(createMemoryStorage(), {
+        pull: remote.pull,
+        push: async (docs) => {
+          if (full) throw new Error("Cloud storage is full");
+          return remote.push(docs);
+        },
+      });
+      await a.storage.history.append(makeWorkout("w1", 100));
+      await a.storage.routines.folders.save({ id: "f1", name: "PPL", order: 0 } as never);
+      await expect(a.sync()).rejects.toThrow("Cloud storage is full");
+      expect(a.state.quarantined ?? {}).toEqual({});
+      full = false;
+      const report = await a.sync();
+      expect(report.skipped).toEqual([]);
+      expect([...remote.rows.keys()].sort()).toEqual(["folder:f1", "workout:w1"]);
+    });
+
     it("is never sent when it does not match its schema, and the others still are", async () => {
       const remote = memoryRemote();
       const a = new Device(createMemoryStorage(), remote);

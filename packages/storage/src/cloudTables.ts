@@ -68,12 +68,19 @@ export interface UpsertFailure {
   message: string;
 }
 
+/** The account's storage quota (migration 0013): raised as 23514, but about the account, not about one document. */
+export const isQuotaFailure = (e: UpsertFailure): boolean => e.code === "23514" && /^storage quota exceeded/.test(e.message);
+
 /**
- * The database refused these values (SQLSTATE class 22: out of range, bad text for the column type; class 23:
- * constraint violation). That is about the documents sent, so retrying one by one tells which one it is; anything
- * else (network, expired sign-in, permissions) would fail every row alike.
+ * The database refused these values because of their content: SQLSTATE class 22 (out of range, bad text for the column
+ * type), 23502 (NOT NULL) or a per-document check such as the size cap (23514). Retrying one by one tells which
+ * document it is; anything else (network, expired sign-in, permissions, the account quota) would fail every row alike.
  */
-export const isRowFailure = (e: UpsertFailure): boolean => /^2[23]/.test(e.code ?? "");
+export const isRowFailure = (e: UpsertFailure): boolean =>
+  !isQuotaFailure(e) && (/^22/.test(e.code ?? "") || e.code === "23502" || e.code === "23514");
+
+const failWith = (e: UpsertFailure): Error =>
+  new Error(isQuotaFailure(e) ? `Cloud storage is full (${e.message}). Delete data you no longer need and sync again.` : e.message);
 
 /**
  * Sends documents in chunks of `size`. When a chunk fails because of its content, its documents are sent one by one:
@@ -90,11 +97,11 @@ export async function upsertWithFallback(
     const chunk = docs.slice(i, i + size);
     const failure = await send(chunk);
     if (!failure) continue;
-    if (!isRowFailure(failure)) throw new Error(failure.message);
+    if (!isRowFailure(failure)) throw failWith(failure);
     for (const doc of chunk) {
       const one = await send([doc]);
       if (!one) continue;
-      if (!isRowFailure(one)) throw new Error(one.message);
+      if (!isRowFailure(one)) throw failWith(one);
       rejected.push({ key: doc.key, message: one.message });
     }
   }
