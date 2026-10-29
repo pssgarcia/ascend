@@ -718,6 +718,8 @@ const pt: Record<string, string> = {
   "Choose PDF file": "Escolher arquivo PDF",
   "This file is not a PDF.": "Este arquivo não é um PDF.",
   "This PDF is password-protected. Save a copy without a password and try again.": "Este PDF tem senha. Salve uma cópia sem senha e tente de novo.",
+  "This PDF is too large to import (the limit is {mb} MB).": "Este PDF é grande demais para importar (o limite é {mb} MB).",
+  "This PDF could not be read. It may be damaged; try saving or exporting it again.": "Não foi possível ler este PDF. Ele pode estar danificado; tente salvar ou exportar de novo.",
   "This PDF has no text to read (it looks like a scanned image).": "Este PDF não tem texto para ler (parece uma imagem escaneada).",
   'No workouts found in this PDF. The reader looks for headings like "Treino A" or "Segunda" followed by exercises written as "Supino reto 3x 10-12".':
     'Nenhum treino encontrado neste PDF. O leitor procura títulos como "Treino A" ou "Segunda" seguidos de exercícios escritos como "Supino reto 3x 10-12".',

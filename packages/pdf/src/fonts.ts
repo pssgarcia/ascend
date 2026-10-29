@@ -1,4 +1,4 @@
-import { Lexer, PdfName, PdfOp, PdfString, isStream, nameOf, type PdfDict, type PdfDocument, type PdfValue } from "./objects";
+import { Lexer, type PdfBudget, PdfName, PdfOp, PdfString, isStream, nameOf, type PdfDict, type PdfDocument, type PdfValue } from "./objects";
 
 // Turns the bytes of a shown string into Unicode text and glyph widths.
 
@@ -80,8 +80,8 @@ interface CMap {
 }
 
 /** Parses a ToUnicode CMap (bfchar, bfrange, codespacerange). */
-export function parseToUnicode(data: Uint8Array): CMap {
-  const lx = new Lexer(data);
+export function parseToUnicode(data: Uint8Array, budget?: PdfBudget): CMap {
+  const lx = new Lexer(data, 0, budget);
   const map = new Map<number, string>();
   const ranges: CMap["ranges"] = [];
   const stack: PdfValue[] = [];
@@ -115,6 +115,7 @@ export function parseToUnicode(data: Uint8Array): CMap {
         if (!(lo instanceof PdfString) || !(hi instanceof PdfString)) continue;
         const a = codeOf(lo.bytes), b = codeOf(hi.bytes);
         if (b < a || b - a > 65535) continue;
+        lx.budget.tick(b - a + 1);
         if (dst instanceof PdfString) {
           const base = utf16be(dst.bytes);
           const last = base.charCodeAt(base.length - 1);
@@ -140,7 +141,7 @@ export function loadFont(doc: PdfDocument, fontRef: PdfValue | undefined): Font 
   const tu = doc.resolve(font.get("ToUnicode"));
   if (isStream(tu)) {
     const data = doc.decode(tu);
-    if (data) cmap = parseToUnicode(data);
+    if (data) cmap = parseToUnicode(data, doc.budget);
   }
 
   if (subtype === "Type0") {
@@ -154,11 +155,13 @@ export function loadFont(doc: PdfDocument, fontRef: PdfValue | undefined): Font 
         const next = doc.resolve(w[i + 1]);
         if (first === undefined) break;
         if (Array.isArray(next)) {
+          doc.budget.tick(next.length);
           next.forEach((x, k) => widths.set(first + k, doc.num(x) ?? dw));
           i += 2;
         } else {
           const last = doc.num(next) ?? first;
           const width = doc.num(w[i + 2]) ?? dw;
+          doc.budget.tick(Math.min(Math.max(last - first + 1, 1), 65536));
           for (let c = first; c <= last && c - first < 65536; c++) widths.set(c, width);
           i += 3;
         }
@@ -167,6 +170,7 @@ export function loadFont(doc: PdfDocument, fontRef: PdfValue | undefined): Font 
     const ranges = cmap?.ranges.length ? cmap.ranges : [{ len: 2, lo: 0, hi: 0xffff }];
     return {
       decode(bytes) {
+        doc.budget.tick(bytes.length * ranges.length);
         const out: Glyph[] = [];
         for (let i = 0; i < bytes.length; ) {
           let len = 0;
@@ -219,6 +223,7 @@ export function loadFont(doc: PdfDocument, fontRef: PdfValue | undefined): Font 
   const base = baseEnc === "MacRomanEncoding" ? macRoman : winAnsi;
   return {
     decode(bytes) {
+      doc.budget.tick(bytes.length);
       const out: Glyph[] = [];
       for (let i = 0; i < bytes.length; i++) {
         const code = bytes.charCodeAt(i);

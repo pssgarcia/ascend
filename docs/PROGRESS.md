@@ -208,6 +208,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Import of other plan and diet styles (2026-10-27, D85)
 - The user's generated plan (weekday headings, ReportLab bullets) now gives 5 routines and 37 exercises, each of the 29 distinct names preselects a library exercise; diet reader handles ordinal meals, numbered snacks, page numbers. Tests green (domain 186, pdf 6). Not run on the phone yet.
 
+## PDF reader limits (2026-10-29, D86)
+- Size limit, linear object scan, capped Flate, per-document budget and stream/font caches in `packages/pdf`; import screens read through `readPickedPdf` (size check, UI turns between pages) and show "too large" / "could not be read". 9 new tests in `packages/pdf` for hostile inputs and caching (pdf 15). Not measured on a phone (Hermes).
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
