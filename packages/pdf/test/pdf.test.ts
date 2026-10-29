@@ -191,6 +191,13 @@ describe("limits on hostile files", () => {
     refused(attempt(latin1("%PDF-1.4\n" + "1 0 obj ".repeat(MB / 8))), "unreadable", "too_large", "no_text");
   });
 
+  it("tokenizes a long digit word inside an object in linear time", () => {
+    const run = "1".repeat(200_000) + "a";
+    const r = attempt(latin1(`%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages ${run} >>\nendobj\ntrailer << /Root 1 0 R >>\n`));
+    expect(r.ms).toBeLessThan(500);
+    expect(r.growthMb).toBeLessThan(100);
+  });
+
   it("refuses a Flate bomb instead of inflating it", () => {
     for (const mb of [50, 100]) {
       const bomb = zlibSync(new Uint8Array(mb * MB).fill(0x20));

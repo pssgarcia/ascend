@@ -160,7 +160,7 @@ export class Lexer {
       return new PdfOp(String.fromCharCode(c));
     }
     const word = this.readWord();
-    if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(word)) {
+    if (/^[+-]?(\d+(?:\.\d*)?|\.\d+)$/.test(word)) {
       const n = Number(word);
       if (/^\d+$/.test(word)) {
         // maybe "num gen R"
