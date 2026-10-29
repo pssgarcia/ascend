@@ -24,6 +24,7 @@ import {
   setNotes,
   setSetRpe,
   setPendingWeight,
+  setPendingWeights,
   setSetType,
   setTitle,
   startEmptySession,
@@ -190,6 +191,10 @@ export class SessionService {
   /** Applies a progression hint: the new load goes on every pending normal set of exercise `i`. */
   pendingWeight(i: number, weightKg: number) {
     return this.edit((s) => setPendingWeight(s, i, weightKg));
+  }
+  /** Applies a per-set progression hint: each pending planned set gets its own new load. */
+  pendingWeights(i: number, steps: ReadonlyArray<{ plannedIndex: number; toKg: number }>) {
+    return this.edit((s) => setPendingWeights(s, i, steps));
   }
   exerciseRest(i: number, seconds: number) {
     return this.edit((s) => setExerciseRest(s, i, seconds));

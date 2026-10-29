@@ -327,7 +327,11 @@ function ProgressionBanner({ index, ex }: { index: number; ex: SessionExercise }
       </View>
     );
   }
-  const weight = formatWeightUnit(hint.toKg, profile.weightUnit);
+  const toKgs = hint.perSet.map((p) => p.toKg);
+  const lo = Math.min(...toKgs);
+  const hi = Math.max(...toKgs);
+  // A pyramid goes up one step per set: show the span of the new loads.
+  const weight = lo === hi ? formatWeightUnit(lo, profile.weightUnit) : `${formatWeightUnit(lo, profile.weightUnit)} – ${formatWeightUnit(hi, profile.weightUnit)}`;
   return (
     <View testID={`progression-${index}`} style={{ backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: space.md, gap: space.sm }}>
       <Row gap={space.sm} style={{ alignItems: "flex-start" }}>
@@ -335,14 +339,16 @@ function ProgressionBanner({ index, ex }: { index: number; ex: SessionExercise }
         <View style={{ flex: 1, gap: 2 }}>
           <T v="h3" color={colors.accent}>{t("Time to go up: {weight}", { weight })}</T>
           <T v="small" color={colors.muted}>
-            {t("You hit {sets}×{reps} with {weight} last time.", { sets: hint.sets, reps: hint.topReps, weight: formatWeightUnit(hint.fromKg, profile.weightUnit) })}
+            {hint.uniform
+              ? t("You hit {sets}×{reps} with {weight} last time.", { sets: hint.sets, reps: hint.topReps, weight: formatWeightUnit(hint.fromKg, profile.weightUnit) })
+              : t("You hit the top of every set's range last time.")}
           </T>
         </View>
         <Pressable onPress={() => dismissProgression(index)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("Dismiss suggestion")}>
           <Icon name="x" size={18} color={colors.faint} />
         </Pressable>
       </Row>
-      <Button label={t("Use {weight}", { weight })} kind="primary" small onPress={() => run((svc) => svc.pendingWeight(index, hint.toKg))} testID={`progression-apply-${index}`} />
+      <Button label={t("Use {weight}", { weight })} kind="primary" small onPress={() => run((svc) => svc.pendingWeights(index, hint.perSet))} testID={`progression-apply-${index}`} />
     </View>
   );
 }
