@@ -377,6 +377,18 @@ describe("diet PDF import, foods on the heading line and repeated labels", () =>
   });
 });
 
+describe("diet PDF import, repeated footers that start with a meal word", () => {
+  it("drops them as noise instead of reading a meal", () => {
+    const page = (meal: string, food: string) => [meal, food, "Almoço e jantar conforme orientação do nutricionista"];
+    const d = parseDietPlan([page("Café da manhã", "2 ovos"), page("Lanche", "1 banana"), page("Ceia", "1 iogurte")]);
+    expect(d.meals.map((m) => [m.name, m.fixed])).toEqual([
+      ["Café da manhã", ["2 ovos"]],
+      ["Lanche", ["1 banana"]],
+      ["Ceia", ["1 iogurte"]],
+    ]);
+  });
+});
+
 describe("editing a saved protocol", () => {
   const draftOf = (p: DietProtocol): DietProtocolDraft => {
     const { id: _id, createdAt: _c, startsOn: _s, source: _src, ...rest } = structuredClone(p);

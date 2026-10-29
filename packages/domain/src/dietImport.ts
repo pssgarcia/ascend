@@ -119,7 +119,7 @@ function withoutRepeatedLines(pages: string[][]): string[][] {
     for (const l of edges) if (l) count.set(l, (count.get(l) ?? 0) + 1);
   }
   const min = Math.max(3, Math.ceil(pages.length / 2));
-  const structure = (l: string) => OPTION.test(l) || GROUP.test(l) || mealHeader(l) !== undefined;
+  const structure = (l: string) => OPTION.test(l) || GROUP.test(l) || mealHeader(l)?.rest === "";
   return pages.map((p) => p.filter((l) => (count.get(clean(l)) ?? 0) < min || structure(clean(l))));
 }
 
