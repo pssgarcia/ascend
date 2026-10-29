@@ -89,10 +89,11 @@ export interface SetProgressionStep extends ProgressionStep {
 
 /**
  * Double progression set by set (D49, D91): every planned working set is compared with its own counterpart in the last
- * session (matched by `plannedIndex`; by position among the working sets when that session did not record it) and must
- * have reached the top of its own range at no less than its own planned load. Sets added on the day (no counterpart in
- * the plan) are ignored, so a light back-off set does not hide the progress of the planned ones. Each set steps up from
- * the load it was lifted at, so a pyramid keeps its shape. Pure.
+ * session and must have reached the top of its own range at no less than its own planned load. Counterparts are matched
+ * by `plannedIndex` when every planned set finds one; otherwise (the last session came from another routine, or a warmup
+ * was inserted) all planned sets are matched by order among that session's planned working sets, or among all its
+ * working sets when it recorded none. Sets added on the day are ignored, so a light back-off set does not hide the
+ * progress of the planned ones. Each set steps up from the load it was lifted at, so a pyramid keeps its shape. Pure.
  */
 export function perSetProgressionSteps(input: {
   planned: PlannedSetGoal[];
@@ -101,10 +102,14 @@ export function perSetProgressionSteps(input: {
 }): SetProgressionStep[] | undefined {
   const { planned, incrementKg, last } = input;
   if (incrementKg <= 0 || planned.length === 0 || !last?.sets) return undefined;
-  const byIndex = last.sets.some((x) => x.plannedIndex !== undefined);
+  const sets = last.sets;
+  const own = planned.map((p) => sets.find((x) => x.plannedIndex === p.plannedIndex));
+  const fromPlan = sets.filter((x) => x.plannedIndex !== undefined);
+  const ordered = fromPlan.length ? fromPlan : sets;
+  const matched = own.every((x) => x !== undefined) ? own : planned.map((_, k) => ordered[k]);
   const steps: SetProgressionStep[] = [];
   for (const [k, p] of planned.entries()) {
-    const done = byIndex ? last.sets.find((x) => x.plannedIndex === p.plannedIndex) : last.sets[k];
+    const done = matched[k];
     if (!done || done.reps < p.topReps || (done.weightKg ?? 0) < p.weightKg) return undefined;
     const fromKg = done.weightKg ?? p.weightKg;
     steps.push({ plannedIndex: p.plannedIndex, fromKg, toKg: roundKg(fromKg + incrementKg) });

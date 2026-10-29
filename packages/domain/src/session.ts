@@ -349,7 +349,8 @@ export function setPendingWeights(s: ActiveSession, i: number, byPlannedIndex: R
   for (const toKg of toKgOf.values()) if (!Number.isFinite(toKg) || toKg < 0) throw err.invalid("weightKg must be a non-negative number");
   return edit(s, (d) => {
     for (const [j, set] of d.exercises[i]!.sets.entries()) {
-      const toKg = toKgOf.get(set.plannedIndex ?? j);
+      const key = set.plannedIndex ?? (set.target ? j : undefined);
+      const toKg = key === undefined ? undefined : toKgOf.get(key);
       if (set.type !== "normal" || set.completed || toKg === undefined) continue;
       set.values = { ...set.values, weightKg: toKg };
       set.warning = false;
