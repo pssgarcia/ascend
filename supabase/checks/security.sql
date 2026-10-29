@@ -10,9 +10,10 @@ with
 own_tables(name) as (values ('profiles'), ('custom_exercises'), ('routine_folders'), ('routines'),
   ('routine_versions'), ('programs'), ('workouts'), ('workout_revisions'), ('recommendations'), ('diet_protocols'),
   ('diet_days')),
--- Tables only functions write; people read at most their own rows (0006-0010).
+-- Tables only functions write; people read at most their own rows (0006-0010, 0013).
 owner_tables(name, readable) as (values ('coach_usage', true), ('coach_calls', true), ('coach_tickets', false),
-  ('coach_model_prices', false), ('app_pings', false), ('app_errors', false), ('app_feedback', false)),
+  ('coach_model_prices', false), ('app_pings', false), ('app_errors', false), ('app_feedback', false),
+  ('user_storage', false)),
 -- Functions anyone may call without signing in (0009-0011).
 anon_functions(name) as (values ('app_ping'), ('app_report_error'), ('app_submit_feedback')),
 public_tables as (
@@ -113,7 +114,9 @@ checks(area, object, status, detail) as (
     ('0007 coach tickets', exists (select 1 from public_tables where name = 'coach_tickets'), 'coach_tickets table'),
     ('0008 cache writes', exists (select 1 from information_schema.columns where table_schema = 'public'
        and table_name = 'coach_calls' and column_name = 'cache_write_input_tokens'), 'coach_calls.cache_write_input_tokens'),
-    ('0011 limits', exists (select 1 from pg_constraint where conname = 'workouts_data_size'), 'documents capped at 256 KB'),
+    ('0011 limits', exists (select 1 from pg_constraint where conname = 'workouts_data_size'), 'documents capped in size'),
+    ('0013 storage quota', exists (select 1 from pg_trigger where tgname = 'track_user_storage' and tgenabled <> 'D'),
+       'per-account quota trigger (20 000 documents, 50 MB)'),
     ('0011 names', exists (select 1 from information_schema.columns where table_schema = 'public'
        and table_name = 'profiles' and column_name = 'display_name'), 'profiles.display_name'),
     ('0012 drop documents', not exists (select 1 from public_tables where name = 'documents'), 'legacy documents table gone')

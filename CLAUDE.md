@@ -55,7 +55,7 @@ Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada c
 
 ```bash
 npm install
-npm test                 # todos os workspaces (domain 179, pdf 5, storage 66, app 39, tutor 98, mobile 84, supabase 76)
+npm test                 # todos os workspaces (domain 179, pdf 5, storage 66, app 39, tutor 98, mobile 84, supabase 83)
 npm run typecheck
 npm run dev              # Metro limpo (Expo Go + web em http://localhost:8081) + coach; derruba servidores Expo antigos do projeto (D79)
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)

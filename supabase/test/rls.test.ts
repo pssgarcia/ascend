@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { CLOUD_KINDS, CLOUD_TABLES } from "@ascend/storage";
-import { as, errorCode, migratedDb, newUser, readCheck } from "./db";
+import { as, errorCode, migratedDb, migrationsDir, newUser, readCheck } from "./db";
 
 // Row Level Security and the database-side rules of the migrations, exercised as the app's roles would: one account
 // must never read or change another's rows, anonymous callers reach only the three report functions, recorded history
@@ -13,6 +15,12 @@ let db: PGlite;
 beforeAll(async () => {
   db = await migratedDb();
 }, 60_000);
+
+// The size cap of one document per table (0013), in KB.
+const DOC_CAP_KB: Record<string, number> = {
+  profiles: 32, custom_exercises: 8, routine_folders: 8, routines: 64, routine_versions: 64, programs: 64,
+  workouts: 128, workout_revisions: 128, recommendations: 64, diet_protocols: 128, diet_days: 32,
+};
 
 const sampleId: Record<string, string> = { routine_version: "r1:1", diet_day: "2026-01-02" };
 
@@ -108,10 +116,114 @@ describe.each(CLOUD_KINDS)("synced table of %s", (kind) => {
     expect(code).toBe(RLS_VIOLATION);
   });
 
-  it("caps a document at 256 KB", async () => {
+  it(`caps a document at ${DOC_CAP_KB[table]} KB`, async () => {
     const owner = await newUser(db);
-    const code = await errorCode(() => insertOwn(kind, owner, { big: "x".repeat(262_144) }));
-    expect(code).toBe("23514"); // check_violation
+    const cap = DOC_CAP_KB[table]! * 1024;
+    expect(await errorCode(() => insertOwn(kind, owner, { big: "x".repeat(cap) }))).toBe("23514"); // check_violation
+    await insertOwn(kind, owner, { big: "x".repeat(cap - 100) });
+  });
+});
+
+describe("storage quota", () => {
+  const usage = async (user: string) =>
+    (await db.query<{ row_count: number; bytes: number }>("select row_count::int, bytes::int from public.user_storage where user_id = $1", [user]))
+      .rows[0];
+
+  it("counts the documents and bytes an account stores, and follows updates and deletes", async () => {
+    const user = await newUser(db);
+    await as(db, { user }, async (tx) => {
+      await tx.query(`insert into public.routines (id, data, updated_at) values ('a', '{"n": 1}', 1), ('b', '{"n": 22}', 1)`);
+    });
+    expect(await usage(user)).toEqual({ row_count: 2, bytes: 8 + 9 });
+    await as(db, { user }, (tx) => tx.query(`update public.routines set data = '{"n": 333}' where id = 'b'`));
+    expect(await usage(user)).toEqual({ row_count: 2, bytes: 8 + 10 });
+    await as(db, { user }, (tx) => tx.query(`delete from public.routines where id = 'a'`));
+    expect(await usage(user)).toEqual({ row_count: 1, bytes: 10 });
+  });
+
+  it("refuses an account's documents once they pass 50 MB, while others still write", async () => {
+    const user = await newUser(db);
+    const other = await newUser(db);
+    const fill = (from: number, to: number) =>
+      as(db, { user }, (tx) =>
+        tx.query(
+          `insert into public.workouts (id, data, updated_at)
+           select 'w' || i, jsonb_build_object('blob', repeat('x', 120000)), 1 from generate_series($1::int, $2::int) i`,
+          [from, to],
+        ),
+      );
+    await fill(1, 400); // ~48 MB
+    const before = await usage(user);
+    expect(before!.bytes).toBeLessThan(50 * 1024 * 1024);
+
+    expect(await errorCode(() => fill(401, 440))).toBe("23514"); // the whole statement is refused
+    expect(await usage(user)).toEqual(before);
+    const stored = await db.query<{ n: number }>("select count(*)::int as n from public.workouts where user_id = $1", [user]);
+    expect(stored.rows[0]!.n).toBe(400);
+
+    // Another account is not affected by it.
+    await insertOwn("workout", other);
+    expect((await usage(other))!.row_count).toBe(1);
+  }, 120_000);
+
+  it("refuses an account's documents once they pass 20 000, and replaces or removes still work", async () => {
+    const user = await newUser(db);
+    await as(db, { user }, (tx) =>
+      tx.query(`insert into public.diet_days (date, data, updated_at) select date '1900-01-01' + i, '{}', 1 from generate_series(0, 19999) i`),
+    );
+    expect((await usage(user))!.row_count).toBe(20_000);
+
+    expect(await errorCode(() => insertOwn("routine", user))).toBe("23514");
+    expect(await errorCode(() => insertOwn("diet_day", user))).toBe("23514");
+    // Replacing a document with a larger one is not a new row: allowed while the bytes stay under the ceiling.
+    await as(db, { user }, (tx) => tx.query(`update public.diet_days set data = '{"a": 1}' where date = '1900-01-01'`));
+    // Deleting makes room again.
+    await as(db, { user }, (tx) => tx.query(`delete from public.diet_days where date = '1900-01-01'`));
+    await insertOwn("routine", user);
+    expect((await usage(user))!.row_count).toBe(20_000);
+  }, 120_000);
+
+  it("holds for upserts too (the way the app writes)", async () => {
+    const user = await newUser(db);
+    await as(db, { user }, (tx) =>
+      tx.query(`insert into public.diet_days (date, data, updated_at) select date '1900-01-01' + i, '{}', 1 from generate_series(0, 19999) i`),
+    );
+    const upsert = (id: string) =>
+      as(db, { user }, (tx) =>
+        tx.query(
+          `insert into public.routines as t (id, data, updated_at) values ($1, '{}', 1)
+           on conflict (user_id, id) do update set data = excluded.data where t.updated_at <= excluded.updated_at`,
+          [id],
+        ),
+      );
+    expect(await errorCode(() => upsert("junk"))).toBe("23514");
+  }, 120_000);
+
+  it("is closed to the app roles", async () => {
+    const user = await newUser(db);
+    for (const caller of ["anon", { user }] as const) {
+      expect(await errorCode(() => as(db, caller, (tx) => tx.query("select * from public.user_storage")))).toBe(RLS_VIOLATION);
+      expect(await errorCode(() => as(db, caller, (tx) => tx.query("update public.user_storage set row_count = 0")))).toBe(RLS_VIOLATION);
+      expect(await errorCode(() => as(db, caller, (tx) => tx.query("select public.charge_user_storage(gen_random_uuid(), 0, 0)")))).toBe(RLS_VIOLATION);
+      expect(await errorCode(() => as(db, caller, (tx) => tx.query("select public.track_user_storage()")))).toBe(RLS_VIOLATION);
+    }
+  });
+
+  it("deleting an account removes its documents and its counter", async () => {
+    const user = await newUser(db);
+    await insertOwn("routine", user);
+    await insertOwn("workout", user);
+    await db.query("delete from auth.users where id = $1", [user]);
+    expect((await db.query("select 1 from public.workouts where user_id = $1", [user])).rows).toHaveLength(0);
+    expect(await usage(user)).toBeUndefined();
+  });
+
+  it("starts from what is already stored when the migration runs", async () => {
+    const user = await newUser(db);
+    await insertOwn("routine", user, { n: 1 });
+    await db.exec("update public.user_storage set row_count = 0, bytes = 0");
+    await db.exec(readFileSync(join(migrationsDir, "0013_storage_quota.sql"), "utf8"));
+    expect(await usage(user)).toEqual({ row_count: 1, bytes: 8 });
   });
 });
 
