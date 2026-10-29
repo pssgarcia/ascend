@@ -210,6 +210,8 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 
 ## PDF reader limits (2026-10-29, D86)
 - Size limit, linear object scan, capped Flate, per-document budget and stream/font caches in `packages/pdf`; import screens read through `readPickedPdf` (size check, UI turns between pages) and show "too large" / "could not be read". 9 new tests in `packages/pdf` for hostile inputs and caching (pdf 15). Not measured on a phone (Hermes).
+## Storage quota (2026-10-29, D88)
+- [x] Per-account quota (20 000 documents, 50 MB) by trigger on every synced table, tighter size cap per table (`0013_storage_quota.sql`); PGlite tests: counting, both ceilings (single insert and upsert), another account unaffected, closed to the app, account deletion, re-run of the migration. **The migration must run in the SQL editor before the push to `main`.** Dashboard items left: Confirm email, bot protection, database size alert.
 
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet

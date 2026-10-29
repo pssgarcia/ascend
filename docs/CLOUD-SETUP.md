@@ -26,6 +26,9 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    their revisions cannot be deleted or tombstoned by clients (only CSV-imported ones, for "undo import").
    `documents` was the old single table: 0004 copies it into the new tables and forwarded writes from app versions
    that still used it; 0012 drops it (D81). A new project still runs 0001 and 0002 first, since 0004 reads from it.
+   0013 is the storage quota (D88): at most 20 000 documents and 50 MB per account (a write past it fails with
+   SQLSTATE 23514), counted in `user_storage` (owner only), and a size cap per table instead of one 256 KB cap for all.
+   Run it before the push to `main`; it counts what is already stored. Safe to run again.
 
    **Existing project:** run `0004_entity_tables.sql` once **before** publishing the app version that uses the new
    tables (a push to `main`), or every sync from that version fails. It is safe to run again.
@@ -38,6 +41,10 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    sent you". Set **URL Configuration → Site URL** to the PWA address so the link opens somewhere useful.
 4b. **Authentication → Attack Protection**: turn on bot protection (Turnstile or hCaptcha) for sign-ups once the app
    sends the captcha token (not yet), and keep the default rate limits.
+4c. **Project Settings → Billing / Usage** (or Observability): set an alert on database size, so a fast-growing project
+   is noticed before it reaches the plan limit. The per-account quota (0013) bounds one account; it does not replace
+   the alert. `select user_id, row_count, bytes from public.user_storage order by bytes desc limit 10` shows the
+   largest accounts.
 5. **Project Settings → API**: copy the Project URL and the `anon` / publishable key into
    `apps/mobile/.env` (see `.env.example`):
 

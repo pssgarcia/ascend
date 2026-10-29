@@ -12,8 +12,8 @@
 --    The contact address of a feedback is kept only when it looks like an e-mail.
 -- 3) `consume_coach_quota` took the daily limit from the caller; a caller could pass any number. Clamped to 100.
 -- 4) The new-account e-mail to the owner stops past 20 sign-ups in an hour (a sign-up burst is not 20 e-mails a minute).
--- 5) Synced documents: at most 256 KB each (the largest today is ~10 KB). Clients write only their own rows; this keeps
---    one account from filling the database.
+-- 5) Synced documents: at most 256 KB each (the largest today is ~10 KB). This limits one document only: how many an
+--    account may store is limited by 0013 (per-account quota, tighter caps per table).
 -- Not SQL, set in the dashboard (docs/CLOUD-SETUP.md): Confirm email on, minimum password length 8, bot protection.
 -- Run once in the Supabase SQL editor, after 0001-0010. Safe to run again.
 
