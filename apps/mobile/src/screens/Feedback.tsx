@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
@@ -17,8 +17,10 @@ export default function Feedback() {
   const router = useRouter();
   const { profile } = useApp();
   const cloud = useCloud();
-  const [kind, setKind] = useState<FeedbackKind>("suggestion");
-  const [message, setMessage] = useState("");
+  // Settings → Account opens this with the sync problem already written ("send report").
+  const preset = useLocalSearchParams<{ kind?: string; message?: string }>();
+  const [kind, setKind] = useState<FeedbackKind>(preset.kind === "problem" ? "problem" : "suggestion");
+  const [message, setMessage] = useState(typeof preset.message === "string" ? preset.message.slice(0, MAX) : "");
   const [contact, setContact] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

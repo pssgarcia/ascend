@@ -1,8 +1,9 @@
+import type { SkippedDoc } from "@ascend/storage";
 import { useRouter } from "expo-router";
 import React from "react";
 import { useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
-import { fmtTime, t } from "../i18n";
+import { fmtTime, t, tn } from "../i18n";
 import { Icon } from "./graphics";
 import { ListHeader, ListRow, useConfirm } from "./kit";
 import { colors } from "./theme";
@@ -15,6 +16,7 @@ export function AccountSection() {
   const { confirm, dialog } = useConfirm();
   const chevron = <Icon name="chevronRight" size={20} color={colors.faint} />;
   if (!cloud.configured) return null;
+  const skipped = cloud.lastReport?.skipped ?? [];
 
   const status =
     cloud.status === "syncing"
@@ -45,6 +47,15 @@ export function AccountSection() {
         <>
           <ListRow icon={<Icon name="edit" />} label={profile.displayName ? t("Name: {name}", { name: profile.displayName }) : t("Add your name")} onPress={() => router.push("/your-name")} chevron={chevron} />
           <ListRow icon={<Icon name="user" />} label={cloud.email} hint={status} right={cloud.status === "error" ? <Icon name="info" color={colors.danger} /> : <Icon name="check" color={colors.success} />} />
+          {skipped.length > 0 ? (
+            <ListRow
+              icon={<Icon name="info" color={colors.warn} />}
+              label={tn(skipped.length, "{n} item could not be synced", "{n} items could not be synced")}
+              hint={t("Everything else is backed up. Tap to send a report so it can be fixed.")}
+              onPress={() => router.push({ pathname: "/feedback", params: { kind: "problem", message: skippedReport(skipped) } })}
+              chevron={chevron}
+            />
+          ) : null}
           <ListRow icon={<Icon name="history" />} label={t("Sync now")} onPress={() => void cloud.syncNow()} chevron={chevron} />
           <ListRow icon={<Icon name="x" color={colors.danger} />} label={t("Sign out")} onPress={() => void cloud.signOut()} chevron={chevron} last />
         </>
@@ -63,3 +74,9 @@ export function AccountSection() {
   );
 }
 
+
+/** Plain-text report of the documents a sync left out: kinds and ids only, never the content. */
+function skippedReport(skipped: readonly SkippedDoc[]): string {
+  const lines = skipped.slice(0, 20).map((s) => `${s.key} (${s.direction === "pull" ? "cloud" : "phone"}, ${s.reason}${s.message ? `: ${s.message}` : ""})`);
+  return `Sync skipped ${skipped.length} item(s):\n${lines.join("\n")}`;
+}
