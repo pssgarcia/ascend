@@ -13,13 +13,13 @@ import {
   type MacroTargets,
   type ParsedDiet,
 } from "@ascend/domain";
-import { extractPdfLayout, PdfError } from "@ascend/pdf";
+import { PDF_LIMITS, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
-import { readPickedBytes } from "../core/files";
+import { readPickedPdf } from "../core/pdfImport";
 import { foodLine } from "../lib/diet";
 import { fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
@@ -62,6 +62,8 @@ function pdfErrorMessage(e: unknown): string {
   if (e instanceof PdfError) {
     if (e.code === "not_pdf") return t("This file is not a PDF.");
     if (e.code === "encrypted") return t("This PDF is password-protected. Save a copy without a password and try again.");
+    if (e.code === "too_large") return t("This PDF is too large to import (the limit is {mb} MB).", { mb: Math.round(PDF_LIMITS.maxFileBytes / 2 ** 20) });
+    if (e.code === "unreadable") return t("This PDF could not be read. It may be damaged; try saving or exporting it again.");
     return t("This PDF has no text to read (it looks like a scanned image).");
   }
   return errorMessage(e);
@@ -171,7 +173,7 @@ export default function ImportDiet() {
       const res = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "*/*"], copyToCacheDirectory: true });
       if (res.canceled || !res.assets[0]) return;
       setBusy(true);
-      const layout = extractPdfLayout(await readPickedBytes(res.assets[0].uri));
+      const layout = await readPickedPdf(res.assets[0]);
       const parsed = parseDietPlan(layout.map((p) => p.lines));
       if (parsed.meals.length === 0) {
         setProblem(t('No meals found in this PDF. The reader looks for headings like "Refeição 1" or "Almoço" followed by the foods.'));

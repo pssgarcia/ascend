@@ -1,6 +1,6 @@
 import { zlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { PdfError, extractPdfPages } from "../src";
+import { PDF_LIMITS, PdfError, extractPdfLayoutAsync, extractPdfPages } from "../src";
 
 // Small PDFs written by hand, covering the structures real exporters use (Canva, Word, Google Docs):
 // simple fonts with WinAnsi, Type0/Identity-H fonts with ToUnicode, compressed streams, form XObjects,
@@ -154,5 +154,135 @@ describe("extractPdfPages", () => {
     ];
     expect(code(() => extractPdfPages(buildPdf(objs, "/Encrypt 9 0 R ")))).toBe("encrypted");
     expect(code(() => extractPdfPages(buildPdf(objs)))).toBe("no_text");
+  });
+});
+
+// Hostile or damaged files: each must be refused quickly, without freezing or exhausting memory (ASC-04).
+describe("limits on hostile files", () => {
+  const MB = 2 ** 20;
+
+  /** The error code a read ends with, how long it took and how much memory it left behind. */
+  function attempt(bytes: Uint8Array, options?: { timeoutMs?: number }) {
+    const mem = () => process.memoryUsage().heapUsed + process.memoryUsage().arrayBuffers;
+    const before = mem();
+    const t0 = performance.now();
+    let error: unknown;
+    try {
+      extractPdfPages(bytes, options);
+    } catch (e) {
+      error = e;
+    }
+    return { error, ms: performance.now() - t0, growthMb: (mem() - before) / MB };
+  }
+  const refused = (r: ReturnType<typeof attempt>, ...codes: string[]) => {
+    expect(r.error).toBeInstanceOf(PdfError);
+    expect(codes).toContain((r.error as PdfError).code);
+    expect(r.ms).toBeLessThan(500);
+    expect(r.growthMb).toBeLessThan(100);
+  };
+
+  /** One page whose only content stream is `stream`. */
+  const onePage = (stream: { dict: string; data: Uint8Array }) =>
+    buildPdf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>", stream]);
+
+  it("does not scan a long run of digits in quadratic time", () => {
+    refused(attempt(latin1("%PDF-1.4\n" + "1".repeat(MB))), "unreadable", "too_large");
+    refused(attempt(latin1("%PDF-1.4\n" + "1 ".repeat(MB / 2))), "unreadable", "too_large");
+    refused(attempt(latin1("%PDF-1.4\n" + "1 0 obj ".repeat(MB / 8))), "unreadable", "too_large", "no_text");
+  });
+
+  it("refuses a Flate bomb instead of inflating it", () => {
+    for (const mb of [50, 100]) {
+      const bomb = zlibSync(new Uint8Array(mb * MB).fill(0x20));
+      expect(bomb.length).toBeLessThan(mb * MB * 0.002);
+      refused(attempt(onePage({ dict: "/Filter /FlateDecode", data: bomb })), "too_large");
+    }
+  });
+
+  it("refuses a bomb hidden behind a second filter", () => {
+    const ascii85 = (d: Uint8Array) => {
+      let out = "";
+      for (let i = 0; i < d.length; i += 4) {
+        const n = Math.min(4, d.length - i);
+        let v = 0;
+        for (let k = 0; k < 4; k++) v = v * 256 + (k < n ? d[i + k]! : 0);
+        const g = [0, 0, 0, 0, 0].map((_, k) => String.fromCharCode(33 + (Math.floor(v / 85 ** (4 - k)) % 85)));
+        out += g.slice(0, n + 1).join("");
+      }
+      return latin1(out + "~>");
+    };
+    const bomb = ascii85(zlibSync(new Uint8Array(60 * MB).fill(0x20)));
+    refused(attempt(onePage({ dict: "/Filter [/ASCII85Decode /FlateDecode]", data: bomb })), "too_large");
+  });
+
+  it("refuses deeply nested arrays and dictionaries", () => {
+    for (const open of ["[", "<<"]) {
+      refused(attempt(latin1("%PDF-1.4\n1 0 obj\n" + open.repeat(200_000) + "\nendobj\n")), "unreadable");
+    }
+  });
+
+  it("does not rescan the file for the end of every stream", () => {
+    let body = "%PDF-1.4\n";
+    for (let i = 1; i <= 50_000; i++) body += `${i} 0 obj<<>>stream\n`;
+    const r = attempt(latin1(body));
+    expect(r.error).toBeInstanceOf(PdfError);
+    expect(r.ms).toBeLessThan(500);
+  });
+
+  it("refuses a file over the size limit before parsing it", () => {
+    const big = new Uint8Array(PDF_LIMITS.maxFileBytes + 1);
+    big.set(latin1("%PDF-1.4\n"));
+    refused(attempt(big), "too_large");
+  });
+
+  it("stops a document that takes longer than its time limit", async () => {
+    // 2000 pages sharing one content stream of a million operators: cheap to store, expensive to run.
+    const content = latin1("q Q ".repeat(250_000));
+    const kids = Array.from({ length: 2000 }, (_, i) => `${i + 5} 0 R`).join(" ");
+    const objs: Obj[] = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      `<< /Type /Pages /Kids [${kids}] /Count 2000 >>`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      { dict: "", data: content },
+      ...Array.from({ length: 2000 }, () => "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>"),
+    ];
+    const pdf = buildPdf(objs);
+    const r = attempt(pdf, { timeoutMs: 100 });
+    expect(r.error).toBeInstanceOf(PdfError);
+    expect((r.error as PdfError).code).toBe("unreadable");
+    expect(r.ms).toBeLessThan(1500);
+    const t0 = performance.now();
+    await expect(extractPdfLayoutAsync(pdf, { timeoutMs: 100 })).rejects.toMatchObject({ code: "unreadable" });
+    expect(performance.now() - t0).toBeLessThan(1500);
+  });
+
+  it("decodes a stream used by many pages once, whatever the pages add up to", () => {
+    const text = "BT /F1 12 Tf 72 700 Td (hello) Tj ET";
+    const stream = flate(" ".repeat(2 * MB) + text); // 40 pages x 2 MB would pass the 64 MB document limit if decoded per page
+    const kids = Array.from({ length: 40 }, (_, i) => `${i + 5} 0 R`).join(" ");
+    const objs: Obj[] = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      `<< /Type /Pages /Kids [${kids}] /Count 40 >>`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+      stream,
+      ...Array.from({ length: 40 }, () => "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>"),
+    ];
+    const pages = extractPdfPages(buildPdf(objs));
+    expect(pages).toHaveLength(40);
+    expect(pages.every((p) => p.join(" ") === "hello")).toBe(true);
+  });
+
+  it("keeps what decodes from a truncated stream", () => {
+    const text = "BT /F1 12 Tf 72 700 Td (kept) Tj ET " + "0 0 m ".repeat(2000);
+    const good = zlibSync(latin1(text));
+    const cut = good.subarray(0, good.length - 6); // truncated: no checksum, last block cut
+    const pdf = buildPdf([
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+      { dict: "/Filter /FlateDecode", data: cut },
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]);
+    expect(extractPdfPages(pdf)[0]).toEqual(["kept"]);
   });
 });

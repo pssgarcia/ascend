@@ -19,8 +19,10 @@ function tinyPdf(lines: string[]): Uint8Array {
   return Uint8Array.from(body, (c) => c.charCodeAt(0));
 }
 
-const mockPdf: { bytes: Uint8Array } = { bytes: new Uint8Array() };
-jest.mock("expo-document-picker", () => ({ getDocumentAsync: async () => ({ canceled: false, assets: [{ uri: "file:///tmp/plano-treino.pdf", name: "plano-treino.pdf" }] }) }));
+const mockPdf: { bytes: Uint8Array; size?: number } = { bytes: new Uint8Array() };
+jest.mock("expo-document-picker", () => ({
+  getDocumentAsync: async () => ({ canceled: false, assets: [{ uri: "file:///tmp/plano-treino.pdf", name: "plano-treino.pdf", size: mockPdf.size }] }),
+}));
 jest.mock("../src/core/files", () => ({ readPickedBytes: async () => mockPdf.bytes }));
 
 describe("Import training plan (PDF)", () => {
@@ -65,6 +67,22 @@ describe("Import training plan (PDF)", () => {
     await fireEvent.press(await screen.findByTestId("plan-choose"));
     expect((await screen.findByTestId("plan-problem")).props.children).toContain("No workouts found in this PDF");
     expect(await runtime().app.routines.list()).toEqual([]);
+  });
+
+  it("refuses a file over the size limit without reading it", async () => {
+    mockPdf.bytes = tinyPdf(["Treino A", "Supino reto 3x 10-12"]);
+    mockPdf.size = 40 * 2 ** 20;
+    await renderScreen(<ImportPlan />);
+    await fireEvent.press(await screen.findByTestId("plan-choose"));
+    expect((await screen.findByTestId("plan-problem")).props.children).toBe("This PDF is too large to import (the limit is 15 MB).");
+    mockPdf.size = undefined;
+  });
+
+  it("explains when the PDF is too damaged to read", async () => {
+    mockPdf.bytes = Uint8Array.from("%PDF-1.4\n1 0 obj\n" + "[".repeat(5000) + "\nendobj\n", (c) => c.charCodeAt(0));
+    await renderScreen(<ImportPlan />);
+    await fireEvent.press(await screen.findByTestId("plan-choose"));
+    expect((await screen.findByTestId("plan-problem")).props.children).toContain("This PDF could not be read");
   });
 
   it("explains when the file is not a PDF", async () => {

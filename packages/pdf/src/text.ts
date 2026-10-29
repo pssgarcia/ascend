@@ -1,5 +1,5 @@
 import { loadFont, type Font } from "./fonts";
-import { Lexer, PdfDocument, PdfError, PdfName, PdfOp, PdfString, isStream, nameOf, type PdfDict, type PdfValue } from "./objects";
+import { Lexer, PDF_LIMITS, PdfBudget, PdfDocument, PdfError, PdfName, PdfOp, PdfString, isStream, nameOf, type PdfDict, type PdfValue } from "./objects";
 
 // Text extraction: runs the content streams of each page, records where each string lands, and rebuilds
 // reading-order lines (top to bottom, left to right). Layout-only: no images, no OCR.
@@ -37,14 +37,19 @@ interface GState {
 }
 
 const MAX_FORM_DEPTH = 12;
-const MAX_OPS = 2_000_000;
+
+/** Fonts already built, shared by every page of a document (a font is usually used on all of them). */
+type FontCache = Map<PdfDict, Map<string, Font>>;
 
 class PageReader {
   runs: Run[] = [];
-  private fonts = new Map<PdfDict, Map<string, Font>>();
-  private ops = 0;
 
-  constructor(private doc: PdfDocument) {}
+  constructor(
+    private doc: PdfDocument,
+    private fonts: FontCache,
+    /** Pieces of text kept so far in the whole document. */
+    private counter: { runs: number },
+  ) {}
 
   private font(resources: PdfDict | undefined, name: string): Font | undefined {
     if (!resources) return undefined;
@@ -59,7 +64,7 @@ class PageReader {
 
   run(content: Uint8Array, resources: PdfDict | undefined, ctm: Matrix, depth: number): void {
     const doc = this.doc;
-    const lx = new Lexer(content);
+    const lx = doc.lexer(content);
     const stack: GState[] = [];
     let gs: GState = { ctm, size: 0, charSpace: 0, wordSpace: 0, hScale: 1, leading: 0, rise: 0 };
     let tm: Matrix = IDENTITY;
@@ -100,11 +105,11 @@ class PageReader {
       tm = end;
       if (!text) return;
       const size = Math.hypot(start[2], start[3]) || Math.abs(gs.size);
+      if (++this.counter.runs > PDF_LIMITS.maxRuns) throw new PdfError("too_large");
       this.runs.push({ text, x0: start[4], x1: endPt[4], y: start[5], size });
     };
 
     while (!lx.atEnd()) {
-      if (++this.ops > MAX_OPS) return;
       const v = lx.read();
       if (v === undefined) break;
       if (!(v instanceof PdfOp)) {
@@ -208,14 +213,17 @@ function skipInlineImage(lx: Lexer): void {
     if (v === undefined) return;
     if (v instanceof PdfOp && v.op === "ID") break;
   }
-  let p = lx.pos + 1;
+  const from = lx.pos + 1;
+  let p = from;
   while (p + 2 < b.length) {
     if ((b[p] === 0x20 || b[p] === 0x0a || b[p] === 0x0d) && b[p + 1] === 0x45 && b[p + 2] === 0x49 && (p + 3 >= b.length || b[p + 3]! <= 0x20)) {
       lx.pos = p + 3;
+      lx.budget.tick(p - from);
       return;
     }
     p++;
   }
+  lx.budget.tick(p - from);
   lx.pos = b.length;
 }
 
@@ -269,10 +277,11 @@ const clean = (s: string) =>
 
 /**
  * Text of a PDF, one array of lines per page, in reading order. Throws PdfError for files that are not PDFs,
- * are encrypted, or have no extractable text (scanned images).
+ * are encrypted, have no extractable text (scanned images), are over the size limit (`too_large`) or are too
+ * damaged, deep or heavy to read within the work and time limits (`unreadable`).
  */
-export function extractPdfPages(bytes: Uint8Array): string[][] {
-  return extractPdfLayout(bytes).map((p) => p.lines);
+export function extractPdfPages(bytes: Uint8Array, options?: PdfReadOptions): string[][] {
+  return extractPdfLayout(bytes, options).map((p) => p.lines);
 }
 
 export interface PdfPageLayout {
@@ -282,13 +291,36 @@ export interface PdfPageLayout {
   runs: Run[];
 }
 
-/** Like extractPdfPages, keeping the position of each piece of text as well. */
-export function extractPdfLayout(bytes: Uint8Array): PdfPageLayout[] {
-  const doc = new PdfDocument(bytes);
-  const pages = doc.pages();
-  const out: PdfPageLayout[] = [];
-  for (const page of pages) {
-    const reader = new PageReader(doc);
+export interface PdfReadOptions {
+  /** Wall-clock limit for the whole document, in milliseconds (default 20 seconds). */
+  timeoutMs?: number;
+}
+
+export interface PdfAsyncReadOptions extends PdfReadOptions {
+  /** Called between pages, when the work has run a while, so that the caller can let the UI breathe. */
+  yieldToUi?: () => Promise<void>;
+}
+
+/** Reads one document page by page; the work and time budgets cover the document, not each page. */
+class LayoutReader {
+  private doc: PdfDocument;
+  private pages: PdfDict[];
+  private fonts: FontCache = new Map();
+  private counter = { runs: 0 };
+
+  constructor(bytes: Uint8Array, options: PdfReadOptions | undefined) {
+    this.doc = new PdfDocument(bytes, new PdfBudget(options?.timeoutMs));
+    this.pages = this.doc.pages();
+  }
+
+  get count(): number {
+    return this.pages.length;
+  }
+
+  page(i: number): PdfPageLayout {
+    const doc = this.doc;
+    const page = this.pages[i]!;
+    const reader = new PageReader(doc, this.fonts, this.counter);
     const contents = doc.resolve(page.get("Contents"));
     const streams = Array.isArray(contents) ? contents.map((c) => doc.resolve(c)) : [contents];
     const parts: Uint8Array[] = [];
@@ -306,10 +338,49 @@ export function extractPdfLayout(bytes: Uint8Array): PdfPageLayout[] {
     }
     reader.run(all, doc.dict(page.get("Resources")), IDENTITY, 0);
     const runs = reader.runs.filter((r) => r.text.trim() !== "").map((r) => ({ ...r, text: clean(r.text) }));
-    out.push({ lines: linesFromRuns(reader.runs), runs });
+    return { lines: linesFromRuns(reader.runs), runs };
   }
+}
+
+const finish = (out: PdfPageLayout[]): PdfPageLayout[] => {
   if (out.every((p) => p.lines.length === 0)) throw new PdfError("no_text");
   return out;
+};
+
+/** Like extractPdfPages, keeping the position of each piece of text as well. */
+export function extractPdfLayout(bytes: Uint8Array, options?: PdfReadOptions): PdfPageLayout[] {
+  const reader = new LayoutReader(bytes, options);
+  const out: PdfPageLayout[] = [];
+  for (let i = 0; i < reader.count; i++) out.push(reader.page(i));
+  return finish(out);
 }
+
+/**
+ * Same result as extractPdfLayout, but gives `yieldToUi` a turn between pages once the work has run for a few
+ * milliseconds, so that a long document does not freeze the screen. Same limits and errors.
+ */
+export async function extractPdfLayoutAsync(bytes: Uint8Array, options?: PdfAsyncReadOptions): Promise<PdfPageLayout[]> {
+  const yieldToUi = options?.yieldToUi;
+  let last = Date.now();
+  const breathe = async () => {
+    if (yieldToUi && Date.now() - last > YIELD_AFTER_MS) {
+      await yieldToUi();
+      last = Date.now();
+    }
+  };
+  const reader = new LayoutReader(bytes, options);
+  const out: PdfPageLayout[] = [];
+  for (let i = 0; i < reader.count; i++) {
+    await breathe();
+    out.push(reader.page(i));
+  }
+  return finish(out);
+}
+
+export async function extractPdfPagesAsync(bytes: Uint8Array, options?: PdfAsyncReadOptions): Promise<string[][]> {
+  return (await extractPdfLayoutAsync(bytes, options)).map((p) => p.lines);
+}
+
+const YIELD_AFTER_MS = 12;
 
 export type { Run, Run as PdfRun };

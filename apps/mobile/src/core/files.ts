@@ -1,3 +1,4 @@
+import { PdfError } from "@ascend/pdf";
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
 
@@ -29,25 +30,39 @@ export async function readPickedText(uri: string): Promise<string> {
   throw first;
 }
 
-/** Bytes of a picked file (a PDF), with the same fallbacks as readPickedText. */
-export async function readPickedBytes(uri: string): Promise<Uint8Array> {
-  if (Platform.OS === "web") return new Uint8Array(await (await fetch(uri)).arrayBuffer());
+/**
+ * Bytes of a picked file (a PDF), with the same fallbacks as readPickedText. A file over `maxBytes` throws
+ * PdfError("too_large"): before it is read when the reader can tell the size, right after otherwise.
+ */
+export async function readPickedBytes(uri: string, maxBytes = Infinity): Promise<Uint8Array> {
+  const checked = (bytes: Uint8Array) => {
+    if (bytes.length > maxBytes) throw new PdfError("too_large");
+    return bytes;
+  };
+  if (Platform.OS === "web") return checked(new Uint8Array(await (await fetch(uri)).arrayBuffer()));
   let first: unknown;
   try {
-    return await new File(uri).bytes();
+    const file = new File(uri);
+    if (file.size !== null && file.size > maxBytes) throw new PdfError("too_large");
+    return checked(await file.bytes());
   } catch (e) {
+    if (e instanceof PdfError) throw e;
     first = e;
   }
   try {
     const legacy = require("expo-file-system/legacy") as typeof import("expo-file-system/legacy");
-    return base64ToBytes(await legacy.readAsStringAsync(uri, { encoding: "base64" }));
-  } catch {
+    const info = await legacy.getInfoAsync(uri);
+    if (info.exists && info.size > maxBytes) throw new PdfError("too_large");
+    return checked(base64ToBytes(await legacy.readAsStringAsync(uri, { encoding: "base64" })));
+  } catch (e) {
+    if (e instanceof PdfError) throw e;
     // try the next reader
   }
   try {
     const res = await fetch(uri);
-    if (res.ok || res.status === 0) return new Uint8Array(await res.arrayBuffer());
-  } catch {
+    if (res.ok || res.status === 0) return checked(new Uint8Array(await res.arrayBuffer()));
+  } catch (e) {
+    if (e instanceof PdfError) throw e;
     // fall through
   }
   throw first;
