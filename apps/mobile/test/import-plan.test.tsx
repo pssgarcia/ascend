@@ -61,6 +61,30 @@ describe("Import training plan (PDF)", () => {
     expect(routines[1]!.exercises[0]!.exerciseId).toBe("lib:romanian-deadlift");
   });
 
+  it("adds an exercise the reader missed, from the library, and saves it in the routine", async () => {
+    mockPdf.bytes = tinyPdf(["TREINO A", "CADEIRA EXTENSORA", "3X 6-10"]);
+    await renderScreen(<ImportPlan />);
+    await fireEvent.press(await screen.findByTestId("plan-choose"));
+    expect(await screen.findByDisplayValue("Treino A")).toBeTruthy();
+
+    // The handler waits for the picker, so do not await the press itself.
+    void fireEvent.press(screen.getByTestId("plan-add-0"));
+    await fireEvent.changeText(await screen.findByLabelText("Search exercises"), "bench press");
+    await fireEvent.press(await screen.findByLabelText("Bench Press (Barbell)"));
+    await fireEvent.press(await screen.findByText("Add 1"));
+    expect(await screen.findByText("3 sets")).toBeTruthy();
+    expect(screen.getAllByText("Bench Press (Barbell)")).toHaveLength(1);
+    expect(screen.queryAllByText(/In the PDF/)).toHaveLength(1);
+
+    await fireEvent.press(screen.getByTestId("plan-save"));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    const [routine] = await runtime().app.routines.list();
+    expect(routine!.exercises.map((e) => [e.exerciseId, e.sets.length])).toEqual([
+      ["lib:leg-extension", 3],
+      ["lib:barbell-bench-press", 3],
+    ]);
+  });
+
   it("explains when the file has no workouts", async () => {
     mockPdf.bytes = tinyPdf(["Relatorio mensal", "Nada aqui"]);
     await renderScreen(<ImportPlan />);

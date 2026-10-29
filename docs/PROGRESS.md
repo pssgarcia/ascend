@@ -217,6 +217,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Sync tolerates a malformed document (2026-10-29, D89)
 - Schemas check documents on pull and push, refused documents are quarantined, `supabaseRemote` retries a refused chunk row by row; Settings → Account lists what was skipped. Tests in `packages/storage` (sync, `upsertWithFallback`) and `supabase/test/sync-fallback.test.ts`.
 
+## Import readers keep what they read (2026-10-29, D90)
+- Plan: an exercise at the edge of every page (warm-up, abs) is kept; lines left out inside workouts are listed in "not understood"; the review screen can add exercises from the library. Diet: foods on the meal-heading line become the meal's items; option labels and groups repeated on every page are no longer removed as a footer. New tests in `packages/domain` (diet 6, plan 4) and `apps/mobile` (add exercise); domain 198, mobile 94, typecheck green. Not run on the phone yet.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

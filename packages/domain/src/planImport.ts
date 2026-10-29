@@ -240,6 +240,29 @@ function repeatedLines(pages: readonly string[][]): Set<string> {
   return new Set([...counts].filter(([l, n]) => n >= min && !hasSpec(l)).map(([l]) => l));
 }
 
+interface PageLine {
+  line: string;
+  /** Repeated at the edge of most pages. */
+  noise: boolean;
+  /** The next line of the page is a set scheme with no name before it ("2X 8-12"): this line is its exercise. */
+  schemeNext: boolean;
+}
+
+/** Lines of every page, without page numbers, each marked as page noise or not. */
+function pageLines(pages: readonly string[][]): PageLine[] {
+  const noise = repeatedLines(pages);
+  return pages.flatMap((page) => {
+    const lines = page.filter((line) => !isPageNumber(line));
+    return lines.map((line, i) => {
+      const next = lines[i + 1];
+      return { line, noise: noise.has(fold(line).trim()), schemeNext: next !== undefined && hasSpec(next) && !isExerciseLine(next) };
+    });
+  });
+}
+
+/** Text without its repeats, in reading order. */
+const unique = (lines: readonly string[]) => [...new Map(lines.map((l) => [fold(l).trim(), l.trim()] as const)).values()];
+
 const REST = /descans\w*[\s:]+(?:de\s+|entre\s+)?(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?\s*(?:(?:a|e|-|–|até|ate)\s*(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?)?/i;
 
 function restFrom(text: string): number | undefined {
@@ -336,15 +359,21 @@ function readSections(sections: readonly Section[], outside: string[]): { routin
  * are taken as headings instead. Text outside sections is only used to find the rest interval.
  */
 export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
-  const noise = repeatedLines(pages);
-  const lines = pages.flat().filter((line) => !noise.has(fold(line).trim()) && !isPageNumber(line));
+  const all = pageLines(pages);
   const sections: Section[] = [];
   let outside: string[] = [];
   let current: Section | undefined;
   // The section a closing line ended: an exercise right after the closing line ("Cardio 10 min de aquecimento",
   // then "Supino 3x10") shows the line was a note inside the workout, so the section goes on.
   let closed: Section | undefined;
-  for (const line of lines) {
+  // Page noise left out of the workouts. A line right before a scheme of its own is the exercise's name (a
+  // warm-up that opens every workout), not noise, so it stays when it is inside a section.
+  const dropped: string[] = [];
+  for (const { line, noise, schemeNext } of all) {
+    if (noise && !(current && schemeNext)) {
+      if (current) dropped.push(line);
+      continue;
+    }
     const h = heading(line);
     if (h) {
       current = { name: h.title, lines: h.carry ? [h.carry] : [] };
@@ -365,13 +394,18 @@ export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
     } else outside.push(line);
   }
   let read = readSections(sections, outside);
+  let left = dropped;
   if (read.routines.length === 0) {
-    const implicit = implicitSections(lines);
+    const kept = all.filter((l) => !l.noise || l.schemeNext);
+    const implicit = implicitSections(kept.map((l) => l.line));
     outside = implicit.outside;
     read = readSections(implicit.sections, outside);
+    left = all.filter((l) => l.noise && !l.schemeNext).map((l) => l.line);
   }
   const rest = restFrom(outside.join(" "));
-  return { routines: read.routines, ...(rest !== undefined ? { restSeconds: rest } : {}), unread: read.unread };
+  // What was left out is shown too, so a name that was taken for page noise can be added back in the review.
+  const unread = read.routines.length > 0 ? [...read.unread, ...unique(left)] : read.unread;
+  return { routines: read.routines, ...(rest !== undefined ? { restSeconds: rest } : {}), unread };
 }
 
 // ---------------------------------------------------------------------------

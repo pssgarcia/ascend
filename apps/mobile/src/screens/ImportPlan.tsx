@@ -1,4 +1,4 @@
-import { planNotes, type ExerciseDefinition } from "@ascend/domain";
+import { inferPlanExercise, LIMITS, planNotes, type ExerciseDefinition } from "@ascend/domain";
 import type { PlanDraft, PlanDraftExercise } from "@ascend/app";
 import { PDF_LIMITS, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
@@ -130,6 +130,22 @@ export default function ImportPlan() {
     setChoice(r, e, ids[0]);
   };
 
+  /** An exercise the reader missed, picked from the library: three sets, no rep target (the routine editor sets them). */
+  const addExercises = async (r: number) => {
+    const ids = await pick({ title: t("Add exercises"), multi: true });
+    if (!ids?.length) return;
+    const all = await rt.app.exercises.all();
+    setDefs(new Map(all.map((d) => [d.id, d])));
+    update((d) => {
+      const list = d.routines[r]!.exercises;
+      for (const id of ids) {
+        const def = all.find((x) => x.id === id);
+        if (!def || list.length >= LIMITS.maxExercises) continue;
+        list.push({ source: "", name: defName(def), alternatives: [], notes: "", sets: 3, candidates: [def.id], exerciseId: def.id, newExercise: inferPlanExercise(defName(def)) });
+      }
+    });
+  };
+
   const chosen = review?.routines.filter((r) => r.include && r.name.trim()) ?? [];
 
   const save = async (replace?: readonly string[]) => {
@@ -243,7 +259,7 @@ export default function ImportPlan() {
                     <Pressable
                       key={ei}
                       accessibilityRole="button"
-                      accessibilityLabel={t("Change exercise for {source}", { source: e.source })}
+                      accessibilityLabel={t("Change exercise for {source}", { source: e.source || name })}
                       onPress={() => setEditing({ r: ri, e: ei })}
                       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderColor: colors.border, opacity: pressed ? 0.7 : 1 })}
                     >
@@ -257,13 +273,14 @@ export default function ImportPlan() {
                           <T v="small" color={colors.muted}>{[tn(e.sets, "{n} set", "{n} sets"), repsLabel(e)].filter(Boolean).join(" · ")}</T>
                           {def ? null : <Chip label={t("new exercise")} tone="info" />}
                         </Row>
-                        <T v="small" color={colors.faint} numberOfLines={2}>{t("In the PDF: {text}", { text: e.source })}</T>
+                        {e.source ? <T v="small" color={colors.faint} numberOfLines={2}>{t("In the PDF: {text}", { text: e.source })}</T> : null}
                       </View>
                       <Icon name="chevronRight" size={20} color={colors.faint} />
                     </Pressable>
                   );
                 })
               : null}
+            {r.include ? <Button label={t("Add exercises")} kind="ghost" onPress={() => void addExercises(ri)} testID={`plan-add-${ri}`} /> : null}
           </Card>
         ))}
       </View>
@@ -271,7 +288,7 @@ export default function ImportPlan() {
       <Sheet visible={!!editingEx} onClose={() => setEditing(null)} title={t("Which exercise is this?")} tall>
         {editing && editingEx ? (
           <>
-            <T color={colors.muted}>{editingEx.source}</T>
+            {editingEx.source ? <T color={colors.muted}>{editingEx.source}</T> : null}
             {/* The note as it will be saved: rep target and effort first, then the PDF's remarks. */}
             {planNotes(editingEx, EFFORT()) ? <T v="small" color={colors.muted}>{t("Notes: {notes}", { notes: planNotes(editingEx, EFFORT()).replace(/\n/g, " · ") })}</T> : null}
             {editingEx.candidates.map((id) => {
