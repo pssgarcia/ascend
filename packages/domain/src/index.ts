@@ -22,3 +22,4 @@ export * from "./repGoal";
 export * from "./diet";
 export * from "./dietImport";
 export * from "./dietTables";
+export * from "./schemas";

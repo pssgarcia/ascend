@@ -1,4 +1,4 @@
-import { exportBackup, importBackup, parseBackup } from "@ascend/storage";
+import { exportBackup, importBackup, parseBackup, previewBackup, totalInvalid } from "@ascend/storage";
 import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
@@ -15,11 +15,33 @@ import { RestPicker } from "../ui/RestPicker";
 import { AccountSection } from "../ui/AccountSection";
 import { formatRest } from "../lib/format";
 import { Button, Chip, ListHeader, ListRow, NavHeader, Row, Screen, Sheet, T, TextField, useConfirm } from "../ui/kit";
-import type { CsvRoutineCandidate } from "@ascend/domain";
+import type { CsvRoutineCandidate, UserProfile } from "@ascend/domain";
 import { queueCloudDeletions, useCloud } from "../core/CloudProvider";
 import { useData } from "../core/AppProvider";
 import { colors, space } from "../ui/theme";
 
+/** Name of each profile field in the import confirmation. */
+const profileFieldLabel = (field: keyof UserProfile): string => {
+  switch (field) {
+    case "displayName": return t("Name");
+    case "language": return t("Language");
+    case "weightUnit": return t("Weight unit");
+    case "distanceUnit": return t("Distance unit");
+    case "defaultRestSeconds": return t("Rest timer");
+    case "weekStartsOn": return t("Week starts on");
+    case "warmupSetsCount": return t("Warm-up sets count");
+    case "doubleDumbbellVolume": return t("Double dumbbell volume");
+    case "autoUpdateRoutine": return t("Auto-update routines");
+    case "bodyweightKg": return t("Body weight");
+    case "goals": return t("Goals");
+    case "experience": return t("Experience level");
+    case "trainingDaysPerWeek": return t("Training days per week");
+    case "sessionMinutes": return t("Session length");
+    case "availableEquipment": return t("Available equipment");
+    case "constraints": return t("Limitations");
+    case "notes": return t("Notes");
+  }
+};
 
 export default function Settings() {
   const router = useRouter();
@@ -75,7 +97,29 @@ export default function Settings() {
       if (res.canceled || !res.assets[0]) return;
       const asset = res.assets[0];
       const text = await readPickedText(asset.uri);
-      const report = await importBackup(rt.storage, parseBackup(text));
+      const backup = parseBackup(text);
+      const preview = await previewBackup(rt.storage, backup);
+      const bad = totalInvalid(preview.invalid);
+      const lines = [
+        tn(preview.workoutsNew, "{n} new workout", "{n} new workouts"),
+        tn(preview.workoutsPresent, "{n} workout already on this phone (kept as it is)", "{n} workouts already on this phone (kept as they are)"),
+        tn(preview.routinesChanged, "{n} routine added or updated", "{n} routines added or updated"),
+      ];
+      if (bad > 0) lines.push(tn(bad, "{n} damaged item will be skipped", "{n} damaged items will be skipped"));
+      const ok = await confirm({ title: t("Import this backup?"), body: lines.join("\n"), confirmLabel: t("Import") });
+      if (!ok) return;
+      // The profile is yours: the backup's values replace it only after a separate yes, field by field.
+      let profileFields: Array<keyof UserProfile> = [];
+      if (preview.profileChanges.length > 0) {
+        const replace = await confirm({
+          title: t("Replace your profile details?"),
+          body: t("The backup has different values for: {fields}. Replace them with the backup's values, or keep yours?", { fields: preview.profileChanges.map((c) => profileFieldLabel(c.field)).join(", ") }),
+          confirmLabel: t("Replace"),
+          cancelLabel: t("Keep mine"),
+        });
+        if (replace) profileFields = preview.profileChanges.map((c) => c.field);
+      }
+      const report = await importBackup(rt.storage, backup, { profileFields });
       rt.app.history.invalidate(); // the import wrote history directly; refresh cached lookups
       bump();
       toast(t("Imported: {added} new workouts, {skipped} already present, {routines} routines.", { added: report.workoutsAdded, skipped: report.workoutsSkipped, routines: report.routinesImported }));
