@@ -53,7 +53,9 @@ export function supabaseRemote(db: SupabaseClient): SyncRemote {
         // A chunk the database refuses is retried row by row, so one malformed document does not stop the others.
         const failed = await upsertWithFallback(list, CHUNK, async (chunk) => {
           const { error } = await db.from(table).upsert(chunk.map(docToRow), { onConflict: cloudConflict(kind) });
-          return error ? { code: error.code, message: `${table}: ${error.message}` } : null;
+          return error ? { code: error.code, message: error.message } : null;
+        }).catch((e: Error) => {
+          throw new Error(`${table}: ${e.message}`);
         });
         rejected.push(...failed);
       }
