@@ -339,6 +339,24 @@ export function setPendingWeight(s: ActiveSession, i: number, weightKg: number):
   });
 }
 
+/**
+ * Applies a per-set progression hint: each pending normal set that came from a routine set listed in `byPlannedIndex`
+ * gets that set's new load (a pyramid goes up one step per set). Sets added during the workout are left alone.
+ */
+export function setPendingWeights(s: ActiveSession, i: number, byPlannedIndex: ReadonlyArray<{ plannedIndex: number; toKg: number }>): ActiveSession {
+  exerciseAt(s, i);
+  const toKgOf = new Map(byPlannedIndex.map((p) => [p.plannedIndex, p.toKg]));
+  for (const toKg of toKgOf.values()) if (!Number.isFinite(toKg) || toKg < 0) throw err.invalid("weightKg must be a non-negative number");
+  return edit(s, (d) => {
+    for (const [j, set] of d.exercises[i]!.sets.entries()) {
+      const toKg = toKgOf.get(set.plannedIndex ?? j);
+      if (set.type !== "normal" || set.completed || toKg === undefined) continue;
+      set.values = { ...set.values, weightKg: toKg };
+      set.warning = false;
+    }
+  });
+}
+
 /** Display labels: W / D / F or the running number; warmup and dropset are not counted (S6). */
 export function setLabels(sets: ReadonlyArray<{ type: SetType }>): string[] {
   let n = 0;

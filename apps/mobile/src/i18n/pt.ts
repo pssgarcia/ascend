@@ -800,6 +800,7 @@ const pt: Record<string, string> = {
   // Double-progression hint in the active workout
   "Time to go up: {weight}": "Hora de subir: {weight}",
   "You hit {sets}×{reps} with {weight} last time.": "Você fez {sets}×{reps} com {weight} no último treino.",
+  "You hit the top of every set's range last time.": "Você chegou ao topo da faixa de cada série no último treino.",
   "Use {weight}": "Usar {weight}",
   "Today's goal: one more rep than last time.": "Meta de hoje: 1 rep a mais que no último treino.",
   "+{weight} vs last time": "+{weight} em relação ao último treino",

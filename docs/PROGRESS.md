@@ -220,6 +220,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Import readers keep what they read (2026-10-29, D90)
 - Plan: an exercise at the edge of every page (warm-up, abs) is kept; lines left out inside workouts are listed in "not understood"; the review screen can add exercises from the library. Diet: foods on the meal-heading line become the meal's items; option labels and groups repeated on every page are no longer removed as a footer. New tests in `packages/domain` (diet 6, plan 4) and `apps/mobile` (add exercise); domain 198, mobile 94, typecheck green. Not run on the phone yet.
 
+## Per-set progression hint (2026-10-29, D91)
+- The load-up hint in the active workout compares each planned set with its own last-workout counterpart (per-set ranges, pyramids, extra back-off sets); accepting raises each pending planned set by its own step. Coach rule unchanged (ASC-14/15). Regression tests in `packages/domain/test/progression.test.ts`; domain, tutor, app and mobile suites and typecheck green.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
