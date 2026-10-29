@@ -45,6 +45,10 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    is noticed before it reaches the plan limit. The per-account quota (0013) bounds one account; it does not replace
    the alert. `select user_id, row_count, bytes from public.user_storage order by bytes desc limit 10` shows the
    largest accounts.
+4d. **Query limits (manual, not part of migration 0013)**: two more hardening settings from the audit are configured
+   by hand in the Supabase dashboard / server side: a Postgres `statement_timeout` for the API roles (for example
+   `alter role authenticated set statement_timeout = '15s'`, or Database → Settings) and a PostgREST `db-max-rows`
+   default (Project Settings → API → Max rows). They cap runaway queries and oversized responses.
 5. **Project Settings → API**: copy the Project URL and the `anon` / publishable key into
    `apps/mobile/.env` (see `.env.example`):
 
