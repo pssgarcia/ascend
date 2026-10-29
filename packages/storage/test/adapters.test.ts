@@ -54,8 +54,8 @@ describe("backup", () => {
     const a = await seeded(async () => createMemoryStorage());
     const file = parseBackup(JSON.stringify(await exportBackup(a, 42)));
     const b = await createIndexedDbStorage(`b-${Math.random()}`, new IDBFactory());
-    const report = await importBackup(b, file);
-    expect(report).toMatchObject({ workoutsAdded: 1, workoutsSkipped: 0, routinesImported: 1 });
+    const report = await importBackup(b, file, { profileFields: ["goals"] });
+    expect(report).toMatchObject({ workoutsAdded: 1, workoutsSkipped: 0, routinesImported: 1, profileFieldsApplied: ["goals"] });
     expect((await b.history.getWorkout("w1"))!.title).toBe("Edited");
     expect(await b.history.listRevisions("w1")).toHaveLength(1);
     expect((await b.profile.get())!.goals).toEqual(["strength"]);
