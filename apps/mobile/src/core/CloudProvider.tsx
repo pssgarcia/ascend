@@ -16,8 +16,13 @@ import { telemetry } from "./telemetry";
 export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "foreign" | "unclaimed";
 
 export interface SignOutOptions {
-  /** Also erase this device's workouts, diet, body weight, profile and sync state. */
+  /**
+   * Also erase this device's workouts, diet, body weight, profile and sync state, once a last sync has backed them up.
+   * When that sync fails nothing is erased and nobody is signed out: the result is "not_backed_up".
+   */
   removeData?: boolean;
+  /** Erase even when the last sync fails: the user accepted losing the changes that are not in the account. */
+  discardUnsynced?: boolean;
 }
 
 interface CloudValue {
@@ -35,8 +40,9 @@ interface CloudValue {
   /** "confirm_email" when the project requires e-mail confirmation before the first sign-in. */
   signUp(email: string, password: string, name: string): Promise<"signed_in" | "confirm_email">;
   /** Signs out this device only (other devices stay signed in). */
-  signOut(options?: SignOutOptions): Promise<void>;
-  syncNow(): Promise<void>;
+  signOut(options?: SignOutOptions): Promise<"signed_out" | "not_backed_up">;
+  /** True when every local change reached the account. */
+  syncNow(): Promise<boolean>;
   /** Erases this phone's data and makes the signed-in account its owner (then downloads that account's data). */
   adoptDevice(): Promise<void>;
   /** Keeps this phone's data (it belonged to no account) and makes the signed-in account its owner, then syncs. */
@@ -161,6 +167,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const again = useRef(false);
   // Settles when the sync in progress ends, so a sign-out that erases data can wait for it.
   const inflight = useRef<Promise<void>>(undefined);
+  const synced = useRef(false);
   // No sync (and so no re-binding of the device) between the start of a sign-out and the session being dropped.
   const signingOut = useRef(false);
   const ownBump = useRef(false);
@@ -176,14 +183,17 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, [configured]);
 
-  const syncNow = useCallback(async () => {
+  const syncNow = useCallback(async (): Promise<boolean> => {
     const userId = session?.user.id;
-    if (!configured || !userId || signingOut.current) return;
+    if (!configured || !userId || signingOut.current) return false;
     if (running.current) {
+      // The sync in progress runs once more and covers this request.
       again.current = true;
-      return;
+      await inflight.current;
+      return synced.current;
     }
     running.current = true;
+    let ok = false;
     let release!: () => void;
     inflight.current = new Promise<void>((resolve) => (release = resolve));
     try {
@@ -191,11 +201,11 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       const owner = await deviceOwner(rt.storage);
       if (owner && owner !== userId) {
         setStatus("foreign");
-        return;
+        return false;
       }
       if (!owner && !(await bindEmptyDevice(rt.storage, userId))) {
         setStatus("unclaimed");
-        return;
+        return false;
       }
       setStatus("syncing");
       do {
@@ -209,6 +219,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         setLastReport(report);
         setLastSyncAt(Date.now());
         setLastError(undefined);
+        ok = !report.skipped.some((doc) => doc.direction === "push");
         if (report.applied > 0) {
           ownBump.current = true;
           bump();
@@ -216,12 +227,15 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       } while (again.current);
       setStatus("idle");
     } catch (e) {
+      ok = false;
       setLastError(e instanceof Error ? e.message : String(e));
       setStatus("error");
     } finally {
+      synced.current = ok;
       running.current = false;
       release();
     }
+    return ok;
   }, [configured, session, rt, bump]);
 
   // Anonymous "app in use today" report (D68): once the stored session is known, and on every return to the app (a
@@ -295,16 +309,21 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         const fullName = normalizeDisplayName(name);
         const { data, error } = await supabase().auth.signUp({ email: email.trim(), password, options: fullName ? { data: { full_name: fullName } } : undefined });
         if (error) throw new Error(error.message);
-        // Local-first: the name lives in the profile too, so it shows before the first sync and without e-mail confirmation.
-        if (fullName) {
-          // Bound first, so the name alone does not make this device look like someone else's data.
-          if (data.session && !(await deviceOwner(rt.storage))) await bindEmptyDevice(rt.storage, data.session.user.id);
-          await rt.app.profile.save({ displayName: fullName });
-          bump();
+        // The name lives in the profile too, so it shows before the first sync; only on a device that is this account's
+        // (elsewhere, or before the e-mail is confirmed, the first sync brings it from the account).
+        const userId = data.session?.user.id;
+        if (fullName && userId) {
+          const owner = (await deviceOwner(rt.storage)) ?? ((await bindEmptyDevice(rt.storage, userId)) ? userId : undefined);
+          if (owner === userId) {
+            await rt.app.profile.save({ displayName: fullName });
+            bump();
+          }
         }
         return data.session ? "signed_in" : "confirm_email";
       },
       async signOut(options) {
+        // Removal waits for the latest changes to reach the account, unless the user chose to lose them.
+        if (options?.removeData && !options.discardUnsynced && !(await syncNow())) return "not_backed_up";
         const userId = session?.user.id;
         signingOut.current = true;
         try {
@@ -324,6 +343,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
             bump();
           }
           setSession(null);
+          return "signed_out";
         } finally {
           signingOut.current = false;
         }
@@ -365,8 +385,8 @@ const OFF: CloudValue = {
   ready: true,
   signIn: async () => {},
   signUp: async () => "signed_in",
-  signOut: async () => {},
-  syncNow: async () => {},
+  signOut: async () => "signed_out",
+  syncNow: async () => false,
   adoptDevice: async () => {},
   claimDevice: async () => {},
 };

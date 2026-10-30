@@ -14,6 +14,7 @@ const mockAuth = {
   user: undefined as { id: string; email: string } | undefined,
   listener: undefined as ((event: string, session: unknown) => void) | undefined,
   signOut: jest.fn(),
+  signUp: jest.fn(),
 };
 const mockRemote: { pull: jest.Mock; push: jest.Mock } = { pull: jest.fn(), push: jest.fn() };
 
@@ -27,6 +28,7 @@ jest.mock("../src/core/cloud", () => ({
         return { data: { subscription: { unsubscribe: () => {} } } };
       },
       signOut: (opts: unknown) => mockAuth.signOut(opts),
+      signUp: (args: unknown) => mockAuth.signUp(args),
       updateUser: async () => ({}),
     },
   }),
@@ -97,6 +99,7 @@ beforeEach(() => {
     mockAuth.user = undefined;
     return { error: null };
   });
+  mockAuth.signUp.mockReset().mockResolvedValue({ data: { session: null }, error: null });
   mockRemote.pull.mockReset().mockResolvedValue([]);
   mockRemote.push.mockReset().mockResolvedValue({ rejected: [] });
 });
@@ -175,6 +178,14 @@ describe("device owner", () => {
     const pushed = mockRemote.push.mock.calls.flatMap((c) => c[0] as SyncDoc[]);
     expect(pushed.filter((d) => d.deleted)).toEqual([]);
     expect((await rtRef.app.routines.folders()).map((f) => f.name)).toEqual(["A's folder"]);
+  });
+
+  it("a new account that confirms its e-mail later finds the device empty, not holding someone else's data", async () => {
+    await mount();
+    await act(async () => void expect(await cloudRef.signUp(A.email, "secret", "Ana")).toBe("confirm_email"));
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    expect(await rtRef.storage.owner.get()).toBe(A.id);
   });
 
   it("reads the owner older versions kept outside the storage, once", async () => {
@@ -277,6 +288,38 @@ describe("sign out", () => {
     } finally {
       jest.restoreAllMocks();
     }
+  });
+
+  it("backs up a change not synced yet before removing the data", async () => {
+    await mount();
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    const routine = await rtRef.app.routines.create({ name: "Edited just now" });
+    mockRemote.push.mockClear();
+    await act(async () => void expect(await cloudRef.signOut({ removeData: true })).toBe("signed_out"));
+    expect(pushedKeys()).toContain(`routine:${routine.id}`);
+    expect(await rtRef.app.routines.list()).toEqual([]);
+  });
+
+  it("a failed last sync erases nothing until the user chooses to remove anyway", async () => {
+    await mount();
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await rtRef.app.routines.create({ name: "Offline edit" });
+    mockRemote.pull.mockRejectedValue(new Error("offline"));
+    await openSheet();
+    await fireEvent.press(screen.getByTestId("signout-remove"));
+    await fireEvent.press(screen.getByTestId("signout-confirm"));
+    expect(await screen.findByTestId("signout-unsynced")).toBeTruthy();
+    expect(mockAuth.signOut).not.toHaveBeenCalled();
+    expect((await rtRef.app.routines.list()).length).toBe(1);
+    expect(screen.getByTestId("signout-keep").props.accessibilityState.selected).toBe(true);
+
+    await fireEvent.press(screen.getByTestId("signout-remove"));
+    expect(screen.getByTestId("signout-confirm")).toHaveTextContent("Remove anyway");
+    await fireEvent.press(screen.getByTestId("signout-confirm"));
+    await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: "local" }));
+    await waitFor(async () => expect(await rtRef.app.routines.list()).toEqual([]));
   });
 
   it("keeping the data leaves it and the owner in place", async () => {

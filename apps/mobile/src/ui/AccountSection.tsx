@@ -1,6 +1,6 @@
 import type { SkippedDoc } from "@ascend/storage";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, Pressable } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
@@ -16,6 +16,12 @@ export function AccountSection() {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
   const [signingOut, setSigningOut] = useState(false);
+  // The last sync before removing the data failed: removing now would lose the changes not in the account yet.
+  const [unsynced, setUnsynced] = useState(false);
+  const closeSignOut = () => {
+    setSigningOut(false);
+    setUnsynced(false);
+  };
   const chevron = <Icon name="chevronRight" size={20} color={colors.faint} />;
   if (!cloud.configured) return null;
   const skipped = cloud.lastReport?.skipped ?? [];
@@ -89,10 +95,11 @@ export function AccountSection() {
       <SignOutSheet
         visible={signingOut}
         canRemove={cloud.status !== "foreign" && cloud.status !== "unclaimed"}
-        onClose={() => setSigningOut(false)}
+        unsynced={unsynced}
+        onClose={closeSignOut}
         onConfirm={(removeData) =>
-          void cloud.signOut({ removeData }).then(
-            () => setSigningOut(false),
+          void cloud.signOut({ removeData, discardUnsynced: unsynced }).then(
+            (result) => (result === "not_backed_up" ? setUnsynced(true) : closeSignOut()),
             (e: unknown) => toast(t("Could not sign out: {error}", { error: errorMessage(e) }), "error"),
           )
         }
@@ -104,9 +111,25 @@ export function AccountSection() {
 /**
  * Sign-out asks what happens to the data on this device: the web (shared computers) pre-selects removal, the phone keeps.
  * Data that is not this account's (another account's, or no account's) is never offered for removal: it is not backed up.
+ * When the last sync failed, keeping is selected and removing has to be chosen again, as "Remove anyway".
  */
-function SignOutSheet({ visible, canRemove, onClose, onConfirm }: { visible: boolean; canRemove: boolean; onClose: () => void; onConfirm: (removeData: boolean) => void }) {
+function SignOutSheet({
+  visible,
+  canRemove,
+  unsynced,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  canRemove: boolean;
+  unsynced: boolean;
+  onClose: () => void;
+  onConfirm: (removeData: boolean) => void;
+}) {
   const [preferRemove, setPreferRemove] = useState(Platform.OS === "web");
+  useEffect(() => {
+    if (unsynced) setPreferRemove(false);
+  }, [unsynced]);
   const removeData = canRemove && preferRemove;
   const option = (remove: boolean, id: string, label: string, hint: string) => (
     <Pressable
@@ -122,17 +145,24 @@ function SignOutSheet({ visible, canRemove, onClose, onConfirm }: { visible: boo
   );
   return (
     <Sheet visible={visible} onClose={onClose} title={t("Sign out")}>
+      {canRemove && unsynced ? (
+        <T testID="signout-unsynced" color={colors.warn}>
+          {t("Your latest changes could not be backed up to your account (no connection?). Removing the data now deletes them for good.")}
+        </T>
+      ) : null}
       {canRemove ? (
         <>
           {option(false, "signout-keep", t("Keep data on this device"), t("Your workouts, diet and profile stay here. Anyone who opens the app on this device can see them."))}
-          {option(true, "signout-remove", t("Remove my data from this device"), t("Erases workouts, diet, body weight and profile from this device. What is backed up stays in your account."))}
+          {unsynced
+            ? option(true, "signout-remove", t("Remove anyway"), t("Erases workouts, diet, body weight and profile from this device, including the changes that are not in your account."))
+            : option(true, "signout-remove", t("Remove my data from this device"), t("Backs up your latest changes to your account, then erases workouts, diet, body weight and profile from this device."))}
         </>
       ) : (
         option(false, "signout-keep", t("Keep data on this device"), t("The data on this device stays here. It is not in your account."))
       )}
       <Row>
         <Button label={t("Cancel")} onPress={onClose} style={{ flex: 1 }} />
-        <Button testID="signout-confirm" label={t("Sign out")} kind={removeData ? "danger" : "primary"} onPress={() => onConfirm(removeData)} style={{ flex: 1 }} />
+        <Button testID="signout-confirm" label={removeData && unsynced ? t("Remove anyway") : t("Sign out")} kind={removeData ? "danger" : "primary"} onPress={() => onConfirm(removeData)} style={{ flex: 1 }} />
       </Row>
     </Sheet>
   );

@@ -742,7 +742,10 @@ const pt: Record<string, string> = {
   "Remove my data from this device": "Remover meus dados deste dispositivo",
   "The data on this device stays here. It is not in your account.": "Os dados deste dispositivo continuam aqui. Eles não estão na sua conta.",
   "Could not sign out: {error}": "Não foi possível sair: {error}",
-  "Erases workouts, diet, body weight and profile from this device. What is backed up stays in your account.": "Apaga treinos, dieta, peso corporal e perfil deste dispositivo. O que está salvo na nuvem continua na sua conta.",
+  "Backs up your latest changes to your account, then erases workouts, diet, body weight and profile from this device.": "Salva suas últimas alterações na sua conta e depois apaga treinos, dieta, peso corporal e perfil deste dispositivo.",
+  "Erases workouts, diet, body weight and profile from this device, including the changes that are not in your account.": "Apaga treinos, dieta, peso corporal e perfil deste dispositivo, inclusive as alterações que não estão na sua conta.",
+  "Your latest changes could not be backed up to your account (no connection?). Removing the data now deletes them for good.": "Não foi possível salvar suas últimas alterações na sua conta (sem conexão?). Remover os dados agora apaga essas alterações de vez.",
+  "Remove anyway": "Remover mesmo assim",
 
   // --- training plan import (PDF)
   "Import training plan (PDF)": "Importar plano de treino (PDF)",
