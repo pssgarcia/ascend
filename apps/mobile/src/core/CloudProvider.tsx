@@ -1,4 +1,4 @@
-import { normalizeDisplayName, type Storage } from "@ascend/domain";
+import { defaultProfile, normalizeDisplayName, type Storage, type UserProfile } from "@ascend/domain";
 import { emptySyncState, syncStorage, type SyncReport, type SyncState } from "@ascend/storage";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -107,15 +107,36 @@ async function deviceOwner(storage: Storage): Promise<string | undefined> {
   return legacy;
 }
 
+/** A profile with anything set (a name, body weight, injuries, even the language) is someone's data. */
+function profileFilledIn(profile: UserProfile | undefined): boolean {
+  if (!profile) return false;
+  const base: Record<string, unknown> = { ...defaultProfile() };
+  return Object.entries(profile).some(([field, value]) => value !== undefined && JSON.stringify(value) !== JSON.stringify(base[field]));
+}
+
 async function hasLocalData(storage: Storage): Promise<boolean> {
   const lists = await Promise.all([
     storage.history.listWorkouts({ includeDeleted: true }),
     storage.routines.list({ includeArchived: true }),
+    storage.routines.folders.list(),
+    storage.programs.list(),
     storage.exercises.list(),
+    storage.recommendations.list(),
     storage.diet.protocols.list(),
     storage.diet.days.list(),
   ]);
-  return lists.some((list) => list.length > 0);
+  return lists.some((list) => list.length > 0) || profileFilledIn(await storage.profile.get());
+}
+
+/**
+ * Makes an empty device nobody owns this account's. The account's sync state starts over: one left from an earlier
+ * session on this device would read the missing documents as deleted here and delete them from the cloud.
+ */
+async function bindEmptyDevice(storage: Storage, userId: string): Promise<boolean> {
+  if (await hasLocalData(storage)) return false;
+  kv.set(stateKey(userId), JSON.stringify(emptySyncState()));
+  await storage.owner.set(userId);
+  return true;
 }
 
 const NAME_PROMPT_KEY = "name-prompt-dismissed";
@@ -172,12 +193,9 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         setStatus("foreign");
         return;
       }
-      if (!owner) {
-        if (await hasLocalData(rt.storage)) {
-          setStatus("unclaimed");
-          return;
-        }
-        await rt.storage.owner.set(userId);
+      if (!owner && !(await bindEmptyDevice(rt.storage, userId))) {
+        setStatus("unclaimed");
+        return;
       }
       setStatus("syncing");
       do {
@@ -279,6 +297,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         if (error) throw new Error(error.message);
         // Local-first: the name lives in the profile too, so it shows before the first sync and without e-mail confirmation.
         if (fullName) {
+          // Bound first, so the name alone does not make this device look like someone else's data.
+          if (data.session && !(await deviceOwner(rt.storage))) await bindEmptyDevice(rt.storage, data.session.user.id);
           await rt.app.profile.save({ displayName: fullName });
           bump();
         }

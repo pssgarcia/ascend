@@ -127,6 +127,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [rt]);
 
+  // Erasing the device's data (sign-out with removal, or another account taking it over) removes the draft too: the
+  // workout must not stay on screen for the next person.
+  useEffect(() => {
+    if (!session?.id) return;
+    let alive = true;
+    rt.storage.session.load().then((draft) => {
+      if (!alive || draft) return;
+      setSession(undefined);
+      setRestTimer(null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [rt, rev, session?.id]);
+
   // History index for placeholders; refreshed when history changes.
   useEffect(() => {
     let alive = true;

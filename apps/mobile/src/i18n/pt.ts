@@ -740,6 +740,8 @@ const pt: Record<string, string> = {
   "Keep data on this device": "Manter os dados neste dispositivo",
   "Your workouts, diet and profile stay here. Anyone who opens the app on this device can see them.": "Seus treinos, dieta e perfil continuam aqui. Qualquer pessoa que abrir o app neste dispositivo pode vê-los.",
   "Remove my data from this device": "Remover meus dados deste dispositivo",
+  "The data on this device stays here. It is not in your account.": "Os dados deste dispositivo continuam aqui. Eles não estão na sua conta.",
+  "Could not sign out: {error}": "Não foi possível sair: {error}",
   "Erases workouts, diet, body weight and profile from this device. What is backed up stays in your account.": "Apaga treinos, dieta, peso corporal e perfil deste dispositivo. O que está salvo na nuvem continua na sua conta.",
 
   // --- training plan import (PDF)
