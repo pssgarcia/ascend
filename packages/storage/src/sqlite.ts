@@ -147,6 +147,10 @@ export async function createSqliteStorage(db: SqlDriver): Promise<Storage> {
           return removed;
         }),
     },
+    owner: {
+      get: async () => (await db.all<{ value: string }>("SELECT value FROM kv WHERE key = 'owner'"))[0]?.value,
+      set: (id) => db.run("INSERT OR REPLACE INTO kv (key, value) VALUES ('owner', ?)", [id]),
+    },
     wipe: () =>
       db.transaction(async () => {
         for (const table of ["exercises", "routines", "routine_versions", "folders", "programs", "kv", "workouts", "revisions", "recommendations", "diet_protocols", "diet_days"]) {

@@ -84,6 +84,8 @@ export interface Storage {
   history: HistoryStore;
   recommendations: RecommendationRepository;
   diet: DietRepository;
+  /** Id of the account this device's data belongs to; lives with the data, so a wipe clears it too. */
+  owner: { get(): Promise<string | undefined>; set(accountId: string): Promise<void> };
   /** Deletes everything stored on this device (used when a different account takes the device over). */
   wipe(): Promise<void>;
 }

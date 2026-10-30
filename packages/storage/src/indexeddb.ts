@@ -182,6 +182,10 @@ export async function createIndexedDbStorage(name = "aft", factory: IDBFactory =
         return existing.length;
       },
     },
+    owner: {
+      get: () => getOne<string>(STORES.kv, "owner"),
+      set: (id) => put(STORES.kv, id, "owner"),
+    },
     wipe: async () => {
       const names = Object.values(STORES);
       const tx = db.transaction(names, "readwrite");

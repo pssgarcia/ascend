@@ -223,6 +223,9 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Per-set progression hint (2026-10-29, D91)
 - The load-up hint in the active workout compares each planned set with its own last-workout counterpart (per-set ranges, pyramids, extra back-off sets); accepting raises each pending planned set by its own step. Coach rule unchanged (ASC-14/15). Regression tests in `packages/domain/test/progression.test.ts`; domain, tutor, app and mobile suites and typecheck green.
 
+## Device owner and sign-out (2026-10-29, D92)
+- The owner account is stored with the data and set at sign-in before any sync; local data with no owner is not merged until the user agrees (`unclaimed`). Sign-out offers to remove this device's data and signs out this device only. Tests in `apps/mobile/test/account.test.tsx`.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
