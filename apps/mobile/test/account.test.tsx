@@ -15,6 +15,7 @@ const mockAuth = {
   listener: undefined as ((event: string, session: unknown) => void) | undefined,
   signOut: jest.fn(),
   signUp: jest.fn(),
+  updateUser: jest.fn(),
 };
 const mockRemote: { pull: jest.Mock; push: jest.Mock } = { pull: jest.fn(), push: jest.fn() };
 
@@ -29,7 +30,7 @@ jest.mock("../src/core/cloud", () => ({
       },
       signOut: (opts: unknown) => mockAuth.signOut(opts),
       signUp: (args: unknown) => mockAuth.signUp(args),
-      updateUser: async () => ({}),
+      updateUser: (args: unknown) => mockAuth.updateUser(args),
     },
   }),
   supabaseRemote: () => mockRemote as SyncRemote,
@@ -49,10 +50,11 @@ const B = { id: "user-b", email: "b@example.com" };
 let rtRef: Runtime;
 let cloudRef: ReturnType<typeof useCloud>;
 let sessionRef: ReturnType<typeof useSession>;
+let appRef: ReturnType<typeof useApp>;
 function Probe() {
   cloudRef = useCloud();
   sessionRef = useSession();
-  useApp();
+  appRef = useApp();
   return null;
 }
 
@@ -100,6 +102,7 @@ beforeEach(() => {
     return { error: null };
   });
   mockAuth.signUp.mockReset().mockResolvedValue({ data: { session: null }, error: null });
+  mockAuth.updateUser.mockReset().mockResolvedValue({ data: {}, error: null });
   mockRemote.pull.mockReset().mockResolvedValue([]);
   mockRemote.push.mockReset().mockResolvedValue({ rejected: [] });
 });
@@ -206,6 +209,44 @@ describe("device owner", () => {
     expect(await rtRef.storage.owner.get()).toBe(B.id);
     expect(mockRemote.pull).toHaveBeenCalled();
     expect(cloudRef.status).toBe("idle");
+  });
+
+  it("taking over another account's device sends none of its profile to the new account", async () => {
+    await mount();
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await act(async () => {
+      await rtRef.app.profile.save({ displayName: "Alice" });
+      appRef.bump();
+    });
+    await waitFor(() => expect(appRef.profile.displayName).toBe("Alice"));
+    await act(async () => void (await cloudRef.syncNow()));
+    await act(async () => void (await cloudRef.signOut()));
+    await signInAs(B);
+    await waitFor(() => expect(cloudRef.status).toBe("foreign"));
+    mockAuth.updateUser.mockClear();
+    mockRemote.push.mockClear();
+    // A slow storage read (IndexedDB) at the start of the sync lets the screen render between the wipe and the sync.
+    const ownerGet = rtRef.storage.owner.get.bind(rtRef.storage.owner);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const slowGet = jest.spyOn(rtRef.storage.owner, "get").mockImplementation(async () => {
+      await gate;
+      return ownerGet();
+    });
+    let adopted!: Promise<void>;
+    await act(async () => {
+      adopted = cloudRef.adoptDevice();
+      await waitFor(() => expect(slowGet).toHaveBeenCalled());
+    });
+    await act(async () => {
+      release();
+      await adopted;
+    });
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    expect(mockAuth.updateUser).not.toHaveBeenCalled();
+    const pushedProfiles = mockRemote.push.mock.calls.flatMap((c) => c[0] as SyncDoc[]).filter((d) => d.key.startsWith("profile"));
+    expect(JSON.stringify(pushedProfiles)).not.toContain("Alice");
   });
 });
 
@@ -341,6 +382,27 @@ describe("sign out", () => {
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     await openSheet();
     expect(screen.getByTestId("signout-keep").props.accessibilityState.selected).toBe(true);
+  });
+
+  it("pre-selects removing the data on the web for every sign-out, even after someone chose to keep it", async () => {
+    jest.replaceProperty(Platform, "OS", "web");
+    try {
+      await mount();
+      await signInAs(A);
+      await waitFor(() => expect(cloudRef.status).toBe("idle"));
+      await openSheet();
+      await fireEvent.press(screen.getByTestId("signout-keep"));
+      await fireEvent.press(screen.getByTestId("signout-confirm"));
+      await waitFor(() => expect(cloudRef.email).toBeUndefined());
+      await signInAs(B);
+      await waitFor(() => expect(cloudRef.status).toBe("foreign"));
+      await act(async () => cloudRef.adoptDevice());
+      await waitFor(() => expect(cloudRef.status).toBe("idle"));
+      await openSheet();
+      expect(screen.getByTestId("signout-remove").props.accessibilityState.selected).toBe(true);
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it("pre-selects removing the data on the web, where computers are shared", async () => {

@@ -127,6 +127,10 @@ function SignOutSheet({
   onConfirm: (removeData: boolean) => void;
 }) {
   const [preferRemove, setPreferRemove] = useState(Platform.OS === "web");
+  // Every sign-out starts from the default: an earlier person's choice on this screen does not carry over.
+  useEffect(() => {
+    if (visible) setPreferRemove(Platform.OS === "web");
+  }, [visible]);
   useEffect(() => {
     if (unsynced) setPreferRemove(false);
   }, [unsynced]);

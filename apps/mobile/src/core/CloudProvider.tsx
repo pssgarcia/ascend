@@ -360,6 +360,9 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         kv.set(OWNER_KEY, "");
         await rt.storage.owner.set(userId);
         bump();
+        // The last sync was the previous account's: the name check (D71) waits for this account's sync, so the erased
+        // profile still on screen is never sent to this account.
+        setLastSyncAt(undefined);
         setStatus("idle");
         await syncNow();
       },
