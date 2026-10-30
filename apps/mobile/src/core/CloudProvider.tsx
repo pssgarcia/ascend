@@ -329,7 +329,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         try {
           // This device only: the person's other phones and browsers stay signed in.
           const { error } = await supabase().auth.signOut({ scope: "local" });
-          if (error) throw new Error(error.message);
+          // supabase-js drops the local session even when the /logout request fails: then the sign-out did happen.
+          if (error && (await supabase().auth.getSession()).data.session) throw new Error(error.message);
           // Coach chats are not synced and may hold health details: they leave with the account, never pass to the next one.
           rt.chats.clear();
           if (options?.removeData) {

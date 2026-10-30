@@ -309,6 +309,24 @@ describe("sign out", () => {
     expect(await rtRef.storage.owner.get()).toBe(A.id);
   });
 
+  it("a logout request that fails after the session was dropped still finishes the sign-out and the removal", async () => {
+    await mount(seedWorkout);
+    await rtRef.storage.owner.set(A.id);
+    await signInAs(A);
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    rtRef.chats.save({ id: "c1", title: "Knee pain", createdAt: 1, updatedAt: 1, messages: [] });
+    // supabase-js removes the local session before it reports that /logout failed.
+    mockAuth.signOut.mockImplementation(async () => {
+      mockAuth.user = undefined;
+      return { error: { message: "Failed to fetch" } };
+    });
+    await act(async () => void expect(await cloudRef.signOut({ removeData: true })).toBe("signed_out"));
+    expect(cloudRef.email).toBeUndefined();
+    expect(await rtRef.app.routines.list({ includeArchived: true })).toEqual([]);
+    expect(await rtRef.storage.owner.get()).toBeUndefined();
+    expect(rtRef.chats.list()).toEqual([]);
+  });
+
   it.each([
     ["foreign", async (rt: Runtime) => rt.storage.owner.set(A.id)],
     ["unclaimed", async () => {}],
