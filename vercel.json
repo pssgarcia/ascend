@@ -3,7 +3,10 @@
   "buildCommand": "npm run build:web -w @ascend/mobile",
   "outputDirectory": "apps/mobile/dist",
   "cleanUrls": false,
-  "rewrites": [{ "source": "/((?!_expo/|_vercel/|assets/|icons/|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)", "destination": "/index.html" }],
+  "functions": {
+    "api/tutor.ts": { "maxDuration": 60 }
+  },
+  "rewrites": [{ "source": "/((?!api/|_expo/|_vercel/|assets/|icons/|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)", "destination": "/index.html" }],
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
