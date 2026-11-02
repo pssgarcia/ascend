@@ -144,7 +144,6 @@ if (coachEnv) freePort(coachPort, "coach server");
 
 if (coachEnv) {
   mobileEnv.EXPO_PUBLIC_TUTOR_URL = `http://${lanIp()}:${coachPort}/api/tutor`;
-  if (coachEnv.APP_TOKEN) mobileEnv.EXPO_PUBLIC_TUTOR_TOKEN = coachEnv.APP_TOKEN;
   console.log(`[dev] coach server -> ${mobileEnv.EXPO_PUBLIC_TUTOR_URL}`);
   run("coach", ["run", "dev", "--workspace", "apps/api"]);
 } else {
