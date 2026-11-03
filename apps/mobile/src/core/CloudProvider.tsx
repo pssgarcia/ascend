@@ -28,6 +28,8 @@ export interface SignOutOptions {
 interface CloudValue {
   configured: boolean;
   email?: string;
+  /** Supabase auth user id of the signed-in account (the owner-only coach gate compares it; the server checks it again). */
+  userId?: string;
   /** Name stored on the account (auth user metadata `full_name`); mirrors the profile's display name. */
   accountName?: string;
   status: SyncStatus;
@@ -295,6 +297,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     () => ({
       configured,
       email: session?.user.email ?? undefined,
+      userId: session?.user.id,
       accountName,
       status,
       lastSyncAt,

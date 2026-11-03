@@ -33,7 +33,7 @@ Regras inegociáveis do projeto:
 | `supabase/` | `migrations/` (rodar no SQL Editor antes do push), `checks/security.sql` e `checks/usage.sql` (consultas só de leitura para o dono), `test/` (RLS e regras das migrations em PGlite, D80). |
 | `docs/` | SPEC, DECISIONS (D1–D35), PROGRESS, ARCHITECTURE, UI-REFERENCE (observações de layout das capturas do usuário). |
 
-Modelo do coach: padrão `claude-opus-5-5` (`TUTOR_MODEL`), saída estruturada com zod (`output_config`), sem `tool_choice` forçado, sem `temperature`/`thinking` manual.
+Coach (Contrato A, D95): o **motor determinístico** (`rules.ts`, domain `progression.ts`) é o único dono de carga, progressão, séries, repetições e deload. O coach de IA só analisa (volume, frequência, desequilíbrios, tendências), **explica** as recomendações do motor (`deterministicProgression` no contexto, recalculado no servidor) e pode propor **uma** troca de exercício (`swapProposal`) que o usuário confirma; o app revalida a troca (`validateSwap`: mesma rotina/linha, mesmo tipo, mesmo músculo principal, equipamento disponível) e `apply` recusa qualquer mudança que não seja troca vinda do coach. Provedor: `TUTOR_PROVIDER` (padrão `openrouter`), `TUTOR_API_KEY`, `TUTOR_BASE_URL`, `TUTOR_MODEL` (padrão `deepseek/deepseek-v4.1-flash`); toda chamada OpenRouter manda `provider { zdr: true, data_collection: "deny", require_parameters: true }`, `max_output_tokens` ≥ 8000, sem retries e sem modelo de fallback. Só o dono (`COACH_OWNER_IDS`, `packages/tutor/src/owner.ts`) usa o coach: o servidor verifica o token no Supabase Auth e responde 401/403 antes de gastar cota ou chamar o modelo; `FEATURES.coach` continua `false`. Saída estruturada com zod; sem `tool_choice` forçado, sem `temperature`/`thinking` manual.
 
 ## 3. App mobile (`apps/mobile`)
 
@@ -60,7 +60,7 @@ npm run typecheck
 npm run dev              # Metro limpo (Expo Go + web em http://localhost:8081) + coach; derruba servidores Expo antigos do projeto (D79)
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)
 # nunca rode "npx expo start" na raiz: o Expo cai em expo/AppEntry e falha com "Unable to resolve ../../App"
-cd apps/api && cp .env.example .env.local   # ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, TUTOR_MODEL, PORT=8787
+cd apps/api && cp .env.example .env.local   # TUTOR_API_KEY, TUTOR_PROVIDER, TUTOR_BASE_URL, TUTOR_MODEL, SUPABASE_URL, SUPABASE_ANON_KEY, PORT=8787
 npm run dev                                 # servidor do coach
 ```
 - Celular Android via adb: `adb reverse tcp:8081 tcp:8081` (Metro) e `adb reverse tcp:8787 tcp:8787` (coach). Este PC não tem Android SDK (nem `adb`): `npm run android` falha; use `npm start` + Expo Go na mesma Wi-Fi (ou `--tunnel`). Para USB/emulador, instalar Platform-Tools e definir `ANDROID_HOME` (passos no README).
@@ -82,7 +82,7 @@ npm run dev                                 # servidor do coach
 Feito e verificado: domínio, storage, serviços, tutor (regras + guardrails + gateway com cliente falso), app Expo completo em pt-BR com abas Início/Treino/Coach/Perfil, tema claro/escuro, backup, testes de segurança (histórico byte-idêntico após sessões do coach), bundle Android Hermes, app rodando no celular do usuário via Expo Go.
 
 **Não verificado / pendente:**
-- Chamada real à API da Anthropic (precisa de `ANTHROPIC_API_KEY` em `apps/api`).
+- Chamada real do coach via OpenRouter (precisa de `TUTOR_API_KEY` em `apps/api`); reexecutar o benchmark ao vivo com o prompt final antes de liberar (D95).
 - **Paridade visual com o Hevy**: o comportamento foi replicado a partir do código decompilado, mas a aparência nunca foi estudada. Pedir ao usuário capturas de tela das telas do **próprio** Hevy (Início, Treino, treino ativo, Perfil) para refinar layout; continuar sem copiar marca/ícones/imagens/fontes.
 - Revisão do usuário da nova UI no aparelho; validação em runtime dos comportamentos inferidos do Hevy.
 - Notificação de descanso em segundo plano, alerta de erro de digitação em limites (SPEC S7), autenticação real do servidor do coach, sync/contas, drag-and-drop de exercícios, calculadora de anilhas, gerador de aquecimento, mídia dos exercícios.

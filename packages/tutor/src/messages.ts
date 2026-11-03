@@ -10,6 +10,13 @@ export function messages(lang: Lang) {
   const pt = lang === "pt";
   const n = (v: number) => num(v, lang);
   return {
+    swap: {
+      title: (from: string, to: string) => (pt ? `Trocar ${from} por ${to}` : `Swap ${from} for ${to}`),
+      summary: (routine: string) =>
+        pt
+          ? `Troca o exercício na rotina ${routine}. As cargas não mudam por aqui: o mecanismo de progressão define a carga do novo exercício a partir do histórico dele.`
+          : `Swaps the exercise in ${routine}. Loads are not set here: the progression engine sets the new exercise's load from its own history.`,
+    },
     easeBack: {
       title: pt ? "Volte com calma depois da pausa" : "Ease back in after your break",
       summary: (days: number) => (pt ? `Faz ${days} dias desde o seu último treino registrado.` : `It has been ${days} days since your last logged workout.`),

@@ -13,6 +13,7 @@ export * from "./finish";
 export * from "./planning";
 export * from "./analytics";
 export * from "./coaching";
+export * from "./swap";
 export * from "./repositories";
 export * from "./csvImport";
 export * from "./exerciseNames";

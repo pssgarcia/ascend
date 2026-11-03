@@ -5,6 +5,7 @@ import { mockRouter, renderScreen, runtime } from "./harness";
 
 jest.setTimeout(30000);
 const BENCH = "lib:barbell-bench-press";
+const DB_BENCH = "lib:dumbbell-bench-press";
 
 /** Three bench sessions at 60 kg where every set hits the top of the 8-10 range. */
 async function seedHistory(rt: ReturnType<typeof runtime>) {
@@ -23,6 +24,15 @@ async function seedHistory(rt: ReturnType<typeof runtime>) {
   }
 }
 
+/** A full Contract A answer: whatever the test sets, the rest is empty. */
+const answerOf = (over: Record<string, unknown>) => ({
+  message: "ok",
+  followUpQuestions: [],
+  analysis: { summary: "", insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
+  swapProposal: null,
+  ...over,
+});
+
 type Ctx = { routines: Array<{ id: string; exercises: Array<{ rowId: string }> }>; recentWorkouts: Array<{ id: string }> };
 
 /** A coach server that answers every question with `reply(question, context, history)`. */
@@ -32,8 +42,8 @@ function coachServer(reply: (q: string, ctx: Ctx, history: Array<{ role: string;
     if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
     const body = JSON.parse(String(init.body)) as { request: string; context: Ctx; history: Array<{ role: string; text: string }> };
     posts.push({ headers: init.headers as Record<string, string>, body });
-    const output = { followUpQuestions: [], proposals: [], ...reply(body.request, body.context, body.history) };
-    return { ok: true, status: 200, json: async () => ({ output, rejected: [], retried: false, model: { provider: "openai", model: "test-model", promptVersion: "1" } }) } as Response;
+    const output = answerOf(reply(body.request, body.context, body.history));
+    return { ok: true, status: 200, json: async () => ({ output, flags: [], retried: false, model: { provider: "openrouter", model: "test-model", promptVersion: "1" } }) } as Response;
   }) as never;
   return posts;
 }
@@ -62,45 +72,84 @@ describe("Coach chat", () => {
     expect(await screen.findByText("Completed workouts are never edited by the coach.")).toBeTruthy();
   });
 
-  it("chats with the coach: question, reply with a checked proposal, and the thread goes with the next question", async () => {
+  it("chats with the coach: question, reply with the analysis and a swap card, and the thread goes with the next question", async () => {
     const posts = coachServer((q, ctx) =>
-      q === "Should I rest longer?"
+      q === "Can you swap my bench press for a dumbbell one?"
         ? {
-            message: "You are ready to add a little weight.",
+            message: "Dumbbells are gentler on the shoulders.",
             followUpQuestions: ["Any shoulder pain?"],
-            proposals: [
-              {
-                kind: "modify_routine",
-                title: "Longer rest on bench",
-                summary: "Rest 2 minutes between bench sets.",
-                rationale: "Your last sets were all 10 reps.",
-                confidence: "medium",
-                assumptions: [],
-                evidence: [{ type: "workout", workoutId: ctx.recentWorkouts[0]!.id }],
-                changes: [{ op: "set_rest", routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, restSeconds: 120 }],
-              },
-            ],
+            analysis: {
+              summary: "Your bench press is steady at 60 kg.",
+              insights: [{ text: "Four sessions at 60 kg with 10 reps on every set.", evidenceIds: [ctx.recentWorkouts[0]!.id, BENCH] }],
+              volumeFrequency: { observations: [{ text: "Chest: 12 sets in 4 weeks.", evidenceIds: [] }], imbalances: ["No pulling work recorded."] },
+              potentialIssues: [],
+              recommendations: [{ text: "The app moves bench to 62.5 kg because every set reached 10 reps.", explainsEngineRecommendation: true, evidenceIds: [BENCH] }],
+            },
+            swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle, easier on the shoulders.", assumptions: ["You have dumbbells."] },
           }
         : { message: "Glad to hear it." },
     );
     await renderScreen(<Coach />, { seed: seedHistory });
-    await ask("Should I rest longer?");
-    expect(await screen.findByText("You are ready to add a little weight.")).toBeTruthy();
-    expect(screen.getByText("Should I rest longer?")).toBeTruthy();
+    await ask("Can you swap my bench press for a dumbbell one?");
+    expect(await screen.findByText("Dumbbells are gentler on the shoulders.")).toBeTruthy();
+    expect(screen.getByText("Can you swap my bench press for a dumbbell one?")).toBeTruthy();
     expect(screen.getByText(/Any shoulder pain\?/)).toBeTruthy();
-    expect(await screen.findByText("Longer rest on bench")).toBeTruthy();
+    // The analysis is shown, and carries no prescription of its own.
+    expect(await screen.findByText("Your bench press is steady at 60 kg.")).toBeTruthy();
+    expect(screen.getByText(/Chest: 12 sets in 4 weeks/)).toBeTruthy();
+    expect(screen.getByText(/No pulling work recorded/)).toBeTruthy();
+    expect(screen.getByText(/The app moves bench to 62.5 kg/)).toBeTruthy();
+    // The swap is a card the user must apply.
+    expect(await screen.findByText(/^Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\)$/)).toBeTruthy();
+    expect((await runtime().app.routines.list())[0]!.exercises[0]!.exerciseId).toBe(BENCH);
     expect(posts[0]!.headers.authorization).toBe("Bearer test-token");
     expect(posts[0]!.body.history).toEqual([]);
+    // Only the question, the context and the history leave the phone: no user id.
+    expect(Object.keys(posts[0]!.body).sort()).toEqual(["context", "history", "request"]);
 
     await ask("No pain at all");
     expect(await screen.findByText("Glad to hear it.")).toBeTruthy();
     expect(posts[1]!.body.history).toEqual([
-      { role: "user", text: "Should I rest longer?" },
-      { role: "coach", text: expect.stringMatching(/You are ready to add a little weight\.[\s\S]*Any shoulder pain\?[\s\S]*Longer rest on bench \(open\)/) },
+      { role: "user", text: "Can you swap my bench press for a dumbbell one?" },
+      { role: "coach", text: expect.stringMatching(/Dumbbells are gentler[\s\S]*Any shoulder pain\?[\s\S]*Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\) \(open\)/) },
     ]);
     // The conversation is saved on this phone.
     expect(runtime().chats.list()).toHaveLength(1);
-    expect(runtime().chats.list()[0]!.title).toBe("Should I rest longer?");
+    expect(runtime().chats.list()[0]!.title).toBe("Can you swap my bench press for a dumbbell one?");
+  });
+
+  it("applying a swap changes the exercise in a new routine version and no load; history is untouched", async () => {
+    coachServer((_q, ctx) => ({
+      message: "Here is a swap.",
+      swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle.", assumptions: [] },
+    }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    const before = JSON.stringify(await runtime().app.history.list({ includeDeleted: true }));
+    await ask("Swap my bench press please");
+    await screen.findByText(/^Swap Bench Press/);
+    void fireEvent.press(screen.getByText("Apply"));
+    await waitFor(() => expect(screen.getAllByText("Apply").length).toBe(2));
+    await fireEvent.press(screen.getAllByText("Apply")[1]!);
+    await waitFor(async () => expect((await runtime().app.routines.list())[0]!.version).toBe(2));
+    const [routine] = await runtime().app.routines.list();
+    expect(routine!.exercises[0]!.exerciseId).toBe(DB_BENCH);
+    expect(routine!.exercises[0]!.sets.map((s) => s.target.weightKg)).toEqual([60, 60, 60]);
+    expect(routine!.lastVersionSource).toBe("tutor_approved");
+    expect(await screen.findByText("Applied")).toBeTruthy();
+    expect(JSON.stringify(await runtime().app.history.list({ includeDeleted: true }))).toBe(before);
+  });
+
+  it("a cross-muscle swap that slipped past the server is dropped on the phone, with a note", async () => {
+    coachServer((_q, ctx) => ({
+      message: "Try lateral raises instead.",
+      swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: "lib:lateral-raise-dumbbell", rationale: "x", assumptions: [] },
+    }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Swap my bench press please");
+    expect(await screen.findByText("Try lateral raises instead.")).toBeTruthy();
+    expect(await screen.findByText(/1 exercise swap was discarded because it did not pass the compatibility checks/)).toBeTruthy();
+    expect(screen.queryByText(/^Swap Bench Press/)).toBeNull();
+    expect(await runtime().coach.list()).toEqual([]);
   });
 
   it("checks the training with fixed rules (no AI) and applies a proposal as a new routine version", async () => {
@@ -143,7 +192,7 @@ describe("Coach chat", () => {
       if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
       calls++;
       if (calls === 1) return { ok: false, status: 502, json: async () => ({ error: "api", message: "Coach service error (502)" }) } as Response;
-      return { ok: true, status: 200, json: async () => ({ output: { message: "Back online.", followUpQuestions: [], proposals: [] }, rejected: [], retried: false, model: { provider: "openai", model: "m", promptVersion: "1" } }) } as Response;
+      return { ok: true, status: 200, json: async () => ({ output: answerOf({ message: "Back online." }), flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } }) } as Response;
     }) as never;
     await renderScreen(<Coach />, { seed: seedHistory });
     await ask("Hello?");
@@ -172,7 +221,7 @@ describe("Coach chat", () => {
       if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
       const n = ++asked;
       if (n === 1) await gate;
-      return { ok: true, status: 200, json: async () => ({ output: { message: n === 1 ? "Late answer." : "Quick answer.", followUpQuestions: [], proposals: [] }, rejected: [], retried: false, model: { provider: "openai", model: "m", promptVersion: "1" } }) } as Response;
+      return { ok: true, status: 200, json: async () => ({ output: answerOf({ message: n === 1 ? "Late answer." : "Quick answer." }), flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } }) } as Response;
     }) as never;
     await renderScreen(<Coach />, { seed: seedHistory });
     await ask("Slow question");

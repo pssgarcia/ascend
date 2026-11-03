@@ -16,6 +16,7 @@ import {
   type UserProfile,
 } from "@ascend/domain";
 import type { ExerciseSummary, RoutineSummary, SessionSummary, TrainingContext } from "./contracts";
+import { deterministicProgression } from "./rules";
 import { analyzeProgress } from "./signals";
 
 const DAY = 86_400_000;
@@ -69,6 +70,12 @@ function summarizeSession(w: CompletedWorkout, e: CompletedExercise): SessionSum
 
 /** Pure: builds the bounded, JSON-serializable snapshot the tutor reasons over (SPEC AI1). */
 export function buildTrainingContext(input: ContextInput): TrainingContext {
+  const base = buildBaseContext(input);
+  // Contract A: the engine's recommendation per routine row travels with the context, for the coach to explain.
+  return { ...base, deterministicProgression: { recommendations: deterministicProgression(base) } };
+}
+
+function buildBaseContext(input: ContextInput): Omit<TrainingContext, "deterministicProgression"> {
   const { profile, now } = input;
   const windowWeeks = input.windowWeeks ?? 12;
   const from = now - windowWeeks * 7 * DAY;

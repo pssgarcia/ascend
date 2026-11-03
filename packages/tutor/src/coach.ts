@@ -1,6 +1,7 @@
 import {
   addFeedback,
   markSuperseded,
+  validateSwap,
   type Clock,
   type ExerciseDefinition,
   type HistoryReader,
@@ -12,9 +13,10 @@ import {
   type UserProfile,
 } from "@ascend/domain";
 import { buildTrainingContext } from "./context";
-import type { ChatTurn, TrainingContext } from "./contracts";
+import type { ChatTurn, CoachAnalysis, TrainingContext } from "./contracts";
 import { GatewayError, type CoachBackend } from "./gateway";
-import { DEFAULT_LIMITS, historyEvidence, normalizeProposal, validateDraft, type GuardrailIssue, type GuardrailLimits } from "./guardrails";
+import { DEFAULT_LIMITS, historyEvidence, validateDraft, type GuardrailLimits } from "./guardrails";
+import { messages } from "./messages";
 import { ruleBasedRecommendations, type RecommendationDraft } from "./rules";
 
 /**
@@ -40,16 +42,15 @@ export interface CoachDeps {
   tzOffsetMinutes?: number;
 }
 
-export interface RejectedProposal {
-  title: string;
-  issues: GuardrailIssue[];
-}
-
 export interface CoachReply {
   message: string;
   followUpQuestions: string[];
+  /** Interpretation of the history and explanation of the engine's recommendations. Display only: it changes nothing. */
+  analysis: CoachAnalysis;
+  /** At most one: the exercise swap the coach proposed, saved as a recommendation the user may apply. */
   recommendations: Recommendation[];
-  rejected: RejectedProposal[];
+  /** Codes of what the server or the app dropped or flagged (e.g. "swap_dropped:muscle_mismatch"). */
+  flags: string[];
   retried: boolean;
 }
 
@@ -113,8 +114,9 @@ export class CoachService {
   }
 
   /**
-   * Asks the AI coach. The server runs the model and its checks (with one retry); the proposals it returns are
-   * checked again here against recorded history before anything is stored.
+   * Asks the AI coach (Contract A). The server validates the answer; the only thing that can become a stored
+   * recommendation is its swap proposal, and only after the app checks it again against the user's own routines and
+   * exercise catalog. The coach cannot set loads: the rule engine does (refreshRuleBased).
    */
   async ask(request: string, history: ChatTurn[] = []): Promise<CoachReply> {
     const backend = this.deps.backend;
@@ -122,34 +124,47 @@ export class CoachService {
     const ctx = await this.buildContext();
     const answer = await backend.ask({ request, context: ctx, history });
     const { output } = answer;
-    const evaluated = await this.evaluate(output.proposals.slice(0, 3), ctx);
+    const flags = [...answer.flags];
 
-    const saved: Recommendation[] = [];
-    for (const d of evaluated.valid) {
-      const rec: Recommendation = { ...d, id: this.deps.ids.next(), createdAt: this.deps.clock.now(), status: "proposed", model: { ...answer.model } };
-      await this.deps.recommendations.save(rec);
-      saved.push(rec);
+    const recommendations: Recommendation[] = [];
+    const swap = output.swapProposal;
+    if (swap) {
+      const [routines, exercises, workouts, profile] = await Promise.all([this.deps.plans.routines(), this.deps.plans.exercises(), this.deps.history.listWorkouts(), this.deps.plans.profile()]);
+      const used = new Set<string>([...workouts.flatMap((w) => w.exercises.map((e) => e.exercise.exerciseId)), ...routines.flatMap((r) => r.exercises.map((e) => e.exerciseId))]);
+      const issues = validateSwap(swap, { routines, exercises, availableEquipment: profile.availableEquipment, usedExerciseIds: used });
+      if (issues.length > 0) {
+        flags.push(...issues.map((i) => `swap_dropped:${i.code}`));
+      } else {
+        const routine = routines.find((r) => r.id === swap.routineId)!;
+        const msg = messages(ctx.profile.language === "en" ? "en" : "pt");
+        const nameOf = (id: string) => ctx.catalog.find((c) => c.id === id)?.name ?? ctx.routines.flatMap((r) => r.exercises).find((e) => e.exerciseId === id)?.name ?? id;
+        const rec: Recommendation = {
+          id: this.deps.ids.next(),
+          createdAt: this.deps.clock.now(),
+          kind: "swap_exercise",
+          title: msg.swap.title(nameOf(swap.currentExerciseId), nameOf(swap.proposedExerciseId)).slice(0, 100),
+          summary: msg.swap.summary(routine.name).slice(0, 400),
+          rationale: swap.rationale.trim().slice(0, 2500),
+          evidence: [],
+          assumptions: swap.assumptions.slice(0, 3).map((a) => a.trim().slice(0, 300)),
+          confidence: "medium",
+          changes: [{ op: "swap_exercise", routineId: swap.routineId, rowId: swap.rowId, newExerciseId: swap.proposedExerciseId }],
+          basedOn: { [routine.id]: routine.version },
+          status: "proposed",
+          model: { ...answer.model },
+        };
+        await this.deps.recommendations.save(rec);
+        recommendations.push(rec);
+      }
     }
     return {
       message: output.message.slice(0, 4000),
-      followUpQuestions: output.followUpQuestions.slice(0, 5).map((q) => q.slice(0, 300)),
-      recommendations: saved,
-      rejected: [...answer.rejected, ...evaluated.rejected],
+      followUpQuestions: output.followUpQuestions.slice(0, 3).map((q) => q.slice(0, 300)),
+      analysis: output.analysis,
+      recommendations,
+      flags: [...new Set(flags)],
       retried: answer.retried,
     };
-  }
-
-  private async evaluate(proposals: Parameters<typeof normalizeProposal>[0][], ctx: TrainingContext) {
-    const valid: RecommendationDraft[] = [];
-    const rejected: RejectedProposal[] = [];
-    const check = historyEvidence(this.deps.history);
-    for (const p of proposals) {
-      const draft = normalizeProposal(p, ctx);
-      const issues = await validateDraft(draft, ctx, check, this.limits);
-      if (issues.length === 0) valid.push(draft);
-      else rejected.push({ title: draft.title || p.title, issues });
-    }
-    return { valid, rejected };
   }
 
   list(): Promise<Recommendation[]> {

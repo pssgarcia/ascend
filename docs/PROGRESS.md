@@ -233,10 +233,19 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Owner steps after merge, not this pull request: Vercel Production variables, Supabase password length 8 and Confirm email, re-check `coach_model_prices`, run `supabase/checks/security.sql`. A CAPTCHA that needs a client token stays off. Pedro merges; the author does not deploy by hand.
 - [ ] Production acceptance after those variables, once each: `GET /api/tutor` → 200 `{"configured":true}`; `POST /api/tutor` with `{}` and no Authorization → 401 `{"error":"unauthorized","message":"Sign in to use the AI coach"}`.
 
+## Coach Contract A (2026-11-03, D95)
+- [x] Contract: coach output is analysis + explanation + optional `swapProposal`; no field can carry a load, set, rep or rest value. Legacy `proposals` are rejected by the schema (`contractA.test.ts`).
+- [x] `deterministicProgression` (increase_load / hold / deload per row, from the same `analyzeRow` the stored rule recommendations use) is in the context and recomputed by the server.
+- [x] Semantic validator, one repair, fail closed; unsolicited or incompatible swaps dropped (server) and re-checked against the phone's own data (`validateSwap`, `RecommendationService.apply`).
+- [x] OpenRouter client: DeepSeek V4.1 Flash default, ZDR policy on every call, >= 8000 output tokens, no retries, no fallback, classified errors, structured log line. `TUTOR_*` env only.
+- [x] Owner gate: server 401 / 403 before quota and provider; app `isCoachUnlocked`; `FEATURES.coach` still false.
+- [x] Offline eval of the benchmark scenarios in CI (`packages/tutor/test/contractA.test.ts`).
+- [ ] Before the owner uses it: set `TUTOR_*` on Vercel (Pedro), raise `vercel.json` `maxDuration` above 60 if the plan allows (model calls take 20-55 s; the timeout is 55 s), and re-run the live benchmark on the final prompt (docs/superpowers/review/2026-11-03-contract-a-benchmark-criteria.md).
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
-- [ ] Live Anthropic call (needs `ANTHROPIC_API_KEY` on `apps/api`)
+- [ ] Live coach call through OpenRouter (needs `TUTOR_API_KEY` on `apps/api`; see Coach Contract A above)
 - [ ] Set-limit typo alerts (SPEC S7 second half)
 - [x] Coach server published on the PWA's Vercel project (D93). Auth and quota were already done (D61). Production variables and the live GET/POST checks stay outside this pull request.
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone

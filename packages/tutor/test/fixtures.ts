@@ -1,7 +1,7 @@
 import { createAppServices, type AppServices } from "@ascend/app";
 import type { IdGenerator, Storage } from "@ascend/domain";
 import { createMemoryStorage } from "@ascend/storage";
-import { CoachService, type PlanReader } from "../src";
+import { CoachService, type PlanReader, type TutorOutput } from "../src";
 import { InProcessCoach, type ModelGateway } from "../src/server";
 
 export const BENCH = "lib:barbell-bench-press";
@@ -115,4 +115,15 @@ export function forbidHistoryWrites(storage: Storage): void {
   };
   storage.history.append = fail as never;
   storage.history.applyRevision = fail as never;
+}
+
+/** A valid Contract A answer; override only what a test is about. */
+export function coachOutput(over: Partial<TutorOutput> = {}): TutorOutput {
+  return {
+    message: "Here is what I see.",
+    followUpQuestions: [],
+    analysis: { summary: "Steady training.", insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
+    swapProposal: null,
+    ...over,
+  };
 }
