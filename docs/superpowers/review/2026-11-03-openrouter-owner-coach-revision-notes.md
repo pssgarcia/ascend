@@ -62,3 +62,6 @@ See `2026-11-03-openrouter-verification.md`.
 - Privacy flags on free plan: **work**; require them in code; Phala listing alone is insufficient.
 - Quality: **not good enough** for trusted coaching; implementation paused for Pedro’s call on alternatives.
 - Gemma remains manual-only (fails ZDR/deny routing).
+
+## 2026-11-03 — Contract A supersedes load-proposing coach
+See `docs/superpowers/specs/2026-11-03-coach-contract-a-design.md`, plan `docs/superpowers/plans/2026-11-03-coach-contract-a.md`, criteria `review/2026-11-03-contract-a-benchmark-criteria.md`, verification `review/2026-11-03-contract-a-verification.md`. DeepSeek V4.1 Flash approved as primary candidate (not deploy); GLM rejected as fallback.

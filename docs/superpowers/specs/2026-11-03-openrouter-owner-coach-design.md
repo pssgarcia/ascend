@@ -263,3 +263,6 @@ Full write-up: `review/2026-11-03-openrouter-verification.md` (+ smoke harness u
 
 - Prior Approach A + clean `TUTOR_*` + app-only allowlist: approved 2026-11-03.  
 - This revision (server allowlist, pinned free model, resilience, privacy, pricing, tests): **pending Pedro approval** before implementation.
+
+---
+> **SUPERSEDED (2026-11-03):** The load-proposing coach contract in this document is replaced by **Contract A** — `docs/superpowers/specs/2026-11-03-coach-contract-a-design.md`. Progression/load/deload/set-rep stay with the deterministic engine; the Coach analyzes/explains and may only propose `swapProposal` (user confirm, backend validated). Benchmark: `review/2026-11-03-contract-a-verification.md`.
