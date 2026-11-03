@@ -8,6 +8,7 @@ import { runCoach, type CoachRun } from "./ask";
 import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, TutorOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
 import { GatewayError } from "./gateway";
 import type { ModelGateway, ModelResult, TutorRequest } from "./model";
+import { COACH_OWNER_IDS } from "./owner";
 import { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } from "./prompt";
 
 // Server-only entry (@ascend/tutor/server). Holds the API key, the prompt and the coach loop; never import this
@@ -19,6 +20,46 @@ export { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } fr
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
+/** Default model on OpenRouter: DeepSeek V4.1 Flash (benchmarked for Contract A, docs/superpowers/review/2026-11-03-contract-a-verification.md). */
+export const DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash";
+export const DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+
+/**
+ * Privacy policy sent with EVERY OpenRouter request, including the repair attempt: only endpoints with zero data
+ * retention, that do not collect or train on prompts, and that support every parameter we send (structured output).
+ * If no endpoint qualifies the call fails (fail closed); the policy is never relaxed and there is no fallback model.
+ */
+export const OPENROUTER_PROVIDER_POLICY = Object.freeze({ zdr: true, data_collection: "deny", require_parameters: true } as const);
+
+/** Reasoning models spend part of the budget thinking: below this the answer is cut off (seen in the Contract A benchmark at 4000). */
+export const MIN_OUTPUT_TOKENS = 8000;
+export const MAX_OUTPUT_TOKENS = 32000;
+/** Per model call. A Vercel function stops at its own maxDuration, so keep this below it. */
+export const DEFAULT_TIMEOUT_MS = 55_000;
+
+// ---------------------------------------------------------------------------
+// Provider errors: classified, with fixed public messages (an upstream message may carry provider internals)
+// ---------------------------------------------------------------------------
+
+/** Maps an SDK error to a GatewayError without copying the provider's text. */
+export function classifyProviderError(e: unknown): GatewayError | undefined {
+  const status = (e as { status?: unknown } | null)?.status;
+  const name = (e as { constructor?: { name?: string } } | null)?.constructor?.name ?? "";
+  const message = String((e as { message?: unknown } | null)?.message ?? "");
+  if (/Timeout/i.test(name) || /timed? ?out/i.test(message)) return new GatewayError("timeout", "The coach model took too long to answer");
+  if (typeof status === "number") {
+    if (status === 429) return new GatewayError("rate_limited", "The coach model is busy right now");
+    // OpenRouter answers 404 "No endpoints found matching your data policy" when no zero-retention endpoint is available.
+    if ((status === 404 || status === 400) && /data policy|zero.?data|zdr|no endpoints?|require_parameters|support the (requested|provided)/i.test(message)) {
+      return new GatewayError("provider_policy", "No private (zero data retention) model endpoint is available right now");
+    }
+    if (status >= 500 || status === 408 || status === 404) return new GatewayError("provider_unavailable", "The coach model is unavailable right now");
+    return new GatewayError("api", "The coach model request failed");
+  }
+  if (/APIConnection|fetch failed|ECONN|ENOTFOUND|network/i.test(name + " " + message)) return new GatewayError("provider_unavailable", "The coach model is unavailable right now");
+  return undefined;
+}
+
 /**
  * Anthropic implementation. Server-side only (holds the API key). Uses structured outputs, so forced
  * tool use is not needed (it is rejected by the current models).
@@ -28,9 +69,10 @@ export class AnthropicGateway implements ModelGateway {
   private client: Anthropic;
   private model: string;
 
-  constructor(options: { apiKey?: string; model?: string; client?: Anthropic } = {}) {
+  constructor(options: { apiKey?: string; model?: string; client?: Anthropic; timeoutMs?: number } = {}) {
     this.model = options.model ?? DEFAULT_MODEL;
-    this.client = options.client ?? new Anthropic(options.apiKey ? { apiKey: options.apiKey } : undefined);
+    // No transport retries: a failed call is reported, never silently repeated (and billed) by the SDK.
+    this.client = options.client ?? new Anthropic({ ...(options.apiKey ? { apiKey: options.apiKey } : {}), maxRetries: 0, timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS });
     this.info = { provider: "anthropic", model: this.model, promptVersion: PROMPT_VERSION };
   }
 
@@ -53,8 +95,7 @@ export class AnthropicGateway implements ModelGateway {
         output_config: { effort: "high", format: zodOutputFormat(TutorOutputSchema) },
       });
     } catch (e) {
-      if (e instanceof Anthropic.APIError) throw new GatewayError("api", `Model request failed (${e.status ?? "network"}): ${e.message}`);
-      throw e;
+      throw classifyProviderError(e) ?? e;
     }
     if (response.stop_reason === "refusal") throw new GatewayError("refusal", "The model declined this request");
     if (response.stop_reason === "max_tokens") throw new GatewayError("truncated", "The model response was cut off");
@@ -63,60 +104,116 @@ export class AnthropicGateway implements ModelGateway {
     // Anthropic reports uncached input apart from cache reads and writes; inputTokens is the total, as for OpenAI.
     const read = u?.cache_read_input_tokens ?? 0;
     const written = u?.cache_creation_input_tokens ?? 0;
-    return { output: response.parsed_output, usage: u && { inputTokens: u.input_tokens + read + written, outputTokens: u.output_tokens, cachedInputTokens: read, cacheWriteTokens: written, reasoningTokens: 0 } };
+    return { output: response.parsed_output, model: response.model, usage: u && { inputTokens: u.input_tokens + read + written, outputTokens: u.output_tokens, cachedInputTokens: read, cacheWriteTokens: written, reasoningTokens: 0 } };
   }
 }
 
 export const DEFAULT_OPENAI_MODEL = "gpt-5.5";
 
-/** OpenAI implementation (Responses API with a strict structured output). Same prompt and contract as Anthropic. */
+export interface OpenAIGatewayOptions {
+  apiKey?: string;
+  model?: string;
+  client?: OpenAI;
+  /** "openrouter" sends the privacy policy and reports itself as such; "openai" is any other OpenAI-compatible endpoint. */
+  provider?: "openai" | "openrouter";
+  baseURL?: string;
+  timeoutMs?: number;
+  maxOutputTokens?: number;
+  /** OpenRouter attribution headers (optional). */
+  referer?: string;
+  appTitle?: string;
+}
+
+/**
+ * OpenAI-compatible implementation (Responses API with a strict structured output): OpenAI itself, or OpenRouter. Same
+ * prompt and contract as Anthropic. The client never retries (maxRetries 0) and has a timeout.
+ */
 export class OpenAIGateway implements ModelGateway {
   readonly info: ModelInfo;
   private client: OpenAI;
   private model: string;
+  private provider: "openai" | "openrouter";
+  private maxOutputTokens: number;
 
-  constructor(options: { apiKey?: string; model?: string; client?: OpenAI } = {}) {
-    this.model = options.model ?? DEFAULT_OPENAI_MODEL;
-    this.client = options.client ?? new OpenAI(options.apiKey ? { apiKey: options.apiKey } : undefined);
-    this.info = { provider: "openai", model: this.model, promptVersion: PROMPT_VERSION };
+  constructor(options: OpenAIGatewayOptions = {}) {
+    this.provider = options.provider ?? "openai";
+    this.model = options.model ?? (this.provider === "openrouter" ? DEFAULT_OPENROUTER_MODEL : DEFAULT_OPENAI_MODEL);
+    this.maxOutputTokens = Math.min(MAX_OUTPUT_TOKENS, Math.max(MIN_OUTPUT_TOKENS, Math.floor(options.maxOutputTokens ?? MIN_OUTPUT_TOKENS)));
+    const headers: Record<string, string> = {};
+    if (options.referer) headers["HTTP-Referer"] = options.referer;
+    if (options.appTitle) headers["X-Title"] = options.appTitle;
+    const baseURL = options.baseURL ?? (this.provider === "openrouter" ? DEFAULT_OPENROUTER_BASE_URL : undefined);
+    this.client =
+      options.client ??
+      new OpenAI({
+        ...(options.apiKey ? { apiKey: options.apiKey } : {}),
+        ...(baseURL ? { baseURL } : {}),
+        maxRetries: 0,
+        timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        ...(Object.keys(headers).length ? { defaultHeaders: headers } : {}),
+      });
+    this.info = { provider: this.provider, model: this.model, promptVersion: PROMPT_VERSION };
+  }
+
+  /** The request body, exposed for tests: what leaves for the provider. */
+  buildParams(req: TutorRequest) {
+    return {
+      model: this.model,
+      max_output_tokens: this.maxOutputTokens,
+      instructions: SYSTEM_PROMPT,
+      input: renderUserTurn(req.context, req.request, req.priorIssues, req.history),
+      text: { format: zodTextFormat(TutorOutputSchema, "coach_reply") },
+      // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
+      ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY } } : {}),
+    };
   }
 
   async generate(req: TutorRequest): Promise<ModelResult> {
     let response;
     try {
-      response = await this.client.responses.parse({
-        model: this.model,
-        max_output_tokens: 16000,
-        instructions: SYSTEM_PROMPT,
-        input: renderUserTurn(req.context, req.request, req.priorIssues, req.history),
-        text: { format: zodTextFormat(TutorOutputSchema, "coach_reply") },
-      });
+      // `provider` is an OpenRouter extension of the Responses API body, unknown to the OpenAI SDK's types.
+      response = await this.client.responses.parse(this.buildParams(req));
     } catch (e) {
-      if (e instanceof OpenAI.APIError) throw new GatewayError("api", `Model request failed (${e.status ?? "network"}): ${e.message}`);
-      throw e;
+      throw classifyProviderError(e) ?? e;
     }
     const refused = response.output.some((item) => item.type === "message" && item.content.some((c) => c.type === "refusal"));
     if (refused) throw new GatewayError("refusal", "The model declined this request");
     if (response.status === "incomplete") throw new GatewayError("truncated", "The model response was cut off");
     if (!response.output_parsed) throw new GatewayError("unparseable", "The model response did not match the expected format");
     const u = response.usage;
-    return { output: response.output_parsed, usage: u && { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cachedInputTokens: u.input_tokens_details?.cached_tokens ?? 0, cacheWriteTokens: u.input_tokens_details?.cache_write_tokens ?? 0, reasoningTokens: u.output_tokens_details?.reasoning_tokens ?? 0 } };
+    const cost = (u as { cost?: unknown } | undefined)?.cost;
+    return {
+      output: response.output_parsed,
+      // The model that actually ran (OpenRouter reports it), not just the one asked for.
+      model: typeof response.model === "string" && response.model ? response.model : undefined,
+      costUsd: typeof cost === "number" && Number.isFinite(cost) ? cost : undefined,
+      usage: u && { inputTokens: u.input_tokens, outputTokens: u.output_tokens, cachedInputTokens: u.input_tokens_details?.cached_tokens ?? 0, cacheWriteTokens: u.input_tokens_details?.cache_write_tokens ?? 0, reasoningTokens: u.output_tokens_details?.reasoning_tokens ?? 0 },
+    };
   }
 }
-
 
 // ---------------------------------------------------------------------------
 // HTTP-agnostic request handler used by the serverless function and the dev server.
 // It can only call the model. It has no access to user data beyond the request body.
 // ---------------------------------------------------------------------------
 
+/** Server settings. Only TUTOR_* name the model provider (no ANTHROPIC_API_KEY / OPENAI_API_KEY). */
 export interface TutorEnv {
-  /** "anthropic" (default) or "openai". */
+  /** "openrouter" (default), "openai" (any OpenAI-compatible endpoint) or "anthropic". */
   TUTOR_PROVIDER?: string;
-  ANTHROPIC_API_KEY?: string;
-  OPENAI_API_KEY?: string;
-  /** Model id for the chosen provider (default claude-opus-5-5 / gpt-5.5). */
+  /** Key for the chosen provider. */
+  TUTOR_API_KEY?: string;
+  /** OpenAI-compatible base URL (default https://openrouter.ai/api/v1 for openrouter); ignored for anthropic. */
+  TUTOR_BASE_URL?: string;
+  /** Model id (default deepseek/deepseek-v4.1-flash on openrouter). */
   TUTOR_MODEL?: string;
+  /** Per model call, milliseconds (default 55000). */
+  TUTOR_TIMEOUT_MS?: string;
+  /** Output token cap (default and minimum 8000). */
+  TUTOR_MAX_OUTPUT_TOKENS?: string;
+  /** OpenRouter attribution headers (optional). */
+  TUTOR_HTTP_REFERER?: string;
+  TUTOR_APP_TITLE?: string;
   /** The app's Supabase project: requests must carry a signed-in user's access token from it. */
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
@@ -140,6 +237,9 @@ export interface HandlerResult {
  */
 export type QuotaCheck = (accessToken: string) => Promise<{ ticket: string } | "over" | "unauthorized">;
 
+/** Who the access token belongs to, as Supabase Auth says; "unauthorized" for a missing, forged or expired token. */
+export type UserCheck = (accessToken: string) => Promise<{ id: string } | "unauthorized">;
+
 // A real context is well under 100k characters (buildContext caps exercises, sessions and the catalog); everything past
 // that would only be paid model input (D71).
 export const MAX_CONTEXT_CHARS = 200_000;
@@ -148,21 +248,63 @@ const MAX_DEPTH = 12;
 export const DEFAULT_DAILY_LIMIT = 30;
 
 const authConfigured = (env: TutorEnv) => Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
-const useOpenAI = (env: TutorEnv) => env.TUTOR_PROVIDER?.trim().toLowerCase() === "openai";
-const providerKey = (env: TutorEnv) => (useOpenAI(env) ? env.OPENAI_API_KEY : env.ANTHROPIC_API_KEY);
+
+export type TutorProvider = "openrouter" | "openai" | "anthropic";
+/** The configured provider; undefined for an unrecognized TUTOR_PROVIDER (fail closed rather than guess). */
+export function providerOf(env: TutorEnv): TutorProvider | undefined {
+  const p = (env.TUTOR_PROVIDER?.trim().toLowerCase() || "openrouter") as string;
+  return p === "openrouter" || p === "openai" || p === "anthropic" ? p : undefined;
+}
+const providerKey = (env: TutorEnv) => (providerOf(env) ? env.TUTOR_API_KEY : undefined);
+
+const positiveInt = (v: string | undefined): number | undefined => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
+};
 
 /** The model gateway for the configured provider. */
 export function createGateway(env: TutorEnv): ModelGateway {
-  const model = env.TUTOR_MODEL || undefined;
-  return useOpenAI(env) ? new OpenAIGateway({ apiKey: env.OPENAI_API_KEY, model }) : new AnthropicGateway({ apiKey: env.ANTHROPIC_API_KEY, model });
+  const provider = providerOf(env);
+  if (!provider) throw new GatewayError("api", "Unknown TUTOR_PROVIDER");
+  const model = env.TUTOR_MODEL?.trim() || undefined;
+  const timeoutMs = positiveInt(env.TUTOR_TIMEOUT_MS);
+  if (provider === "anthropic") return new AnthropicGateway({ apiKey: env.TUTOR_API_KEY, model, timeoutMs });
+  return new OpenAIGateway({
+    apiKey: env.TUTOR_API_KEY,
+    model,
+    provider,
+    baseURL: env.TUTOR_BASE_URL?.trim() || undefined,
+    timeoutMs,
+    maxOutputTokens: positiveInt(env.TUTOR_MAX_OUTPUT_TOKENS),
+    referer: env.TUTOR_HTTP_REFERER?.trim() || undefined,
+    appTitle: env.TUTOR_APP_TITLE?.trim() || undefined,
+  });
 }
 
 /**
- * Says only whether the coach can answer: no keys or settings. (The model that answered a question is not secret:
- * it comes back with each answer and is stored on the suggestion, so its outcomes can be compared per model.)
+ * Says only whether the coach can answer: no keys or settings. Configured is not available: the provider is not
+ * probed (that would spend money on every status check), so a question may still end in 429, 502 or a timeout.
  */
 export function tutorStatus(env: TutorEnv): HandlerResult {
   return { status: 200, json: { configured: Boolean(providerKey(env)) && authConfigured(env) } };
+}
+
+/**
+ * Verifies the access token with Supabase Auth (`GET /auth/v1/user`, as the user: no service key, no JWT secret) and
+ * returns the verified user id. Never trust an id sent by the client; this is the only source of identity.
+ */
+export function supabaseUser(env: TutorEnv, fetchImpl: typeof fetch = (...a) => fetch(...a)): UserCheck {
+  return async (accessToken) => {
+    const res = await fetchImpl(`${env.SUPABASE_URL!.replace(/\/+$/, "")}/auth/v1/user`, {
+      method: "GET",
+      headers: { apikey: env.SUPABASE_ANON_KEY!, authorization: `Bearer ${accessToken}` },
+    });
+    if (res.status === 401 || res.status === 403) return "unauthorized";
+    if (!res.ok) throw new Error(`Auth check failed (${res.status})`);
+    const user = (await res.json()) as { id?: unknown } | null;
+    if (typeof user?.id !== "string" || !user.id) return "unauthorized";
+    return { id: user.id };
+  };
 }
 
 /**
@@ -187,7 +329,6 @@ export function supabaseQuota(env: TutorEnv, fetchImpl: typeof fetch = (...a) =>
   };
 }
 
-/** Earlier turns as the app sends them: at most the turns kept, each within the accepted length. */
 /**
  * Shape of a TrainingContext as buildContext makes it, with ceilings on every list: a caller with a valid token can
  * still send anything, and the context goes to the model as input. Entries keep their own fields (loose objects); the
@@ -217,6 +358,7 @@ export function isTrainingContext(v: unknown): v is TrainingContext {
   return ContextShape.safeParse(v).success && boundedValue(v);
 }
 
+/** Earlier turns as the app sends them: at most the turns kept, each within the accepted length. */
 function isHistory(v: unknown): v is ChatTurn[] {
   return (
     Array.isArray(v) &&
@@ -252,16 +394,57 @@ export function createRateLimiter(max: number, windowMs: number, now: () => numb
   };
 }
 
+/** What the server tells the app about a failed answer: fixed text per code, never the provider's own message. */
+const PUBLIC_ERRORS: Record<GatewayError["code"], { status: number; error: string; message: string }> = {
+  refusal: { status: 422, error: "refusal", message: "The model declined this request" },
+  truncated: { status: 502, error: "truncated", message: "The model response was cut off" },
+  unparseable: { status: 502, error: "unparseable", message: "The model response did not match the expected format" },
+  invalid_output: { status: 422, error: "invalid_output", message: "The coach could not produce a reliable answer; try rephrasing the question" },
+  api: { status: 502, error: "api", message: "The coach model request failed" },
+  unauthorized: { status: 401, error: "unauthorized", message: "Sign in to use the AI coach" },
+  forbidden: { status: 403, error: "forbidden", message: "The AI coach is not available for this account yet" },
+  rate_limited: { status: 429, error: "provider_rate_limited", message: "The coach model is busy right now; try again in a minute" },
+  provider_unavailable: { status: 502, error: "provider_unavailable", message: "The coach model is unavailable right now; try again in a moment" },
+  timeout: { status: 504, error: "timeout", message: "The coach model took too long to answer; try again" },
+  provider_policy: { status: 503, error: "provider_policy", message: "No private model endpoint is available right now; try again later" },
+};
+
+/** One structured line per question: no keys, tokens, question text, context or answer. */
+export interface CoachLogEntry {
+  event: "coach_call";
+  provider: string;
+  model: string;
+  outcome: string;
+  latency_ms: number;
+  attempts: number;
+  input_tokens: number;
+  output_tokens: number;
+  reasoning_tokens: number;
+  cost_usd: number | null;
+  swap: boolean;
+  flags: string[];
+}
+
 export async function handleTutorRequest(
   body: unknown,
   env: TutorEnv,
-  opts: { authorization?: string | null; gatewayFactory?: (env: TutorEnv) => ModelGateway; quota?: QuotaCheck; callLog?: CallLog } = {},
+  opts: {
+    authorization?: string | null;
+    gatewayFactory?: (env: TutorEnv) => ModelGateway;
+    quota?: QuotaCheck;
+    user?: UserCheck;
+    /** Supabase user ids that may use the coach (default: the owner list in owner.ts). */
+    owners?: readonly string[];
+    callLog?: CallLog;
+    log?: (entry: CoachLogEntry) => void;
+  } = {},
 ): Promise<HandlerResult> {
-  if (!providerKey(env) && !opts.gatewayFactory) return { status: 503, json: { error: "not_configured", message: "The coach is not configured on this server (missing API key)." } };
-  if (!opts.quota && !authConfigured(env)) return { status: 503, json: { error: "not_configured", message: "The coach is not configured on this server (missing Supabase settings)." } };
+  if (!providerKey(env) && !opts.gatewayFactory) return { status: 503, json: { error: "not_configured", message: "The coach is not configured on this server (missing or unknown provider settings)." } };
+  if (!(opts.quota && opts.user) && !authConfigured(env)) return { status: 503, json: { error: "not_configured", message: "The coach is not configured on this server (missing Supabase settings)." } };
   const token = bearerToken(opts.authorization);
   if (!token) return { status: 401, json: { error: "unauthorized", message: "Sign in to use the AI coach" } };
 
+  // Only these three fields are read. A user id (or anything else) in the body is ignored: identity comes from the token.
   const o = body as { request?: unknown; context?: unknown; history?: unknown } | null;
   if (!o || typeof o !== "object") return { status: 400, json: { error: "bad_request", message: "Expected a JSON object" } };
   if (typeof o.request !== "string" || o.request.trim().length === 0 || o.request.length > 2000) {
@@ -272,6 +455,18 @@ export async function handleTutorRequest(
   if (!isTrainingContext(o.context)) return { status: 400, json: { error: "bad_request", message: "context is invalid" } };
   if (o.history !== undefined && !isHistory(o.history)) return { status: 400, json: { error: "bad_request", message: "history is invalid" } };
 
+  // Owner gate (temporary, single user): verify who the token belongs to, then check the allowlist BEFORE the quota
+  // is consumed and before any provider call. 401 = not signed in (or token rejected); 403 = signed in, not allowed.
+  let userId: string;
+  try {
+    const who = await (opts.user ?? supabaseUser(env))(token);
+    if (who === "unauthorized") return { status: 401, json: { error: "unauthorized", message: "Sign in to use the AI coach" } };
+    userId = who.id;
+  } catch {
+    return { status: 502, json: { error: "auth_unavailable", message: "Could not check your account; try again in a moment" } };
+  }
+  if (!(opts.owners ?? COACH_OWNER_IDS).includes(userId.trim().toLowerCase())) return { status: 403, json: { error: "forbidden", message: "The AI coach is not available for this account yet" } };
+
   let quota: Awaited<ReturnType<QuotaCheck>>;
   try {
     quota = await (opts.quota ?? supabaseQuota(env))(token);
@@ -281,38 +476,69 @@ export async function handleTutorRequest(
   if (quota === "unauthorized") return { status: 401, json: { error: "unauthorized", message: "Sign in to use the AI coach" } };
   if (quota === "over") return { status: 429, json: { error: "quota_exceeded", message: "You reached today's limit of coach questions. Try again tomorrow." } };
 
-  const gateway = (opts.gatewayFactory ?? createGateway)(env);
+  let gateway: ModelGateway;
   const started = Date.now();
   const question = { request: o.request, context: o.context as TrainingContext, history: o.history as ChatTurn[] | undefined };
   let result: HandlerResult;
   let run: CoachRun | undefined;
   let outcome = "ok";
+  let spent: GatewayError["spent"];
+  try {
+    gateway = (opts.gatewayFactory ?? createGateway)(env);
+  } catch {
+    // An unusable provider setting: the question was counted, so the record below gives it back.
+    gateway = { info: { provider: env.TUTOR_PROVIDER ?? "unknown", model: env.TUTOR_MODEL ?? "unknown", promptVersion: PROMPT_VERSION }, generate: () => Promise.reject(new GatewayError("api", "not configured")) };
+  }
   try {
     run = await runCoach(gateway, question);
-    const { output, rejected, retried, model } = run;
-    result = { status: 200, json: { output, rejected, retried, model } };
+    const { output, flags, retried, model } = run;
+    result = { status: 200, json: { output, flags, retried, model } };
   } catch (e) {
     outcome = e instanceof GatewayError ? e.code : "internal";
-    result = e instanceof GatewayError ? { status: e.code === "refusal" ? 422 : 502, json: { error: e.code, message: e.message } } : { status: 500, json: { error: "internal", message: "Unexpected error" } };
+    if (e instanceof GatewayError) {
+      spent = e.spent;
+      const p = PUBLIC_ERRORS[e.code];
+      result = { status: p.status, json: { error: p.error, message: p.message } };
+    } else {
+      result = { status: 500, json: { error: "internal", message: "Unexpected error" } };
+    }
   }
+
+  const durationMs = Date.now() - started;
+  const modelInfo = run?.model ?? gateway.info;
+  (opts.log ?? defaultLog)({
+    event: "coach_call",
+    provider: modelInfo.provider,
+    model: modelInfo.model,
+    outcome,
+    latency_ms: durationMs,
+    attempts: run?.attempts ?? spent?.attempts ?? 1,
+    input_tokens: (run?.usage ?? spent?.usage)?.inputTokens ?? 0,
+    output_tokens: (run?.usage ?? spent?.usage)?.outputTokens ?? 0,
+    reasoning_tokens: (run?.usage ?? spent?.usage)?.reasoningTokens ?? 0,
+    cost_usd: run?.costUsd ?? null,
+    swap: run?.swap ?? false,
+    flags: run?.flags ?? [],
+  });
 
   // One row per question for usage and quality metrics (D64), written with the ticket, which also gives back the
   // question when the answer failed. It runs after the response; a failed log never fails the answer.
   const record: CoachCallRecord = {
-    provider: gateway.info.provider,
-    model: gateway.info.model,
+    provider: modelInfo.provider,
+    model: modelInfo.model,
     prompt_version: gateway.info.promptVersion,
     status: outcome,
-    duration_ms: Date.now() - started,
-    attempts: run?.attempts ?? 1,
-    input_tokens: run?.usage.inputTokens ?? 0,
-    output_tokens: run?.usage.outputTokens ?? 0,
-    cached_input_tokens: run?.usage.cachedInputTokens ?? 0,
-    cache_write_input_tokens: run?.usage.cacheWriteTokens ?? 0,
-    reasoning_tokens: run?.usage.reasoningTokens ?? 0,
-    proposals: run?.output.proposals.length ?? 0,
-    rejected: run?.rejected.length ?? 0,
-    issue_codes: run?.issueCodes ?? [],
+    duration_ms: durationMs,
+    attempts: run?.attempts ?? spent?.attempts ?? 1,
+    input_tokens: (run?.usage ?? spent?.usage)?.inputTokens ?? 0,
+    output_tokens: (run?.usage ?? spent?.usage)?.outputTokens ?? 0,
+    cached_input_tokens: (run?.usage ?? spent?.usage)?.cachedInputTokens ?? 0,
+    cache_write_input_tokens: (run?.usage ?? spent?.usage)?.cacheWriteTokens ?? 0,
+    reasoning_tokens: (run?.usage ?? spent?.usage)?.reasoningTokens ?? 0,
+    // Columns kept from before Contract A: "proposals" counts the swap proposal that stood, "rejected" the ones dropped.
+    proposals: run?.swap ? 1 : 0,
+    rejected: run?.flags.filter((f) => f.startsWith("swap_dropped")).length ?? 0,
+    issue_codes: run?.issueCodes ?? spent?.issueCodes ?? [],
     history_turns: question.history?.length ?? 0,
   };
   const after = (async () => {
@@ -323,6 +549,10 @@ export async function handleTutorRequest(
     }
   })();
   return { ...result, after };
+}
+
+function defaultLog(entry: CoachLogEntry): void {
+  console.log(JSON.stringify(entry));
 }
 
 /** What is recorded about one coach question: no text of the question, the context or the answer. */

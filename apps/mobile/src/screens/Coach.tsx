@@ -14,10 +14,12 @@ import { Icon } from "../ui/graphics";
 import { Button, IconButton, Row, T, useConfirm } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { AboutSheet, ChatsSheet, DismissSheet, HelpSheet } from "./coach/CoachSheets";
+import { AnalysisView } from "./coach/Analysis";
 import { ProposalCard } from "./coach/ProposalCard";
 
-// The coach as a chat (D63): questions on the right, answers on the left with proposal cards inline, a composer at
-// the bottom. How it works sits behind the help button; past conversations behind the history button.
+// The coach as a chat (D63): questions on the right, answers on the left with the analysis and, when asked for, an
+// exercise-swap card inline, a composer at the bottom. Contract A: the coach analyzes and explains; loads come from the
+// app's progression engine ("Check my training"), never from the AI. How it works sits behind the help button; past conversations behind the history button.
 
 const newId = () => Crypto.randomUUID();
 
@@ -25,17 +27,17 @@ const newId = () => Crypto.randomUUID();
 function suggestionPool(): string[][] {
   return [
     [
-      t("Look at my recent workouts and tell me where I can progress"),
-      t("Which exercises should get more load, and where should I aim for one more rep?"),
-      t("Has any lift stalled? Tell me what to change"),
+      t("Look at my recent workouts and tell me where I'm progressing"),
+      t("Explain why the app suggests these loads"),
+      t("Has any lift stalled, and why?"),
       t("Which exercises are going backwards, and why?"),
     ],
     [t("Is my weekly volume balanced across muscle groups?"), t("Am I doing too much pushing and too little pulling?")],
     [
-      t("Build me a new routine"),
-      t("Build a 4-day upper/lower routine with sessions of up to 60 minutes"),
-      t("I can only train twice this week. How do I adapt?"),
-      t("I'm short on time. How can I make my workouts shorter?"),
+      t("How often am I training each muscle group?"),
+      t("Am I missing any muscle group in my routines?"),
+      t("Swap an exercise I can't do today"),
+      t("I'm short on time. Which exercises matter most for me?"),
     ],
     [t("How much have my main lifts improved in the last weeks?"), t("What was my best workout recently, and why?")],
   ];
@@ -167,7 +169,9 @@ export default function Coach() {
     let reply: ChatMessage;
     try {
       const r = await rt.coach.ask(question, toHistory(withQuestion.messages.slice(0, -1), recsById));
-      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUps: r.followUpQuestions, discarded: r.rejected.length };
+      // A swap dropped for a compatibility reason is worth a line; one dropped because it was not asked for is not.
+      const dropped = r.flags.filter((f) => f.startsWith("swap_dropped:") && f !== "swap_dropped:unsolicited").length;
+      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUps: r.followUpQuestions, analysis: r.analysis, discarded: dropped };
       setRejectedLogin(false);
       bump();
     } catch (e) {
@@ -249,7 +253,7 @@ export default function Coach() {
                 <Icon name="spark" size={26} color={colors.accent} />
               </View>
               <T v="h2" style={{ textAlign: "center" }}>{t("How can I help with your training?")}</T>
-              <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("Ask about your workouts and progress, or ask for a new routine.")}</T>
+              <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("Ask about your workouts, volume and progress. Loads come from the app's progression engine; the coach explains them.")}</T>
             </View>
             <View style={{ gap: space.sm }}>
               {needsLogin ? null : suggestions.map((s) => <Suggestion key={s} label={s} onPress={() => void send(s)} testID="coach-suggestion" />)}
@@ -273,6 +277,7 @@ export default function Coach() {
                     ))}
                   </View>
                 ) : null}
+                {m.analysis ? <AnalysisView analysis={m.analysis} names={data?.names ?? {}} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} /> : null}
                 {(m.recommendationIds ?? []).map((id) => {
                   const r = recsById.get(id);
                   return r ? (
@@ -289,7 +294,7 @@ export default function Coach() {
                     />
                   ) : null;
                 })}
-                {m.discarded ? <T v="small" color={colors.faint}>{tn(m.discarded, "{n} proposal was discarded because it did not pass safety checks.", "{n} proposals were discarded because they did not pass safety checks.")}</T> : null}
+                {m.discarded ? <T v="small" color={colors.faint}>{tn(m.discarded, "{n} exercise swap was discarded because it did not pass the compatibility checks.", "{n} exercise swaps were discarded because they did not pass the compatibility checks.")}</T> : null}
                 {m.failed && !needsLogin ? (
                   <Pressable onPress={() => retry(m)} accessibilityRole="button" hitSlop={6}>
                     <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("Try again")}</T>

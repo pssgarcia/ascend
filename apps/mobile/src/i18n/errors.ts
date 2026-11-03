@@ -14,6 +14,8 @@ const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^Exercise name is limited to (\d+) characters$/, (m) => t("The name is limited to {max} characters.", { max: m[1]! })],
   [/^Routine name is limited to (\d+) characters$/, (m) => t("The name is limited to {max} characters.", { max: m[1]! })],
   [/^Exercise notes are limited to (\d+) characters$/, (m) => t("Notes are limited to {max} characters.", { max: m[1]! })],
+  [/^This swap is not compatible/, () => t("This swap is no longer compatible with your routine or equipment.")],
+  [/^The coach may only propose exercise swaps/, () => t("The coach can only propose exercise swaps.")],
   [/^Model request failed/, () => t("The coach could not be reached. Try again in a moment.")],
   [/^Coach service error/, () => t("The coach could not be reached. Try again in a moment.")],
 ];

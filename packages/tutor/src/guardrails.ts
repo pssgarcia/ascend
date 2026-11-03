@@ -1,86 +1,9 @@
-import {
-  unresolvedEvidence,
-  type EvidenceRef,
-  type HistoryReader,
-  type NewRoutineExerciseSpec,
-  type PrescribedSet,
-  type RoutineChange,
-  type SetTarget,
-} from "@ascend/domain";
-import type { ProposalOutput, TrainingContext } from "./contracts";
+import { unresolvedEvidence, type EvidenceRef, type HistoryReader, type NewRoutineExerciseSpec, type SetTarget } from "@ascend/domain";
+import type { TrainingContext } from "./contracts";
 import type { RecommendationDraft } from "./rules";
 
 // ---------------------------------------------------------------------------
-// Normalization: model output (nullable fields) -> domain types
-// ---------------------------------------------------------------------------
-
-type TargetPatch = ProposalOutput["changes"][number] extends infer C ? (C extends { target: infer T } ? T : never) : never;
-
-function toTarget(t: TargetPatch): SetTarget {
-  const out: SetTarget = {};
-  if (t.reps !== null) out.reps = t.reps;
-  if (t.repMin !== null && t.repMax !== null) out.repRange = { min: t.repMin, max: t.repMax };
-  if (t.weightKg !== null) out.weightKg = t.weightKg;
-  if (t.durationSeconds !== null) out.durationSeconds = t.durationSeconds;
-  if (t.distanceMeters !== null) out.distanceMeters = t.distanceMeters;
-  if (t.rpe !== null) out.rpe = t.rpe;
-  return out;
-}
-
-function toSet(s: { type: PrescribedSet["type"]; target: TargetPatch }): PrescribedSet {
-  return { type: s.type, target: toTarget(s.target) };
-}
-
-function toSpec(e: { exerciseId: string; restSeconds: number; notes: string | null; sets: Array<{ type: PrescribedSet["type"]; target: TargetPatch }> }): NewRoutineExerciseSpec {
-  return { exerciseId: e.exerciseId, restSeconds: e.restSeconds, notes: e.notes ?? undefined, sets: e.sets.map(toSet) };
-}
-
-function clean(text: string, max: number): string {
-  return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max);
-}
-
-export function normalizeProposal(p: ProposalOutput, ctx: TrainingContext): RecommendationDraft {
-  const changes: RoutineChange[] = p.changes.map((c): RoutineChange => {
-    switch (c.op) {
-      case "create_routine":
-        return { op: "create_routine", name: clean(c.name, 100), folder: clean(c.folder ?? "", 60) || undefined, notes: c.notes ?? undefined, exercises: c.exercises.map(toSpec) };
-      case "set_set_target":
-        return { op: "set_set_target", routineId: c.routineId, rowId: c.rowId, setIndex: c.setIndex, target: toTarget(c.target) };
-      case "add_set":
-        return { op: "add_set", routineId: c.routineId, rowId: c.rowId, set: toSet(c.set), index: c.index ?? undefined };
-      case "remove_set":
-        return { op: "remove_set", routineId: c.routineId, rowId: c.rowId, setIndex: c.setIndex };
-      case "set_rest":
-        return { op: "set_rest", routineId: c.routineId, rowId: c.rowId, restSeconds: c.restSeconds };
-      case "swap_exercise":
-        return { op: "swap_exercise", routineId: c.routineId, rowId: c.rowId, newExerciseId: c.newExerciseId };
-      case "add_exercise":
-        return { op: "add_exercise", routineId: c.routineId, exercise: toSpec(c.exercise), index: c.index ?? undefined };
-      case "remove_exercise":
-        return { op: "remove_exercise", routineId: c.routineId, rowId: c.rowId };
-    }
-  });
-  const basedOn: Record<string, number> = {};
-  for (const c of changes) {
-    if (c.op === "create_routine") continue;
-    const r = ctx.routines.find((x) => x.id === c.routineId);
-    if (r) basedOn[r.id] = r.version;
-  }
-  return {
-    kind: p.kind,
-    title: clean(p.title, 100),
-    summary: clean(p.summary, 400),
-    rationale: clean(p.rationale, 2500),
-    evidence: p.evidence,
-    assumptions: p.assumptions.map((a) => clean(a, 300)).slice(0, 8),
-    confidence: p.confidence,
-    changes,
-    basedOn,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Validation: numeric sanity, referential integrity, evidence resolution
+// Validation of engine drafts (rule-based recommendations, which own loads): numeric sanity, referential integrity, evidence resolution
 // ---------------------------------------------------------------------------
 
 export interface GuardrailIssue {

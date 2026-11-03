@@ -15,7 +15,7 @@ const EXPERIENCE: Experience[] = ["beginner", "intermediate", "advanced"];
 export function HelpSheet({ visible, onClose, onEditAbout }: { visible: boolean; onClose: () => void; onEditAbout: () => void }) {
   const items: Array<{ icon: IconName; title: string; body: string }> = [
     { icon: "spark", title: t("Talk about your training"), body: t("The coach reads your logged workouts, goals and limits, and answers from that data. It asks when it needs more information.") },
-    { icon: "check", title: t("Nothing changes without you"), body: t("It only proposes changes to your routines. You apply or dismiss each one, and every applied change becomes a new routine version you can restore.") },
+    { icon: "check", title: t("Nothing changes without you"), body: t("The coach explains your data and what the app's progression engine suggests. It can propose swapping one exercise; you apply or dismiss it, and every applied change becomes a new routine version you can restore.") },
     { icon: "history", title: t("Your history stays untouched"), body: t("Completed workouts are never edited by the coach.") },
     { icon: "list", title: t("Suggestions without AI"), body: t('"Check my training" uses fixed rules (double progression, plateau detection) and works offline.') },
     { icon: "clock", title: t("Daily limit"), body: t("To keep costs low there is a daily limit of questions. Conversations are saved on this phone.") },

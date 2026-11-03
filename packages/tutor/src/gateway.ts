@@ -1,9 +1,17 @@
-import { CoachAnswerSchema, MAX_HISTORY_TURNS, MAX_TURN_CHARS, type ChatTurn, type CoachAnswer, type TrainingContext } from "./contracts";
+import { CoachAnswerSchema, MAX_HISTORY_TURNS, MAX_TURN_CHARS, type ChatTurn, type CoachAnswer, type TokenUsage, type TrainingContext } from "./contracts";
 
 export class GatewayError extends Error {
   constructor(
-    readonly code: "refusal" | "truncated" | "unparseable" | "api" | "unauthorized" | "rate_limited",
+    /**
+     * refusal / truncated / unparseable / invalid_output: the model answered, but not usably (fail closed).
+     * api: other failure. unauthorized / forbidden: not signed in / not allowed to use the coach.
+     * rate_limited: daily quota or provider limit. provider_unavailable / timeout: the model provider was down or slow.
+     * provider_policy: no provider endpoint satisfies the privacy policy (zero data retention); never relaxed.
+     */
+    readonly code: "refusal" | "truncated" | "unparseable" | "invalid_output" | "api" | "unauthorized" | "forbidden" | "rate_limited" | "provider_unavailable" | "timeout" | "provider_policy",
     message: string,
+    /** What a failed run already cost (tokens, attempts, check codes), so the metrics still see it. */
+    readonly spent?: { usage: TokenUsage; attempts: number; issueCodes: string[] },
   ) {
     super(message);
     this.name = "GatewayError";
@@ -32,13 +40,16 @@ export function trimHistory(history: ChatTurn[] = []): ChatTurn[] {
 
 /**
  * App-side backend: sends the request to the coach server, which holds the API key, signed with the user's
- * Supabase session. The response is re-validated here, so a bad or tampered response can never become a proposal.
+ * Supabase session. The response is re-validated here, so a bad or tampered response can never become a recommendation.
  */
 export interface RemoteConfig {
   endpoint: string;
   /** The signed-in user's access token (Supabase); undefined when signed out. */
   accessToken: () => Promise<string | undefined>;
 }
+
+/** Error codes the server may answer with that the app handles by name. */
+const SERVER_ERRORS: ReadonlySet<string> = new Set(["refusal", "truncated", "unparseable", "invalid_output", "provider_unavailable", "timeout", "provider_policy"]);
 
 export class RemoteCoach implements CoachBackend {
   private config: () => RemoteConfig;
@@ -77,10 +88,11 @@ export class RemoteCoach implements CoachBackend {
     const payload = (await res.json().catch(() => undefined)) as { error?: string; message?: string } | undefined;
     if (!res.ok) {
       if (res.status === 401) throw new GatewayError("unauthorized", "Sign in to use the AI coach");
+      if (res.status === 403) throw new GatewayError("forbidden", "The AI coach is not available for this account yet");
       if (res.status === 429) {
         throw new GatewayError("rate_limited", payload?.error === "quota_exceeded" ? "You reached today's limit of coach questions. Try again tomorrow." : "Too many requests; try again in a minute");
       }
-      const code = payload?.error === "refusal" ? "refusal" : payload?.error === "truncated" ? "truncated" : "api";
+      const code = SERVER_ERRORS.has(payload?.error ?? "") ? (payload!.error as GatewayError["code"]) : "api";
       throw new GatewayError(code, payload?.message ?? `Coach service error (${res.status})`);
     }
     const parsed = CoachAnswerSchema.safeParse(payload);

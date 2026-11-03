@@ -1,77 +1,81 @@
-import type { CoachAnswer, ProposalOutput, TrainingContext } from "./contracts";
+import { TutorOutputSchema, type CoachAnswer, type TrainingContext, type TutorOutput } from "./contracts";
 import { GatewayError, trimHistory, type CoachBackend, type CoachQuestion } from "./gateway";
-import { DEFAULT_LIMITS, contextEvidence, normalizeProposal, validateDraft, type GuardrailIssue, type GuardrailLimits } from "./guardrails";
 import { NO_USAGE, addUsage, type ModelGateway, type TokenUsage } from "./model";
+import { deterministicProgression } from "./rules";
+import { validateCoachOutput, type SemanticResult } from "./semantic";
 
-// Server-only (reached through @ascend/tutor/server): the question -> model -> checks -> retry loop.
+// Server-only (reached through @ascend/tutor/server): the question -> model -> checks -> one repair loop.
 
-/** A coach answer plus what it cost and why proposals were sent back; the extra fields never reach the app. */
+/** A coach answer plus what it cost and what the checks found; the extra fields never reach the app. */
 export interface CoachRun extends CoachAnswer {
   usage: TokenUsage;
   attempts: number;
-  /** Guardrail codes of every rejected proposal, across attempts (e.g. "unknown_exercise"). */
+  /** Codes of the hard issues found across attempts (e.g. "unknown_evidence_id"). */
   issueCodes: string[];
+  /** Whether the answer carries a swap proposal. */
+  swap: boolean;
+  /** Cost reported by the provider across attempts; undefined when it reported none. */
+  costUsd?: number;
 }
 
-async function evaluate(proposals: ProposalOutput[], ctx: TrainingContext, limits: GuardrailLimits) {
-  const valid: ProposalOutput[] = [];
-  const rejected: Array<{ title: string; issues: GuardrailIssue[] }> = [];
-  const check = contextEvidence(ctx);
-  for (const p of proposals) {
-    const draft = normalizeProposal(p, ctx);
-    const issues = await validateDraft(draft, ctx, check, limits);
-    if (issues.length === 0) valid.push(p);
-    else rejected.push({ title: draft.title || p.title, issues });
-  }
-  return { valid, rejected };
+/** A repair attempt only starts when the first call left time before the serverless function limit (60 s). */
+export const REPAIR_MAX_ELAPSED_MS = 30_000;
+
+const UNRELIABLE = "The coach could not produce a reliable answer; try rephrasing the question";
+
+/** The context as the coach sees it: the engine's recommendations are recomputed here, whatever the request carried. */
+export function withEngineProgression(ctx: TrainingContext): TrainingContext {
+  return { ...ctx, deterministicProgression: { recommendations: deterministicProgression(ctx) } };
 }
 
-const codesOf = (rejected: Array<{ issues: GuardrailIssue[] }>) => rejected.flatMap((r) => r.issues.map((i) => i.code));
+function check(output: unknown, ctx: TrainingContext, request: string): SemanticResult {
+  // Defense in depth: the SDK already parsed against the schema; a gateway that did not (tests, other providers) is held to it too.
+  const parsed = TutorOutputSchema.safeParse(output);
+  if (!parsed.success) throw new GatewayError("unparseable", "The model response did not match the expected format");
+  return validateCoachOutput(parsed.data, ctx, request);
+}
 
-/** Asks the model. Proposals are validated; invalid ones trigger one retry with the problems listed. */
-export async function runCoach(gateway: ModelGateway, question: CoachQuestion, limits: GuardrailLimits = DEFAULT_LIMITS): Promise<CoachRun> {
-  const { request, context: ctx } = question;
+/**
+ * Asks the model. The answer is validated (Contract A, see semantic.ts); hard issues (fabricated evidence ids, a load
+ * that contradicts the engine, invented lab values) get one repair attempt with the problems listed, and a second
+ * failure fails closed. A swap that fails its checks is dropped, never repaired. Transport errors are not retried.
+ */
+export async function runCoach(gateway: ModelGateway, question: CoachQuestion, now: () => number = Date.now): Promise<CoachRun> {
+  const { request } = question;
+  const started = now();
+  const ctx = withEngineProgression(question.context);
   const history = trimHistory(question.history);
   const first = await gateway.generate({ request, context: ctx, history });
-  let output = first.output;
   let usage = addUsage(NO_USAGE, first.usage);
+  let model = first.model;
+  let cost = first.costUsd;
+  let sem = check(first.output, ctx, request);
+  const issueCodes = sem.hard.map((i) => i.code);
   let attempts = 1;
-  let evaluated = await evaluate(output.proposals.slice(0, 3), ctx, limits);
-  const issueCodes = codesOf(evaluated.rejected);
 
-  if (evaluated.rejected.length > 0) {
-    const problems = evaluated.rejected.flatMap((r) => r.issues.map((i) => `${r.title}: ${i.message}`));
+  if (sem.hard.length > 0) {
+    if (now() - started > REPAIR_MAX_ELAPSED_MS) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
     attempts = 2;
-    try {
-      const second = await gateway.generate({ request, context: ctx, history, priorIssues: problems });
-      usage = addUsage(usage, second.usage);
-      const retry = await evaluate(second.output.proposals.slice(0, 3), ctx, limits);
-      issueCodes.push(...codesOf(retry.rejected));
-      // The retry is a whole new answer (its message describes its own proposals), so the two are not merged: it
-      // replaces the first unless it kept fewer valid proposals than the first already had.
-      if (retry.valid.length >= evaluated.valid.length) {
-        output = second.output;
-        evaluated = retry;
-      }
-    } catch (e) {
-      if (!(e instanceof GatewayError)) throw e;
-      // Keep what was valid on the first attempt; report the rest as rejected.
-    }
+    const second = await gateway.generate({ request, context: ctx, history, priorIssues: sem.hard.map((i) => i.message) });
+    usage = addUsage(usage, second.usage);
+    model = second.model ?? model;
+    cost = first.costUsd === undefined && second.costUsd === undefined ? undefined : (first.costUsd ?? 0) + (second.costUsd ?? 0);
+    sem = check(second.output, ctx, request);
+    issueCodes.push(...sem.hard.map((i) => i.code));
+    if (sem.hard.length > 0) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
   }
 
-  return { output: { ...output, proposals: evaluated.valid }, rejected: evaluated.rejected, retried: attempts > 1, model: gateway.info, usage, attempts, issueCodes };
+  const output: TutorOutput = sem.output;
+  return { output, flags: [...new Set(sem.flags)], retried: attempts > 1, model: { ...gateway.info, model: model ?? gateway.info.model }, usage, attempts, issueCodes, swap: output.swapProposal !== null, costUsd: cost };
 }
 
 /** Runs the coach loop in this process: tests, and tools that hold the key themselves. */
 export class InProcessCoach implements CoachBackend {
-  constructor(
-    readonly gateway: ModelGateway,
-    private limits: GuardrailLimits = DEFAULT_LIMITS,
-  ) {}
+  constructor(readonly gateway: ModelGateway) {}
 
   async ask(req: CoachQuestion): Promise<CoachAnswer> {
     // Same JSON round trip as the HTTP path, so tests see what the server would.
-    const { output, rejected, retried, model } = await runCoach(this.gateway, JSON.parse(JSON.stringify(req)) as CoachQuestion, this.limits);
-    return { output, rejected, retried, model };
+    const { output, flags, retried, model } = await runCoach(this.gateway, JSON.parse(JSON.stringify(req)) as CoachQuestion);
+    return { output, flags, retried, model };
   }
 }

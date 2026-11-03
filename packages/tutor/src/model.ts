@@ -1,5 +1,7 @@
 import type { ModelInfo } from "@ascend/domain";
-import type { ChatTurn, TrainingContext, TutorOutput } from "./contracts";
+import type { ChatTurn, TokenUsage, TrainingContext, TutorOutput } from "./contracts";
+
+export type { TokenUsage };
 import { GatewayError } from "./gateway";
 import { PROMPT_VERSION } from "./prompt";
 
@@ -14,21 +16,13 @@ export interface TutorRequest {
   priorIssues?: string[];
 }
 
-/** Tokens billed for one model call, as the provider reports them. */
-export interface TokenUsage {
-  inputTokens: number;
-  outputTokens: number;
-  /** Part of the input read from the provider's prompt cache (billed cheaper). */
-  cachedInputTokens: number;
-  /** Part of the input written to the provider's prompt cache (billed dearer on providers that charge for it). */
-  cacheWriteTokens: number;
-  /** Part of the output spent on reasoning, when the provider reports it (already inside outputTokens). */
-  reasoningTokens: number;
-}
-
 export interface ModelResult {
   output: TutorOutput;
   usage?: TokenUsage;
+  /** The model that actually answered, when the provider reports it (routers may differ from the one asked for). */
+  model?: string;
+  /** Cost in USD as the provider reports it (OpenRouter), when present. Never estimated. */
+  costUsd?: number;
 }
 
 /** The tutor talks to a model only through this interface. Implementations hold no write access to app data. */

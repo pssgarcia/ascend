@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { Platform, Pressable, Switch, View } from "react-native";
 import { errorMessage, useAction, useApp } from "../core/AppProvider";
 import { readPickedText } from "../core/files";
-import { FEATURES } from "../core/features";
+import { isCoachUnlocked } from "../core/features";
 import { useInstallApp } from "../core/installApp";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
@@ -264,7 +264,7 @@ export default function Settings() {
       <ListHeader title={t("Privacy")} />
       <ListRow icon={<Icon name="info" />} label={t("Anonymous usage and error reports")} hint={t("To keep the app working well, it counts the days it is opened and sends the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail.")} last />
 
-      {FEATURES.coach ? (
+      {isCoachUnlocked(cloud.userId) ? (
         <>
           <ListHeader title={t("Coach server")} />
           <ListRow icon={<Icon name="server" />} label={t("Server address")} hint={t("The AI coach runs on this app's server. The model key stays on that server and is never stored in this app.")} last>

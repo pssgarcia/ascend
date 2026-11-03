@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { GatewayError, RemoteCoach, contextEvidence, type CoachAnswer, type TrainingContext, type TutorOutput } from "../src";
-import { ScriptedGateway, bearerToken, createRateLimiter, handleTutorRequest, supabaseCallLog, supabaseQuota, tutorStatus, type CallLog, type CoachCallRecord, type QuotaCheck, type TutorEnv } from "../src/server";
-import { BENCH, OHP, pushRoutine, runSessions, setup, sets, world } from "./fixtures";
+import { COACH_OWNER_IDS, GatewayError, RemoteCoach, contextEvidence, isCoachOwner, type CoachAnswer, type TrainingContext, type TutorOutput } from "../src";
+import { ScriptedGateway, bearerToken, createRateLimiter, handleTutorRequest, supabaseCallLog, supabaseQuota, supabaseUser, tutorStatus, type CallLog, type CoachCallRecord, type CoachLogEntry, type QuotaCheck, type TutorEnv, type UserCheck } from "../src/server";
+import { BENCH, OHP, coachOutput, pushRoutine, runSessions, setup, sets, world } from "./fixtures";
 
-const output: TutorOutput = { message: "ok", followUpQuestions: [], proposals: [] };
-const env: TutorEnv = { ANTHROPIC_API_KEY: "k", SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "anon" };
+const OWNER = "d41da888-43c0-481c-ad30-9eacd9388724";
+const STRANGER = "11111111-2222-3333-4444-555555555555";
+const output: TutorOutput = coachOutput({ message: "ok" });
+const env: TutorEnv = { TUTOR_API_KEY: "k", SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "anon" };
 const allowAll: QuotaCheck = async () => ({ ticket: "ticket-1" });
+const asOwner: UserCheck = async () => ({ id: OWNER });
 const noLog: CallLog = async () => {};
+const quiet = () => {};
 const auth = "Bearer user-jwt";
+/** The usual handler options for an allowed owner: only the model and Supabase are replaced. */
+const ownerOpts = (extra: Record<string, unknown> = {}) => ({ authorization: auth, user: asOwner, quota: allowAll, callLog: noLog, log: quiet, ...extra });
 
 async function body(over: Record<string, unknown> = {}) {
   return { request: "help me", context: await world().coach().buildContext(), ...over };
@@ -16,19 +22,22 @@ async function body(over: Record<string, unknown> = {}) {
 describe("tutor request handler", () => {
   it("reports only whether the coach can answer: no key, model or settings", () => {
     expect(tutorStatus({}).json).toEqual({ configured: false });
-    expect(tutorStatus({ ANTHROPIC_API_KEY: "sk-secret" }).json).toEqual({ configured: false });
-    const s = tutorStatus({ ...env, ANTHROPIC_API_KEY: "sk-secret", TUTOR_MODEL: "claude-sonnet-5-5" });
+    expect(tutorStatus({ TUTOR_API_KEY: "sk-secret" }).json).toEqual({ configured: false });
+    const s = tutorStatus({ ...env, TUTOR_API_KEY: "sk-secret", TUTOR_MODEL: "deepseek/deepseek-v4.1-flash" });
     expect(s.json).toEqual({ configured: true });
-    expect(JSON.stringify(s)).not.toMatch(/sk-secret|sonnet|anon|supabase/);
+    expect(JSON.stringify(s)).not.toMatch(/sk-secret|deepseek|anon|supabase/);
+    // The old provider variables no longer count, and an unknown provider fails closed.
+    expect(tutorStatus({ ...env, TUTOR_API_KEY: undefined, ANTHROPIC_API_KEY: "x", OPENAI_API_KEY: "y" } as TutorEnv).json).toEqual({ configured: false });
+    expect(tutorStatus({ ...env, TUTOR_PROVIDER: "mystery" }).json).toEqual({ configured: false });
   });
 
   it("503 when the key or the Supabase settings are missing", async () => {
     expect((await handleTutorRequest(await body(), {}, { authorization: auth })).status).toBe(503);
-    expect((await handleTutorRequest(await body(), { ANTHROPIC_API_KEY: "k" }, { authorization: auth })).status).toBe(503);
+    expect((await handleTutorRequest(await body(), { TUTOR_API_KEY: "k" }, { authorization: auth })).status).toBe(503);
   });
 
   it("validates the body", async () => {
-    const opts = { authorization: auth, quota: allowAll, callLog: noLog, gatewayFactory: () => new ScriptedGateway([output]) };
+    const opts = ownerOpts({ gatewayFactory: () => new ScriptedGateway([output]) });
     expect((await handleTutorRequest(null, env, opts)).status).toBe(400);
     expect((await handleTutorRequest(await body({ request: "" }), env, opts)).status).toBe(400);
     expect((await handleTutorRequest(await body({ request: "x".repeat(2001) }), env, opts)).status).toBe(400);
@@ -42,7 +51,7 @@ describe("tutor request handler", () => {
       counted++;
       return { ticket: "t" };
     };
-    const opts = { authorization: auth, quota, callLog: noLog, gatewayFactory: () => new ScriptedGateway([output]) };
+    const opts = ownerOpts({ quota, gatewayFactory: () => new ScriptedGateway([output]) });
     const real = (await body()).context as TrainingContext;
     const send = (context: unknown) => handleTutorRequest({ request: "help me", context }, env, opts);
     expect((await send({ anything: 1 })).status).toBe(400);
@@ -56,34 +65,124 @@ describe("tutor request handler", () => {
     expect(counted).toBe(1);
   });
 
-  it("returns the checked answer and maps gateway failures to HTTP statuses", async () => {
-    const run = (g: ScriptedGateway) => handleTutorRequest(body0, env, { authorization: auth, quota: allowAll, callLog: noLog, gatewayFactory: () => g });
+  it("returns the checked answer and maps gateway failures to HTTP statuses with fixed, safe messages", async () => {
     const body0 = await body();
+    const run = (g: ScriptedGateway) => handleTutorRequest(body0, env, ownerOpts({ gatewayFactory: () => g }));
     const ok = await run(new ScriptedGateway([output]));
-    expect(ok).toMatchObject({ status: 200, json: { output, rejected: [], retried: false, model: { provider: "scripted" } } });
-    expect((await run(new ScriptedGateway([new GatewayError("refusal", "no")]))).status).toBe(422);
-    expect((await run(new ScriptedGateway([new GatewayError("api", "down")]))).status).toBe(502);
+    expect(ok).toMatchObject({ status: 200, json: { output, flags: [], retried: false, model: { provider: "scripted" } } });
+    const failure = async (code: ConstructorParameters<typeof GatewayError>[0]) => run(new ScriptedGateway([new GatewayError(code, "Model request failed (429): upstream said sk-LEAKED and https://provider.internal/x")]));
+    expect((await failure("refusal")).status).toBe(422);
+    expect((await failure("api")).status).toBe(502);
+    expect(await failure("rate_limited")).toMatchObject({ status: 429, json: { error: "provider_rate_limited" } });
+    expect(await failure("timeout")).toMatchObject({ status: 504, json: { error: "timeout" } });
+    expect(await failure("provider_unavailable")).toMatchObject({ status: 502, json: { error: "provider_unavailable" } });
+    expect(await failure("provider_policy")).toMatchObject({ status: 503, json: { error: "provider_policy" } });
+    for (const code of ["refusal", "api", "rate_limited", "timeout", "provider_unavailable", "provider_policy"] as const) {
+      expect(JSON.stringify((await failure(code)).json)).not.toMatch(/LEAKED|provider\.internal|upstream/);
+    }
     expect((await run(new ScriptedGateway([new Error("boom")]))).status).toBe(500);
     const leaked = await run(new ScriptedGateway([new Error("boom with k secret")]));
     expect(JSON.stringify(leaked.json)).not.toContain("secret");
   });
+
+  it("the server recomputes the engine's recommendations: a value sent in the context is ignored", async () => {
+    const w = world();
+    await setup(w);
+    const routine = await pushRoutine(w, 60);
+    await runSessions(w, routine.id, [{ [BENCH]: sets(60, 10, 10, 10), [OHP]: sets(35, 10, 10, 10) }]);
+    const real = await w.coach().buildContext();
+    const forged = { ...real, deterministicProgression: { recommendations: [{ routineId: routine.id, rowId: routine.exercises[0]!.id, exerciseId: BENCH, rule: "double_progression", kind: "increase_load", fromKg: 60, toKg: 999, reason: "forged" }] } };
+    const gateway = new ScriptedGateway([output]);
+    const res = await handleTutorRequest({ request: "hi", context: forged }, env, ownerOpts({ gatewayFactory: () => gateway }));
+    expect(res.status).toBe(200);
+    const sent = gateway.requests[0]!.context.deterministicProgression.recommendations;
+    expect(sent.find((r) => r.exerciseId === BENCH)).toMatchObject({ kind: "increase_load", fromKg: 60, toKg: 62.5 });
+    expect(JSON.stringify(sent)).not.toMatch(/999|forged/);
+  });
 });
 
-describe("SECURITY: only signed-in users within their daily quota reach the model", () => {
-  it("401 without a bearer token, before the model or the quota is touched", async () => {
+describe("SECURITY: owner-only coach (server side)", () => {
+  it("exposes the owner id the plan names, and only that one", () => {
+    expect(COACH_OWNER_IDS).toEqual([OWNER]);
+    expect(isCoachOwner(OWNER)).toBe(true);
+    expect(isCoachOwner(OWNER.toUpperCase())).toBe(true);
+    for (const other of [STRANGER, "", undefined, null, `${OWNER} `.slice(0, 35)]) expect(isCoachOwner(other)).toBe(false);
+  });
+
+  it("401 for anonymous callers (no token, or a token Supabase rejects): quota and model untouched", async () => {
     const gateway = new ScriptedGateway([output]);
     let quotaCalls = 0;
     const quota: QuotaCheck = async () => (quotaCalls++, { ticket: "t" });
     for (const authorization of [undefined, null, "", "user-jwt", "Basic abc", "Bearer "]) {
-      expect((await handleTutorRequest(await body(), env, { authorization, quota, gatewayFactory: () => gateway })).status).toBe(401);
+      expect((await handleTutorRequest(await body(), env, ownerOpts({ authorization, quota, gatewayFactory: () => gateway }))).status).toBe(401);
     }
+    const rejected = await handleTutorRequest(await body(), env, ownerOpts({ user: async () => "unauthorized", quota, gatewayFactory: () => gateway }));
+    expect(rejected).toMatchObject({ status: 401, json: { error: "unauthorized" } });
     expect(quotaCalls).toBe(0);
     expect(gateway.requests).toHaveLength(0);
   });
 
-  it("401 when Supabase rejects the token; 429 when today's quota is used up; the model is never called", async () => {
+  it("403 for a signed-in non-owner BEFORE the quota is consumed and before any provider call", async () => {
     const gateway = new ScriptedGateway([output]);
-    const run = (quota: QuotaCheck) => body().then((b) => handleTutorRequest(b, env, { authorization: auth, quota, gatewayFactory: () => gateway }));
+    let quotaCalls = 0;
+    let logCalls = 0;
+    const quota: QuotaCheck = async () => (quotaCalls++, { ticket: "t" });
+    const callLog: CallLog = async () => void logCalls++;
+    const res = await handleTutorRequest(await body(), env, ownerOpts({ user: async () => ({ id: STRANGER }), quota, callLog, gatewayFactory: () => gateway }));
+    expect(res).toMatchObject({ status: 403, json: { error: "forbidden" } });
+    expect(res.after).toBeUndefined();
+    expect(quotaCalls).toBe(0);
+    expect(logCalls).toBe(0);
+    expect(gateway.requests).toHaveLength(0);
+  });
+
+  it("identity comes only from the verified token: a user id in the body never grants or denies access", async () => {
+    const spoofed = { userId: OWNER, user_id: OWNER, user: { id: OWNER }, sub: OWNER };
+    const gateway = new ScriptedGateway([output]);
+    const denied = await handleTutorRequest(await body(spoofed), env, ownerOpts({ user: async () => ({ id: STRANGER }), gatewayFactory: () => gateway }));
+    expect(denied.status).toBe(403);
+    expect(gateway.requests).toHaveLength(0);
+    const allowed = await handleTutorRequest(await body({ userId: STRANGER, user: { id: STRANGER } }), env, ownerOpts({ gatewayFactory: () => new ScriptedGateway([output]) }));
+    expect(allowed.status).toBe(200);
+  });
+
+  it("the owner gets an answer; a failed auth lookup is a 502, not a pass", async () => {
+    expect((await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => new ScriptedGateway([output]) }))).status).toBe(200);
+    const gateway = new ScriptedGateway([output]);
+    const down = await handleTutorRequest(await body(), env, ownerOpts({ user: async () => Promise.reject(new Error("supabase down")), gatewayFactory: () => gateway }));
+    expect(down).toMatchObject({ status: 502, json: { error: "auth_unavailable" } });
+    expect(gateway.requests).toHaveLength(0);
+  });
+
+  it("the allowlist can be overridden for tests, and the default is the owner list", async () => {
+    const opts = (owners?: readonly string[]) => ownerOpts({ user: async () => ({ id: STRANGER }), owners, gatewayFactory: () => new ScriptedGateway([output]) });
+    expect((await handleTutorRequest(await body(), env, opts())).status).toBe(403);
+    expect((await handleTutorRequest(await body(), env, opts([STRANGER]))).status).toBe(200);
+  });
+
+  it("verifies the token with Supabase Auth as the user (anon key, no service key) and reads only the id", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const reply = (status: number, json: unknown) =>
+      (async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return { ok: status < 300, status, json: async () => json } as Response;
+      }) as unknown as typeof fetch;
+    expect(await supabaseUser(env, reply(200, { id: OWNER, email: "someone@example.com" }))("user-jwt")).toEqual({ id: OWNER });
+    expect(calls[0]!.url).toBe("https://proj.supabase.co/auth/v1/user");
+    expect(calls[0]!.init.method).toBe("GET");
+    expect(calls[0]!.init.headers).toMatchObject({ apikey: "anon", authorization: "Bearer user-jwt" });
+    expect(await supabaseUser(env, reply(401, {}))("t")).toBe("unauthorized");
+    expect(await supabaseUser(env, reply(403, {}))("t")).toBe("unauthorized");
+    expect(await supabaseUser(env, reply(200, {}))("t")).toBe("unauthorized");
+    expect(await supabaseUser(env, reply(200, { id: 5 }))("t")).toBe("unauthorized");
+    await expect(supabaseUser(env, reply(500, {}))("t")).rejects.toThrow(/Auth check failed/);
+  });
+});
+
+describe("SECURITY: only signed-in users within their daily quota reach the model", () => {
+  it("429 when today's quota is used up, 401 when the quota RPC rejects the token; the model is never called", async () => {
+    const gateway = new ScriptedGateway([output]);
+    const run = (quota: QuotaCheck) => body().then((b) => handleTutorRequest(b, env, ownerOpts({ quota, gatewayFactory: () => gateway })));
     expect(await run(async () => "unauthorized")).toMatchObject({ status: 401, json: { error: "unauthorized" } });
     expect(await run(async () => "over")).toMatchObject({ status: 429, json: { error: "quota_exceeded" } });
     expect(await run(async () => Promise.reject(new Error("supabase down")))).toMatchObject({ status: 502, json: { error: "auth_unavailable" } });
@@ -159,7 +258,7 @@ function fakeFetch(res: { ok: boolean; status: number; json: unknown } | Error) 
   return { impl, calls };
 }
 
-const answer: CoachAnswer = { output, rejected: [], retried: false, model: { provider: "anthropic", model: "m", promptVersion: "1" } };
+const answer: CoachAnswer = { output, flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } };
 const signedIn = async () => "user-jwt";
 
 describe("RemoteCoach", () => {
@@ -170,6 +269,8 @@ describe("RemoteCoach", () => {
     expect(calls[0]!.url).toBe("/api/tutor");
     expect(JSON.parse(String(calls[0]!.init!.body)).request).toBe("x");
     expect((calls[0]!.init!.headers as Record<string, string>).authorization).toBe("Bearer user-jwt");
+    // Only the question, the context and the history are sent: no user id.
+    expect(Object.keys(JSON.parse(String(calls[0]!.init!.body))).sort()).toEqual(["context", "history", "request"]);
   });
 
   it("does not call the server when signed out", async () => {
@@ -178,15 +279,19 @@ describe("RemoteCoach", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("rejects malformed responses and maps errors", async () => {
+  it("rejects malformed responses (including the legacy proposals contract) and maps errors, 403 included", async () => {
     const ctx = (await body()).context;
     const ask = (r: Parameters<typeof fakeFetch>[0]) => new RemoteCoach({ endpoint: "/x", accessToken: signedIn }, fakeFetch(r).impl).ask({ request: "x", context: ctx });
     await expect(ask({ ok: true, status: 200, json: { output: { message: 1 } } })).rejects.toMatchObject({ code: "unparseable" });
     await expect(ask({ ok: true, status: 200, json: { output } })).rejects.toMatchObject({ code: "unparseable" });
+    await expect(ask({ ok: true, status: 200, json: { ...answer, output: { message: "m", followUpQuestions: [], proposals: [] } } })).rejects.toMatchObject({ code: "unparseable" });
     await expect(ask({ ok: false, status: 401, json: { error: "unauthorized" } })).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(ask({ ok: false, status: 403, json: { error: "forbidden" } })).rejects.toMatchObject({ code: "forbidden" });
     await expect(ask({ ok: false, status: 429, json: { error: "quota_exceeded" } })).rejects.toMatchObject({ code: "rate_limited", message: expect.stringMatching(/today's limit/) });
     await expect(ask({ ok: false, status: 429, json: { error: "rate_limited" } })).rejects.toMatchObject({ code: "rate_limited", message: expect.stringMatching(/a minute/) });
     await expect(ask({ ok: false, status: 422, json: { error: "refusal", message: "declined" } })).rejects.toMatchObject({ code: "refusal" });
+    await expect(ask({ ok: false, status: 504, json: { error: "timeout", message: "slow" } })).rejects.toMatchObject({ code: "timeout" });
+    await expect(ask({ ok: false, status: 503, json: { error: "provider_policy", message: "no private endpoint" } })).rejects.toMatchObject({ code: "provider_policy" });
     await expect(ask({ ok: false, status: 503, json: { error: "not_configured", message: "no key" } })).rejects.toMatchObject({ code: "api", message: "no key" });
     await expect(ask(new Error("offline"))).rejects.toMatchObject({ code: "api" });
   });
@@ -202,7 +307,7 @@ describe("RemoteCoach", () => {
 describe("conversation history", () => {
   it("passes earlier turns to the model and rejects malformed or oversized history", async () => {
     const gateway = new ScriptedGateway([output]);
-    const opts = { authorization: auth, quota: allowAll, callLog: noLog, gatewayFactory: () => gateway };
+    const opts = ownerOpts({ gatewayFactory: () => gateway });
     const history = [{ role: "user", text: "Monte um treino" }, { role: "coach", text: "Quantos dias por semana?" }];
     expect((await handleTutorRequest(await body({ history }), env, opts)).status).toBe(200);
     expect(gateway.requests[0]!.history).toEqual(history);
@@ -225,7 +330,7 @@ describe("conversation history", () => {
 describe("usage and quality metrics (one record per question)", () => {
   const usage = { inputTokens: 1000, outputTokens: 400, cachedInputTokens: 100, cacheWriteTokens: 30, reasoningTokens: 50 };
 
-  async function trainedBody(request = "Build me a routine") {
+  async function trainedBody(request = "How is my training?") {
     const w = world();
     await setup(w);
     const routine = await pushRoutine(w, 60);
@@ -233,22 +338,13 @@ describe("usage and quality metrics (one record per question)", () => {
     return { request, context: await w.coach().buildContext() };
   }
 
-  const invented = (title: string) => ({
-    kind: "new_routine" as const,
-    title,
-    summary: "s",
-    rationale: "r",
-    confidence: "low" as const,
-    assumptions: [],
-    evidence: [{ type: "profile" as const, field: "goals" }],
-    changes: [{ op: "create_routine" as const, name: "X", folder: null, notes: null, exercises: [{ exerciseId: "lib:made-up", restSeconds: 90, notes: null, sets: [{ type: "normal" as const, target: { reps: 10, repMin: null, repMax: null, weightKg: null, durationSeconds: null, distanceMeters: null, rpe: null } }] }] }],
-  });
+  const withEvidence = (ids: string[]) => coachOutput({ analysis: { summary: "s", insights: [{ text: "Bench is steady.", evidenceIds: ids }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
 
-  it("records tokens summed across the retry, the guardrail codes and the outcome, and no text of the conversation", async () => {
+  it("records tokens summed across the repair, the check codes and the outcome, and no text of the conversation", async () => {
     const records: Array<{ token: string; ticket: string; record: CoachCallRecord }> = [];
     const callLog: CallLog = async (token, ticket, record) => void records.push({ token, ticket, record });
-    const gateway = new ScriptedGateway([{ ...output, proposals: [invented("First")] }, { ...output, proposals: [invented("Second")] }], usage);
-    const res = await handleTutorRequest({ ...(await trainedBody("my secret question")), history: [{ role: "user", text: "earlier" }] }, env, { authorization: auth, quota: allowAll, callLog, gatewayFactory: () => gateway });
+    const gateway = new ScriptedGateway([withEvidence(["training_context"]), withEvidence([BENCH])], usage);
+    const res = await handleTutorRequest({ ...(await trainedBody("my secret question")), history: [{ role: "user", text: "earlier" }] }, env, ownerOpts({ callLog, gatewayFactory: () => gateway }));
     expect(res.status).toBe(200);
     await res.after;
     expect(res.json).not.toHaveProperty("usage");
@@ -266,16 +362,27 @@ describe("usage and quality metrics (one record per question)", () => {
       cache_write_input_tokens: 60,
       reasoning_tokens: 100,
       proposals: 0,
-      rejected: 1,
-      issue_codes: ["unknown_exercise", "unknown_exercise"],
+      rejected: 0,
+      issue_codes: ["unknown_evidence_id"],
       history_turns: 1,
     });
-    expect(JSON.stringify(records)).not.toMatch(/secret|earlier|First|Second/);
+    expect(JSON.stringify(records)).not.toMatch(/secret|earlier|training_context/);
+  });
+
+  it("fails closed when the repair is still invalid, and still records the call", async () => {
+    const records: CoachCallRecord[] = [];
+    const callLog: CallLog = async (_t, _k, r) => void records.push(r);
+    const gateway = new ScriptedGateway([withEvidence(["x"]), withEvidence(["y"])], usage);
+    const res = await handleTutorRequest(await trainedBody(), env, ownerOpts({ callLog, gatewayFactory: () => gateway }));
+    expect(res).toMatchObject({ status: 422, json: { error: "invalid_output" } });
+    await res.after;
+    // A run that failed closed still cost two calls; the record keeps their tokens and the check codes.
+    expect(records[0]).toMatchObject({ status: "invalid_output", attempts: 2, input_tokens: 2000, output_tokens: 800, issue_codes: ["unknown_evidence_id", "unknown_evidence_id"] });
   });
 
   it("records failures too, and a failing log never fails the answer", async () => {
     const records: CoachCallRecord[] = [];
-    const run = (g: ScriptedGateway, callLog: CallLog) => trainedBody().then((b) => handleTutorRequest(b, env, { authorization: auth, quota: allowAll, callLog, gatewayFactory: () => g }));
+    const run = (g: ScriptedGateway, callLog: CallLog) => trainedBody().then((b) => handleTutorRequest(b, env, ownerOpts({ callLog, gatewayFactory: () => g })));
     const refused = await run(new ScriptedGateway([new GatewayError("refusal", "no")]), async (_t, _k, r) => void records.push(r));
     expect(refused.status).toBe(422);
     await refused.after;
@@ -285,10 +392,29 @@ describe("usage and quality metrics (one record per question)", () => {
     await expect(failingLog.after).resolves.toBeUndefined();
   });
 
+  it("a provider that reports no usage still completes; the record carries zeros", async () => {
+    const records: CoachCallRecord[] = [];
+    const res = await handleTutorRequest(await trainedBody(), env, ownerOpts({ callLog: async (_t: string, _k: string, r: CoachCallRecord) => void records.push(r), gatewayFactory: () => new ScriptedGateway([output]) }));
+    expect(res.status).toBe(200);
+    await res.after;
+    expect(records[0]).toMatchObject({ status: "ok", input_tokens: 0, output_tokens: 0, reasoning_tokens: 0 });
+  });
+
+  it("logs one structured line per question: latency, model, tokens, outcome; never the key, token, question or answer", async () => {
+    const logs: CoachLogEntry[] = [];
+    const gateway = new ScriptedGateway([coachOutput({ message: "PRIVATE ANSWER TEXT" })], usage);
+    const res = await handleTutorRequest(await trainedBody("PRIVATE QUESTION TEXT"), env, ownerOpts({ log: (e: CoachLogEntry) => void logs.push(e), gatewayFactory: () => gateway }));
+    await res.after;
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ event: "coach_call", provider: "scripted", outcome: "ok", attempts: 1, input_tokens: 1000, output_tokens: 400, reasoning_tokens: 50, cost_usd: null, swap: false });
+    expect(typeof logs[0]!.latency_ms).toBe("number");
+    expect(JSON.stringify(logs)).not.toMatch(/PRIVATE|user-jwt|"k"|anon/);
+  });
+
   it("answers without waiting for the record to be written", async () => {
     let written = false;
     const slowLog: CallLog = () => new Promise((resolve) => setTimeout(() => resolve(void (written = true)), 50));
-    const res = await handleTutorRequest(await trainedBody(), env, { authorization: auth, quota: allowAll, callLog: slowLog, gatewayFactory: () => new ScriptedGateway([output]) });
+    const res = await handleTutorRequest(await trainedBody(), env, ownerOpts({ callLog: slowLog, gatewayFactory: () => new ScriptedGateway([output]) }));
     expect(res.status).toBe(200);
     expect(written).toBe(false);
     await res.after;
@@ -301,7 +427,7 @@ describe("usage and quality metrics (one record per question)", () => {
       calls.push({ url, init });
       return { ok: true, status: 204 } as Response;
     }) as unknown as typeof fetch;
-    const record = { provider: "openai", model: "m", prompt_version: "1", status: "ok", duration_ms: 1, attempts: 1, input_tokens: 1, output_tokens: 1, cached_input_tokens: 0, cache_write_input_tokens: 0, reasoning_tokens: 0, proposals: 0, rejected: 0, issue_codes: [], history_turns: 0 };
+    const record = { provider: "openrouter", model: "m", prompt_version: "1", status: "ok", duration_ms: 1, attempts: 1, input_tokens: 1, output_tokens: 1, cached_input_tokens: 0, cache_write_input_tokens: 0, reasoning_tokens: 0, proposals: 0, rejected: 0, issue_codes: [], history_turns: 0 };
     await supabaseCallLog(env, impl)("user-jwt", "tk", record);
     expect(calls[0]!.url).toBe("https://proj.supabase.co/rest/v1/rpc/finish_coach_call");
     expect(calls[0]!.init.headers).toMatchObject({ apikey: "anon", authorization: "Bearer user-jwt" });
