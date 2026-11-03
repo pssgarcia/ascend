@@ -126,7 +126,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Rotating suggested questions in the empty chat (three themes per new conversation).
 - [x] Coach metrics (D64): token usage per call, `coach_calls` via `log_coach_call`, owner views for cost, guardrail issues and suggestion outcomes. 3 server tests; migration 0007 checked on PGlite. **Prices not filled.**
 - [x] Code review fixes (D66): quota tickets with refunds of failed answers and `finish_coach_call` replacing `log_coach_call` (migration 0007 rewritten, checked on PGlite: 12 checks incl. double close, foreign ticket, refund cap, grants); record written after the response (`waitUntil`); retry keeps the better attempt; prompt 2026-10-17.5 (JSON turns, tags neutralized); chats cleared on sign-out; late replies stay in their conversation; failed training check leaves no orphan question; `nextOrder` with `folderId: null`. New tests: server (ticket, response before record), coach (retry), prompt (injection), domain (null folder), 2 UI. Migration 0007 run on Supabase by the user (2026-10-18).
-- [ ] `apps/api` not deployed.
+- [x] `apps/api` published on the PWA's Vercel project (D93).
 
 ## 2026-10-18 (prompt caching, cache-write cost, D67)
 - [x] Prices filled in `coach_model_prices` by the user (Anthropic and OpenAI, 2026-10-18).
@@ -226,12 +226,19 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Device owner and sign-out (2026-10-29, D92)
 - The owner account is stored with the data and set at sign-in before any sync; local data with no owner is not merged until the user agrees (`unclaimed`). Sign-out offers to remove this device's data and signs out this device only. Tests in `apps/mobile/test/account.test.tsx`.
 
+## Publish the coach HTTP handler (2026-11-02, D93)
+- [x] Root `api/tutor.ts` re-exports `GET` and `POST` from `apps/api/api/tutor.ts`. `vercel.json` sets `functions["api/tutor.ts"].maxDuration` to 60 and keeps `/api/` out of the SPA rewrite.
+- [x] Web `defaultCoachUrl()` is same-origin `/api/tutor` when `EXPO_PUBLIC_TUTOR_URL` is unset (`resolveCoachUrl`). `eas.json` preview and production set `EXPO_PUBLIC_TUTOR_URL` to `https://ascend-one-amber.vercel.app/api/tutor`. `FEATURES.coach` stays `false`.
+- [x] Jest `testTimeout` is 15000 in `apps/mobile`. The Settings hint no longer calls the model key the user's Anthropic key. `scripts/dev.mjs` no longer copies `APP_TOKEN` into `EXPO_PUBLIC_TUTOR_TOKEN`.
+- [ ] Owner steps after merge, not this pull request: Vercel Production variables, Supabase password length 8 and Confirm email, re-check `coach_model_prices`, run `supabase/checks/security.sql`. A CAPTCHA that needs a client token stays off. Pedro merges; the author does not deploy by hand.
+- [ ] Production acceptance after those variables, once each: `GET /api/tutor` → 200 `{"configured":true}`; `POST /api/tutor` with `{}` and no Authorization → 401 `{"error":"unauthorized","message":"Sign in to use the AI coach"}`.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
 - [ ] Live Anthropic call (needs `ANTHROPIC_API_KEY` on `apps/api`)
 - [ ] Set-limit typo alerts (SPEC S7 second half)
-- [ ] Coach server deployed on Vercel (auth and quota done, D61)
+- [x] Coach server published on the PWA's Vercel project (D93). Auth and quota were already done (D61). Production variables and the live GET/POST checks stay outside this pull request.
 - [ ] Training plan PDF: AI fallback on the coach server for other layouts; OCR for scanned PDFs; run on the phone
 - [ ] Diet: equivalence tables in layouts other than columns/grid (editing a saved diet: done, D57)
 - [ ] Reordering exercises by drag; plate calculator; warm-up generator; exercise media

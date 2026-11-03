@@ -395,7 +395,7 @@ const pt: Record<string, string> = {
   "Your app version and phone type go with the message, to help find problems. Never your workouts or diet.": "A versão do app e o tipo de aparelho vão junto com a mensagem, para ajudar a achar problemas. Nunca seus treinos ou sua dieta.",
   "When you finish a routine workout, its targets follow what you lifted (saved as a new routine version).": "Ao finalizar um treino de rotina, as metas passam a seguir o que você levantou (salvo como nova versão da rotina).",
   "Coach server": "Servidor do coach",
-  "The AI coach runs on a small server that holds your Anthropic API key. Your key is never stored in this app.": "O coach de IA roda em um pequeno servidor que guarda sua chave da API da Anthropic. A chave nunca fica guardada neste app.",
+  "The AI coach runs on this app's server. The model key stays on that server and is never stored in this app.": "O coach de IA roda no servidor deste app. A chave do modelo fica nesse servidor e nunca é guardada neste app.",
   "Server address": "Endereço do servidor",
   "rest {time}": "descanso {time}",
   "Sets {a}-{b}": "Séries {a}–{b}",

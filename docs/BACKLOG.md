@@ -105,7 +105,7 @@ sessions + last 12 workouts ≈ 10–15k input tokens, 3–8k output incl. think
 
 ### Prerequisites before opening to other people
 - ~~**Real auth on the coach server**~~ and ~~**per-account quotas**~~: done in D61 (Supabase token checked through
-  `consume_coach_quota`, daily limit per user). Still to do: publish `apps/api` next to the PWA on Vercel.
+  `consume_coach_quota`, daily limit per user). Published on the PWA's Vercel project (D93). The coach UI stays behind `FEATURES.coach`.
 - ~~**Log `response.usage` per call**~~: done in D64 (`coach_calls` table and views). Fill `coach_model_prices` to see cost.
 
 ### Cost levers

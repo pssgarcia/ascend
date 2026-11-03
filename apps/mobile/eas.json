@@ -11,7 +11,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://hglibgkjllvjfnkbjecx.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhnbGliZ2tqbGx2amZua2JqZWN4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MDM5MTIsImV4cCI6MjEwNzQ3OTkxMn0.NrgwxV8yM_LQHA_q7HRzKVWucYu6J5HqJhZq755BQZI"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhnbGliZ2tqbGx2amZua2JqZWN4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MDM5MTIsImV4cCI6MjEwNzQ3OTkxMn0.NrgwxV8yM_LQHA_q7HRzKVWucYu6J5HqJhZq755BQZI",
+        "EXPO_PUBLIC_TUTOR_URL": "https://ascend-one-amber.vercel.app/api/tutor"
       },
       "channel": "preview"
     },
@@ -23,7 +24,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://hglibgkjllvjfnkbjecx.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhnbGliZ2tqbGx2amZua2JqZWN4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MDM5MTIsImV4cCI6MjEwNzQ3OTkxMn0.NrgwxV8yM_LQHA_q7HRzKVWucYu6J5HqJhZq755BQZI"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhnbGliZ2tqbGx2amZua2JqZWN4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MDM5MTIsImV4cCI6MjEwNzQ3OTkxMn0.NrgwxV8yM_LQHA_q7HRzKVWucYu6J5HqJhZq755BQZI",
+        "EXPO_PUBLIC_TUTOR_URL": "https://ascend-one-amber.vercel.app/api/tutor"
       },
       "channel": "production"
     }

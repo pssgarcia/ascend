@@ -267,7 +267,7 @@ export default function Settings() {
       {FEATURES.coach ? (
         <>
           <ListHeader title={t("Coach server")} />
-          <ListRow icon={<Icon name="server" />} label={t("Server address")} hint={t("The AI coach runs on a small server that holds your Anthropic API key. Your key is never stored in this app.")} last>
+          <ListRow icon={<Icon name="server" />} label={t("Server address")} hint={t("The AI coach runs on this app's server. The model key stays on that server and is never stored in this app.")} last>
             <TextField label={t("Server address")} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             <Button label={t("Save and test connection")} onPress={testCoach} />
             {testing ? <T v="small" color={testing.startsWith(t("Connected")) ? colors.accent : colors.warn}>{testing}</T> : null}

@@ -11,12 +11,17 @@ export interface ClientSettings {
 
 const KEY = "aft.client-settings";
 
-export function defaultCoachUrl(): string {
-  const fromEnv = process.env.EXPO_PUBLIC_TUTOR_URL;
-  if (fromEnv) return fromEnv;
+export function resolveCoachUrl(fromEnv: string | undefined, platform: string): string {
+  const trimmed = fromEnv?.trim();
+  if (trimmed) return trimmed;
+  if (platform === "web") return "/api/tutor";
   // With `adb reverse tcp:8787 tcp:8787` a physical phone reaches the PC's coach server as localhost.
   // The Android emulator reaches the host at 10.0.2.2 instead (set it in Settings).
   return "http://localhost:8787/api/tutor";
+}
+
+export function defaultCoachUrl(): string {
+  return resolveCoachUrl(process.env.EXPO_PUBLIC_TUTOR_URL, Platform.OS);
 }
 
 export function createClientSettings() {
@@ -28,7 +33,6 @@ export function createClientSettings() {
   } catch {
     // keep defaults
   }
-  void Platform;
   return {
     get: (): ClientSettings => current,
     save(patch: Partial<ClientSettings>) {
