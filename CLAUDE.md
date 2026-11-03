@@ -28,7 +28,7 @@ Regras inegociáveis do projeto:
 | `packages/storage` | Adaptadores dos ports: memory, IndexedDB (web), SQLite (`SqlDriver`), backup JSON, **sync** (merge em três vias com um remoto; D21). Uma suíte de contrato roda em todos. |
 | `packages/app` | Serviços (inclui `history.importCsv`, D25): Session (rascunho persistido, finish idempotente, write-back na rotina), History, Routine, Exercise, Profile, Recommendation. |
 | `packages/tutor` | Contexto, regras (dupla progressão, platô/deload, nota após pausa ≥28 dias), guardrails (evidência resolve, limites, catálogo/equipamento), prompt (`response_language`), gateways (`AnthropicGateway`, `RemoteGateway`, `ScriptedGateway`), `CoachService`. `@ascend/tutor/server` é o único lugar com o SDK Anthropic. Mensagens pt/en em `messages.ts`. |
-| `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.ts` ou `src/dev-server.ts`). Só usuário logado: token do Supabase validado via `consume_coach_quota` (cota diária, migration 0006, D61) + rate limit por IP. |
+| `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.js`, bundle esbuild de `src/vercel-tutor.ts` via `npm run bundle:vercel-tutor` e commitado, D94; ou `src/dev-server.ts`). Só usuário logado: token do Supabase validado via `consume_coach_quota` (cota diária, migration 0006, D61) + rate limit por IP. |
 | `apps/mobile` | App Expo SDK 57 / RN 0.86 / React 19.2.3 / expo-router. |
 | `supabase/` | `migrations/` (rodar no SQL Editor antes do push), `checks/security.sql` e `checks/usage.sql` (consultas só de leitura para o dono), `test/` (RLS e regras das migrations em PGlite, D80). |
 | `docs/` | SPEC, DECISIONS (D1–D35), PROGRESS, ARCHITECTURE, UI-REFERENCE (observações de layout das capturas do usuário). |

@@ -1,4 +1,5 @@
-// Vercel serverless function. The API key lives only in the server environment.
+// Vercel serverless handler. The API key lives only in the server environment.
+// Deployed as api/tutor.js, an esbuild bundle of this file (npm run bundle:vercel-tutor).
 import { createRateLimiter, handleTutorRequest, tutorStatus } from "@ascend/tutor/server";
 import { waitUntil } from "@vercel/functions";
 

@@ -1,10 +1,10 @@
 {
   "installCommand": "npm ci",
-  "buildCommand": "npm run build:web -w @ascend/mobile",
+  "buildCommand": "npm run bundle:vercel-tutor && npm run build:web -w @ascend/mobile",
   "outputDirectory": "apps/mobile/dist",
   "cleanUrls": false,
   "functions": {
-    "api/tutor.ts": { "maxDuration": 60 }
+    "api/tutor.js": { "maxDuration": 60 }
   },
   "rewrites": [{ "source": "/((?!api/|_expo/|_vercel/|assets/|icons/|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)", "destination": "/index.html" }],
   "headers": [
