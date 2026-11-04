@@ -14,30 +14,32 @@ import { EQUIPMENT, EXERCISE_KINDS, MUSCLES } from "@ascend/domain";
 
 /** A statement and the ids in the training context it relies on (workout, exercise, routine or routine-row ids). */
 export const EvidencedTextSchema = z.object({
-  text: z.string(),
+  text: z.string().max(240),
   evidenceIds: z.array(z.string()).describe("Ids that appear in the training context; never invent or paraphrase an id"),
 });
 
+// The analysis is supporting detail behind an optional "see analysis" view: `message` is the conclusion (there is no
+// separate summary). The bounds are about twice the size of a good concise answer, so one never hits them; a reply
+// that does fails validation and the app shows the usual "try again" (no silent truncation of model output).
 export const CoachAnalysisSchema = z.object({
-  summary: z.string().describe("Two or three sentences on what the data shows"),
-  insights: z.array(EvidencedTextSchema).max(6),
+  insights: z.array(EvidencedTextSchema).max(3).describe("Only what this question needs; [] is fine"),
   volumeFrequency: z
     .object({
-      observations: z.array(EvidencedTextSchema).max(8).describe("Weekly sets and sessions per muscle group, with the numbers from the context"),
-      imbalances: z.array(z.string()).max(4),
+      observations: z.array(EvidencedTextSchema).max(4).describe("Weekly sets and sessions per muscle group, with the numbers from the context"),
+      imbalances: z.array(z.string().max(160)).max(3),
     })
     .nullable()
     .describe("Null unless the question concerns volume, frequency or balance"),
-  potentialIssues: z.array(EvidencedTextSchema).max(4),
+  potentialIssues: z.array(EvidencedTextSchema).max(2),
   recommendations: z
     .array(
       z.object({
-        text: z.string(),
+        text: z.string().max(240),
         explainsEngineRecommendation: z.boolean().describe("True when this explains an item of deterministicProgression"),
         evidenceIds: z.array(z.string()),
       }),
     )
-    .max(5),
+    .max(3),
 });
 
 export const SwapProposalSchema = z.object({
@@ -50,8 +52,8 @@ export const SwapProposalSchema = z.object({
 });
 
 export const TutorOutputSchema = z.object({
-  message: z.string().describe("Direct, conversational reply to the user, grounded in the data"),
-  followUpQuestions: z.array(z.string()).max(3),
+  message: z.string().max(700).describe("Plain text, conclusion first, ideally 30-100 words, grounded in the data"),
+  followUpQuestions: z.array(z.string().max(160)).max(3),
   analysis: CoachAnalysisSchema,
   swapProposal: SwapProposalSchema.nullable().describe("Null unless the user asked for a swap or states a pain/equipment constraint"),
 });

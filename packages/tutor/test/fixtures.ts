@@ -122,7 +122,7 @@ export function coachOutput(over: Partial<TutorOutput> = {}): TutorOutput {
   return {
     message: "Here is what I see.",
     followUpQuestions: [],
-    analysis: { summary: "Steady training.", insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
+    analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
     swapProposal: null,
     ...over,
   };

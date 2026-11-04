@@ -77,13 +77,12 @@ describe("asking the AI coach (Contract A)", () => {
     const output = coachOutput({
       message: "Bench is ready for 62.5 kg.",
       followUpQuestions: ["How many days can you train?"],
-      analysis: { summary: "Bench hit the top of the range.", insights: [{ text: "Three sessions at 60 kg.", evidenceIds: [s.ids[2]!, BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [{ text: "The engine raises bench to 62.5 kg.", explainsEngineRecommendation: true, evidenceIds: [BENCH] }] },
+      analysis: { insights: [{ text: "Three sessions at 60 kg.", evidenceIds: [s.ids[2]!, BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [{ text: "The engine raises bench to 62.5 kg.", explainsEngineRecommendation: true, evidenceIds: [BENCH] }] },
     });
     const gateway = new ScriptedGateway([output]);
     const reply = await s.w.coach(gateway).ask("Should I add weight to bench?");
     expect(reply.retried).toBe(false);
     expect(reply.recommendations).toEqual([]);
-    expect(reply.analysis.summary).toBe("Bench hit the top of the range.");
     expect(reply.followUpQuestions).toEqual(["How many days can you train?"]);
     expect(await s.w.storage.recommendations.list()).toEqual([]);
     // The coach was handed the engine's recommendation to explain.
@@ -157,8 +156,8 @@ describe("asking the AI coach (Contract A)", () => {
 
   it("fabricated evidence gets one repair attempt that lists the problem; the corrected answer is kept", async () => {
     const s = await steadyWorld();
-    const bad = coachOutput({ analysis: { summary: "s", insights: [{ text: "Bench is steady.", evidenceIds: ["training_context"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
-    const good = coachOutput({ analysis: { summary: "s", insights: [{ text: "Bench is steady.", evidenceIds: [BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const bad = coachOutput({ analysis: { insights: [{ text: "Bench is steady.", evidenceIds: ["training_context"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const good = coachOutput({ analysis: { insights: [{ text: "Bench is steady.", evidenceIds: [BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
     const gateway = new ScriptedGateway([bad, good]);
     const reply = await s.w.coach(gateway).ask("How is my bench?");
     expect(reply.retried).toBe(true);
@@ -168,18 +167,23 @@ describe("asking the AI coach (Contract A)", () => {
 
   it("fails closed when the repair is still invalid, and when the provider fails: nothing is stored", async () => {
     const s = await steadyWorld();
-    const bad = coachOutput({ analysis: { summary: "s", insights: [{ text: "x", evidenceIds: ["nope"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const bad = coachOutput({ analysis: { insights: [{ text: "x", evidenceIds: ["nope"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
     await expect(s.w.coach(new ScriptedGateway([bad, bad])).ask("How is my bench?")).rejects.toMatchObject({ code: "invalid_output" });
     await expect(s.w.coach(new ScriptedGateway([bad, new GatewayError("timeout", "slow")])).ask("x")).rejects.toMatchObject({ code: "timeout" });
     await expect(s.w.coach(new ScriptedGateway([new GatewayError("refusal", "The model declined this request")])).ask("x")).rejects.toThrow(/declined/);
     expect(await s.w.storage.recommendations.list()).toEqual([]);
   });
 
-  it("trims long text and caps follow-up questions", async () => {
+  it("keeps a message at the length cap and its follow-up questions", async () => {
     const s = await steadyWorld();
-    const reply = await s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(9000), followUpQuestions: ["a", "b", "c"] })])).ask("x");
-    expect(reply.message.length).toBeLessThanOrEqual(4000);
+    const reply = await s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(700), followUpQuestions: ["a", "b", "c"] })])).ask("x");
+    expect(reply.message).toHaveLength(700);
     expect(reply.followUpQuestions).toHaveLength(3);
+  });
+
+  it("fails closed on a message over the cap instead of truncating it", async () => {
+    const s = await steadyWorld();
+    await expect(s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(9000) })])).ask("x")).rejects.toMatchObject({ code: "unparseable" });
   });
 
   it("feedback is stored on the recommendation and changes no plan", async () => {

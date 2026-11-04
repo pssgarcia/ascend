@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 
 const engine = () => ctx.deterministicProgression.recommendations;
-const out = (text: string, over: Partial<TutorOutput["analysis"]> = {}) => coachOutput({ analysis: { summary: "s", insights: [{ text, evidenceIds: [BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [], ...over } });
+const out = (text: string, over: Partial<TutorOutput["analysis"]> = {}) => coachOutput({ analysis: { insights: [{ text, evidenceIds: [BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [], ...over } });
 const check = (o: TutorOutput, request = "How is my training?", c: TrainingContext = ctx) => validateCoachOutput(o, c, request);
 
 describe("schema (Contract A)", () => {
@@ -54,7 +54,6 @@ describe("schema (Contract A)", () => {
     const full = coachOutput({
       followUpQuestions: ["Quantos dias?"],
       analysis: {
-        summary: "s",
         insights: [{ text: "i", evidenceIds: [BENCH] }],
         volumeFrequency: { observations: [{ text: "o", evidenceIds: [] }], imbalances: ["push > pull"] },
         potentialIssues: [{ text: "p", evidenceIds: [] }],
@@ -75,11 +74,59 @@ describe("schema (Contract A)", () => {
     const item = { text: "t", evidenceIds: [] };
     const analysis = (over: object) => ({ ...coachOutput().analysis, ...over });
     expect(TutorOutputSchema.safeParse(coachOutput({ followUpQuestions: ["a", "b", "c", "d"] })).success).toBe(false);
-    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ insights: Array(7).fill(item) }) })).success).toBe(false);
-    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ potentialIssues: Array(5).fill(item) }) })).success).toBe(false);
-    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ recommendations: Array(6).fill({ ...item, explainsEngineRecommendation: false }) }) })).success).toBe(false);
-    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ volumeFrequency: { observations: Array(9).fill(item), imbalances: [] } }) })).success).toBe(false);
-    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ volumeFrequency: { observations: [], imbalances: Array(5).fill("x") } }) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ insights: Array(4).fill(item) }) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ potentialIssues: Array(3).fill(item) }) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ recommendations: Array(4).fill({ ...item, explainsEngineRecommendation: false }) }) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ volumeFrequency: { observations: Array(5).fill(item), imbalances: [] } }) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ volumeFrequency: { observations: [], imbalances: Array(4).fill("x") } }) })).success).toBe(false);
+    // The new maxima are still reachable.
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ insights: Array(3).fill(item), potentialIssues: Array(2).fill(item), recommendations: Array(3).fill({ ...item, explainsEngineRecommendation: false }), volumeFrequency: { observations: Array(4).fill(item), imbalances: Array(3).fill("x") } }) })).success).toBe(true);
+  });
+
+  it("accepts an analysis without summary", () => {
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] } })).success).toBe(true);
+  });
+
+  it("caps the length of every free-text field", () => {
+    const long = (n: number) => "a".repeat(n);
+    const analysis = (over: object) => ({ ...coachOutput().analysis, ...over });
+    expect(TutorOutputSchema.safeParse(coachOutput({ message: long(700) })).success).toBe(true);
+    expect(TutorOutputSchema.safeParse(coachOutput({ message: long(701) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ followUpQuestions: [long(161)] })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ insights: [{ text: long(241), evidenceIds: [] }] }) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ recommendations: [{ text: long(241), explainsEngineRecommendation: true, evidenceIds: [] }] }) })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ volumeFrequency: { observations: [], imbalances: [long(161)] } }) })).success).toBe(false);
+  });
+
+  it("leaves the swap contract untouched", () => {
+    const swap = { routineId: "r", rowId: "w", currentExerciseId: "a", proposedExerciseId: "b", rationale: "a".repeat(1000), assumptions: ["x", "y", "z"] };
+    expect(TutorOutputSchema.safeParse(coachOutput({ swapProposal: swap })).success).toBe(true);
+    expect(TutorOutputSchema.safeParse(coachOutput({ swapProposal: { ...swap, assumptions: ["1", "2", "3", "4"] } })).success).toBe(false);
+  });
+
+  it("the JSON schema sent to the provider is strict, carries the bounds and has no summary", async () => {
+    const { zodTextFormat } = await import("openai/helpers/zod");
+    const format = zodTextFormat(TutorOutputSchema, "coach_reply");
+    const json = JSON.stringify(format.schema);
+    expect(format.strict).toBe(true);
+    expect(json).not.toContain('"summary"');
+    expect(json).toContain('"maxLength":700');
+    expect(json).toContain('"maxLength":240');
+    expect(json).toContain('"maxLength":160');
+    expect(json).toContain('"maxItems":2');
+    expect(json).toContain('"maxItems":3');
+    expect(json).toContain('"maxItems":4');
+    // Strict mode: every key of every object is required and nothing else is allowed.
+    const walk = (n: unknown): void => {
+      if (!n || typeof n !== "object") return;
+      const o = n as Record<string, unknown>;
+      if (o.properties && typeof o.properties === "object") {
+        expect([...(o.required as string[])].sort()).toEqual(Object.keys(o.properties).sort());
+        expect(o.additionalProperties).toBe(false);
+      }
+      for (const v of Object.values(o)) walk(v);
+    };
+    walk(format.schema);
   });
 });
 
@@ -275,7 +322,7 @@ describe("coach loop", () => {
     const name = ctx.exercises.find((e) => e.exerciseId === BENCH)!.name;
     const faithful = coachOutput({
       message: `${name}: o engine manda ir de 100 para 102.5 kg.`,
-      analysis: { summary: "s", insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [{ text: `${name} sobe para 102.5 kg porque as 3 séries bateram 10 repetições com 100 kg.`, explainsEngineRecommendation: true, evidenceIds: [BENCH, workoutIds[1]!] }] },
+      analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [{ text: `${name} sobe para 102.5 kg porque as 3 séries bateram 10 repetições com 100 kg.`, explainsEngineRecommendation: true, evidenceIds: [BENCH, workoutIds[1]!] }] },
     });
     const run = await runCoach(new ScriptedGateway([faithful]), { request: "Devo subir o supino?", context: ctx });
     expect(run).toMatchObject({ attempts: 1, retried: false, swap: false });
@@ -337,7 +384,6 @@ describe("offline eval of the benchmark scenarios", () => {
       request: "Meu volume semanal está equilibrado?",
       answers: () => [
         out("x", {
-          summary: "Treino 2x por semana, com mais empurrar que puxar.",
           volumeFrequency: { observations: [{ text: `Peito: ${ctx.setsPerMuscleGroup["chest"] ?? 0} séries nas últimas 4 semanas, em 2 sessões.`, evidenceIds: [routineId, BENCH] }], imbalances: ["Sem treino de pernas registrado."] },
         }),
       ],
