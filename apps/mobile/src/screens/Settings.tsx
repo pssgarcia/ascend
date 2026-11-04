@@ -7,7 +7,6 @@ import React, { useState } from "react";
 import { Platform, Pressable, Switch, View } from "react-native";
 import { errorMessage, useAction, useApp } from "../core/AppProvider";
 import { readPickedText } from "../core/files";
-import { isCoachUnlocked } from "../core/features";
 import { useInstallApp } from "../core/installApp";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
@@ -48,8 +47,6 @@ export default function Settings() {
   const { rt, profile, settings, toast, bump, scheme, setTheme } = useApp();
   const themeChoice = settings.get().theme;
   const act = useAction();
-  const [url, setUrl] = useState(settings.get().coachUrl);
-  const [testing, setTesting] = useState<string | null>(null);
   const [restOpen, setRestOpen] = useState(false);
   const [csvBusy, setCsvBusy] = useState(false);
   const [csv, setCsv] = useState<{ text: string; candidates: CsvRoutineCandidate[]; chosen: string[]; existing: string[] } | null>(null);
@@ -191,13 +188,6 @@ export default function Settings() {
     }
   };
 
-  const testCoach = async () => {
-    settings.save({ coachUrl: url.trim() });
-    setTesting(t("Checking…"));
-    const s = await rt.coachServer.status();
-    setTesting(s.configured ? t("Connected") : t("Could not reach a configured coach server at that address."));
-  };
-
   return (
     <Screen padded={false} style={{ backgroundColor: colors.groupBg }}>
       <NavHeader title={t("Settings")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
@@ -263,17 +253,6 @@ export default function Settings() {
 
       <ListHeader title={t("Privacy")} />
       <ListRow icon={<Icon name="info" />} label={t("Anonymous usage and error reports")} hint={t("To keep the app working well, it counts the days it is opened and sends the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail.")} last />
-
-      {isCoachUnlocked(cloud.userId) ? (
-        <>
-          <ListHeader title={t("Coach server")} />
-          <ListRow icon={<Icon name="server" />} label={t("Server address")} hint={t("The AI coach runs on this app's server. The model key stays on that server and is never stored in this app.")} last>
-            <TextField label={t("Server address")} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-            <Button label={t("Save and test connection")} onPress={testCoach} />
-            {testing ? <T v="small" color={testing.startsWith(t("Connected")) ? colors.accent : colors.warn}>{testing}</T> : null}
-          </ListRow>
-        </>
-      ) : null}
 
       <ListHeader title={t("Your data")} />
       <ListRow icon={<Icon name="share" />} label={t("Export backup")} onPress={doExport} chevron={chevron} />

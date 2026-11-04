@@ -53,10 +53,12 @@ describe("Coach route", () => {
 });
 
 describe("Settings: coach server address", () => {
-  it("is shown to the owner and hidden from everyone else", async () => {
+  it("is never shown: the endpoint is resolved automatically, not configured by people", async () => {
     mockUserId = OWNER;
     const owner = await renderScreen(<Settings />);
-    expect(await screen.findByText("Coach server")).toBeTruthy();
+    await screen.findByText("Privacy");
+    expect(screen.queryByText("Coach server")).toBeNull();
+    expect(screen.queryByText("Server address")).toBeNull();
     owner.unmount();
 
     mockUserId = STRANGER;
