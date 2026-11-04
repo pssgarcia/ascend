@@ -6,15 +6,16 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, useAction, useApp, useData } from "../core/AppProvider";
+import { normalizeAnalysis } from "../core/coachAnalysis";
 import { chatTitle, type ChatMessage, type CoachChat } from "../core/coachChats";
 import { useCloud } from "../core/CloudProvider";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
-import { Button, IconButton, Row, T, useConfirm } from "../ui/kit";
+import { Button, Chip, IconButton, Row, T, useConfirm } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { AboutSheet, ChatsSheet, DismissSheet, HelpSheet } from "./coach/CoachSheets";
-import { AnalysisView } from "./coach/Analysis";
+import { AnalysisDetails, AnalysisHighlights } from "./coach/Analysis";
 import { ProposalCard } from "./coach/ProposalCard";
 
 // The coach as a chat (D63): questions on the right, answers on the left with the analysis and, when asked for, an
@@ -130,6 +131,8 @@ export default function Coach() {
   }, [rt]);
 
   const messages = chat?.messages ?? [];
+  // What of each reply's analysis is drawn (old chats included); computed once per open conversation, never written back.
+  const views = useMemo(() => new Map(messages.flatMap((m) => (m.analysis ? [[m.id, normalizeAnalysis(m.analysis)] as const] : []))), [chat]);
 
   const openChat = (c: CoachChat | null) => {
     openId.current = c?.id ?? null;
@@ -270,14 +273,7 @@ export default function Coach() {
             ) : (
               <View key={m.id} style={{ gap: space.md }}>
                 <T style={{ lineHeight: 22 }} color={m.failed ? colors.danger : colors.text}>{m.text}</T>
-                {m.followUps?.length ? (
-                  <View style={{ gap: 4 }}>
-                    {m.followUps.map((q, i) => (
-                      <T key={i} style={{ lineHeight: 22 }}>• {q}</T>
-                    ))}
-                  </View>
-                ) : null}
-                {m.analysis ? <AnalysisView analysis={m.analysis} names={data?.names ?? {}} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} /> : null}
+                {views.get(m.id) ? <AnalysisHighlights view={views.get(m.id)!} /> : null}
                 {(m.recommendationIds ?? []).map((id) => {
                   const r = recsById.get(id);
                   return r ? (
@@ -295,6 +291,14 @@ export default function Coach() {
                   ) : null;
                 })}
                 {m.discarded ? <T v="small" color={colors.faint}>{tn(m.discarded, "{n} exercise swap was discarded because it did not pass the compatibility checks.", "{n} exercise swaps were discarded because they did not pass the compatibility checks.")}</T> : null}
+                {m.followUps?.length ? (
+                  <View style={{ gap: space.xs, alignItems: "flex-start" }}>
+                    {m.followUps.slice(0, 3).map((q, i) => (
+                      <Chip key={i} label={q} onPress={() => void send(q)} />
+                    ))}
+                  </View>
+                ) : null}
+                {views.get(m.id) ? <AnalysisDetails view={views.get(m.id)!} names={data?.names ?? {}} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} /> : null}
                 {m.failed && !needsLogin ? (
                   <Pressable onPress={() => retry(m)} accessibilityRole="button" hitSlop={6}>
                     <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("Try again")}</T>

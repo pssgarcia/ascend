@@ -1,43 +1,66 @@
-import type { CoachAnalysis } from "@ascend/tutor";
-import React from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import type { CoachView, Evidenced } from "../../core/coachAnalysis";
 import { t } from "../../i18n";
+import { Icon } from "../../ui/graphics";
 import { Chip, Row, T } from "../../ui/kit";
 import { colors, radius, space } from "../../ui/theme";
 
-type Evidenced = { text: string; evidenceIds: string[] };
+// The coach's reading of the data (Contract A), drawn so the first screen answers in seconds: the message (drawn by the
+// chat), at most ONE recommendation line and the points of attention, always visible; everything else (what the data
+// shows, volume and frequency, further recommendations and the exercises they cite) behind "See analysis". It is display
+// only: it carries no load and changes nothing. Evidence ids that name an exercise become links to that exercise.
 
-/**
- * The coach's reading of the data (Contract A): what it sees in the history, volume and frequency per muscle, points
- * of attention, and plain-language explanations of what the progression engine suggests. It is display only: it
- * carries no load and changes nothing. Evidence ids that name an exercise become links to that exercise.
- */
-export function AnalysisView({ analysis, names, onOpenExercise }: { analysis: CoachAnalysis; names: Record<string, string>; onOpenExercise: (id: string) => void }) {
-  const volume = analysis.volumeFrequency;
-  const empty = !analysis.summary.trim() && !analysis.insights.length && !volume && !analysis.potentialIssues.length && !analysis.recommendations.length;
-  if (empty) return null;
+type Names = Record<string, string>;
+type OpenExercise = (id: string) => void;
+
+/** What always shows under the message: the recommendation that explains the app's suggestion, and the points of attention. */
+export function AnalysisHighlights({ view }: { view: CoachView }) {
+  if (!view.primary && !view.alerts.length) return null;
   return (
-    <View style={styles.box} testID="coach-analysis">
-      {analysis.summary.trim() ? <T v="small">{analysis.summary}</T> : null}
-      <Section title={t("WHAT THE DATA SHOWS")} items={analysis.insights} names={names} onOpenExercise={onOpenExercise} />
-      {volume ? (
-        <View style={{ gap: space.xs }}>
-          <T v="tiny" color={colors.muted}>{t("VOLUME AND FREQUENCY")}</T>
-          {volume.observations.map((o, i) => (
-            <Line key={i} item={o} names={names} onOpenExercise={onOpenExercise} />
-          ))}
-          {volume.imbalances.map((x, i) => (
-            <T key={`b${i}`} v="small" color={colors.warn}>• {x}</T>
-          ))}
-        </View>
-      ) : null}
-      <Section title={t("POINTS OF ATTENTION")} items={analysis.potentialIssues} names={names} onOpenExercise={onOpenExercise} warn />
-      <Section title={t("ABOUT THE APP'S SUGGESTIONS")} items={analysis.recommendations} names={names} onOpenExercise={onOpenExercise} />
+    <View style={{ gap: space.xs }} testID="coach-analysis">
+      {view.primary ? <T v="small" style={{ lineHeight: 20 }}>{view.primary.text}</T> : null}
+      {view.alerts.map((a, i) => (
+        <T key={i} v="small" color={colors.warn} style={{ lineHeight: 20 }}>{a.text}</T>
+      ))}
     </View>
   );
 }
 
-function Section({ title, items, names, onOpenExercise, warn }: { title: string; items: Evidenced[]; names: Record<string, string>; onOpenExercise: (id: string) => void; warn?: boolean }) {
+/** "See analysis": the supporting detail, collapsed by default and hidden entirely when there is none. */
+export function AnalysisDetails({ view, names, onOpenExercise }: { view: CoachView; names: Names; onOpenExercise: OpenExercise }) {
+  const [open, setOpen] = useState(false);
+  if (!view.hasDetails) return null;
+  const { insights, volume, extraIssues, otherRecs } = view.details;
+  return (
+    <View style={{ gap: space.sm }}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={6} testID="coach-analysis-toggle" style={styles.toggle}>
+        <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{open ? t("Hide analysis") : t("See analysis")}</T>
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={14} color={colors.accent} />
+      </Pressable>
+      {open ? (
+        <View style={styles.box} testID="coach-analysis-details">
+          <Section title={t("WHAT THE DATA SHOWS")} items={insights} names={names} onOpenExercise={onOpenExercise} />
+          {volume ? (
+            <View style={{ gap: space.xs }}>
+              <T v="tiny" color={colors.muted}>{t("VOLUME AND FREQUENCY")}</T>
+              {volume.observations.map((o, i) => (
+                <Line key={i} item={o} names={names} onOpenExercise={onOpenExercise} />
+              ))}
+              {volume.imbalances.map((x, i) => (
+                <T key={`b${i}`} v="small" color={colors.warn}>• {x}</T>
+              ))}
+            </View>
+          ) : null}
+          <Section title={t("POINTS OF ATTENTION")} items={extraIssues} names={names} onOpenExercise={onOpenExercise} warn />
+          <Section title={t("ABOUT THE APP'S SUGGESTIONS")} items={otherRecs} names={names} onOpenExercise={onOpenExercise} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Section({ title, items, names, onOpenExercise, warn }: { title: string; items: Evidenced[]; names: Names; onOpenExercise: OpenExercise; warn?: boolean }) {
   if (!items.length) return null;
   return (
     <View style={{ gap: space.xs }}>
@@ -49,7 +72,7 @@ function Section({ title, items, names, onOpenExercise, warn }: { title: string;
   );
 }
 
-function Line({ item, names, onOpenExercise, color }: { item: Evidenced; names: Record<string, string>; onOpenExercise: (id: string) => void; color?: string }) {
+function Line({ item, names, onOpenExercise, color }: { item: Evidenced; names: Names; onOpenExercise: OpenExercise; color?: string }) {
   const exercises = [...new Set(item.evidenceIds)].filter((id) => names[id]);
   return (
     <View style={{ gap: 4 }}>
@@ -66,6 +89,9 @@ function Line({ item, names, onOpenExercise, color }: { item: Evidenced; names: 
 }
 
 const styles = {
+  get toggle() {
+    return { flexDirection: "row" as const, alignItems: "center" as const, gap: 4, alignSelf: "flex-start" as const };
+  },
   get box() {
     return { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surface3, borderRadius: radius.lg, padding: space.md, gap: space.md, backgroundColor: colors.card };
   },

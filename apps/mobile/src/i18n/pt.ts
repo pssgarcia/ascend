@@ -1072,6 +1072,8 @@ const pt: Record<string, string> = {
   "VOLUME AND FREQUENCY": "VOLUME E FREQUÊNCIA",
   "POINTS OF ATTENTION": "PONTOS DE ATENÇÃO",
   "ABOUT THE APP'S SUGGESTIONS": "SOBRE AS SUGESTÕES DO APP",
+  "See analysis": "Ver análise",
+  "Hide analysis": "Ocultar análise",
   "This swap is no longer compatible with your routine or equipment.": "Essa troca não é mais compatível com a sua rotina ou com o seu equipamento.",
   "The coach can only propose exercise swaps.": "O coach só pode propor trocas de exercício.",
   "The swap refers to a routine exercise that no longer exists": "A troca se refere a um exercício da rotina que não existe mais",
