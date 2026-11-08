@@ -122,7 +122,7 @@ export default function Coach() {
 
   const messages = chat?.messages ?? [];
   // What of each reply's analysis is drawn (old chats included); computed once per open conversation, never written back.
-  const views = useMemo(() => new Map(messages.flatMap((m) => (m.analysis ? [[m.id, normalizeAnalysis(m.analysis)] as const] : []))), [chat]);
+  const views = useMemo(() => new Map(messages.flatMap((m) => (m.analysis ? [[m.id, normalizeAnalysis(m.analysis, m.text)] as const] : []))), [chat]);
 
   const showChat = (c: CoachChat | null) => {
     openId.current = c?.id ?? null;

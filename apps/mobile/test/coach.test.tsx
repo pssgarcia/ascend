@@ -403,6 +403,32 @@ describe("Coach chat", () => {
     });
   });
 
+  it("draws no repeated highlight under the message, while a real warning and the swap card stay outside the collapse", async () => {
+    coachServer((_q, ctx) => ({
+      message: "Dumbbells are gentler on the shoulders. Keep the same rep range.",
+      analysis: {
+        insights: [{ text: "Four sessions at 60 kg.", evidenceIds: [] }],
+        volumeFrequency: null,
+        potentialIssues: [{ text: "Shoulder pain would rule out the barbell.", evidenceIds: [] }],
+        recommendations: [{ text: "Keep the same rep range.", explainsEngineRecommendation: false, evidenceIds: [] }],
+      },
+      swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle, easier on the shoulders.", assumptions: [] },
+    }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Can you swap my bench press for a dumbbell one?");
+    expect(await screen.findByText(/^Dumbbells are gentler on the shoulders\. Keep the same rep range\.$/)).toBeTruthy();
+    // The recommendation only repeated a sentence of the message: drawn once, as part of the message.
+    expect(screen.getAllByText(/Keep the same rep range/)).toHaveLength(1);
+    expect(screen.queryByTestId("coach-analysis")).not.toBeNull();
+    expect(screen.getByText(/Shoulder pain would rule out the barbell/)).toBeTruthy();
+    expect(await screen.findByText(/^Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\)$/)).toBeTruthy();
+    // The novel supporting line is still behind the toggle.
+    expect(screen.queryByText(/Four sessions at 60 kg/)).toBeNull();
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    expect(await screen.findByText(/Four sessions at 60 kg/)).toBeTruthy();
+    expect(screen.getAllByText(/Keep the same rep range/)).toHaveLength(1);
+  });
+
   it("has no 'see analysis' toggle when the analysis has nothing beyond the visible parts", async () => {
     coachServer(() => ({
       message: "Protein: about 1.6 to 2.2 g per kg a day.",
