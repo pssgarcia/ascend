@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { COACH_OWNER_IDS, GatewayError, RemoteCoach, contextEvidence, isCoachOwner, type CoachAnswer, type TrainingContext, type TutorOutput } from "../src";
+import { z } from "zod";
+import { COACH_OWNER_IDS, CoachAnalysisSchema, CoachAnswerSchema, GatewayError, RemoteCoach, SwapProposalSchema, contextEvidence, isCoachOwner, type CoachAnswer, type TrainingContext, type TutorOutput } from "../src";
 import { ScriptedGateway, bearerToken, createRateLimiter, handleTutorRequest, supabaseCallLog, supabaseQuota, supabaseUser, tutorStatus, type CallLog, type CoachCallRecord, type CoachLogEntry, type QuotaCheck, type TutorEnv, type UserCheck } from "../src/server";
 import { BENCH, OHP, coachOutput, pushRoutine, runSessions, setup, sets, world } from "./fixtures";
 
@@ -434,5 +435,121 @@ describe("usage and quality metrics (one record per question)", () => {
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ p_ticket: "tk", p: record });
     const failing = (async () => ({ ok: false, status: 401 }) as Response) as unknown as typeof fetch;
     await expect(supabaseCallLog(env, failing)("t", "tk", record)).rejects.toThrow(/Call log failed/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Reply context (an answer to a coach question) and the legacy wire alias.
+// ---------------------------------------------------------------------------
+
+/** The answer shape installed clients validate: they require followUpQuestions and tolerate extra keys. */
+const legacyAnswerSchema = z.object({
+  output: z.object({
+    message: z.string().max(700),
+    followUpQuestions: z.array(z.string().max(160)).max(3),
+    analysis: CoachAnalysisSchema,
+    swapProposal: SwapProposalSchema.nullable(),
+  }),
+  flags: z.array(z.string()),
+  retried: z.boolean(),
+  model: z.object({ provider: z.string(), model: z.string(), promptVersion: z.string() }),
+});
+
+describe("reply context", () => {
+  const closedReply = { question: "Qual objetivo?", kind: "closed", selectedOption: "Ganhar massa" };
+
+  it("reaches the model next to the answer, which stays the request, and history stays separate", async () => {
+    const gateway = new ScriptedGateway([output]);
+    const history = [{ role: "user", text: "Meu progresso esta lento" }, { role: "coach", text: "Qual objetivo?" }];
+    const res = await handleTutorRequest(await body({ request: "Ganhar massa", history, replyContext: closedReply }), env, ownerOpts({ gatewayFactory: () => gateway }));
+    expect(res.status).toBe(200);
+    expect(gateway.requests[0]!.request).toBe("Ganhar massa");
+    expect(gateway.requests[0]!.replyContext).toEqual(closedReply);
+    expect(gateway.requests[0]!.history).toEqual(history);
+  });
+
+  it("a free-text answer carries the question and kind but no selected option; old clients send none", async () => {
+    const gateway = new ScriptedGateway([output, output]);
+    const opts = ownerOpts({ gatewayFactory: () => gateway });
+    const free = { question: "Como seu peso mudou?", kind: "open" };
+    expect((await handleTutorRequest(await body({ request: "Perdi 2 kg", replyContext: free }), env, opts)).status).toBe(200);
+    expect(gateway.requests[0]!.replyContext).toEqual(free);
+    expect((await handleTutorRequest(await body(), env, opts)).status).toBe(200);
+    expect(gateway.requests[1]!.replyContext).toBeUndefined();
+    expect("replyContext" in gateway.requests[1]!).toBe(false);
+  });
+
+  it("is validated strictly before the question is counted or the model is called", async () => {
+    let counted = 0;
+    const gateway = new ScriptedGateway([output]);
+    const quota = async () => (counted++, { ticket: "t" });
+    const opts = ownerOpts({ quota, gatewayFactory: () => gateway });
+    const long = (n: number) => "a".repeat(n);
+    const bad: Array<[string, Record<string, unknown>, unknown]> = [
+      ["question too long", {}, { question: long(161), kind: "open" }],
+      ["question empty", {}, { question: "  ", kind: "open" }],
+      ["selectedOption too long", { request: long(41) }, { question: "Q?", kind: "closed", selectedOption: long(41) }],
+      ["selectedOption empty", {}, { question: "Q?", kind: "closed", selectedOption: "" }],
+      ["invalid kind", {}, { question: "Q?", kind: "multi" }],
+      ["selectedOption on an open question", { request: "x" }, { question: "Q?", kind: "open", selectedOption: "x" }],
+      ["unknown key", {}, { question: "Q?", kind: "open", extra: 1 }],
+      ["selectedOption is not the request", { request: "Manter peso" }, closedReply],
+      ["not an object", {}, "Q?"],
+      ["null", {}, null],
+    ];
+    for (const [name, over, replyContext] of bad) {
+      const res = await handleTutorRequest(await body({ request: "x", ...over, replyContext }), env, opts);
+      expect(res.status, name).toBe(400);
+    }
+    expect(counted).toBe(0);
+    expect(gateway.requests).toHaveLength(0);
+  });
+
+  it("stays behind the same identity and owner checks, and a body user id grants nothing", async () => {
+    const gateway = new ScriptedGateway([output]);
+    const stranger = await handleTutorRequest(await body({ request: "Ganhar massa", replyContext: closedReply, userId: OWNER }), env, ownerOpts({ user: async () => ({ id: STRANGER }), gatewayFactory: () => gateway }));
+    expect(stranger.status).toBe(403);
+    expect((await handleTutorRequest(await body({ request: "Ganhar massa", replyContext: closedReply }), env, { gatewayFactory: () => gateway })).status).toBe(401);
+    expect(gateway.requests).toHaveLength(0);
+  });
+
+  it("is the same on the single repair attempt", async () => {
+    const bad = coachOutput({ analysis: { insights: [{ text: "x", evidenceIds: ["nope"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const gateway = new ScriptedGateway([bad, output]);
+    const res = await handleTutorRequest(await body({ request: "Ganhar massa", replyContext: closedReply }), env, ownerOpts({ gatewayFactory: () => gateway }));
+    expect(res).toMatchObject({ status: 200, json: { retried: true } });
+    expect(gateway.requests).toHaveLength(2);
+    expect(gateway.requests[0]!.replyContext).toEqual(closedReply);
+    expect(gateway.requests[1]!.replyContext).toEqual(closedReply);
+    expect(gateway.requests[1]!.priorIssues?.length).toBeGreaterThan(0);
+  });
+});
+
+describe("legacy wire alias for installed clients", () => {
+  const followUps: Array<[string, TutorOutput["followUp"]]> = [
+    ["no question", null],
+    ["an open question", { question: "Como seu peso mudou?", kind: "open", options: null }],
+    ["a closed question", { question: "Qual objetivo?", kind: "closed", options: ["Ganhar massa", "Manter peso"] }],
+  ];
+
+  for (const [name, followUp] of followUps) {
+    it(`derives followUpQuestions after the checks for ${name}, and the previous client accepts the answer`, async () => {
+      const gateway = new ScriptedGateway([coachOutput({ followUp })]);
+      const res = await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => gateway }));
+      expect(res.status).toBe(200);
+      const wire = JSON.parse(JSON.stringify(res.json)) as { output: { followUp: unknown; followUpQuestions: string[] } };
+      expect(wire.output.followUp).toEqual(followUp);
+      expect(wire.output.followUpQuestions).toEqual(followUp ? [followUp.question] : []);
+      expect(legacyAnswerSchema.safeParse(wire).success).toBe(true);
+      // The new client keeps working on the same payload (the alias is an unknown key to it).
+      expect(CoachAnswerSchema.safeParse(wire).data?.output.followUp).toEqual(followUp);
+    });
+  }
+
+  it("is never asked of the model, and an invalid answer never reaches the alias", async () => {
+    const gateway = new ScriptedGateway([coachOutput({ followUp: { question: "Q?", kind: "closed", options: ["a", "A"] } })]);
+    const res = await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => gateway }));
+    expect(res.status).toBe(502);
+    expect(JSON.stringify(res.json)).not.toContain("followUpQuestions");
   });
 });

@@ -13,7 +13,7 @@ import {
   type UserProfile,
 } from "@ascend/domain";
 import { buildTrainingContext } from "./context";
-import type { ChatTurn, CoachAnalysis, FollowUp, TrainingContext } from "./contracts";
+import type { ChatTurn, CoachAnalysis, FollowUp, ReplyContext, TrainingContext } from "./contracts";
 import { GatewayError, type CoachBackend } from "./gateway";
 import { DEFAULT_LIMITS, historyEvidence, validateDraft, type GuardrailLimits } from "./guardrails";
 import { messages } from "./messages";
@@ -119,11 +119,11 @@ export class CoachService {
    * recommendation is its swap proposal, and only after the app checks it again against the user's own routines and
    * exercise catalog. The coach cannot set loads: the rule engine does (refreshRuleBased).
    */
-  async ask(request: string, history: ChatTurn[] = []): Promise<CoachReply> {
+  async ask(request: string, history: ChatTurn[] = [], replyContext?: ReplyContext): Promise<CoachReply> {
     const backend = this.deps.backend;
     if (!backend) throw new GatewayError("api", "No model is configured for the tutor");
     const ctx = await this.buildContext();
-    const answer = await backend.ask({ request, context: ctx, history });
+    const answer = await backend.ask({ request, context: ctx, history, ...(replyContext ? { replyContext } : {}) });
     const { output } = answer;
     const flags = [...answer.flags];
 

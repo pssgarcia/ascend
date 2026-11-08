@@ -41,11 +41,12 @@ function check(output: unknown, ctx: TrainingContext, request: string): Semantic
  * failure fails closed. A swap that fails its checks is dropped, never repaired. Transport errors are not retried.
  */
 export async function runCoach(gateway: ModelGateway, question: CoachQuestion, now: () => number = Date.now): Promise<CoachRun> {
-  const { request } = question;
+  const { request, replyContext } = question;
   const started = now();
   const ctx = withEngineProgression(question.context);
   const history = trimHistory(question.history);
-  const first = await gateway.generate({ request, context: ctx, history });
+  const reply = replyContext ? { replyContext } : {};
+  const first = await gateway.generate({ request, context: ctx, history, ...reply });
   let usage = addUsage(NO_USAGE, first.usage);
   let model = first.model;
   let cost = first.costUsd;
@@ -56,7 +57,7 @@ export async function runCoach(gateway: ModelGateway, question: CoachQuestion, n
   if (sem.hard.length > 0) {
     if (now() - started > REPAIR_MAX_ELAPSED_MS) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
     attempts = 2;
-    const second = await gateway.generate({ request, context: ctx, history, priorIssues: sem.hard.map((i) => i.message) });
+    const second = await gateway.generate({ request, context: ctx, history, ...reply, priorIssues: sem.hard.map((i) => i.message) });
     usage = addUsage(usage, second.usage);
     model = second.model ?? model;
     cost = first.costUsd === undefined && second.costUsd === undefined ? undefined : (first.costUsd ?? 0) + (second.costUsd ?? 0);

@@ -1,4 +1,4 @@
-import { CoachAnswerSchema, MAX_HISTORY_TURNS, MAX_TURN_CHARS, type ChatTurn, type CoachAnswer, type TokenUsage, type TrainingContext } from "./contracts";
+import { CoachAnswerSchema, MAX_HISTORY_TURNS, MAX_TURN_CHARS, type ChatTurn, type CoachAnswer, type ReplyContext, type TokenUsage, type TrainingContext } from "./contracts";
 
 export class GatewayError extends Error {
   constructor(
@@ -27,6 +27,8 @@ export interface CoachQuestion {
   context: TrainingContext;
   /** Earlier messages of the same conversation, oldest first. */
   history?: ChatTurn[];
+  /** Set when `request` answers a question the coach asked. Context for the answer only; never authorization or swap consent. */
+  replyContext?: ReplyContext;
 }
 
 export interface CoachBackend {
@@ -80,7 +82,7 @@ export class RemoteCoach implements CoachBackend {
       res = await this.fetchImpl(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ request: req.request, context: req.context, history: trimHistory(req.history) }),
+        body: JSON.stringify({ request: req.request, context: req.context, history: trimHistory(req.history), ...(req.replyContext ? { replyContext: req.replyContext } : {}) }),
       });
     } catch {
       throw new GatewayError("api", "Could not reach the coach service (are you offline?)");

@@ -181,6 +181,18 @@ describe("asking the AI coach (Contract A)", () => {
     expect(reply.followUp).toEqual({ question: "Qual objetivo?", kind: "closed", options: ["a", "b"] });
   });
 
+  it("hands the reply context to the backend beside the unchanged request and history", async () => {
+    const s = await steadyWorld();
+    const gateway = new ScriptedGateway([coachOutput(), coachOutput()]);
+    const coach = s.w.coach(gateway);
+    const history = [{ role: "user" as const, text: "Quero orientacao" }, { role: "coach" as const, text: "Qual objetivo?" }];
+    const replyContext = { question: "Qual objetivo?", kind: "closed" as const, selectedOption: "Ganhar massa" };
+    await coach.ask("Ganhar massa", history, replyContext);
+    expect(gateway.requests[0]).toMatchObject({ request: "Ganhar massa", history, replyContext });
+    await coach.ask("Outra pergunta", history);
+    expect("replyContext" in gateway.requests[1]!).toBe(false);
+  });
+
   it("fails closed on a message over the cap instead of truncating it", async () => {
     const s = await steadyWorld();
     await expect(s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(9000) })])).ask("x")).rejects.toMatchObject({ code: "unparseable" });
