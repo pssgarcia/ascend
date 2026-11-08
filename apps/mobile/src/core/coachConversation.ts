@@ -71,6 +71,25 @@ export function toHistory(messages: ChatMessage[], recs: Map<string, Recommendat
 }
 
 /**
+ * The association of a stored answer, rebuilt to send it again (retry). `selectedOption` comes back only when the source
+ * is a closed question that still lists exactly the answered text; a free-text answer, or one whose question has left
+ * the stored window, goes again as a reply to the stored question snapshot (open when the source is gone: choices are
+ * never invented). Null for a message that answered nothing.
+ */
+export function retryReply(earlier: ChatMessage[], answer: ChatMessage): { replyTo: ReplyTo; replyContext: ReplyContext } | null {
+  const replyTo = answer.replyTo;
+  if (!replyTo || typeof replyTo.question !== "string" || !replyTo.question.trim()) return null;
+  const source = earlier.find((m) => m.id === replyTo.messageId);
+  const q = source ? questionForMessage(source) : null;
+  const question = replyTo.question.trim().slice(0, MAX_QUESTION);
+  const chosen = q?.kind === "closed" && q.options?.includes(answer.text) ? answer.text : undefined;
+  return {
+    replyTo: { messageId: replyTo.messageId, question },
+    replyContext: { question, kind: q?.kind === "closed" ? "closed" : "open", ...(chosen !== undefined ? { selectedOption: chosen } : {}) },
+  };
+}
+
+/**
  * How an answer is tied to the question it answers: `replyTo` is stored on the user's message (a bounded snapshot, so
  * it survives the source message falling out of the stored window); `replyContext` is sent beside the answer.
  * `selectedOption` exists only when a closed question was answered with one of its options.

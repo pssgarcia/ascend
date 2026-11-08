@@ -8,12 +8,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, useAction, useApp, useData } from "../core/AppProvider";
 import { normalizeAnalysis } from "../core/coachAnalysis";
 import { chatTitle, type ChatMessage, type CoachChat } from "../core/coachChats";
-import { toHistory } from "../core/coachConversation";
+import { questionForMessage, replyMetadata, retryReply, toHistory } from "../core/coachConversation";
 import { useCloud } from "../core/CloudProvider";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
-import { Button, Chip, IconButton, Row, T, useConfirm } from "../ui/kit";
+import { Button, IconButton, Row, T, useConfirm } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { AboutSheet, ChatsSheet, DismissSheet, HelpSheet } from "./coach/CoachSheets";
 import { AnalysisDetails, AnalysisHighlights } from "./coach/Analysis";
@@ -24,6 +24,9 @@ import { ProposalCard } from "./coach/ProposalCard";
 // app's progression engine ("Check my training"), never from the AI. How it works sits behind the help button; past conversations behind the history button.
 
 const newId = () => Crypto.randomUUID();
+
+/** An answer tied to the coach question it answers: what the user's message stores (replyTo) and what the request sends (replyContext). */
+type Reply = ReturnType<typeof replyMetadata>;
 
 /** Suggested questions by theme: progression, balance, planning, history. */
 function suggestionPool(): string[][] {
@@ -81,11 +84,14 @@ export default function Coach() {
   const cloud = useCloud();
   const { confirm, dialog } = useConfirm();
   const scroll = useRef<ScrollView>(null);
+  const input = useRef<TextInput>(null);
 
   const [chat, setChat] = useState<CoachChat | null>(null);
   // The conversation on screen, read after an await: a reply that arrives after the user switched goes to its own chat.
   const openId = useRef<string | null>(null);
   const [draft, setDraft] = useState("");
+  /** The coach question the next message answers (set by Reply, shown as a quote in the composer). Never carried to another conversation. */
+  const [activeReply, setActiveReply] = useState<Reply | null>(null);
   /** Conversations waiting for an answer. */
   const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const pending = !!chat && waiting.has(chat.id);
@@ -118,9 +124,14 @@ export default function Coach() {
   // What of each reply's analysis is drawn (old chats included); computed once per open conversation, never written back.
   const views = useMemo(() => new Map(messages.flatMap((m) => (m.analysis ? [[m.id, normalizeAnalysis(m.analysis)] as const] : []))), [chat]);
 
-  const openChat = (c: CoachChat | null) => {
+  const showChat = (c: CoachChat | null) => {
     openId.current = c?.id ?? null;
     setChat(c);
+  };
+  /** The user moves to another conversation (or a new one): nothing of a reply being composed goes with them. */
+  const openChat = (c: CoachChat | null) => {
+    showChat(c);
+    setActiveReply(null);
   };
 
   const setWaitingFor = (id: string, on: boolean) =>
@@ -142,23 +153,26 @@ export default function Coach() {
     const next = { ...c, updatedAt: now, messages: [...c.messages, ...added] };
     if (base && !rt.chats.get(base.id) && openId.current !== base.id) return next;
     rt.chats.save(next);
-    if (!base || openId.current === base.id) openChat(next);
+    if (!base || openId.current === base.id) showChat(next);
     setChats(rt.chats.list());
     return next;
   };
 
-  const send = async (text: string, base: CoachChat | null = chat) => {
+  /**
+   * Sends the user's own words. `association` says which coach question they answer: it is stored on the message and sent
+   * beside the text; the question itself is never sent as the user's message.
+   */
+  const send = async (text: string, base: CoachChat | null = chat, association: Reply | null = null) => {
     const question = text.trim();
     if (!question || (base && waiting.has(base.id))) return;
-    setDraft("");
-    const withQuestion = append(base, [{ id: newId(), role: "user", text: question, at: Date.now() }]);
+    const withQuestion = append(base, [{ id: newId(), role: "user", text: question, at: Date.now(), ...(association ? { replyTo: association.replyTo } : {}) }]);
     setWaitingFor(withQuestion.id, true);
     let reply: ChatMessage;
     try {
-      const r = await rt.coach.ask(question, toHistory(withQuestion.messages.slice(0, -1), recsById));
+      const r = await rt.coach.ask(question, toHistory(withQuestion.messages.slice(0, -1), recsById), association?.replyContext);
       // A swap dropped for a compatibility reason is worth a line; one dropped because it was not asked for is not.
       const dropped = r.flags.filter((f) => f.startsWith("swap_dropped:") && f !== "swap_dropped:unsolicited").length;
-      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUps: r.followUp ? [r.followUp.question] : [], analysis: r.analysis, discarded: dropped };
+      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUp: r.followUp, analysis: r.analysis, discarded: dropped };
       setRejectedLogin(false);
       bump();
     } catch (e) {
@@ -176,7 +190,22 @@ export default function Coach() {
     const question = chat.messages[i - 1];
     if (i < 1 || question?.role !== "user") return;
     const trimmed = { ...chat, messages: chat.messages.slice(0, i - 1) };
-    void send(question.text, trimmed);
+    void send(question.text, trimmed, retryReply(trimmed.messages, question));
+  };
+
+  /** Sends what is in the composer, as a reply when one is active. */
+  const submitDraft = () => {
+    if (pending || !draft.trim()) return;
+    const association = activeReply;
+    setDraft("");
+    setActiveReply(null);
+    void send(draft, chat, association);
+  };
+
+  /** Reply: prepares the composer (quote and focus); nothing is sent until Send. */
+  const startReply = (messageId: string, q: NonNullable<ReturnType<typeof questionForMessage>>) => {
+    setActiveReply(replyMetadata(messageId, q));
+    input.current?.focus();
   };
 
   /** Fixed-rule suggestions (no AI, offline), posted as a reply in the chat. */
@@ -252,6 +281,11 @@ export default function Coach() {
           messages.map((m) =>
             m.role === "user" ? (
               <View key={m.id} style={styles.userBubble}>
+                {m.replyTo ? (
+                  <View style={styles.answerQuote} testID={`coach-answer-quote-${m.id}`}>
+                    <T v="tiny" color={colors.muted} numberOfLines={2}>{m.replyTo.question}</T>
+                  </View>
+                ) : null}
                 <T>{m.text}</T>
               </View>
             ) : (
@@ -275,13 +309,7 @@ export default function Coach() {
                   ) : null;
                 })}
                 {m.discarded ? <T v="small" color={colors.faint}>{tn(m.discarded, "{n} exercise swap was discarded because it did not pass the compatibility checks.", "{n} exercise swaps were discarded because they did not pass the compatibility checks.")}</T> : null}
-                {m.followUps?.length ? (
-                  <View style={{ gap: space.xs, alignItems: "flex-start" }}>
-                    {m.followUps.slice(0, 3).map((q, i) => (
-                      <Chip key={i} label={q} onPress={() => void send(q)} />
-                    ))}
-                  </View>
-                ) : null}
+                <CoachQuestion message={m} pending={pending} onAnswer={(q, option) => void send(option, chat, replyMetadata(m.id, q, option))} onReply={(q) => startReply(m.id, q)} />
                 {views.get(m.id) ? <AnalysisDetails view={views.get(m.id)!} names={data?.names ?? {}} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} /> : null}
                 {m.failed && !needsLogin ? (
                   <Pressable onPress={() => retry(m)} accessibilityRole="button" hitSlop={6}>
@@ -304,8 +332,18 @@ export default function Coach() {
         ) : (
           <>
             {status && !status.configured ? <T v="small" color={colors.warn} style={{ paddingHorizontal: space.sm }}>{t("The AI coach is not connected. Set the coach server address in Settings.")}</T> : null}
+            {activeReply ? (
+              <View style={styles.replyQuote} testID="coach-reply-quote">
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="tiny" color={colors.muted}>{t("Replying to")}</T>
+                  <T v="small" numberOfLines={2}>{activeReply.replyTo.question}</T>
+                </View>
+                <IconButton icon={<Icon name="x" size={18} color={colors.muted} />} label={t("Cancel reply")} onPress={() => setActiveReply(null)} testID="coach-cancel-reply" />
+              </View>
+            ) : null}
             <View style={styles.composer}>
               <TextInput
+                ref={input}
                 value={draft}
                 onChangeText={setDraft}
                 placeholder={t("Message the coach")}
@@ -315,7 +353,7 @@ export default function Coach() {
                 style={styles.input}
               />
               <Pressable
-                onPress={() => void send(draft)}
+                onPress={submitDraft}
                 disabled={pending || !draft.trim()}
                 accessibilityRole="button"
                 accessibilityLabel={t("Send")}
@@ -357,6 +395,39 @@ export default function Coach() {
         }}
       />
       {dialog}
+    </View>
+  );
+}
+
+/** The question a coach message asks: its text attached to the message, quick answers when closed, and Reply for a typed answer. */
+function CoachQuestion({ message, pending, onAnswer, onReply }: { message: ChatMessage; pending: boolean; onAnswer: (q: NonNullable<ReturnType<typeof questionForMessage>>, option: string) => void; onReply: (q: NonNullable<ReturnType<typeof questionForMessage>>) => void }) {
+  const q = questionForMessage(message);
+  if (!q) return null;
+  return (
+    <View style={styles.question} testID={`coach-question-${message.id}`}>
+      <T style={{ lineHeight: 22 }}>{q.question}</T>
+      {q.kind === "closed" ? (
+        <View style={styles.options}>
+          {q.options!.map((o, i) => (
+            <Pressable
+              key={o}
+              onPress={() => onAnswer(q, o)}
+              disabled={pending}
+              accessibilityRole="button"
+              accessibilityLabel={t("Answer: {option}", { option: o })}
+              accessibilityState={{ disabled: pending }}
+              testID={`coach-option-${message.id}-${i}`}
+              style={({ pressed }) => [styles.option, pending && { opacity: 0.5 }, pressed && { backgroundColor: colors.surface2 }]}
+            >
+              <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{o}</T>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <Pressable onPress={() => onReply(q)} accessibilityRole="button" accessibilityLabel={t("Reply")} testID={`coach-reply-${message.id}`} hitSlop={6} style={styles.replyAction}>
+        <Icon name="compose" size={16} color={colors.accent} />
+        <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("Reply")}</T>
+      </Pressable>
     </View>
   );
 }
@@ -408,6 +479,24 @@ const styles = {
   },
   get userBubble() {
     return { alignSelf: "flex-end" as const, maxWidth: "85%" as const, backgroundColor: colors.surface2, borderRadius: 20, borderBottomRightRadius: 6, paddingHorizontal: space.md + 2, paddingVertical: space.sm + 2 };
+  },
+  get question() {
+    return { gap: space.sm, alignItems: "flex-start" as const, borderLeftWidth: 2, borderLeftColor: colors.accentSoft, paddingLeft: space.md };
+  },
+  get options() {
+    return { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: space.xs };
+  },
+  get option() {
+    return { minHeight: 44, justifyContent: "center" as const, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.accentSoft };
+  },
+  get replyAction() {
+    return { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: 44, alignSelf: "flex-start" as const };
+  },
+  get answerQuote() {
+    return { borderLeftWidth: 2, borderLeftColor: colors.faint, paddingLeft: space.sm, marginBottom: space.xs };
+  },
+  get replyQuote() {
+    return { flexDirection: "row" as const, alignItems: "center" as const, gap: space.sm, backgroundColor: colors.surface, borderRadius: radius.lg, borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: space.md, paddingRight: 2, paddingVertical: 2 };
   },
   get suggestion() {
     return { flexDirection: "row" as const, alignItems: "center" as const, gap: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surface3, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md };

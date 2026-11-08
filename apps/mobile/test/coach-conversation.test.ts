@@ -1,6 +1,6 @@
 import type { Recommendation } from "@ascend/domain";
 import type { ChatMessage } from "../src/core/coachChats";
-import { questionForMessage, replyMetadata, toHistory } from "../src/core/coachConversation";
+import { questionForMessage, replyMetadata, retryReply, toHistory } from "../src/core/coachConversation";
 
 /** Freezes a value deeply: any write by the code under test throws in strict mode. */
 function deepFreeze<T>(v: T): T {
@@ -97,6 +97,39 @@ describe("toHistory", () => {
   it("does not mutate the stored messages", () => {
     const messages = deepFreeze([coach({ followUp: { question: "Q?", kind: "open", options: null } }), user({ replyTo: { messageId: "c", question: "Q?" } })]);
     expect(() => toHistory(messages, new Map())).not.toThrow();
+  });
+});
+
+describe("retryReply", () => {
+  const closed = coach({ id: "c", followUp: { question: "Qual objetivo?", kind: "closed", options: ["Ganhar massa", "Manter peso"] } });
+  const answered = (text: string, extra: Partial<ChatMessage> = {}) => user({ text, replyTo: { messageId: "c", question: "Qual objetivo?" }, ...extra });
+
+  it("an exact option of a closed source goes again as a selected option", () => {
+    expect(retryReply([closed], answered("Ganhar massa"))).toEqual({
+      replyTo: { messageId: "c", question: "Qual objetivo?" },
+      replyContext: { question: "Qual objetivo?", kind: "closed", selectedOption: "Ganhar massa" },
+    });
+  });
+
+  it("free text to a closed source keeps the kind and no selected option", () => {
+    expect(retryReply([closed], answered("Ficar forte"))!.replyContext).toEqual({ question: "Qual objetivo?", kind: "closed" });
+    expect(retryReply([closed], answered("ganhar massa"))!.replyContext).toEqual({ question: "Qual objetivo?", kind: "closed" });
+  });
+
+  it("a legacy or an open source is an open reply", () => {
+    const legacy = coach({ id: "c", followUps: ["Qual objetivo?"] });
+    expect(retryReply([legacy], answered("Ganhar massa"))!.replyContext).toEqual({ question: "Qual objetivo?", kind: "open" });
+    const open = coach({ id: "c", followUp: { question: "Qual objetivo?", kind: "open", options: null } });
+    expect(retryReply([open], answered("Ganhar massa"))!.replyContext).toEqual({ question: "Qual objetivo?", kind: "open" });
+  });
+
+  it("a pruned source keeps the snapshot as an open reply; a message that answered nothing gives none", () => {
+    expect(retryReply([], answered("Ganhar massa"))).toEqual({
+      replyTo: { messageId: "c", question: "Qual objetivo?" },
+      replyContext: { question: "Qual objetivo?", kind: "open" },
+    });
+    expect(retryReply([closed], user())).toBeNull();
+    expect(retryReply([closed], answered("x", { replyTo: { messageId: "c", question: "  " } }))).toBeNull();
   });
 });
 
