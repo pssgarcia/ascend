@@ -27,6 +27,7 @@ export function answerTexts(o: TutorOutput): string[] {
   const a = o.analysis;
   return [
     o.message,
+    ...(o.followUp ? [o.followUp.question, ...(o.followUp.options ?? [])] : []),
     ...a.insights.map((x) => x.text),
     ...(a.volumeFrequency ? [...a.volumeFrequency.observations.map((x) => x.text), ...a.volumeFrequency.imbalances] : []),
     ...a.potentialIssues.map((x) => x.text),
@@ -36,6 +37,24 @@ export function answerTexts(o: TutorOutput): string[] {
 }
 
 const sentences = (text: string) => text.split(/(?<=[.!?;\n])\s+/).filter(Boolean);
+
+const plain = (s: string) => fold(s).replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * The question lives only in followUp: when the last sentence of the message is (a normalized variant of, or contains,
+ * or is contained in) that question, it is removed. Never returns an empty message: if nothing else is left, the
+ * original is kept.
+ */
+export function stripRepeatedQuestion(message: string, followUp: { question: string } | null | undefined): string {
+  if (!followUp) return message;
+  const q = plain(followUp.question);
+  const parts = sentences(message.trim());
+  if (!q || parts.length < 2) return message;
+  const last = plain(parts[parts.length - 1]!);
+  const [short, long] = last.length <= q.length ? [last, q] : [q, last];
+  if (!last || short.length < 8 || !long.includes(short)) return message;
+  return parts.slice(0, -1).join(" ").trim() || message;
+}
 
 /** Numbers written before "kg" in a text: "102.5 kg", "102,5kg", "11.800 kg" (thousands separator). */
 export function kgMentions(text: string): number[] {
@@ -261,16 +280,16 @@ export function validateCoachOutput(output: TutorOutput, ctx: TrainingContext, r
   checkInventedLabs(output, hard);
   softChecks(output, ctx, rows, flags);
 
-  let result = output;
+  let result: TutorOutput = { ...output, message: stripRepeatedQuestion(output.message, output.followUp) };
   if (output.swapProposal) {
     if (!swapSolicited(request, ctx)) {
       flags.push("swap_dropped:unsolicited");
-      result = { ...output, swapProposal: null };
+      result = { ...result, swapProposal: null };
     } else {
       const issues = swapIssues(output.swapProposal, ctx);
       if (issues.length) {
         flags.push(...issues.map((c) => `swap_dropped:${c}`));
-        result = { ...output, swapProposal: null };
+        result = { ...result, swapProposal: null };
       }
     }
   }

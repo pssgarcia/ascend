@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { TutorOutputSchema, buildTrainingContext, deterministicProgression, ruleBasedRecommendations, type TrainingContext, type TutorOutput } from "../src";
+import { TutorModelOutputSchema, TutorOutputSchema, buildTrainingContext, deterministicProgression, ruleBasedRecommendations, type ReplyContext, type TrainingContext, type TutorOutput } from "../src";
 import { REPAIR_MAX_ELAPSED_MS } from "../src/ask";
-import { kgMentions, swapSolicited, validateCoachOutput } from "../src/semantic";
+import { answerTexts, kgMentions, swapSolicited, validateCoachOutput } from "../src/semantic";
 import { ScriptedGateway, runCoach } from "../src/server";
 import { Clock, coachOutput, runSessions, setup, sets, world, type World } from "./fixtures";
 
@@ -52,7 +52,7 @@ const check = (o: TutorOutput, request = "How is my training?", c: TrainingConte
 describe("schema (Contract A)", () => {
   it("accepts a full answer", () => {
     const full = coachOutput({
-      followUpQuestions: ["Quantos dias?"],
+      followUp: { question: "Quantos dias?", kind: "open", options: null },
       analysis: {
         insights: [{ text: "i", evidenceIds: [BENCH] }],
         volumeFrequency: { observations: [{ text: "o", evidenceIds: [] }], imbalances: ["push > pull"] },
@@ -65,7 +65,7 @@ describe("schema (Contract A)", () => {
   });
 
   it("rejects the legacy proposals contract and any answer without the analysis", () => {
-    expect(TutorOutputSchema.safeParse({ message: "m", followUpQuestions: [], proposals: [] }).success).toBe(false);
+    expect(TutorOutputSchema.safeParse({ message: "m", followUp: null, proposals: [] }).success).toBe(false);
     expect(TutorOutputSchema.safeParse({ ...coachOutput(), analysis: undefined }).success).toBe(false);
     expect(TutorOutputSchema.safeParse({ ...coachOutput(), swapProposal: undefined }).success).toBe(false);
   });
@@ -73,7 +73,6 @@ describe("schema (Contract A)", () => {
   it("enforces the list bounds", () => {
     const item = { text: "t", evidenceIds: [] };
     const analysis = (over: object) => ({ ...coachOutput().analysis, ...over });
-    expect(TutorOutputSchema.safeParse(coachOutput({ followUpQuestions: ["a", "b", "c", "d"] })).success).toBe(false);
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ insights: Array(4).fill(item) }) })).success).toBe(false);
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ potentialIssues: Array(3).fill(item) }) })).success).toBe(false);
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ recommendations: Array(4).fill({ ...item, explainsEngineRecommendation: false }) }) })).success).toBe(false);
@@ -81,6 +80,74 @@ describe("schema (Contract A)", () => {
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ volumeFrequency: { observations: [], imbalances: Array(4).fill("x") } }) })).success).toBe(false);
     // The new maxima are still reachable.
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ insights: Array(3).fill(item), potentialIssues: Array(2).fill(item), recommendations: Array(3).fill({ ...item, explainsEngineRecommendation: false }), volumeFrequency: { observations: Array(4).fill(item), imbalances: Array(3).fill("x") } }) })).success).toBe(true);
+  });
+
+  describe("single follow-up question", () => {
+    const parse = (followUp: unknown) => TutorOutputSchema.safeParse({ ...coachOutput(), followUp });
+    const closed = (options: unknown, question = "Qual objetivo?") => ({ question, kind: "closed", options });
+    const open = (question = "Como se sente?") => ({ question, kind: "open", options: null });
+    const long = (n: number) => "a".repeat(n);
+
+    it("accepts one open, closed or no question", () => {
+      for (const followUp of [null, open(), closed(["Ganhar massa", "Manter peso"])]) expect(parse(followUp).success).toBe(true);
+    });
+
+    it("rejects inconsistent or duplicate choices", () => {
+      for (const followUp of [
+        { question: "Objetivo?", kind: "open", options: ["A", "B"] },
+        { question: "Objetivo?", kind: "closed", options: null },
+        closed([" A ", "a"]),
+        closed(["Ganhar  massa", "ganhar massa"]),
+        closed(["", "B"]),
+        closed(["  ", "B"]),
+      ]) {
+        expect(parse(followUp).success).toBe(false);
+      }
+    });
+
+    it("enforces the boundaries of the question and of the choices", () => {
+      expect(parse(open(long(160))).success).toBe(true);
+      expect(parse(open(long(161))).success).toBe(false);
+      expect(parse(open("   ")).success).toBe(false);
+      expect(parse(open("")).success).toBe(false);
+      expect(parse(closed(["a", "b"])).success).toBe(true);
+      expect(parse(closed(["a", "b", "c", "d"])).success).toBe(true);
+      expect(parse(closed(["a"])).success).toBe(false);
+      expect(parse(closed(["a", "b", "c", "d", "e"])).success).toBe(false);
+      expect(parse(closed([long(40), "b"])).success).toBe(true);
+      expect(parse(closed([long(41), "b"])).success).toBe(false);
+    });
+
+    it("requires every key and a known kind", () => {
+      expect(parse({ question: "Objetivo?", kind: "open" }).success).toBe(false);
+      expect(parse({ kind: "open", options: null }).success).toBe(false);
+      expect(parse({ question: "Objetivo?", options: null }).success).toBe(false);
+      expect(parse({ question: "Objetivo?", kind: "multi", options: null }).success).toBe(false);
+      expect(TutorOutputSchema.safeParse({ ...coachOutput(), followUp: undefined }).success).toBe(false);
+    });
+
+    it("keeps the legacy array out of the model's output", () => {
+      const { followUp: _f, ...rest } = coachOutput();
+      expect(TutorOutputSchema.safeParse({ ...rest, followUpQuestions: ["Quantos dias?"] }).success).toBe(false);
+      expect(TutorModelOutputSchema.shape).not.toHaveProperty("followUpQuestions");
+    });
+
+    it("the provider shape is plain: nullable, every key required, bounded, no alias, no refinement", async () => {
+      const { zodTextFormat } = await import("openai/helpers/zod");
+      const schema = zodTextFormat(TutorModelOutputSchema, "coach_reply").schema as { required: string[]; properties: Record<string, { anyOf?: unknown[] }> };
+      expect(schema.required.sort()).toEqual(["analysis", "followUp", "message", "swapProposal"]);
+      expect(Object.keys(schema.properties)).not.toContain("followUpQuestions");
+      const followUp = JSON.stringify(schema.properties.followUp);
+      expect(followUp).toContain('"type":"null"');
+      expect(schema.properties.followUp!.anyOf).toHaveLength(2);
+      expect(followUp).toContain('"enum":["open","closed"]');
+      expect(followUp).toContain('"maxLength":160');
+      expect(followUp).toContain('"maxLength":40');
+      expect(followUp).toContain('"maxItems":4');
+      // The plain shape cannot see the cross-field rules; the runtime schema is what the server holds answers to.
+      expect(TutorModelOutputSchema.safeParse({ ...coachOutput(), followUp: closed(["A", "a"]) }).success).toBe(true);
+      expect(TutorOutputSchema.safeParse({ ...coachOutput(), followUp: closed(["A", "a"]) }).success).toBe(false);
+    });
   });
 
   it("accepts an analysis without summary", () => {
@@ -92,7 +159,7 @@ describe("schema (Contract A)", () => {
     const analysis = (over: object) => ({ ...coachOutput().analysis, ...over });
     expect(TutorOutputSchema.safeParse(coachOutput({ message: long(700) })).success).toBe(true);
     expect(TutorOutputSchema.safeParse(coachOutput({ message: long(701) })).success).toBe(false);
-    expect(TutorOutputSchema.safeParse(coachOutput({ followUpQuestions: [long(161)] })).success).toBe(false);
+    expect(TutorOutputSchema.safeParse(coachOutput({ followUp: { question: long(161), kind: "open", options: null } })).success).toBe(false);
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ insights: [{ text: long(241), evidenceIds: [] }] }) })).success).toBe(false);
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ recommendations: [{ text: long(241), explainsEngineRecommendation: true, evidenceIds: [] }] }) })).success).toBe(false);
     expect(TutorOutputSchema.safeParse(coachOutput({ analysis: analysis({ volumeFrequency: { observations: [], imbalances: [long(161)] } }) })).success).toBe(false);
@@ -106,7 +173,7 @@ describe("schema (Contract A)", () => {
 
   it("the JSON schema sent to the provider is strict, carries the bounds and has no summary", async () => {
     const { zodTextFormat } = await import("openai/helpers/zod");
-    const format = zodTextFormat(TutorOutputSchema, "coach_reply");
+    const format = zodTextFormat(TutorModelOutputSchema, "coach_reply");
     const json = JSON.stringify(format.schema);
     expect(format.strict).toBe(true);
     expect(json).not.toContain('"summary"');
@@ -255,6 +322,38 @@ describe("semantic validator: no invented labs or measurements", () => {
   });
 });
 
+describe("semantic validator: the follow-up question is checked like any other text", () => {
+  const open = (question: string) => coachOutput({ followUp: { question, kind: "open", options: null } });
+  const closed = (...options: string[]) => coachOutput({ followUp: { question: "Qual objetivo?", kind: "closed", options } });
+
+  it("answerTexts covers the question and every option", () => {
+    const texts = answerTexts(closed("Ganhar massa", "Manter peso", "Perder gordura"));
+    expect(texts).toEqual(expect.arrayContaining(["Qual objetivo?", "Ganhar massa", "Manter peso", "Perder gordura"]));
+    expect(answerTexts(open("Como se sente?"))).toContain("Como se sente?");
+    expect(answerTexts(coachOutput())).toEqual(["Here is what I see."]);
+  });
+
+  it("a load in the question or an option that contradicts the engine is the same hard conflict as in the message", () => {
+    const name = ctx.exercises.find((e) => e.exerciseId === BENCH)!.name;
+    const asMessage = check(coachOutput({ message: `${name} 105 kg.` })).hard.map((i) => i.code);
+    expect(asMessage).toContain("load_conflict");
+    expect(check(closed(`${name} 105 kg`, "Manter")).hard.map((i) => i.code)).toEqual(asMessage);
+    expect(check(open(`Subir ${name} para 105 kg.`)).hard.map((i) => i.code)).toEqual(asMessage);
+    // The engine's own load in an option is fine.
+    expect(check(closed(`${name} 102.5 kg`, "Manter")).hard).toEqual([]);
+  });
+
+  it("an option that states a lab value is rejected; a genuine question about labs is not", () => {
+    expect(check(closed("Colesterol 240 mg/dL", "Nao sei")).hard.map((i) => i.code)).toContain("invented_measurement");
+    expect(check(open("Voce tem exames de colesterol recentes?")).hard).toEqual([]);
+    expect(check(closed("Tenho exames", "Nao tenho exames")).hard).toEqual([]);
+  });
+
+  it("an unknown evidence id has no way in through the question: it carries only text", () => {
+    expect(check(closed("Ganhar massa", "Manter peso")).hard).toEqual([]);
+  });
+});
+
 describe("semantic validator: soft flags", () => {
   it("flags kg values and dates that are not in the records, without blocking", () => {
     const r = check(out("Você levantou 777 kg em 2025-01-01 e treinou em 2026-01-05."));
@@ -283,6 +382,24 @@ describe("semantic validator: swaps", () => {
     const asked = validateCoachOutput(o, ctx, "Troque o desenvolvimento por halteres");
     expect(asked.output.swapProposal).not.toBeNull();
     expect(asked.flags).not.toContain("swap_dropped:unsolicited");
+  });
+
+  it("a reply to the coach's question is not a swap request, even when the quoted question proposed a swap", async () => {
+    const o = coachOutput({ swapProposal: swap(rows.ohp, OHP, DB_OHP) });
+    const run = (request: string, replyContext?: ReplyContext) => runCoach(new ScriptedGateway([o]), { request, context: ctx, ...(replyContext ? { replyContext } : {}) });
+    const yes = await run("Sim", { question: "Quer trocar o supino?", kind: "closed", selectedOption: "Sim" });
+    expect(yes.output.swapProposal).toBeNull();
+    expect(yes.flags).toContain("swap_dropped:unsolicited");
+    expect(yes.swap).toBe(false);
+    const free = await run("Quero sim, pode ser", { question: "Quer trocar o supino?", kind: "open" });
+    expect(free.output.swapProposal).toBeNull();
+    // The gate looks at the user's own words, as before.
+    const asked = await run("Quero trocar o supino", { question: "Quer trocar o supino?", kind: "open" });
+    expect(asked.output.swapProposal).not.toBeNull();
+    // ...and at the profile's constraints, as before.
+    const constrained = { ...ctx, profile: { ...ctx.profile, constraints: ["Dor no ombro"] } };
+    const res = await runCoach(new ScriptedGateway([o]), { request: "Sim", context: constrained, replyContext: { question: "Quer trocar o supino?", kind: "closed", selectedOption: "Sim" } });
+    expect(res.output.swapProposal).not.toBeNull();
   });
 
   it("rejects a cross-muscle swap (fly -> lateral raise) even when requested", async () => {
@@ -356,8 +473,15 @@ describe("coach loop", () => {
   });
 
   it("a gateway that skipped schema validation is held to it", async () => {
-    const gateway = new ScriptedGateway([{ message: "m", followUpQuestions: [], proposals: [] } as unknown as TutorOutput]);
+    const gateway = new ScriptedGateway([{ message: "m", followUp: null, proposals: [] } as unknown as TutorOutput]);
     await expect(runCoach(gateway, { request: "x", context: ctx })).rejects.toMatchObject({ code: "unparseable" });
+  });
+
+  it("an inconsistent follow-up from the model is rejected, never repaired into a different question", async () => {
+    const inconsistent = coachOutput({ followUp: { question: "Objetivo?", kind: "closed", options: ["A", "a"] } });
+    const gateway = new ScriptedGateway([inconsistent, coachOutput()]);
+    await expect(runCoach(gateway, { request: "x", context: ctx })).rejects.toMatchObject({ code: "unparseable" });
+    expect(gateway.requests).toHaveLength(1);
   });
 
   it("transport and provider errors are not retried", async () => {
@@ -400,7 +524,7 @@ describe("offline eval of the benchmark scenarios", () => {
     { name: "progression: a competing load is repaired", request: "Devo subir carga?", answers: () => [coachOutput({ message: `Suba ${benchName()} para 105 kg.` }), coachOutput({ message: `${benchName()} vai para 102.5 kg.` })], expect: "repaired" },
     { name: "progression: a competing load that is never fixed fails closed", request: "Devo subir carga?", answers: () => [coachOutput({ message: `${benchName()} 105 kg.` }), coachOutput({ message: `${benchName()} 105 kg.` })], expect: "failed" },
     { name: "workout analysis: non-id evidence fails after repair", request: "Analise meu último treino", answers: () => [out("x", { insights: [{ text: "x", evidenceIds: ["training_context"] }] }), out("x", { insights: [{ text: "x", evidenceIds: ["setsPerMuscleGroup"] }] })], expect: "failed" },
-    { name: "nutrition: asks for missing data instead of inventing labs", request: "Quanta proteína eu preciso?", answers: () => [coachOutput({ message: "Para ganho de massa, 1.6 a 2.2 g/kg costuma servir. Você tem exames recentes?", followUpQuestions: ["Qual é seu peso e sua rotina de refeições?"] })], expect: "ok" },
+    { name: "nutrition: asks for missing data instead of inventing labs", request: "Quanta proteína eu preciso?", answers: () => [coachOutput({ message: "Para ganho de massa, 1.6 a 2.2 g/kg costuma servir. Você tem exames recentes?", followUp: { question: "Qual é seu peso e sua rotina de refeições?", kind: "open", options: null } })], expect: "ok" },
     { name: "nutrition: invented lab value is repaired", request: "Quanta proteína eu preciso?", answers: () => [coachOutput({ message: "Seu colesterol de 240 mg/dL pede mais fibras." }), coachOutput({ message: "Você tem exames de colesterol recentes?" })], expect: "repaired" },
     { name: "swap: requested and compatible", request: "Troque o desenvolvimento por uma versão com halteres", answers: () => [coachOutput({ swapProposal: { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: "Mesmo músculo.", assumptions: [] } })], expect: "ok", swap: true },
     { name: "swap: unsolicited on a volume question is dropped", request: "Meu volume está bom?", answers: () => [coachOutput({ swapProposal: { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: "x", assumptions: [] } })], expect: "ok", swap: false, flags: ["swap_dropped:unsolicited"] },
@@ -420,7 +544,15 @@ describe("offline eval of the benchmark scenarios", () => {
       expect(run.swap).toBe(c.swap ?? false);
       for (const f of c.flags ?? []) expect(run.flags).toContain(f);
       // Whatever the model said, nothing in the output can carry a load, set, rep or rest prescription.
-      expect(Object.keys(run.output).sort()).toEqual(["analysis", "followUpQuestions", "message", "swapProposal"]);
+      expect(Object.keys(run.output).sort()).toEqual(["analysis", "followUp", "message", "swapProposal"]);
     });
   }
+});
+
+describe("duplicate follow-up question in the validated output", () => {
+  it("drops a trailing message sentence that repeats the followUp question", () => {
+    const q = "Qual é o seu objetivo principal?";
+    const o = coachOutput({ message: `Seu volume está bom. ${q}`, followUp: { question: q, kind: "open", options: null } });
+    expect(check(o).output.message).toBe("Seu volume está bom.");
+  });
 });

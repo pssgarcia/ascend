@@ -1,5 +1,5 @@
 import type { ModelInfo } from "@ascend/domain";
-import type { ChatTurn, TokenUsage, TrainingContext, TutorOutput } from "./contracts";
+import type { ChatTurn, ReplyContext, TokenUsage, TrainingContext, TutorOutput } from "./contracts";
 
 export type { TokenUsage };
 import { GatewayError } from "./gateway";
@@ -12,6 +12,8 @@ export interface TutorRequest {
   context: TrainingContext;
   /** Earlier messages of the conversation, oldest first. */
   history?: ChatTurn[];
+  /** The coach question the request answers, when it does. */
+  replyContext?: ReplyContext;
   /** Problems found with a previous attempt; present on the single retry. */
   priorIssues?: string[];
 }

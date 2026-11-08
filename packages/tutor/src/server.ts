@@ -5,7 +5,7 @@ import OpenAI from "openai";
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import { runCoach, type CoachRun } from "./ask";
-import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, TutorOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
+import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, ReplyContextSchema, TutorModelOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
 import { GatewayError } from "./gateway";
 import type { ModelGateway, ModelResult, TutorRequest } from "./model";
 import { COACH_OWNER_IDS } from "./owner";
@@ -79,7 +79,7 @@ export class AnthropicGateway implements ModelGateway {
   async generate(req: TutorRequest): Promise<ModelResult> {
     // Prompt caching (D67): breakpoints after the training context (reused by the next questions of the chat while the
     // data is unchanged) and after the request (reused by the retry). The system prompt is part of both prefixes.
-    const parts = renderUserTurnParts(req.context, req.request, req.priorIssues, req.history);
+    const parts = renderUserTurnParts(req.context, req.request, req.priorIssues, req.history, req.replyContext);
     const content: Anthropic.TextBlockParam[] = [
       { type: "text", text: parts.context, cache_control: { type: "ephemeral" } },
       { type: "text", text: parts.turn, cache_control: { type: "ephemeral" } },
@@ -92,7 +92,7 @@ export class AnthropicGateway implements ModelGateway {
         max_tokens: 16000,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content }],
-        output_config: { effort: "high", format: zodOutputFormat(TutorOutputSchema) },
+        output_config: { effort: "high", format: zodOutputFormat(TutorModelOutputSchema) },
       });
     } catch (e) {
       throw classifyProviderError(e) ?? e;
@@ -161,8 +161,8 @@ export class OpenAIGateway implements ModelGateway {
       model: this.model,
       max_output_tokens: this.maxOutputTokens,
       instructions: SYSTEM_PROMPT,
-      input: renderUserTurn(req.context, req.request, req.priorIssues, req.history),
-      text: { format: zodTextFormat(TutorOutputSchema, "coach_reply") },
+      input: renderUserTurn(req.context, req.request, req.priorIssues, req.history, req.replyContext),
+      text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
       // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
       ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY } } : {}),
     };
@@ -444,8 +444,8 @@ export async function handleTutorRequest(
   const token = bearerToken(opts.authorization);
   if (!token) return { status: 401, json: { error: "unauthorized", message: "Sign in to use the AI coach" } };
 
-  // Only these three fields are read. A user id (or anything else) in the body is ignored: identity comes from the token.
-  const o = body as { request?: unknown; context?: unknown; history?: unknown } | null;
+  // Only these four fields are read. A user id (or anything else) in the body is ignored: identity comes from the token.
+  const o = body as { request?: unknown; context?: unknown; history?: unknown; replyContext?: unknown } | null;
   if (!o || typeof o !== "object") return { status: 400, json: { error: "bad_request", message: "Expected a JSON object" } };
   if (typeof o.request !== "string" || o.request.trim().length === 0 || o.request.length > 2000) {
     return { status: 400, json: { error: "bad_request", message: "request must be 1-2000 characters" } };
@@ -454,6 +454,11 @@ export async function handleTutorRequest(
   if (JSON.stringify(o.context).length > MAX_CONTEXT_CHARS) return { status: 413, json: { error: "too_large", message: "context is too large" } };
   if (!isTrainingContext(o.context)) return { status: 400, json: { error: "bad_request", message: "context is invalid" } };
   if (o.history !== undefined && !isHistory(o.history)) return { status: 400, json: { error: "bad_request", message: "history is invalid" } };
+  // An answer to a coach question: bounded context for the model, nothing else. selectedOption must be the user's actual text.
+  const parsedReply = ReplyContextSchema.optional().safeParse(o.replyContext);
+  if (!parsedReply.success || (parsedReply.data?.selectedOption !== undefined && parsedReply.data.selectedOption !== o.request.trim())) {
+    return { status: 400, json: { error: "bad_request", message: "replyContext is invalid" } };
+  }
 
   // Owner gate (temporary, single user): verify who the token belongs to, then check the allowlist BEFORE the quota
   // is consumed and before any provider call. 401 = not signed in (or token rejected); 403 = signed in, not allowed.
@@ -478,7 +483,7 @@ export async function handleTutorRequest(
 
   let gateway: ModelGateway;
   const started = Date.now();
-  const question = { request: o.request, context: o.context as TrainingContext, history: o.history as ChatTurn[] | undefined };
+  const question = { request: o.request, context: o.context as TrainingContext, history: o.history as ChatTurn[] | undefined, ...(parsedReply.data ? { replyContext: parsedReply.data } : {}) };
   let result: HandlerResult;
   let run: CoachRun | undefined;
   let outcome = "ok";
@@ -492,7 +497,10 @@ export async function handleTutorRequest(
   try {
     run = await runCoach(gateway, question);
     const { output, flags, retried, model } = run;
-    result = { status: 200, json: { output, flags, retried, model } };
+    // Installed clients require followUpQuestions: derived here from the validated canonical question (never asked of the
+    // model) and removable once no supported client needs it (see docs/superpowers/specs/2026-11-08-coach-conversational-ux-design.md).
+    const wireOutput = { ...output, followUpQuestions: output.followUp ? [output.followUp.question] : [] };
+    result = { status: 200, json: { output: wireOutput, flags, retried, model } };
   } catch (e) {
     outcome = e instanceof GatewayError ? e.code : "internal";
     if (e instanceof GatewayError) {

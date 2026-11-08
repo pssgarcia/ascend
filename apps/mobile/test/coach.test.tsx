@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
+import { Keyboard, Platform, ScrollView, StyleSheet, TextInput } from "react-native";
 import Coach from "../src/screens/Coach";
 import { mockRouter, renderScreen, runtime } from "./harness";
 
@@ -28,6 +29,7 @@ async function seedHistory(rt: ReturnType<typeof runtime>) {
 const answerOf = (over: Record<string, unknown>) => ({
   message: "ok",
   followUpQuestions: [],
+  followUp: null,
   analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
   swapProposal: null,
   ...over,
@@ -37,12 +39,15 @@ type Ctx = { routines: Array<{ id: string; exercises: Array<{ rowId: string }> }
 
 /** A coach server that answers every question with `reply(question, context, history)`. */
 function coachServer(reply: (q: string, ctx: Ctx, history: Array<{ role: string; text: string }>) => Record<string, unknown>) {
-  const posts: Array<{ headers: Record<string, string>; body: { request: string; history: Array<{ role: string; text: string }> } }> = [];
+  const posts: Array<{ headers: Record<string, string>; body: { request: string; history: Array<{ role: string; text: string }>; replyContext?: { question: string; kind: string; selectedOption?: string } } }> = [];
   global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
     if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
-    const body = JSON.parse(String(init.body)) as { request: string; context: Ctx; history: Array<{ role: string; text: string }> };
+    const body = JSON.parse(String(init.body)) as { request: string; context: Ctx; history: Array<{ role: string; text: string }>; replyContext?: { question: string; kind: string; selectedOption?: string } };
     posts.push({ headers: init.headers as Record<string, string>, body });
-    const output = answerOf(reply(body.request, body.context, body.history));
+    const raw = reply(body.request, body.context, body.history);
+    // The server sends the canonical follow-up and its legacy alias; a scripted legacy-only reply is lifted into an open question.
+    const legacy = (raw.followUpQuestions as string[] | undefined) ?? [];
+    const output = answerOf({ ...(raw.followUp === undefined && legacy.length ? { followUp: { question: legacy[0], kind: "open", options: null } } : {}), ...raw });
     return { ok: true, status: 200, json: async () => ({ output, flags: [], retried: false, model: { provider: "openrouter", model: "test-model", promptVersion: "1" } }) } as Response;
   }) as never;
   return posts;
@@ -130,20 +135,347 @@ describe("Coach chat", () => {
     expect(runtime().chats.list()[0]!.title).toBe("Can you swap my bench press for a dumbbell one?");
   });
 
-  it("shows follow-ups as tappable chips (at most 3); tapping one asks it as the next question", async () => {
-    const posts = coachServer((q) => (q === "Plan please" ? { message: "Here is the plan.", followUpQuestions: ["How many days can you train?", "Any injuries?", "What equipment do you have?"] } : { message: "Three days is plenty." }));
+  describe("questions the coach asks", () => {
+    const closed = { question: "What is your goal?", kind: "closed", options: ["Build muscle", "Maintain weight", "Lose fat"] };
+    const open = { question: "How has your weight changed?", kind: "open", options: null };
+    const focus = () => (TextInput.prototype as unknown as { focus: jest.Mock }).focus;
+    const lastChat = () => runtime().chats.list()[0]!;
+    const coachMessage = () => lastChat().messages.find((m) => m.role === "coach")!;
+
+    /** Closed question on "Guide me", open on "I am slow", nothing otherwise. */
+    const scripted = () =>
+      coachServer((q) => {
+        if (q === "Guide me") return { message: "Let me tailor this.", followUp: closed };
+        if (q === "I am slow") return { message: "I need a little more.", followUp: open };
+        return { message: "Understood.", followUp: null };
+      });
+
+    beforeEach(() => focus().mockClear());
+
+    it("a closed question shows quick answers; tapping one sends ONLY that answer, with the question as context", async () => {
+      const posts = scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      expect(await screen.findByText("What is your goal?")).toBeTruthy();
+      for (const o of closed.options) expect(screen.getByText(o)).toBeTruthy();
+      expect(screen.getByLabelText("Answer: Build muscle")).toBeTruthy();
+      await fireEvent.press(screen.getByText("Build muscle"));
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      expect(posts).toHaveLength(2);
+      expect(posts[1]!.body.request).toBe("Build muscle");
+      expect(posts[1]!.body.replyContext).toEqual({ question: "What is your goal?", kind: "closed", selectedOption: "Build muscle" });
+      // The question is never sent as the user's message: the thread has the guide request and the answer only.
+      const messages = lastChat().messages;
+      expect(messages.filter((m) => m.role === "user").map((m) => m.text)).toEqual(["Guide me", "Build muscle"]);
+      expect(messages[2]!.replyTo).toEqual({ messageId: coachMessage().id, question: "What is your goal?" });
+      // The earlier turns tie the answer to its question inside ONE user turn.
+      expect(posts[1]!.body.history).toHaveLength(2);
+      expect(posts[1]!.body.history[0]).toEqual({ role: "user", text: "Guide me" });
+      expect(posts[1]!.body.history[1]!.text).toContain("What is your goal?");
+      // The answer bubble keeps the quote, and the question stays on its own message.
+      expect(screen.getAllByText("What is your goal?").length).toBe(2);
+      expect(screen.getByTestId(`coach-answer-quote-${messages[2]!.id}`)).toBeTruthy();
+    });
+
+    it("a second answer to the same question is refused while the conversation is waiting (no duplicate sends)", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const sent: string[] = [];
+      global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+        if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
+        const q = (JSON.parse(String(init.body)) as { request: string }).request;
+        sent.push(q);
+        if (q === "Build muscle") await gate;
+        const output = answerOf(q === "Guide me" ? { message: "Let me tailor this.", followUp: closed } : { message: "Understood.", followUp: null });
+        return { ok: true, status: 200, json: async () => ({ output, flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } }) } as Response;
+      }) as never;
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      await fireEvent.press(screen.getByText("Build muscle"));
+      await waitFor(() => expect(sent).toEqual(["Guide me", "Build muscle"]));
+      expect(screen.getByLabelText("Answer: Maintain weight").props.accessibilityState).toMatchObject({ disabled: true });
+      await fireEvent.press(screen.getByText("Maintain weight"));
+      release();
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      expect(sent).toEqual(["Guide me", "Build muscle"]);
+    });
+
+    it("an open question shows Reply; it only prepares the composer: a quote above the input, focus, and no request", async () => {
+      const posts = scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("I am slow");
+      expect(await screen.findByText("How has your weight changed?")).toBeTruthy();
+      // Not a prompt chip: no question text is sendable, and there are no quick answers.
+      await fireEvent.press(screen.getByText("How has your weight changed?"));
+      expect(posts).toHaveLength(1);
+      await fireEvent.press(screen.getByText("Reply"));
+      expect(posts).toHaveLength(1);
+      expect(focus()).toHaveBeenCalled();
+      const quote = screen.getByTestId("coach-reply-quote");
+      expect(quote).toBeTruthy();
+      expect(screen.getByText("Replying to")).toBeTruthy();
+      expect(screen.getAllByText("How has your weight changed?").length).toBeGreaterThan(1);
+
+      // Cancel: the quote goes, the typed draft stays, and still nothing was sent.
+      await fireEvent.changeText(screen.getByLabelText("Message the coach"), "Lost 2 kg");
+      await fireEvent.press(screen.getByLabelText("Cancel reply"));
+      expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
+      expect(screen.getByLabelText("Message the coach").props.value).toBe("Lost 2 kg");
+      expect(posts).toHaveLength(1);
+
+      // Reply again and send: the request is only what the user typed; the question goes beside it.
+      await fireEvent.press(screen.getByText("Reply"));
+      await fireEvent.press(screen.getByTestId("coach-send"));
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      expect(posts[1]!.body.request).toBe("Lost 2 kg");
+      expect(posts[1]!.body.replyContext).toEqual({ question: "How has your weight changed?", kind: "open" });
+      expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
+      const answer = lastChat().messages[2]!;
+      expect(answer).toMatchObject({ role: "user", text: "Lost 2 kg", replyTo: { messageId: coachMessage().id, question: "How has your weight changed?" } });
+      expect(screen.getByTestId(`coach-answer-quote-${answer.id}`)).toBeTruthy();
+
+      // Reopening the chat keeps the relation.
+      await fireEvent.press(screen.getByTestId("coach-new"));
+      await fireEvent.press(screen.getByTestId("coach-chats"));
+      await fireEvent.press(await screen.findByLabelText("I am slow"));
+      expect(await screen.findByTestId(`coach-answer-quote-${answer.id}`)).toBeTruthy();
+    });
+
+    it("a closed question can still be answered in free text with Reply (no selected option)", async () => {
+      const posts = scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      await fireEvent.press(screen.getByText("Reply"));
+      await fireEvent.changeText(screen.getByLabelText("Message the coach"), "Get stronger");
+      await fireEvent.press(screen.getByTestId("coach-send"));
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      expect(posts[1]!.body.request).toBe("Get stronger");
+      expect(posts[1]!.body.replyContext).toEqual({ question: "What is your goal?", kind: "closed" });
+    });
+
+    it("no question, no Reply and no quick answers", async () => {
+      scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Anything");
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      expect(screen.queryByText("Reply")).toBeNull();
+      expect(screen.queryByLabelText(/^Answer: /)).toBeNull();
+    });
+
+    it("a plain message after the question is not tied to it", async () => {
+      const posts = scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("I am slow");
+      await screen.findByText("How has your weight changed?");
+      await ask("Something else entirely");
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      expect(posts[1]!.body.replyContext).toBeUndefined();
+      expect(lastChat().messages[2]!.replyTo).toBeUndefined();
+    });
+
+    it("the answer to a failed request is retried with the same association", async () => {
+      let n = 0;
+      const bodies: Array<{ request: string; replyContext?: unknown }> = [];
+      global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+        if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
+        const body = JSON.parse(String(init.body)) as { request: string; replyContext?: unknown };
+        bodies.push(body);
+        n++;
+        if (n === 2) return { ok: false, status: 502, json: async () => ({ error: "api", message: "Coach service error (502)" }) } as Response;
+        const output = answerOf(n === 1 ? { message: "Let me tailor this.", followUp: closed } : { message: "Back online.", followUp: null });
+        return { ok: true, status: 200, json: async () => ({ output, flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } }) } as Response;
+      }) as never;
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      await fireEvent.press(screen.getByText("Lose fat"));
+      await fireEvent.press(await screen.findByText("Try again"));
+      expect(await screen.findByText("Back online.")).toBeTruthy();
+      const expected = { question: "What is your goal?", kind: "closed", selectedOption: "Lose fat" };
+      expect(bodies.map((b) => b.request)).toEqual(["Guide me", "Lose fat", "Lose fat"]);
+      expect(bodies[1]!.replyContext).toEqual(expected);
+      expect(bodies[2]!.replyContext).toEqual(expected);
+      expect(lastChat().messages.filter((m) => m.role === "user" && m.text === "Lose fat")).toHaveLength(1);
+      expect(lastChat().messages.find((m) => m.text === "Lose fat")!.replyTo).toEqual({ messageId: coachMessage().id, question: "What is your goal?" });
+    });
+
+    it("a free-text answer is retried as free text, and one whose question left the stored window keeps its snapshot as an open reply", async () => {
+      const bodies: Array<{ request: string; replyContext?: unknown }> = [];
+      global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+        if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
+        bodies.push(JSON.parse(String(init.body)) as { request: string; replyContext?: unknown });
+        return { ok: true, status: 200, json: async () => ({ output: answerOf({ message: "Back online." }), flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } }) } as Response;
+      }) as never;
+      await renderScreen(<Coach />, {
+        seed: async (rt) => {
+          await seedHistory(rt);
+          rt.chats.save({
+            id: "pruned",
+            title: "Pruned",
+            createdAt: 1,
+            updatedAt: 9,
+            messages: [
+              { id: "u-old", role: "user", text: "Lost 2 kg", at: 2, replyTo: { messageId: "gone", question: "How has your weight changed?" } },
+              { id: "c-fail", role: "coach", text: "Coach service error (502)", at: 3, failed: true },
+            ],
+          });
+        },
+      });
+      await fireEvent.press(await screen.findByTestId("coach-chats"));
+      await fireEvent.press(await screen.findByLabelText("Pruned"));
+      await fireEvent.press(await screen.findByText("Try again"));
+      expect(await screen.findByText("Back online.")).toBeTruthy();
+      expect(bodies[0]).toMatchObject({ request: "Lost 2 kg", replyContext: { question: "How has your weight changed?", kind: "open" } });
+      expect((bodies[0]!.replyContext as Record<string, unknown>).selectedOption).toBeUndefined();
+    });
+
+    it("an answered question shows its chosen option highlighted and no longer takes answers or Reply; only the latest is interactive", async () => {
+      scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      await fireEvent.press(screen.getByText("Build muscle"));
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      const first = coachMessage().id;
+      const chosen = screen.getByTestId(`coach-option-${first}-0`);
+      expect(chosen.props.accessibilityState).toMatchObject({ disabled: true, selected: true });
+      expect(screen.getByTestId(`coach-option-${first}-1`).props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.queryByTestId(`coach-reply-${first}`)).toBeNull();
+    });
+
+    it("any later user message (free text, no replyTo) also disables an old question's actions", async () => {
+      scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      expect(screen.getByTestId(`coach-reply-${coachMessage().id}`)).toBeTruthy();
+      await ask("Something else entirely");
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      const first = lastChat().messages.find((m) => m.role === "coach")!.id;
+      expect(screen.queryByTestId(`coach-reply-${first}`)).toBeNull();
+      expect(screen.getByTestId(`coach-option-${first}-0`).props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it("a legacy question with a later user message hides Reply and does not crash", async () => {
+      scripted();
+      await renderScreen(<Coach />, {
+        seed: async (rt) => {
+          await seedHistory(rt);
+          rt.chats.save({ id: "legacy2", title: "Legacy2", createdAt: 1, updatedAt: 9, messages: [{ id: "u0", role: "user", text: "Q", at: 1 }, { id: "c0", role: "coach", text: "Old.", at: 2, followUps: ["Old follow-up?"] }, { id: "u1", text: "A", role: "user", at: 3 }] });
+        },
+      });
+      await fireEvent.press(await screen.findByTestId("coach-chats"));
+      await fireEvent.press(await screen.findByLabelText("Legacy2"));
+      expect(await screen.findByText("Old follow-up?")).toBeTruthy();
+      expect(screen.queryByTestId("coach-reply-c0")).toBeNull();
+    });
+
+    it("a trailing sentence repeating the question is not drawn twice", async () => {
+      coachServer(() => ({ message: "Let me tailor this. What is your goal?", followUp: closed }));
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("Let me tailor this.");
+      expect(screen.getAllByText("What is your goal?")).toHaveLength(1);
+    });
+
+    it("an older chat (followUps strings) draws the first one as an open question with Reply, unchanged on disk", async () => {
+      const posts = scripted();
+      const stored = { id: "old", role: "coach" as const, text: "Old conclusion.", at: 3, followUps: ["Old follow-up 1?", "Old follow-up 2?"] };
+      await renderScreen(<Coach />, {
+        seed: async (rt) => {
+          await seedHistory(rt);
+          rt.chats.save({ id: "legacy", title: "Legacy", createdAt: 1, updatedAt: 9, messages: [{ id: "u-old", role: "user", text: "Old question", at: 2 }, stored] });
+        },
+      });
+      const before = JSON.stringify(runtime().chats.get("legacy"));
+      await fireEvent.press(await screen.findByTestId("coach-chats"));
+      await fireEvent.press(await screen.findByLabelText("Legacy"));
+      expect(await screen.findByText("Old follow-up 1?")).toBeTruthy();
+      expect(screen.queryByText("Old follow-up 2?")).toBeNull();
+      // Not sendable as a prompt; Reply prepares the composer.
+      await fireEvent.press(screen.getByText("Old follow-up 1?"));
+      expect(posts).toHaveLength(0);
+      expect(JSON.stringify(runtime().chats.get("legacy"))).toBe(before);
+      await fireEvent.press(screen.getByText("Reply"));
+      expect(screen.getByTestId("coach-reply-quote")).toBeTruthy();
+      expect(posts).toHaveLength(0);
+      expect(JSON.stringify(runtime().chats.get("legacy"))).toBe(before);
+      await fireEvent.changeText(screen.getByLabelText("Message the coach"), "Three days");
+      await fireEvent.press(screen.getByTestId("coach-send"));
+      await waitFor(() => expect(posts).toHaveLength(1));
+      expect(posts[0]!.body.replyContext).toEqual({ question: "Old follow-up 1?", kind: "open" });
+      // The stored coach message keeps its original fields.
+      expect(runtime().chats.get("legacy")!.messages[1]).toEqual(stored);
+    });
+
+    it("the reply state never follows the user to another conversation, a new one, or a deleted one", async () => {
+      scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("I am slow");
+      await screen.findByText("How has your weight changed?");
+      const reply = async () => {
+        await fireEvent.press(screen.getByText("Reply"));
+        expect(screen.getByTestId("coach-reply-quote")).toBeTruthy();
+      };
+      // New conversation.
+      await reply();
+      await fireEvent.press(screen.getByTestId("coach-new"));
+      expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
+      // Switching conversations.
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      await fireEvent.press(screen.getByText("Reply"));
+      expect(screen.getByTestId("coach-reply-quote")).toBeTruthy();
+      await fireEvent.press(screen.getByTestId("coach-chats"));
+      await fireEvent.press(await screen.findByLabelText("I am slow"));
+      expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
+      // Deleting the current one.
+      await reply();
+      await fireEvent.press(screen.getByTestId("coach-chats"));
+      await fireEvent.press(await screen.findByLabelText("Delete conversation I am slow"));
+      expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
+      expect(runtime().chats.list().map((c) => c.title)).toEqual(["Guide me"]);
+    });
+
+    it("starter suggestions still send their prompt as a normal message", async () => {
+      const posts = scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      const [first] = await screen.findAllByTestId("coach-suggestion");
+      const label = first!.props.accessibilityLabel as string;
+      await fireEvent.press(first!);
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      expect(posts[0]!.body.request).toBe(label);
+      expect(posts[0]!.body.replyContext).toBeUndefined();
+      expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
+    });
+  });
+
+  it("draws no repeated highlight under the message, while a real warning and the swap card stay outside the collapse", async () => {
+    coachServer((_q, ctx) => ({
+      message: "Dumbbells are gentler on the shoulders. Keep the same rep range.",
+      analysis: {
+        insights: [{ text: "Four sessions at 60 kg.", evidenceIds: [] }],
+        volumeFrequency: null,
+        potentialIssues: [{ text: "Shoulder pain would rule out the barbell.", evidenceIds: [] }],
+        recommendations: [{ text: "Keep the same rep range.", explainsEngineRecommendation: false, evidenceIds: [] }],
+      },
+      swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle, easier on the shoulders.", assumptions: [] },
+    }));
     await renderScreen(<Coach />, { seed: seedHistory });
-    await ask("Plan please");
-    expect(await screen.findByText("Here is the plan.")).toBeTruthy();
-    // Chips, not bullet text.
-    expect(screen.queryByText(/^• /)).toBeNull();
-    expect(screen.getByText("How many days can you train?")).toBeTruthy();
-    expect(screen.getByText("Any injuries?")).toBeTruthy();
-    expect(screen.getByText("What equipment do you have?")).toBeTruthy();
-    await fireEvent.press(screen.getByText("How many days can you train?"));
-    expect(await screen.findByText("Three days is plenty.")).toBeTruthy();
-    expect(posts[1]!.body.request).toBe("How many days can you train?");
-    expect(screen.getAllByText("How many days can you train?").length).toBeGreaterThan(0);
+    await ask("Can you swap my bench press for a dumbbell one?");
+    expect(await screen.findByText(/^Dumbbells are gentler on the shoulders\. Keep the same rep range\.$/)).toBeTruthy();
+    // The recommendation only repeated a sentence of the message: drawn once, as part of the message.
+    expect(screen.getAllByText(/Keep the same rep range/)).toHaveLength(1);
+    expect(screen.queryByTestId("coach-analysis")).not.toBeNull();
+    expect(screen.getByText(/Shoulder pain would rule out the barbell/)).toBeTruthy();
+    expect(await screen.findByText(/^Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\)$/)).toBeTruthy();
+    // The novel supporting line is still behind the toggle.
+    expect(screen.queryByText(/Four sessions at 60 kg/)).toBeNull();
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    expect(await screen.findByText(/Four sessions at 60 kg/)).toBeTruthy();
+    expect(screen.getAllByText(/Keep the same rep range/)).toHaveLength(1);
   });
 
   it("has no 'see analysis' toggle when the analysis has nothing beyond the visible parts", async () => {
@@ -185,9 +517,11 @@ describe("Coach chat", () => {
     await fireEvent.press(await screen.findByLabelText("Old question"));
     expect(await screen.findByText("Old conclusion.")).toBeTruthy();
     expect(screen.queryByText(/LEGACY SUMMARY/)).toBeNull();
-    // Follow-ups are chips, at most three.
-    expect(screen.getByText("Old follow-up 3?")).toBeTruthy();
-    expect(screen.queryByText("Old follow-up 4?")).toBeNull();
+    // Only the first stored follow-up is drawn, as an open question with Reply; the rest stay stored, not drawn.
+    expect(screen.getByText("Old follow-up 1?")).toBeTruthy();
+    expect(screen.getByText("Reply")).toBeTruthy();
+    expect(screen.queryByText("Old follow-up 2?")).toBeNull();
+    expect(runtime().chats.get("legacy-chat")!.messages[1]!.followUps).toHaveLength(4);
     // One recommendation (the one that explains the engine), the first two issues, nothing else until expanded.
     expect(screen.getByText(/legacy rec 3/)).toBeTruthy();
     expect(screen.queryByText(/legacy rec 0/)).toBeNull();
@@ -347,5 +681,131 @@ describe("Coach chat", () => {
     await renderScreen(<Coach />);
     expect(await screen.findByText(/The AI coach is not connected/)).toBeTruthy();
     expect(screen.getByTestId("check-training")).toBeTruthy();
+  });
+});
+
+describe("Coach layout and scrolling", () => {
+  const scrollToEnd = () => (ScrollView.prototype as unknown as { scrollToEnd: jest.Mock }).scrollToEnd;
+  const grow = (height = 1000) => fireEvent(screen.getByTestId("coach-thread"), "contentSizeChange", 390, height);
+  const analysisReply = {
+    message: "Seu volume esta concentrado em peito.",
+    analysis: { insights: [{ text: "Peito recebeu 12 series.", evidenceIds: [] }], volumeFrequency: null, potentialIssues: [], recommendations: [] },
+  };
+  const realFetch = global.fetch;
+  beforeEach(() => scrollToEnd().mockClear());
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it("scrolls to the end when a message arrives, once per arrival, after the content is measured", async () => {
+    coachServer(() => ({ message: "First answer." }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("First question");
+    expect(await screen.findByText("First answer.")).toBeTruthy();
+    // Nothing scrolls until the content has been measured; then exactly once.
+    expect(scrollToEnd()).not.toHaveBeenCalled();
+    await grow(800);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    await grow(900);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    // The next arrival scrolls again.
+    await ask("Second question");
+    expect(await screen.findAllByText("First answer.")).toHaveLength(2);
+    await grow(1200);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not scroll when the analysis is expanded or collapsed, or when the draft or composer changes", async () => {
+    coachServer(() => analysisReply);
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Como esta meu volume?");
+    await screen.findByText("Seu volume esta concentrado em peito.");
+    await grow(800);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    await grow(1400);
+    expect(screen.getByText(/Peito recebeu 12 series/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    await grow(800);
+    await fireEvent.changeText(screen.getByLabelText("Message the coach"), "uma mensagem\nmuito\nlonga");
+    await grow(850);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls when a conversation is opened, and the detector starts over for each one", async () => {
+    coachServer(() => ({ message: "An answer." }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Chat A");
+    await screen.findByText("An answer.");
+    await grow();
+    await fireEvent.press(screen.getByTestId("coach-new"));
+    await grow(300);
+    await ask("Chat B");
+    await screen.findAllByText("An answer.");
+    await grow();
+    scrollToEnd().mockClear();
+    await fireEvent.press(screen.getByTestId("coach-chats"));
+    await fireEvent.press(await screen.findByLabelText("Chat A"));
+    expect(scrollToEnd()).not.toHaveBeenCalled();
+    await grow(700);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    await grow(700);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the reply quote inside the composer, in the layout flow, above the input", async () => {
+    coachServer(() => ({ message: "I need more.", followUp: { question: "How has your weight changed?", kind: "open", options: null } }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Plan");
+    await fireEvent.press(await screen.findByText("Reply"));
+    const composer = screen.getByTestId("coach-composer");
+    const quote = within(composer).getByTestId("coach-reply-quote");
+    expect(within(composer).getByLabelText("Cancel reply")).toBeTruthy();
+    expect(StyleSheet.flatten(quote.props.style).position).not.toBe("absolute");
+    expect(StyleSheet.flatten(composer.props.style).position).not.toBe("absolute");
+    // The quote comes before the input in the same container.
+    const order: string[] = [];
+    const walk = (node: { props?: Record<string, unknown>; children?: unknown[] }) => {
+      const id = node.props?.testID === "coach-reply-quote" ? "quote" : node.props?.accessibilityLabel === "Message the coach" ? "input" : undefined;
+      if (id && !order.includes(id)) order.push(id);
+      for (const child of node.children ?? []) if (child && typeof child === "object") walk(child as never);
+    };
+    walk(composer as never);
+    expect(order).toEqual(["quote", "input"]);
+  });
+
+  it("keeps the composer above the keyboard with the bottom space of the safe area, and a bounded multiline input", async () => {
+    coachServer(() => ({ message: "ok" }));
+    // The screen listens to the keyboard through Keyboard.addListener; the test plays the keyboard's events.
+    const handlers: Record<string, Array<(e: unknown) => void>> = {};
+    const add = jest.spyOn(Keyboard, "addListener").mockImplementation(((event: string, cb: (e: unknown) => void) => {
+      (handlers[event] ??= []).push(cb);
+      return { remove() {} };
+    }) as never);
+    await renderScreen(<Coach />, { seed: seedHistory });
+    const composer = await screen.findByTestId("coach-composer");
+    // No keyboard: the bottom padding is the larger of the safe-area inset and the minimum gap (the test inset is 0).
+    expect(StyleSheet.flatten(composer.props.style).paddingBottom).toBe(8);
+    const show = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hide = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    await act(async () => handlers[show]!.forEach((cb) => cb({ endCoordinates: { height: 300 } })));
+    expect(StyleSheet.flatten(screen.getByTestId("coach-composer").props.style).paddingBottom).toBe(308);
+    await act(async () => handlers[hide]!.forEach((cb) => cb({})));
+    expect(StyleSheet.flatten(screen.getByTestId("coach-composer").props.style).paddingBottom).toBe(8);
+    const input = screen.getByLabelText("Message the coach");
+    expect(input.props.multiline).toBe(true);
+    expect(StyleSheet.flatten(input.props.style).maxHeight).toBe(120);
+    add.mockRestore();
+  });
+
+  it("the analysis toggle is a 44 point target with an accessible expanded state", async () => {
+    coachServer(() => analysisReply);
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Como esta meu volume?");
+    const toggle = await screen.findByTestId("coach-analysis-toggle");
+    expect(StyleSheet.flatten(toggle.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId("coach-analysis-toggle").props.accessibilityState).toMatchObject({ expanded: true });
   });
 });

@@ -248,6 +248,15 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Mobile: collapsed reply (message, one recommendation, alerts, swap cards, follow-up chips) with "Ver análise"; `normalizeAnalysis` keeps old chats readable.
 - [ ] Live before/after bench (DeepSeek and GLM through OpenRouter) was not run: no `TUTOR_API_KEY` where this was built. Run it with the Contract A fixtures before enabling the coach, and check that `maxLength` is accepted in strict mode.
 
+## Coach conversational UX (2026-11-08, D97)
+- [x] One nullable `followUp` (open | closed) instead of three chips; strict plain provider shape plus runtime refinement; legacy `followUpQuestions` derived on the wire for installed clients.
+- [x] Answers go as the user's own text with `replyContext` (and `replyTo` stored on the message); closed quick replies, Responder with a quote in the composer, retry keeps the association; reply is never swap consent.
+- [x] Prompt `2026-11-08.conversational`; `normalizeAnalysis(raw, message)` removes exact repeats; arrival-only scrolling; 44 pt analysis toggle; `api/tutor.js` rebuilt.
+- [x] Web screenshots before/after from a scripted fixture: `docs/superpowers/evidence/2026-11-08-coach-conversational-ux/`.
+- [ ] TECH live multi-turn before/after bench (closed answer, open answer, facts already known -> null) before the coach is enabled.
+- [ ] Pedro: Android keyboard, safe area, long draft with a reply quote, final analysis toggle reachable (web screenshots do not prove native behaviour).
+- [ ] Remove the `followUpQuestions` wire alias in a later change, when no supported installed client needs it.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

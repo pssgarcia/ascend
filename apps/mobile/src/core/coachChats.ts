@@ -1,8 +1,15 @@
+import type { FollowUp } from "@ascend/tutor";
 import type { StoredCoachAnalysis } from "./coachAnalysis";
 import type { KvStore } from "./kvStore";
 
 // Coach conversations, kept on this device only (not synced; the recommendations they point to are). The text
 // is the user's own and the coach's replies; proposals are stored as Recommendation records and referenced by id.
+
+/** The coach question a user message answers: a snapshot, so it still reads well if the source message is gone. */
+export interface ReplyTo {
+  messageId: string;
+  question: string;
+}
 
 export interface ChatMessage {
   id: string;
@@ -11,8 +18,12 @@ export interface ChatMessage {
   at: number;
   /** Recommendations shown under a coach message. */
   recommendationIds?: string[];
-  /** Questions the coach asked back. */
+  /** The one question the coach asks back: open, or closed with quick answers. `null` = nothing to ask; absent on older chats. */
+  followUp?: FollowUp;
+  /** Older chats: the questions the coach asked back. Kept as stored and shown only through the adapter (an open question). */
   followUps?: string[];
+  /** On a user message: the coach question it answers. */
+  replyTo?: ReplyTo;
   /** What the coach saw in the data (Contract A); display only. Older chats also hold a `summary` that is kept but never drawn. */
   analysis?: StoredCoachAnalysis;
   /** Exercise swaps the compatibility checks discarded. */
