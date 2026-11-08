@@ -27,6 +27,7 @@ export function answerTexts(o: TutorOutput): string[] {
   const a = o.analysis;
   return [
     o.message,
+    ...(o.followUp ? [o.followUp.question, ...(o.followUp.options ?? [])] : []),
     ...a.insights.map((x) => x.text),
     ...(a.volumeFrequency ? [...a.volumeFrequency.observations.map((x) => x.text), ...a.volumeFrequency.imbalances] : []),
     ...a.potentialIssues.map((x) => x.text),

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { TutorModelOutputSchema, TutorOutputSchema, buildTrainingContext, deterministicProgression, ruleBasedRecommendations, type TrainingContext, type TutorOutput } from "../src";
+import { TutorModelOutputSchema, TutorOutputSchema, buildTrainingContext, deterministicProgression, ruleBasedRecommendations, type ReplyContext, type TrainingContext, type TutorOutput } from "../src";
 import { REPAIR_MAX_ELAPSED_MS } from "../src/ask";
-import { kgMentions, swapSolicited, validateCoachOutput } from "../src/semantic";
+import { answerTexts, kgMentions, swapSolicited, validateCoachOutput } from "../src/semantic";
 import { ScriptedGateway, runCoach } from "../src/server";
 import { Clock, coachOutput, runSessions, setup, sets, world, type World } from "./fixtures";
 
@@ -322,6 +322,38 @@ describe("semantic validator: no invented labs or measurements", () => {
   });
 });
 
+describe("semantic validator: the follow-up question is checked like any other text", () => {
+  const open = (question: string) => coachOutput({ followUp: { question, kind: "open", options: null } });
+  const closed = (...options: string[]) => coachOutput({ followUp: { question: "Qual objetivo?", kind: "closed", options } });
+
+  it("answerTexts covers the question and every option", () => {
+    const texts = answerTexts(closed("Ganhar massa", "Manter peso", "Perder gordura"));
+    expect(texts).toEqual(expect.arrayContaining(["Qual objetivo?", "Ganhar massa", "Manter peso", "Perder gordura"]));
+    expect(answerTexts(open("Como se sente?"))).toContain("Como se sente?");
+    expect(answerTexts(coachOutput())).toEqual(["Here is what I see."]);
+  });
+
+  it("a load in the question or an option that contradicts the engine is the same hard conflict as in the message", () => {
+    const name = ctx.exercises.find((e) => e.exerciseId === BENCH)!.name;
+    const asMessage = check(coachOutput({ message: `${name} 105 kg.` })).hard.map((i) => i.code);
+    expect(asMessage).toContain("load_conflict");
+    expect(check(closed(`${name} 105 kg`, "Manter")).hard.map((i) => i.code)).toEqual(asMessage);
+    expect(check(open(`Subir ${name} para 105 kg.`)).hard.map((i) => i.code)).toEqual(asMessage);
+    // The engine's own load in an option is fine.
+    expect(check(closed(`${name} 102.5 kg`, "Manter")).hard).toEqual([]);
+  });
+
+  it("an option that states a lab value is rejected; a genuine question about labs is not", () => {
+    expect(check(closed("Colesterol 240 mg/dL", "Nao sei")).hard.map((i) => i.code)).toContain("invented_measurement");
+    expect(check(open("Voce tem exames de colesterol recentes?")).hard).toEqual([]);
+    expect(check(closed("Tenho exames", "Nao tenho exames")).hard).toEqual([]);
+  });
+
+  it("an unknown evidence id has no way in through the question: it carries only text", () => {
+    expect(check(closed("Ganhar massa", "Manter peso")).hard).toEqual([]);
+  });
+});
+
 describe("semantic validator: soft flags", () => {
   it("flags kg values and dates that are not in the records, without blocking", () => {
     const r = check(out("Você levantou 777 kg em 2025-01-01 e treinou em 2026-01-05."));
@@ -350,6 +382,24 @@ describe("semantic validator: swaps", () => {
     const asked = validateCoachOutput(o, ctx, "Troque o desenvolvimento por halteres");
     expect(asked.output.swapProposal).not.toBeNull();
     expect(asked.flags).not.toContain("swap_dropped:unsolicited");
+  });
+
+  it("a reply to the coach's question is not a swap request, even when the quoted question proposed a swap", async () => {
+    const o = coachOutput({ swapProposal: swap(rows.ohp, OHP, DB_OHP) });
+    const run = (request: string, replyContext?: ReplyContext) => runCoach(new ScriptedGateway([o]), { request, context: ctx, ...(replyContext ? { replyContext } : {}) });
+    const yes = await run("Sim", { question: "Quer trocar o supino?", kind: "closed", selectedOption: "Sim" });
+    expect(yes.output.swapProposal).toBeNull();
+    expect(yes.flags).toContain("swap_dropped:unsolicited");
+    expect(yes.swap).toBe(false);
+    const free = await run("Quero sim, pode ser", { question: "Quer trocar o supino?", kind: "open" });
+    expect(free.output.swapProposal).toBeNull();
+    // The gate looks at the user's own words, as before.
+    const asked = await run("Quero trocar o supino", { question: "Quer trocar o supino?", kind: "open" });
+    expect(asked.output.swapProposal).not.toBeNull();
+    // ...and at the profile's constraints, as before.
+    const constrained = { ...ctx, profile: { ...ctx.profile, constraints: ["Dor no ombro"] } };
+    const res = await runCoach(new ScriptedGateway([o]), { request: "Sim", context: constrained, replyContext: { question: "Quer trocar o supino?", kind: "closed", selectedOption: "Sim" } });
+    expect(res.output.swapProposal).not.toBeNull();
   });
 
   it("rejects a cross-muscle swap (fly -> lateral raise) even when requested", async () => {
