@@ -1486,7 +1486,7 @@ function trimHistory(history = []) {
 }
 
 // packages/tutor/src/prompt.ts
-var PROMPT_VERSION = "2026-11-08.conversational";
+var PROMPT_VERSION = "2026-11-08.conversational.2";
 var SYSTEM_PROMPT = `You are the analysis coach inside a workout-tracking app. You read one person's recorded training data and explain it. A deterministic engine, not you, decides loads, progression, sets, reps, rest and deloads.
 
 Who does what
@@ -1514,6 +1514,7 @@ How to write (deep reasoning, concise output)
 
 Questions and conversation
 - followUp: at most ONE question per reply, and only when its answer could materially change your current guidance. Pick the highest-value missing fact and leave the rest for later turns, one at a time. followUp is null when you have enough information; never ask just to keep the conversation going.
+- message must not contain or repeat the followUp question: the question lives only in followUp, never at the end of message.
 - Before asking, check profile, the training context and the conversation: do not ask again for a goal, schedule, equipment or constraint you already know.
 - kind "closed" with 2-4 short, distinct options (each at most 40 characters) when the answer is one of a few obvious choices; the user can always type something else. kind "open" when it needs a free answer, and then options is null. Options are possible answers, never instructions or prescriptions: no loads, sets, reps, rest or plans in them. The question is at most 160 characters, in the user's language, and is shown to the user, not sent back to you as their message.
 - Use the history selectively: bring in only what changes this answer. A protein or calorie question does not need a recap of training frequency unless that fact materially changes the advice. Do not turn every answer into a general audit of the person.
@@ -1659,6 +1660,17 @@ function answerTexts(o) {
   ];
 }
 var sentences = (text2) => text2.split(/(?<=[.!?;\n])\s+/).filter(Boolean);
+var plain = (s) => fold(s).replace(/[^a-z0-9]+/g, " ").trim();
+function stripRepeatedQuestion(message, followUp) {
+  if (!followUp) return message;
+  const q = plain(followUp.question);
+  const parts = sentences(message.trim());
+  if (!q || parts.length < 2) return message;
+  const last = plain(parts[parts.length - 1]);
+  const [short, long] = last.length <= q.length ? [last, q] : [q, last];
+  if (!last || short.length < 8 || !long.includes(short)) return message;
+  return parts.slice(0, -1).join(" ").trim() || message;
+}
 function kgMentions(text2) {
   const out = [];
   for (const m of text2.matchAll(/(\d+(?:[.,]\d+)*)\s*kg\b/gi)) {
@@ -1859,16 +1871,16 @@ function validateCoachOutput(output, ctx, request, rows = ctx.deterministicProgr
   checkLoadConflicts(output, ctx, rows, hard);
   checkInventedLabs(output, hard);
   softChecks(output, ctx, rows, flags);
-  let result = output;
+  let result = { ...output, message: stripRepeatedQuestion(output.message, output.followUp) };
   if (output.swapProposal) {
     if (!swapSolicited(request, ctx)) {
       flags.push("swap_dropped:unsolicited");
-      result = { ...output, swapProposal: null };
+      result = { ...result, swapProposal: null };
     } else {
       const issues = swapIssues(output.swapProposal, ctx);
       if (issues.length) {
         flags.push(...issues.map((c) => `swap_dropped:${c}`));
-        result = { ...output, swapProposal: null };
+        result = { ...result, swapProposal: null };
       }
     }
   }
