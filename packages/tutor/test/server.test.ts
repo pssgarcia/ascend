@@ -338,7 +338,7 @@ describe("usage and quality metrics (one record per question)", () => {
     return { request, context: await w.coach().buildContext() };
   }
 
-  const withEvidence = (ids: string[]) => coachOutput({ analysis: { summary: "s", insights: [{ text: "Bench is steady.", evidenceIds: ids }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+  const withEvidence = (ids: string[]) => coachOutput({ analysis: { insights: [{ text: "Bench is steady.", evidenceIds: ids }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
 
   it("records tokens summed across the repair, the check codes and the outcome, and no text of the conversation", async () => {
     const records: Array<{ token: string; ticket: string; record: CoachCallRecord }> = [];

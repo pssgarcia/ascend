@@ -28,7 +28,7 @@ async function seedHistory(rt: ReturnType<typeof runtime>) {
 const answerOf = (over: Record<string, unknown>) => ({
   message: "ok",
   followUpQuestions: [],
-  analysis: { summary: "", insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
+  analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
   swapProposal: null,
   ...over,
 });
@@ -79,11 +79,13 @@ describe("Coach chat", () => {
             message: "Dumbbells are gentler on the shoulders.",
             followUpQuestions: ["Any shoulder pain?"],
             analysis: {
-              summary: "Your bench press is steady at 60 kg.",
               insights: [{ text: "Four sessions at 60 kg with 10 reps on every set.", evidenceIds: [ctx.recentWorkouts[0]!.id, BENCH] }],
               volumeFrequency: { observations: [{ text: "Chest: 12 sets in 4 weeks.", evidenceIds: [] }], imbalances: ["No pulling work recorded."] },
-              potentialIssues: [],
-              recommendations: [{ text: "The app moves bench to 62.5 kg because every set reached 10 reps.", explainsEngineRecommendation: true, evidenceIds: [BENCH] }],
+              potentialIssues: [{ text: "Shoulder pain would rule out the barbell.", evidenceIds: [] }],
+              recommendations: [
+                { text: "Other note: keep the same rep range.", explainsEngineRecommendation: false, evidenceIds: [] },
+                { text: "The app moves bench to 62.5 kg because every set reached 10 reps.", explainsEngineRecommendation: true, evidenceIds: [BENCH] },
+              ],
             },
             swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle, easier on the shoulders.", assumptions: ["You have dumbbells."] },
           }
@@ -94,13 +96,23 @@ describe("Coach chat", () => {
     expect(await screen.findByText("Dumbbells are gentler on the shoulders.")).toBeTruthy();
     expect(screen.getByText("Can you swap my bench press for a dumbbell one?")).toBeTruthy();
     expect(screen.getByText(/Any shoulder pain\?/)).toBeTruthy();
-    // The analysis is shown, and carries no prescription of its own.
-    expect(await screen.findByText("Your bench press is steady at 60 kg.")).toBeTruthy();
+    // Collapsed: the conclusion, ONE recommendation line (the one that explains the engine) and the alert.
+    expect(screen.getByText(/The app moves bench to 62.5 kg/)).toBeTruthy();
+    expect(screen.getByText(/Shoulder pain would rule out the barbell/)).toBeTruthy();
+    expect(screen.queryByText(/Other note: keep the same rep range/)).toBeNull();
+    expect(screen.queryByText(/Four sessions at 60 kg/)).toBeNull();
+    expect(screen.queryByText(/Chest: 12 sets in 4 weeks/)).toBeNull();
+    expect(screen.queryByText(/No pulling work recorded/)).toBeNull();
+    // The swap is a card the user must apply, and it is not behind the collapse.
+    expect(await screen.findByText(/^Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\)$/)).toBeTruthy();
+    // "See analysis" opens the rest, and carries no prescription of its own.
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    expect(await screen.findByText(/Four sessions at 60 kg/)).toBeTruthy();
     expect(screen.getByText(/Chest: 12 sets in 4 weeks/)).toBeTruthy();
     expect(screen.getByText(/No pulling work recorded/)).toBeTruthy();
-    expect(screen.getByText(/The app moves bench to 62.5 kg/)).toBeTruthy();
-    // The swap is a card the user must apply.
-    expect(await screen.findByText(/^Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\)$/)).toBeTruthy();
+    expect(screen.getByText(/Other note: keep the same rep range/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    expect(screen.queryByText(/Four sessions at 60 kg/)).toBeNull();
     expect((await runtime().app.routines.list())[0]!.exercises[0]!.exerciseId).toBe(BENCH);
     expect(posts[0]!.headers.authorization).toBe("Bearer test-token");
     expect(posts[0]!.body.history).toEqual([]);
@@ -116,6 +128,85 @@ describe("Coach chat", () => {
     // The conversation is saved on this phone.
     expect(runtime().chats.list()).toHaveLength(1);
     expect(runtime().chats.list()[0]!.title).toBe("Can you swap my bench press for a dumbbell one?");
+  });
+
+  it("shows follow-ups as tappable chips (at most 3); tapping one asks it as the next question", async () => {
+    const posts = coachServer((q) => (q === "Plan please" ? { message: "Here is the plan.", followUpQuestions: ["How many days can you train?", "Any injuries?", "What equipment do you have?"] } : { message: "Three days is plenty." }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Plan please");
+    expect(await screen.findByText("Here is the plan.")).toBeTruthy();
+    // Chips, not bullet text.
+    expect(screen.queryByText(/^• /)).toBeNull();
+    expect(screen.getByText("How many days can you train?")).toBeTruthy();
+    expect(screen.getByText("Any injuries?")).toBeTruthy();
+    expect(screen.getByText("What equipment do you have?")).toBeTruthy();
+    await fireEvent.press(screen.getByText("How many days can you train?"));
+    expect(await screen.findByText("Three days is plenty.")).toBeTruthy();
+    expect(posts[1]!.body.request).toBe("How many days can you train?");
+    expect(screen.getAllByText("How many days can you train?").length).toBeGreaterThan(0);
+  });
+
+  it("has no 'see analysis' toggle when the analysis has nothing beyond the visible parts", async () => {
+    coachServer(() => ({
+      message: "Protein: about 1.6 to 2.2 g per kg a day.",
+      analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
+    }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("How much protein should I eat?");
+    expect(await screen.findByText(/1.6 to 2.2 g per kg/)).toBeTruthy();
+    expect(screen.queryByTestId("coach-analysis-toggle")).toBeNull();
+  });
+
+  it("draws a chat saved before the concise contract (summary, 6 insights, 8 observations, 4 issues, 5 recommendations) without the summary and capped", async () => {
+    const item = (text: string) => ({ text, evidenceIds: [] as string[] });
+    const legacyAnalysis = {
+      summary: "LEGACY SUMMARY repeats the message",
+      insights: Array.from({ length: 6 }, (_, i) => item(`legacy insight ${i}`)),
+      volumeFrequency: { observations: Array.from({ length: 8 }, (_, i) => item(`legacy observation ${i}`)), imbalances: Array.from({ length: 4 }, (_, i) => `legacy imbalance ${i}`) },
+      potentialIssues: Array.from({ length: 4 }, (_, i) => item(`legacy issue ${i}`)),
+      recommendations: Array.from({ length: 5 }, (_, i) => ({ text: `legacy rec ${i}`, explainsEngineRecommendation: i === 3, evidenceIds: [] as string[] })),
+    };
+    await renderScreen(<Coach />, {
+      seed: async (rt) => {
+        await seedHistory(rt);
+        rt.chats.save({
+          id: "legacy-chat",
+          title: "Old question",
+          createdAt: 1,
+          updatedAt: 2,
+          messages: [
+            { id: "u1", role: "user", text: "Old question", at: 1 },
+            { id: "c1", role: "coach", text: "Old conclusion.", at: 2, followUps: ["Old follow-up 1?", "Old follow-up 2?", "Old follow-up 3?", "Old follow-up 4?"], analysis: legacyAnalysis as never },
+          ],
+        });
+      },
+    });
+    await fireEvent.press(await screen.findByTestId("coach-chats"));
+    await fireEvent.press(await screen.findByLabelText("Old question"));
+    expect(await screen.findByText("Old conclusion.")).toBeTruthy();
+    expect(screen.queryByText(/LEGACY SUMMARY/)).toBeNull();
+    // Follow-ups are chips, at most three.
+    expect(screen.getByText("Old follow-up 3?")).toBeTruthy();
+    expect(screen.queryByText("Old follow-up 4?")).toBeNull();
+    // One recommendation (the one that explains the engine), the first two issues, nothing else until expanded.
+    expect(screen.getByText(/legacy rec 3/)).toBeTruthy();
+    expect(screen.queryByText(/legacy rec 0/)).toBeNull();
+    expect(screen.getByText(/legacy issue 0/)).toBeTruthy();
+    expect(screen.getByText(/legacy issue 1/)).toBeTruthy();
+    expect(screen.queryByText(/legacy issue 2/)).toBeNull();
+    expect(screen.queryByText(/legacy insight 0/)).toBeNull();
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    // Expanded: capped lists (3 insights, 4 observations), the issues and recommendations that were not visible are kept.
+    expect(screen.getByText(/legacy insight 2/)).toBeTruthy();
+    expect(screen.queryByText(/legacy insight 3/)).toBeNull();
+    expect(screen.getByText(/legacy observation 3/)).toBeTruthy();
+    expect(screen.queryByText(/legacy observation 4/)).toBeNull();
+    expect(screen.getByText(/legacy issue 3/)).toBeTruthy();
+    expect(screen.getByText(/legacy rec 0/)).toBeTruthy();
+    expect(screen.getByText(/legacy rec 4/)).toBeTruthy();
+    expect(screen.queryByText(/LEGACY SUMMARY/)).toBeNull();
+    // What is stored is untouched.
+    expect(runtime().chats.get("legacy-chat")!.messages[1]!.analysis).toEqual(legacyAnalysis);
   });
 
   it("applying a swap changes the exercise in a new routine version and no load; history is untouched", async () => {

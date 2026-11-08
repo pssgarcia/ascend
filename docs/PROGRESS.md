@@ -242,6 +242,12 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Offline eval of the benchmark scenarios in CI (`packages/tutor/test/contractA.test.ts`).
 - [ ] Before the owner uses it: set `TUTOR_*` on Vercel (Pedro), raise `vercel.json` `maxDuration` above 60 if the plan allows (model calls take 20-55 s; the timeout is 55 s), and re-run the live benchmark on the final prompt (docs/superpowers/review/2026-11-03-contract-a-benchmark-criteria.md).
 
+## Coach concise output (2026-11-04, D96)
+- [x] Schema: `summary` removed, tighter array and string maxima (Contract A tests, JSON schema carries `maxItems`/`maxLength`, strict, every key required); `semantic.ts` no longer reads `summary`.
+- [x] Prompt `2026-11-04.concise` (conclusion first, plain text, empty arrays are fine); snapshot updated, engine/swap regression guards in `gateway.test.ts`.
+- [x] Mobile: collapsed reply (message, one recommendation, alerts, swap cards, follow-up chips) with "Ver análise"; `normalizeAnalysis` keeps old chats readable.
+- [ ] Live before/after bench (DeepSeek and GLM through OpenRouter) was not run: no `TUTOR_API_KEY` where this was built. Run it with the Contract A fixtures before enabling the coach, and check that `maxLength` is accepted in strict mode.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

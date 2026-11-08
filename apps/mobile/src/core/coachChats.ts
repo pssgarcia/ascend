@@ -1,4 +1,4 @@
-import type { CoachAnalysis } from "@ascend/tutor";
+import type { StoredCoachAnalysis } from "./coachAnalysis";
 import type { KvStore } from "./kvStore";
 
 // Coach conversations, kept on this device only (not synced; the recommendations they point to are). The text
@@ -13,8 +13,8 @@ export interface ChatMessage {
   recommendationIds?: string[];
   /** Questions the coach asked back. */
   followUps?: string[];
-  /** What the coach saw in the data (Contract A); display only. */
-  analysis?: CoachAnalysis;
+  /** What the coach saw in the data (Contract A); display only. Older chats also hold a `summary` that is kept but never drawn. */
+  analysis?: StoredCoachAnalysis;
   /** Exercise swaps the compatibility checks discarded. */
   discarded?: number;
   /** A failed request: the text is the error to show, and the question can be sent again. */

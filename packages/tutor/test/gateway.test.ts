@@ -121,7 +121,22 @@ describe("prompt rendering (Contract A)", () => {
     expect(SYSTEM_PROMPT).toMatch(/Brazilian Portuguese/);
     // The old load-proposing rules are gone.
     expect(SYSTEM_PROMPT).not.toMatch(/5%|10%|Raise a prescribed weight|at most 3 proposals|create_routine|new routines/i);
-    expect(PROMPT_VERSION).toMatch(/contract-a/);
+  });
+
+  it("asks for deep reasoning and a concise, conclusion-first plain-text message (2026-11-04.concise)", () => {
+    expect(PROMPT_VERSION).toBe("2026-11-04.concise");
+    expect(SYSTEM_PROMPT).toMatch(/conclusion first/i);
+    expect(SYSTEM_PROMPT).toMatch(/30–100 words/);
+    expect(SYSTEM_PROMPT).toMatch(/no Markdown/i);
+    expect(SYSTEM_PROMPT).toMatch(/empty arrays/i);
+    expect(SYSTEM_PROMPT).toMatch(/volumeFrequency null/);
+    expect(SYSTEM_PROMPT).toMatch(/Think through all the relevant context/);
+    // The old verbose rules are gone, and the model is no longer asked for a summary field.
+    expect(SYSTEM_PROMPT).not.toMatch(/two to five sentences/i);
+    expect(SYSTEM_PROMPT).not.toMatch(/summary,/);
+    // Regression guard: the engine and swap boundary is untouched.
+    expect(SYSTEM_PROMPT).toMatch(/You never recompute or override the engine/);
+    expect(SYSTEM_PROMPT).toMatch(/at most ONE exercise swap/);
   });
 
   it("the system prompt does not drift unnoticed (snapshot)", () => {
