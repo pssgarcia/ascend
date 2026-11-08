@@ -2,7 +2,7 @@ import type { Recommendation } from "@ascend/domain";
 import { GatewayError } from "@ascend/tutor";
 import * as Crypto from "expo-crypto";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, useAction, useApp, useData } from "../core/AppProvider";
@@ -85,6 +85,11 @@ export default function Coach() {
   const { confirm, dialog } = useConfirm();
   const scroll = useRef<ScrollView>(null);
   const input = useRef<TextInput>(null);
+  // Scrolling to the end belongs to ARRIVALS (a conversation opened, a message added, the typing indicator shown), not to
+  // every size change: expanding the analysis or growing the composer must leave the reader where they are. An arrival
+  // raises a flag; the next measured content size consumes it once.
+  const scrollPending = useRef(false);
+  const seen = useRef<{ chatId: string | null; lastId: string | null; waiting: boolean }>({ chatId: null, lastId: null, waiting: false });
 
   const [chat, setChat] = useState<CoachChat | null>(null);
   // The conversation on screen, read after an await: a reply that arrives after the user switched goes to its own chat.
@@ -121,6 +126,18 @@ export default function Coach() {
   }, [rt]);
 
   const messages = chat?.messages ?? [];
+  const chatId = chat?.id ?? null;
+  const lastId = messages[messages.length - 1]?.id ?? null;
+  useLayoutEffect(() => {
+    const prev = seen.current;
+    if (chatId !== prev.chatId || lastId !== prev.lastId || (pending && !prev.waiting)) scrollPending.current = true;
+    seen.current = { chatId, lastId, waiting: pending };
+  }, [chatId, lastId, pending]);
+  const onThreadSize = () => {
+    if (!scrollPending.current) return;
+    scrollPending.current = false;
+    scroll.current?.scrollToEnd({ animated: true });
+  };
   // What of each reply's analysis is drawn (old chats included); computed once per open conversation, never written back.
   const views = useMemo(() => new Map(messages.flatMap((m) => (m.analysis ? [[m.id, normalizeAnalysis(m.analysis, m.text)] as const] : []))), [chat]);
 
@@ -261,7 +278,7 @@ export default function Coach() {
         </Row>
       </View>
 
-      <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[styles.thread, empty && { flexGrow: 1, justifyContent: "center" }]} keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+      <ScrollView ref={scroll} testID="coach-thread" style={{ flex: 1 }} contentContainerStyle={[styles.thread, empty && { flexGrow: 1, justifyContent: "center" }]} keyboardShouldPersistTaps="handled" onContentSizeChange={onThreadSize}>
         {empty ? (
           <View style={{ gap: space.lg }}>
             <View style={{ alignItems: "center", gap: space.sm }}>
@@ -323,7 +340,7 @@ export default function Coach() {
         {pending ? <Typing /> : null}
       </ScrollView>
 
-      <View style={[styles.composerArea, { paddingBottom: keyboard ? keyboard + space.sm : Math.max(insets.bottom, space.sm) }]}>
+      <View testID="coach-composer" style={[styles.composerArea, { paddingBottom: keyboard ? keyboard + space.sm : Math.max(insets.bottom, space.sm) }]}>
         {needsLogin ? (
           <View style={styles.notice}>
             <T v="small" color={colors.muted} style={{ flex: 1 }}>{t("Sign in to your account to chat with the coach.")}</T>

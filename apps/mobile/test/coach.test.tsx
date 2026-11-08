@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import React from "react";
-import { TextInput } from "react-native";
+import { Keyboard, Platform, ScrollView, StyleSheet, TextInput } from "react-native";
 import Coach from "../src/screens/Coach";
 import { mockRouter, renderScreen, runtime } from "./harness";
 
@@ -632,5 +632,131 @@ describe("Coach chat", () => {
     await renderScreen(<Coach />);
     expect(await screen.findByText(/The AI coach is not connected/)).toBeTruthy();
     expect(screen.getByTestId("check-training")).toBeTruthy();
+  });
+});
+
+describe("Coach layout and scrolling", () => {
+  const scrollToEnd = () => (ScrollView.prototype as unknown as { scrollToEnd: jest.Mock }).scrollToEnd;
+  const grow = (height = 1000) => fireEvent(screen.getByTestId("coach-thread"), "contentSizeChange", 390, height);
+  const analysisReply = {
+    message: "Seu volume esta concentrado em peito.",
+    analysis: { insights: [{ text: "Peito recebeu 12 series.", evidenceIds: [] }], volumeFrequency: null, potentialIssues: [], recommendations: [] },
+  };
+  const realFetch = global.fetch;
+  beforeEach(() => scrollToEnd().mockClear());
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it("scrolls to the end when a message arrives, once per arrival, after the content is measured", async () => {
+    coachServer(() => ({ message: "First answer." }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("First question");
+    expect(await screen.findByText("First answer.")).toBeTruthy();
+    // Nothing scrolls until the content has been measured; then exactly once.
+    expect(scrollToEnd()).not.toHaveBeenCalled();
+    await grow(800);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    await grow(900);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    // The next arrival scrolls again.
+    await ask("Second question");
+    expect(await screen.findAllByText("First answer.")).toHaveLength(2);
+    await grow(1200);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not scroll when the analysis is expanded or collapsed, or when the draft or composer changes", async () => {
+    coachServer(() => analysisReply);
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Como esta meu volume?");
+    await screen.findByText("Seu volume esta concentrado em peito.");
+    await grow(800);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    await grow(1400);
+    expect(screen.getByText(/Peito recebeu 12 series/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    await grow(800);
+    await fireEvent.changeText(screen.getByLabelText("Message the coach"), "uma mensagem\nmuito\nlonga");
+    await grow(850);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls when a conversation is opened, and the detector starts over for each one", async () => {
+    coachServer(() => ({ message: "An answer." }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Chat A");
+    await screen.findByText("An answer.");
+    await grow();
+    await fireEvent.press(screen.getByTestId("coach-new"));
+    await grow(300);
+    await ask("Chat B");
+    await screen.findAllByText("An answer.");
+    await grow();
+    scrollToEnd().mockClear();
+    await fireEvent.press(screen.getByTestId("coach-chats"));
+    await fireEvent.press(await screen.findByLabelText("Chat A"));
+    expect(scrollToEnd()).not.toHaveBeenCalled();
+    await grow(700);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+    await grow(700);
+    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the reply quote inside the composer, in the layout flow, above the input", async () => {
+    coachServer(() => ({ message: "I need more.", followUp: { question: "How has your weight changed?", kind: "open", options: null } }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Plan");
+    await fireEvent.press(await screen.findByText("Reply"));
+    const composer = screen.getByTestId("coach-composer");
+    const quote = within(composer).getByTestId("coach-reply-quote");
+    expect(within(composer).getByLabelText("Cancel reply")).toBeTruthy();
+    expect(StyleSheet.flatten(quote.props.style).position).not.toBe("absolute");
+    expect(StyleSheet.flatten(composer.props.style).position).not.toBe("absolute");
+    // The quote comes before the input in the same container.
+    const order: string[] = [];
+    const walk = (node: { props?: Record<string, unknown>; children?: unknown[] }) => {
+      const id = node.props?.testID === "coach-reply-quote" ? "quote" : node.props?.accessibilityLabel === "Message the coach" ? "input" : undefined;
+      if (id && !order.includes(id)) order.push(id);
+      for (const child of node.children ?? []) if (child && typeof child === "object") walk(child as never);
+    };
+    walk(composer as never);
+    expect(order).toEqual(["quote", "input"]);
+  });
+
+  it("keeps the composer above the keyboard with the bottom space of the safe area, and a bounded multiline input", async () => {
+    coachServer(() => ({ message: "ok" }));
+    // The screen listens to the keyboard through Keyboard.addListener; the test plays the keyboard's events.
+    const handlers: Record<string, Array<(e: unknown) => void>> = {};
+    const add = jest.spyOn(Keyboard, "addListener").mockImplementation(((event: string, cb: (e: unknown) => void) => {
+      (handlers[event] ??= []).push(cb);
+      return { remove() {} };
+    }) as never);
+    await renderScreen(<Coach />, { seed: seedHistory });
+    const composer = await screen.findByTestId("coach-composer");
+    // No keyboard: the bottom padding is the larger of the safe-area inset and the minimum gap (the test inset is 0).
+    expect(StyleSheet.flatten(composer.props.style).paddingBottom).toBe(8);
+    const show = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hide = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    await act(async () => handlers[show]!.forEach((cb) => cb({ endCoordinates: { height: 300 } })));
+    expect(StyleSheet.flatten(screen.getByTestId("coach-composer").props.style).paddingBottom).toBe(308);
+    await act(async () => handlers[hide]!.forEach((cb) => cb({})));
+    expect(StyleSheet.flatten(screen.getByTestId("coach-composer").props.style).paddingBottom).toBe(8);
+    const input = screen.getByLabelText("Message the coach");
+    expect(input.props.multiline).toBe(true);
+    expect(StyleSheet.flatten(input.props.style).maxHeight).toBe(120);
+    add.mockRestore();
+  });
+
+  it("the analysis toggle is a 44 point target with an accessible expanded state", async () => {
+    coachServer(() => analysisReply);
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Como esta meu volume?");
+    const toggle = await screen.findByTestId("coach-analysis-toggle");
+    expect(StyleSheet.flatten(toggle.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId("coach-analysis-toggle").props.accessibilityState).toMatchObject({ expanded: true });
   });
 });

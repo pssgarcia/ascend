@@ -90,7 +90,8 @@ function Line({ item, names, onOpenExercise, color }: { item: Evidenced; names: 
 
 const styles = {
   get toggle() {
-    return { flexDirection: "row" as const, alignItems: "center" as const, gap: 4, alignSelf: "flex-start" as const };
+    // 44 points tall: the last thing under a reply has to be easy to hit, with or without the keyboard open.
+    return { flexDirection: "row" as const, alignItems: "center" as const, gap: 4, alignSelf: "flex-start" as const, minHeight: 44 };
   },
   get box() {
     return { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surface3, borderRadius: radius.lg, padding: space.md, gap: space.md, backgroundColor: colors.card };
