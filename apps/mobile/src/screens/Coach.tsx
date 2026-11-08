@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, useAction, useApp, useData } from "../core/AppProvider";
 import { normalizeAnalysis } from "../core/coachAnalysis";
 import { chatTitle, type ChatMessage, type CoachChat } from "../core/coachChats";
-import { questionForMessage, replyMetadata, retryReply, toHistory } from "../core/coachConversation";
+import { questionForMessage, questionState, replyMetadata, retryReply, stripRepeatedQuestion, toHistory } from "../core/coachConversation";
 import { useCloud } from "../core/CloudProvider";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
@@ -295,7 +295,7 @@ export default function Coach() {
             </View>
           </View>
         ) : (
-          messages.map((m) =>
+          messages.map((m, mi) =>
             m.role === "user" ? (
               <View key={m.id} style={styles.userBubble}>
                 {m.replyTo ? (
@@ -307,7 +307,7 @@ export default function Coach() {
               </View>
             ) : (
               <View key={m.id} style={{ gap: space.md }}>
-                <T style={{ lineHeight: 22 }} color={m.failed ? colors.danger : colors.text}>{m.text}</T>
+                <T style={{ lineHeight: 22 }} color={m.failed ? colors.danger : colors.text}>{m.failed ? m.text : stripRepeatedQuestion(m.text, questionForMessage(m))}</T>
                 {views.get(m.id) ? <AnalysisHighlights view={views.get(m.id)!} /> : null}
                 {(m.recommendationIds ?? []).map((id) => {
                   const r = recsById.get(id);
@@ -326,7 +326,7 @@ export default function Coach() {
                   ) : null;
                 })}
                 {m.discarded ? <T v="small" color={colors.faint}>{tn(m.discarded, "{n} exercise swap was discarded because it did not pass the compatibility checks.", "{n} exercise swaps were discarded because they did not pass the compatibility checks.")}</T> : null}
-                <CoachQuestion message={m} pending={pending} onAnswer={(q, option) => void send(option, chat, replyMetadata(m.id, q, option))} onReply={(q) => startReply(m.id, q)} />
+                <CoachQuestion message={m} state={questionState(messages, mi)} pending={pending} onAnswer={(q, option) => void send(option, chat, replyMetadata(m.id, q, option))} onReply={(q) => startReply(m.id, q)} />
                 {views.get(m.id) ? <AnalysisDetails view={views.get(m.id)!} names={data?.names ?? {}} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} /> : null}
                 {m.failed && !needsLogin ? (
                   <Pressable onPress={() => retry(m)} accessibilityRole="button" hitSlop={6}>
@@ -417,7 +417,7 @@ export default function Coach() {
 }
 
 /** The question a coach message asks: its text attached to the message, quick answers when closed, and Reply for a typed answer. */
-function CoachQuestion({ message, pending, onAnswer, onReply }: { message: ChatMessage; pending: boolean; onAnswer: (q: NonNullable<ReturnType<typeof questionForMessage>>, option: string) => void; onReply: (q: NonNullable<ReturnType<typeof questionForMessage>>) => void }) {
+function CoachQuestion({ message, state, pending, onAnswer, onReply }: { message: ChatMessage; state: ReturnType<typeof questionState>; pending: boolean; onAnswer: (q: NonNullable<ReturnType<typeof questionForMessage>>, option: string) => void; onReply: (q: NonNullable<ReturnType<typeof questionForMessage>>) => void }) {
   const q = questionForMessage(message);
   if (!q) return null;
   return (
@@ -429,22 +429,22 @@ function CoachQuestion({ message, pending, onAnswer, onReply }: { message: ChatM
             <Pressable
               key={o}
               onPress={() => onAnswer(q, o)}
-              disabled={pending}
+              disabled={pending || !state.interactive}
               accessibilityRole="button"
               accessibilityLabel={t("Answer: {option}", { option: o })}
-              accessibilityState={{ disabled: pending }}
+              accessibilityState={{ disabled: pending || !state.interactive, selected: state.selected === o }}
               testID={`coach-option-${message.id}-${i}`}
-              style={({ pressed }) => [styles.option, pending && { opacity: 0.5 }, pressed && { backgroundColor: colors.surface2 }]}
+              style={({ pressed }) => [styles.option, (pending || !state.interactive) && { opacity: state.selected === o ? 1 : 0.5 }, state.selected === o && { backgroundColor: colors.surface2 }, pressed && { backgroundColor: colors.surface2 }]}
             >
               <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{o}</T>
             </Pressable>
           ))}
         </View>
       ) : null}
-      <Pressable onPress={() => onReply(q)} accessibilityRole="button" accessibilityLabel={t("Reply")} testID={`coach-reply-${message.id}`} hitSlop={6} style={styles.replyAction}>
+      {state.interactive ? <Pressable onPress={() => onReply(q)} accessibilityRole="button" accessibilityLabel={t("Reply")} testID={`coach-reply-${message.id}`} hitSlop={6} style={styles.replyAction}>
         <Icon name="compose" size={16} color={colors.accent} />
         <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("Reply")}</T>
-      </Pressable>
+      </Pressable> : null}
     </View>
   );
 }

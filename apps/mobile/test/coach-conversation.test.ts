@@ -1,6 +1,6 @@
 import type { Recommendation } from "@ascend/domain";
 import type { ChatMessage } from "../src/core/coachChats";
-import { questionForMessage, replyMetadata, retryReply, toHistory } from "../src/core/coachConversation";
+import { questionForMessage, questionState, replyMetadata, retryReply, stripRepeatedQuestion, toHistory } from "../src/core/coachConversation";
 
 /** Freezes a value deeply: any write by the code under test throws in strict mode. */
 function deepFreeze<T>(v: T): T {
@@ -155,5 +155,40 @@ describe("replyMetadata", () => {
     const m = replyMetadata("c", { question: long(200), kind: "open", options: null });
     expect(m.replyTo.question).toHaveLength(160);
     expect(m.replyContext.question).toHaveLength(160);
+  });
+});
+
+describe("stripRepeatedQuestion (display)", () => {
+  const q = { question: "Qual é o seu objetivo principal?", kind: "open" as const, options: null };
+  it("removes a trailing sentence that repeats the question, tolerant of accents, case and punctuation", () => {
+    expect(stripRepeatedQuestion("Volume ok. Qual é o seu objetivo principal?", q)).toBe("Volume ok.");
+    expect(stripRepeatedQuestion("Volume ok. QUAL E O SEU OBJETIVO PRINCIPAL", q)).toBe("Volume ok.");
+    expect(stripRepeatedQuestion("Volume ok. Me diga qual é o seu objetivo principal agora?", q)).toBe("Volume ok.");
+  });
+  it("leaves other text, a null question and an otherwise empty message alone", () => {
+    expect(stripRepeatedQuestion("Volume ok. Descansa?", q)).toBe("Volume ok. Descansa?");
+    expect(stripRepeatedQuestion("Volume ok. Qual é o seu objetivo principal?", null)).toBe("Volume ok. Qual é o seu objetivo principal?");
+    expect(stripRepeatedQuestion("Qual é o seu objetivo principal?", q)).toBe("Qual é o seu objetivo principal?");
+  });
+});
+
+describe("questionState", () => {
+  const closed = { question: "Qual objetivo?", kind: "closed" as const, options: ["Ganhar massa", "Manter peso"] };
+  it("the latest coach message is interactive", () => {
+    const msgs = [user({ id: "u0" }), coach({ id: "c1", followUp: closed })];
+    expect(questionState(msgs, 1)).toEqual({ interactive: true });
+  });
+  it("answered with replyTo: not interactive, selected option reported", () => {
+    const msgs = [coach({ id: "c1", followUp: closed }), user({ id: "u1", text: "Manter peso", replyTo: { messageId: "c1", question: closed.question } })];
+    expect(questionState(msgs, 0)).toEqual({ interactive: false, selected: "Manter peso" });
+  });
+  it("any later user message disables it, without a selection", () => {
+    const msgs = [coach({ id: "c1", followUp: closed }), user({ id: "u1", text: "outra coisa" })];
+    expect(questionState(msgs, 0)).toEqual({ interactive: false });
+  });
+  it("legacy chats (followUps, no replyTo) work", () => {
+    const msgs = [coach({ id: "c1", followUps: ["Old?"] }), user({ id: "u1" })];
+    expect(questionState(msgs, 0)).toEqual({ interactive: false });
+    expect(questionState([coach({ id: "c1", followUps: ["Old?"] })], 0)).toEqual({ interactive: true });
   });
 });

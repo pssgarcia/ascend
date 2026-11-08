@@ -331,6 +331,55 @@ describe("Coach chat", () => {
       expect((bodies[0]!.replyContext as Record<string, unknown>).selectedOption).toBeUndefined();
     });
 
+    it("an answered question shows its chosen option highlighted and no longer takes answers or Reply; only the latest is interactive", async () => {
+      scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      await fireEvent.press(screen.getByText("Build muscle"));
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      const first = coachMessage().id;
+      const chosen = screen.getByTestId(`coach-option-${first}-0`);
+      expect(chosen.props.accessibilityState).toMatchObject({ disabled: true, selected: true });
+      expect(screen.getByTestId(`coach-option-${first}-1`).props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.queryByTestId(`coach-reply-${first}`)).toBeNull();
+    });
+
+    it("any later user message (free text, no replyTo) also disables an old question's actions", async () => {
+      scripted();
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("What is your goal?");
+      expect(screen.getByTestId(`coach-reply-${coachMessage().id}`)).toBeTruthy();
+      await ask("Something else entirely");
+      expect(await screen.findByText("Understood.")).toBeTruthy();
+      const first = lastChat().messages.find((m) => m.role === "coach")!.id;
+      expect(screen.queryByTestId(`coach-reply-${first}`)).toBeNull();
+      expect(screen.getByTestId(`coach-option-${first}-0`).props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it("a legacy question with a later user message hides Reply and does not crash", async () => {
+      scripted();
+      await renderScreen(<Coach />, {
+        seed: async (rt) => {
+          await seedHistory(rt);
+          rt.chats.save({ id: "legacy2", title: "Legacy2", createdAt: 1, updatedAt: 9, messages: [{ id: "u0", role: "user", text: "Q", at: 1 }, { id: "c0", role: "coach", text: "Old.", at: 2, followUps: ["Old follow-up?"] }, { id: "u1", text: "A", role: "user", at: 3 }] });
+        },
+      });
+      await fireEvent.press(await screen.findByTestId("coach-chats"));
+      await fireEvent.press(await screen.findByLabelText("Legacy2"));
+      expect(await screen.findByText("Old follow-up?")).toBeTruthy();
+      expect(screen.queryByTestId("coach-reply-c0")).toBeNull();
+    });
+
+    it("a trailing sentence repeating the question is not drawn twice", async () => {
+      coachServer(() => ({ message: "Let me tailor this. What is your goal?", followUp: closed }));
+      await renderScreen(<Coach />, { seed: seedHistory });
+      await ask("Guide me");
+      await screen.findByText("Let me tailor this.");
+      expect(screen.getAllByText("What is your goal?")).toHaveLength(1);
+    });
+
     it("an older chat (followUps strings) draws the first one as an open question with Reply, unchanged on disk", async () => {
       const posts = scripted();
       const stored = { id: "old", role: "coach" as const, text: "Old conclusion.", at: 3, followUps: ["Old follow-up 1?", "Old follow-up 2?"] };

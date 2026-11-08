@@ -102,3 +102,33 @@ export function replyMetadata(messageId: string, question: NonNullable<FollowUp>
     replyContext: { question: text, kind: question.kind, ...(option ? { selectedOption: option } : {}) },
   };
 }
+
+const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Display only: the question lives in its own card, so a last sentence of the message that repeats it (normalized, or
+ * one containing the other) is not drawn twice. Never empties the message; the stored text is untouched.
+ */
+export function stripRepeatedQuestion(text: string, q: FollowUp): string {
+  if (!q) return text;
+  const wanted = plain(q.question);
+  const parts = text.trim().split(/(?<=[.!?;\n])\s+/).filter(Boolean);
+  if (!wanted || parts.length < 2) return text;
+  const last = plain(parts[parts.length - 1]!);
+  const [short, long] = last.length <= wanted.length ? [last, wanted] : [wanted, last];
+  if (!last || short.length < 8 || !long.includes(short)) return text;
+  return parts.slice(0, -1).join(" ").trim() || text;
+}
+
+/**
+ * Whether a coach question still takes answers. Only the latest question is interactive: once any user message
+ * follows it, it is answered. `selected` is the option chosen (via replyTo) when it is still one of the listed options.
+ */
+export function questionState(messages: ChatMessage[], index: number): { interactive: boolean; selected?: string } {
+  const m = messages[index];
+  const later = messages.slice(index + 1).filter((x) => x.role === "user");
+  if (!m || !later.length) return { interactive: true };
+  const q = questionForMessage(m);
+  const answer = later.find((x) => x.replyTo?.messageId === m.id && q?.kind === "closed" && q.options?.includes(x.text));
+  return answer ? { interactive: false, selected: answer.text } : { interactive: false };
+}

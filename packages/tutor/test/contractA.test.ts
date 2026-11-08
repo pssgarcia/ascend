@@ -548,3 +548,11 @@ describe("offline eval of the benchmark scenarios", () => {
     });
   }
 });
+
+describe("duplicate follow-up question in the validated output", () => {
+  it("drops a trailing message sentence that repeats the followUp question", () => {
+    const q = "Qual é o seu objetivo principal?";
+    const o = coachOutput({ message: `Seu volume está bom. ${q}`, followUp: { question: q, kind: "open", options: null } });
+    expect(check(o).output.message).toBe("Seu volume está bom.");
+  });
+});
