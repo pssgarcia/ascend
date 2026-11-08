@@ -79,7 +79,7 @@ export class AnthropicGateway implements ModelGateway {
   async generate(req: TutorRequest): Promise<ModelResult> {
     // Prompt caching (D67): breakpoints after the training context (reused by the next questions of the chat while the
     // data is unchanged) and after the request (reused by the retry). The system prompt is part of both prefixes.
-    const parts = renderUserTurnParts(req.context, req.request, req.priorIssues, req.history);
+    const parts = renderUserTurnParts(req.context, req.request, req.priorIssues, req.history, req.replyContext);
     const content: Anthropic.TextBlockParam[] = [
       { type: "text", text: parts.context, cache_control: { type: "ephemeral" } },
       { type: "text", text: parts.turn, cache_control: { type: "ephemeral" } },
@@ -161,7 +161,7 @@ export class OpenAIGateway implements ModelGateway {
       model: this.model,
       max_output_tokens: this.maxOutputTokens,
       instructions: SYSTEM_PROMPT,
-      input: renderUserTurn(req.context, req.request, req.priorIssues, req.history),
+      input: renderUserTurn(req.context, req.request, req.priorIssues, req.history, req.replyContext),
       text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
       // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
       ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY } } : {}),
