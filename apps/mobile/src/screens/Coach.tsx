@@ -1,5 +1,5 @@
 import type { Recommendation } from "@ascend/domain";
-import { GatewayError, type ChatTurn } from "@ascend/tutor";
+import { GatewayError } from "@ascend/tutor";
 import * as Crypto from "expo-crypto";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, useAction, useApp, useData } from "../core/AppProvider";
 import { normalizeAnalysis } from "../core/coachAnalysis";
 import { chatTitle, type ChatMessage, type CoachChat } from "../core/coachChats";
+import { toHistory } from "../core/coachConversation";
 import { useCloud } from "../core/CloudProvider";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
@@ -53,23 +54,6 @@ function pickSuggestions(random: () => number = Math.random): string[] {
     [themes[i], themes[j]] = [themes[j]!, themes[i]!];
   }
   return themes.slice(0, 3).map((i) => pool[i]![Math.floor(random() * pool[i]!.length)]!);
-}
-
-/** Earlier messages as the model sees them: replies carry their proposals and what the user did with them. */
-function toHistory(messages: ChatMessage[], recs: Map<string, Recommendation>): ChatTurn[] {
-  return messages
-    .filter((m) => !m.failed && !m.local)
-    .map((m) => {
-      if (m.role === "user") return { role: "user", text: m.text };
-      const parts = [m.text];
-      if (m.followUps?.length) parts.push(m.followUps.map((q) => `- ${q}`).join("\n"));
-      const proposals = (m.recommendationIds ?? []).flatMap((id) => {
-        const r = recs.get(id);
-        return r ? [`- ${r.title} (${r.status === "applied" ? "applied" : r.status === "rejected" ? `dismissed${r.feedback ? `: ${r.feedback}` : ""}` : r.status === "superseded" ? "replaced" : "open"})`] : [];
-      });
-      if (proposals.length) parts.push(`Proposals:\n${proposals.join("\n")}`);
-      return { role: "coach", text: parts.join("\n\n") };
-    });
 }
 
 /** Keyboard height: the app draws edge to edge on Android, so the composer has to move up by itself. */

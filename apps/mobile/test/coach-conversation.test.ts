@@ -1,0 +1,126 @@
+import type { Recommendation } from "@ascend/domain";
+import type { ChatMessage } from "../src/core/coachChats";
+import { questionForMessage, replyMetadata, toHistory } from "../src/core/coachConversation";
+
+/** Freezes a value deeply: any write by the code under test throws in strict mode. */
+function deepFreeze<T>(v: T): T {
+  if (v && typeof v === "object") {
+    Object.freeze(v);
+    for (const x of Object.values(v)) deepFreeze(x);
+  }
+  return v;
+}
+
+const coach = (over: Partial<ChatMessage> = {}): ChatMessage => ({ id: "c", role: "coach", text: "Me diga seu objetivo.", at: 1, ...over });
+const user = (over: Partial<ChatMessage> = {}): ChatMessage => ({ id: "u", role: "user", text: "Ganhar massa", at: 2, ...over });
+const long = (n: number) => "a".repeat(n);
+
+describe("questionForMessage", () => {
+  it("prefers the canonical question, and an explicit null does not revive a legacy one", () => {
+    const open = { question: "Como se sente?", kind: "open" as const, options: null };
+    expect(questionForMessage(coach({ followUp: open, followUps: ["Old?"] }))).toEqual(open);
+    expect(questionForMessage(coach({ followUp: null, followUps: ["Old?", "Older?"] }))).toBeNull();
+    const closed = { question: "Qual objetivo?", kind: "closed" as const, options: ["Ganhar massa", "Manter peso"] };
+    expect(questionForMessage(coach({ followUp: closed }))).toEqual(closed);
+  });
+
+  it("adapts the first valid legacy question to an open question, never inferring choices", () => {
+    expect(questionForMessage(coach({ followUps: ["Quantos dias voce treina?", "Que equipamento tem?"] }))).toEqual({ question: "Quantos dias voce treina?", kind: "open", options: null });
+    expect(questionForMessage(coach({ followUps: ["", "   ", "Ha dor?"] }))).toEqual({ question: "Ha dor?", kind: "open", options: null });
+    // Natural-language "options" in the text stay text.
+    expect(questionForMessage(coach({ followUps: ["Prefere A ou B?"] }))).toMatchObject({ kind: "open", options: null });
+  });
+
+  it("is safe on missing or malformed input", () => {
+    expect(questionForMessage(coach())).toBeNull();
+    expect(questionForMessage(coach({ followUps: [] }))).toBeNull();
+    expect(questionForMessage(coach({ followUps: "nope" as never }))).toBeNull();
+    expect(questionForMessage(coach({ followUps: [1, null, {}] as never }))).toBeNull();
+    expect(questionForMessage(coach({ followUp: "x" as never }))).toBeNull();
+    expect(questionForMessage(coach({ followUp: { question: "", kind: "open", options: null } }))).toBeNull();
+    expect(questionForMessage(coach({ followUp: { question: "Q?", kind: "weird", options: null } as never }))).toBeNull();
+    expect(questionForMessage(coach({ followUp: { question: "Q?", kind: "closed", options: null } }))).toBeNull();
+    expect(questionForMessage(coach({ followUp: { question: "Q?", kind: "closed", options: ["a"] } }))).toBeNull();
+    expect(questionForMessage(coach({ followUp: { question: "Q?", kind: "closed", options: ["a", "A"] } }))).toBeNull();
+    expect(questionForMessage(undefined as never)).toBeNull();
+  });
+
+  it("caps a long legacy question for display only and never writes to what is stored", () => {
+    const stored = deepFreeze(coach({ followUps: [long(300)] }));
+    const q = questionForMessage(stored)!;
+    expect(q.question).toHaveLength(160);
+    expect(stored.followUps![0]).toHaveLength(300);
+    // Nothing was executed or rewritten: reading again gives the same view.
+    expect(questionForMessage(stored)).toEqual(q);
+  });
+
+  it("does not mutate canonical input either", () => {
+    const stored = deepFreeze(coach({ followUp: { question: "  Qual objetivo?  ", kind: "closed", options: [" A ", "B"] } }));
+    expect(questionForMessage(stored)).toEqual({ question: "Qual objetivo?", kind: "closed", options: ["A", "B"] });
+    expect(stored.followUp!.question).toBe("  Qual objetivo?  ");
+  });
+});
+
+describe("toHistory", () => {
+  it("keeps an answer and its question together in ONE user turn and invents no other turn", () => {
+    const turns = toHistory(
+      [coach({ id: "c", followUp: { question: "Qual objetivo?", kind: "open", options: null } }), user({ replyTo: { messageId: "c", question: "Qual objetivo?" } })],
+      new Map(),
+    );
+    expect(turns).toHaveLength(2);
+    expect(turns[0]).toEqual({ role: "coach", text: "Me diga seu objetivo.\n\n- Qual objetivo?" });
+    expect(JSON.parse(turns[1]!.text)).toEqual({ answer: "Ganhar massa", replyTo: { question: "Qual objetivo?" } });
+    expect(turns[1]!.role).toBe("user");
+  });
+
+  it("a plain user message stays plain text", () => {
+    expect(toHistory([user({ text: "Oi" })], new Map())).toEqual([{ role: "user", text: "Oi" }]);
+  });
+
+  it("a coach turn keeps its legacy questions and the status of its proposals", () => {
+    const rec = (status: Recommendation["status"], feedback?: string) => ({ id: "r", title: "Swap A for B", status, ...(feedback ? { feedback } : {}) }) as unknown as Recommendation;
+    const msg = coach({ followUps: ["Q1?", "Q2?"], recommendationIds: ["r"] });
+    const text = (r: Recommendation) => toHistory([msg], new Map([["r", r]]))[0]!.text;
+    expect(text(rec("proposed"))).toBe("Me diga seu objetivo.\n\n- Q1?\n- Q2?\n\nProposals:\n- Swap A for B (open)");
+    expect(text(rec("applied"))).toContain("(applied)");
+    expect(text(rec("rejected", "nao quero"))).toContain("(dismissed: nao quero)");
+    expect(text(rec("superseded"))).toContain("(replaced)");
+    // A proposal that no longer exists is not mentioned.
+    expect(toHistory([msg], new Map())[0]!.text).toBe("Me diga seu objetivo.\n\n- Q1?\n- Q2?");
+  });
+
+  it("leaves out failed and local messages", () => {
+    const turns = toHistory([user({ id: "u1", text: "A" }), coach({ id: "c1", failed: true }), user({ id: "u2", text: "B", local: true }), coach({ id: "c2", local: true, text: "L" }), user({ id: "u3", text: "C" })], new Map());
+    expect(turns).toEqual([{ role: "user", text: "A" }, { role: "user", text: "C" }]);
+  });
+
+  it("does not mutate the stored messages", () => {
+    const messages = deepFreeze([coach({ followUp: { question: "Q?", kind: "open", options: null } }), user({ replyTo: { messageId: "c", question: "Q?" } })]);
+    expect(() => toHistory(messages, new Map())).not.toThrow();
+  });
+});
+
+describe("replyMetadata", () => {
+  const closed = { question: "  Qual objetivo?  ", kind: "closed" as const, options: ["Ganhar massa", "Manter peso"] };
+  const open = { question: "Como se sente?", kind: "open" as const, options: null };
+
+  it("a closed answer carries the selected option", () => {
+    expect(replyMetadata("c", closed, "Ganhar massa")).toEqual({
+      replyTo: { messageId: "c", question: "Qual objetivo?" },
+      replyContext: { question: "Qual objetivo?", kind: "closed", selectedOption: "Ganhar massa" },
+    });
+  });
+
+  it("a free-text reply, to a closed or an open question, carries none", () => {
+    expect(replyMetadata("c", closed).replyContext).toEqual({ question: "Qual objetivo?", kind: "closed" });
+    expect(replyMetadata("c", open).replyContext).toEqual({ question: "Como se sente?", kind: "open" });
+    // An option can only be selected on a closed question.
+    expect(replyMetadata("c", open, "x").replyContext).toEqual({ question: "Como se sente?", kind: "open" });
+  });
+
+  it("keeps the question snapshot within 160 characters", () => {
+    const m = replyMetadata("c", { question: long(200), kind: "open", options: null });
+    expect(m.replyTo.question).toHaveLength(160);
+    expect(m.replyContext.question).toHaveLength(160);
+  });
+});
