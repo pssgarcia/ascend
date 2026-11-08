@@ -174,7 +174,7 @@ export default function Coach() {
       const r = await rt.coach.ask(question, toHistory(withQuestion.messages.slice(0, -1), recsById));
       // A swap dropped for a compatibility reason is worth a line; one dropped because it was not asked for is not.
       const dropped = r.flags.filter((f) => f.startsWith("swap_dropped:") && f !== "swap_dropped:unsolicited").length;
-      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUps: r.followUpQuestions, analysis: r.analysis, discarded: dropped };
+      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUps: r.followUp ? [r.followUp.question] : [], analysis: r.analysis, discarded: dropped };
       setRejectedLogin(false);
       bump();
     } catch (e) {

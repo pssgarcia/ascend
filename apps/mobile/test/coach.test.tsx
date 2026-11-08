@@ -28,6 +28,7 @@ async function seedHistory(rt: ReturnType<typeof runtime>) {
 const answerOf = (over: Record<string, unknown>) => ({
   message: "ok",
   followUpQuestions: [],
+  followUp: null,
   analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
   swapProposal: null,
   ...over,
@@ -42,7 +43,10 @@ function coachServer(reply: (q: string, ctx: Ctx, history: Array<{ role: string;
     if (!init || init.method === "GET") return { ok: true, status: 200, json: async () => ({ configured: true }) } as Response;
     const body = JSON.parse(String(init.body)) as { request: string; context: Ctx; history: Array<{ role: string; text: string }> };
     posts.push({ headers: init.headers as Record<string, string>, body });
-    const output = answerOf(reply(body.request, body.context, body.history));
+    const raw = reply(body.request, body.context, body.history);
+    // The server sends the canonical follow-up and its legacy alias; a scripted legacy-only reply is lifted into an open question.
+    const legacy = (raw.followUpQuestions as string[] | undefined) ?? [];
+    const output = answerOf({ ...(raw.followUp === undefined && legacy.length ? { followUp: { question: legacy[0], kind: "open", options: null } } : {}), ...raw });
     return { ok: true, status: 200, json: async () => ({ output, flags: [], retried: false, model: { provider: "openrouter", model: "test-model", promptVersion: "1" } }) } as Response;
   }) as never;
   return posts;
@@ -130,7 +134,7 @@ describe("Coach chat", () => {
     expect(runtime().chats.list()[0]!.title).toBe("Can you swap my bench press for a dumbbell one?");
   });
 
-  it("shows follow-ups as tappable chips (at most 3); tapping one asks it as the next question", async () => {
+  it("shows the follow-up as a tappable chip; tapping one asks it as the next question", async () => {
     const posts = coachServer((q) => (q === "Plan please" ? { message: "Here is the plan.", followUpQuestions: ["How many days can you train?", "Any injuries?", "What equipment do you have?"] } : { message: "Three days is plenty." }));
     await renderScreen(<Coach />, { seed: seedHistory });
     await ask("Plan please");
@@ -138,8 +142,6 @@ describe("Coach chat", () => {
     // Chips, not bullet text.
     expect(screen.queryByText(/^• /)).toBeNull();
     expect(screen.getByText("How many days can you train?")).toBeTruthy();
-    expect(screen.getByText("Any injuries?")).toBeTruthy();
-    expect(screen.getByText("What equipment do you have?")).toBeTruthy();
     await fireEvent.press(screen.getByText("How many days can you train?"));
     expect(await screen.findByText("Three days is plenty.")).toBeTruthy();
     expect(posts[1]!.body.request).toBe("How many days can you train?");

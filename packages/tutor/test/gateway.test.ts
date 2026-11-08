@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
-import { GatewayError, TutorOutputSchema, type TrainingContext } from "../src";
+import { GatewayError, TutorModelOutputSchema, type TrainingContext } from "../src";
 import {
   AnthropicGateway,
   DEFAULT_MODEL,
@@ -227,7 +227,7 @@ describe("OpenAIGateway", () => {
   });
 
   it("the output schema is a strict OpenAI JSON schema with no field that can carry a load, set count, rep target or rest time", () => {
-    const format = zodTextFormat(TutorOutputSchema, "coach_reply");
+    const format = zodTextFormat(TutorModelOutputSchema, "coach_reply");
     expect(format.strict).toBe(true);
     const schema = JSON.stringify(format.schema);
     expect(schema).toContain("swapProposal");

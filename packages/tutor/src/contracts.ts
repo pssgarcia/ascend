@@ -51,14 +51,59 @@ export const SwapProposalSchema = z.object({
   assumptions: z.array(z.string()).max(3),
 });
 
-export const TutorOutputSchema = z.object({
+// The coach may ask the user ONE question, and only when the answer would change its guidance. It is either open (the
+// user types a reply) or closed (2-4 short options, plus the free reply the app always allows). null = nothing to ask.
+// The provider-facing shape stays plain (bounded strings and one bounded nullable array: no min bounds, no
+// refinements, which strict structured output may not support); the cross-field rules below run on the server,
+// on every attempt, and an inconsistent question is rejected rather than repaired into a different one.
+const choiceKey = (s: string) => s.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+export const FollowUpShapeSchema = z.object({
+  question: z.string().max(160).describe("One question to the user, only if the answer would change your guidance"),
+  kind: z.enum(["open", "closed"]).describe("closed: the user picks one of options; open: the user types an answer"),
+  options: z.array(z.string().max(40)).max(4).nullable().describe("null for open; 2-4 distinct short answers for closed"),
+});
+
+export const FollowUpSchema = FollowUpShapeSchema.superRefine((q, ctx) => {
+  const options = q.options;
+  const invalid =
+    !q.question.trim() ||
+    (q.kind === "open" ? options !== null : options === null || options.length < 2 || options.length > 4) ||
+    (options !== null && (options.some((s) => !s.trim()) || new Set(options.map(choiceKey)).size !== options.length));
+  if (invalid) ctx.addIssue({ code: "custom", message: "Invalid follow-up question/options" });
+});
+
+const followUpDescription = "Null when you have enough information; never ask just to keep the conversation going";
+
+/** What the provider is asked to produce: the plain shape (the server validates {@link TutorOutputSchema} afterwards). */
+export const TutorModelOutputSchema = z.object({
   message: z.string().max(700).describe("Plain text, conclusion first, ideally 30-100 words, grounded in the data"),
-  followUpQuestions: z.array(z.string().max(160)).max(3),
+  followUp: FollowUpShapeSchema.nullable().describe(followUpDescription),
   analysis: CoachAnalysisSchema,
   swapProposal: SwapProposalSchema.nullable().describe("Null unless the user asked for a swap or states a pain/equipment constraint"),
 });
 
+/** The runtime contract: the model's shape plus the follow-up consistency rules. */
+export const TutorOutputSchema = TutorModelOutputSchema.extend({ followUp: FollowUpSchema.nullable() });
+
 export type TutorOutput = z.infer<typeof TutorOutputSchema>;
+export type FollowUp = TutorOutput["followUp"];
+
+/**
+ * Why the user's text is an answer to a coach question (input only: never authentication, authorization, profile data
+ * or consent to a swap). `selectedOption` exists only for a closed question answered with one of its options, and
+ * then equals the request text.
+ */
+export const ReplyContextSchema = z
+  .object({
+    question: z.string().trim().min(1).max(160),
+    kind: z.enum(["open", "closed"]),
+    selectedOption: z.string().trim().min(1).max(40).optional(),
+  })
+  .strict()
+  .refine((r) => r.selectedOption === undefined || r.kind === "closed", { message: "selectedOption is only for a closed question" });
+
+export type ReplyContext = z.infer<typeof ReplyContextSchema>;
 export type CoachAnalysis = z.infer<typeof CoachAnalysisSchema>;
 export type SwapProposalOutput = z.infer<typeof SwapProposalSchema>;
 

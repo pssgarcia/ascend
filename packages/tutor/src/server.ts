@@ -5,7 +5,7 @@ import OpenAI from "openai";
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import { runCoach, type CoachRun } from "./ask";
-import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, TutorOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
+import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, TutorModelOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
 import { GatewayError } from "./gateway";
 import type { ModelGateway, ModelResult, TutorRequest } from "./model";
 import { COACH_OWNER_IDS } from "./owner";
@@ -92,7 +92,7 @@ export class AnthropicGateway implements ModelGateway {
         max_tokens: 16000,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content }],
-        output_config: { effort: "high", format: zodOutputFormat(TutorOutputSchema) },
+        output_config: { effort: "high", format: zodOutputFormat(TutorModelOutputSchema) },
       });
     } catch (e) {
       throw classifyProviderError(e) ?? e;
@@ -162,7 +162,7 @@ export class OpenAIGateway implements ModelGateway {
       max_output_tokens: this.maxOutputTokens,
       instructions: SYSTEM_PROMPT,
       input: renderUserTurn(req.context, req.request, req.priorIssues, req.history),
-      text: { format: zodTextFormat(TutorOutputSchema, "coach_reply") },
+      text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
       // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
       ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY } } : {}),
     };

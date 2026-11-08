@@ -13,7 +13,7 @@ import {
   type UserProfile,
 } from "@ascend/domain";
 import { buildTrainingContext } from "./context";
-import type { ChatTurn, CoachAnalysis, TrainingContext } from "./contracts";
+import type { ChatTurn, CoachAnalysis, FollowUp, TrainingContext } from "./contracts";
 import { GatewayError, type CoachBackend } from "./gateway";
 import { DEFAULT_LIMITS, historyEvidence, validateDraft, type GuardrailLimits } from "./guardrails";
 import { messages } from "./messages";
@@ -44,7 +44,8 @@ export interface CoachDeps {
 
 export interface CoachReply {
   message: string;
-  followUpQuestions: string[];
+  /** At most one question the coach asks the user (open or with 2-4 quick answers); null when it needs nothing more. */
+  followUp: FollowUp;
   /** Interpretation of the history and explanation of the engine's recommendations. Display only: it changes nothing. */
   analysis: CoachAnalysis;
   /** At most one: the exercise swap the coach proposed, saved as a recommendation the user may apply. */
@@ -159,7 +160,7 @@ export class CoachService {
     }
     return {
       message: output.message.slice(0, 4000),
-      followUpQuestions: output.followUpQuestions.slice(0, 3).map((q) => q.slice(0, 300)),
+      followUp: output.followUp && { question: output.followUp.question.trim(), kind: output.followUp.kind, options: output.followUp.options && output.followUp.options.map((o) => o.trim()) },
       analysis: output.analysis,
       recommendations,
       flags: [...new Set(flags)],

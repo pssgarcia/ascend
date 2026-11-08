@@ -76,14 +76,14 @@ describe("asking the AI coach (Contract A)", () => {
     const s = await steadyWorld();
     const output = coachOutput({
       message: "Bench is ready for 62.5 kg.",
-      followUpQuestions: ["How many days can you train?"],
+      followUp: { question: "How many days can you train?", kind: "open", options: null },
       analysis: { insights: [{ text: "Three sessions at 60 kg.", evidenceIds: [s.ids[2]!, BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [{ text: "The engine raises bench to 62.5 kg.", explainsEngineRecommendation: true, evidenceIds: [BENCH] }] },
     });
     const gateway = new ScriptedGateway([output]);
     const reply = await s.w.coach(gateway).ask("Should I add weight to bench?");
     expect(reply.retried).toBe(false);
     expect(reply.recommendations).toEqual([]);
-    expect(reply.followUpQuestions).toEqual(["How many days can you train?"]);
+    expect(reply.followUp).toEqual({ question: "How many days can you train?", kind: "open", options: null });
     expect(await s.w.storage.recommendations.list()).toEqual([]);
     // The coach was handed the engine's recommendation to explain.
     expect(gateway.requests[0]!.context.deterministicProgression.recommendations.find((r) => r.exerciseId === BENCH)).toMatchObject({ kind: "increase_load", fromKg: 60, toKg: 62.5 });
@@ -174,11 +174,11 @@ describe("asking the AI coach (Contract A)", () => {
     expect(await s.w.storage.recommendations.list()).toEqual([]);
   });
 
-  it("keeps a message at the length cap and its follow-up questions", async () => {
+  it("keeps a message at the length cap and its follow-up question, trimmed", async () => {
     const s = await steadyWorld();
-    const reply = await s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(700), followUpQuestions: ["a", "b", "c"] })])).ask("x");
+    const reply = await s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(700), followUp: { question: "  Qual objetivo?  ", kind: "closed", options: [" a ", "b"] } })])).ask("x");
     expect(reply.message).toHaveLength(700);
-    expect(reply.followUpQuestions).toHaveLength(3);
+    expect(reply.followUp).toEqual({ question: "Qual objetivo?", kind: "closed", options: ["a", "b"] });
   });
 
   it("fails closed on a message over the cap instead of truncating it", async () => {

@@ -121,7 +121,7 @@ export function forbidHistoryWrites(storage: Storage): void {
 export function coachOutput(over: Partial<TutorOutput> = {}): TutorOutput {
   return {
     message: "Here is what I see.",
-    followUpQuestions: [],
+    followUp: null,
     analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
     swapProposal: null,
     ...over,
