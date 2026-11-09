@@ -1,7 +1,12 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { AppState } from "react-native";
+import { activeDurationSeconds } from "@ascend/domain";
 import ActiveWorkout from "../src/screens/ActiveWorkout";
 import { renderScreen, runtime } from "./harness";
+import { playRestBeep } from "../src/core/restBeep";
+
+jest.mock("../src/core/restBeep", () => ({ playRestBeep: jest.fn() }));
 
 const BENCH = "lib:barbell-bench-press";
 
@@ -24,6 +29,185 @@ async function typeInto(testID: string, text: string) {
 const cellValue = (testID: string) => screen.getByTestId(testID).props.value;
 /** Placeholder of a cell (the routine target or the previous value). */
 const cellShown = (testID: string) => screen.getByTestId(testID).props.placeholder;
+
+describe("Rest-end beep", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("beeps once when the rest timer expires, and again for the next timer", async () => {
+    const real = Date.now.bind(Date);
+    let offset = 0;
+    jest.spyOn(Date, "now").mockImplementation(() => real() + offset);
+    (playRestBeep as jest.Mock).mockClear();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30"));
+    expect(playRestBeep).not.toHaveBeenCalled();
+
+    offset = 91_000;
+    await waitFor(() => expect(playRestBeep).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 2200));
+    expect(playRestBeep).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByTestId("check-0-1"));
+    offset = 183_000; // second rest started at ~91 s and lasts 90 s
+    await waitFor(() => expect(playRestBeep).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  });
+});
+
+describe("Rest-end beep is foreground only", () => {
+  const real = Date.now.bind(Date);
+  let offset = 0;
+  const setAppState = (v: string) => Object.defineProperty(AppState, "currentState", { value: v, configurable: true });
+  beforeEach(() => {
+    offset = 0;
+    jest.spyOn(Date, "now").mockImplementation(() => real() + offset);
+    (playRestBeep as jest.Mock).mockClear();
+  });
+  afterEach(() => {
+    setAppState("active");
+    delete (globalThis as { document?: unknown }).document;
+    jest.restoreAllMocks();
+  });
+
+  async function startRest() {
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30"));
+  }
+
+  it("does not beep when the rest expires while the app is in the background, nor when returning later", async () => {
+    await startRest();
+    setAppState("background");
+    offset = 95_000;
+    await new Promise((r) => setTimeout(r, 1500));
+    setAppState("active");
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(playRestBeep).not.toHaveBeenCalled();
+  });
+
+  it("does not play a stale beep when a suspended app resumes long after the rest ended", async () => {
+    await startRest();
+    // Suspended: no ticks ran. Resume 10 minutes later.
+    setAppState("background");
+    offset = 600_000;
+    setAppState("active");
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(playRestBeep).not.toHaveBeenCalled();
+  });
+
+  it("does not beep in a hidden web tab", async () => {
+    await startRest();
+    (globalThis as { document?: unknown }).document = { visibilityState: "hidden" };
+    offset = 95_000;
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(playRestBeep).not.toHaveBeenCalled();
+  });
+});
+
+describe("Forgotten workout prompt", () => {
+  const H = 3600_000;
+  afterEach(() => jest.restoreAllMocks());
+  function clock() {
+    const real = Date.now.bind(Date);
+    const c = { offset: 0 };
+    jest.spyOn(Date, "now").mockImplementation(() => real() + c.offset);
+    return c;
+  }
+  async function doneSets() {
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await fireEvent.press(screen.getByTestId("check-0-1"));
+    await waitFor(() => expect(cellValue("cell-0-1-reps")).toBe("8"));
+  }
+
+  it("asks at 3 h, again once at 4 h after keep going, then stops", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H - 60_000;
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(screen.queryByText("Long workout")).toBeNull();
+
+    c.offset = 3 * H + 60_000;
+    expect(await screen.findByText("Long workout", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText(/over 3 hours/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("forgotten-keep"));
+    await waitFor(() => expect(screen.queryByText("Long workout")).toBeNull());
+
+    c.offset = 4 * H + 60_000;
+    expect(await screen.findByText("Long workout", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText(/over 4 hours/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("forgotten-keep"));
+    c.offset = 6 * H;
+    await new Promise((r) => setTimeout(r, 2200));
+    expect(screen.queryByText("Long workout")).toBeNull();
+  });
+
+  it("finishes at the last completed set plus two minutes", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    // Two minutes is under the 3 minute "quick" check.
+    await fireEvent.press(await screen.findByText("Save"));
+    expect(await screen.findByText("Workout saved")).toBeTruthy();
+    const w = (await runtime().app.history.list())[0]!;
+    expect(w.durationSeconds).toBeGreaterThanOrEqual(115);
+    expect(w.durationSeconds).toBeLessThanOrEqual(130);
+  });
+
+  it("keeps the workout untouched when Finish now is cancelled at the quick-workout confirmation", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Cancel"));
+    const cur = (await runtime().app.session.current()).session!;
+    expect(cur.durationAdjustSeconds).toBeUndefined();
+    expect(activeDurationSeconds(cur, Date.now())).toBeGreaterThan(3 * 3600);
+    // The prompt is still unanswered, so it comes back.
+    expect(await screen.findByTestId("forgotten-keep", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText(/over 3 hours/)).toBeTruthy();
+  });
+
+  it("keeps the workout untouched when Finish now is cancelled at the open-sets confirmation", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Cancel"));
+    const cur = (await runtime().app.session.current()).session!;
+    expect(cur.durationAdjustSeconds).toBeUndefined();
+    expect(await screen.findByTestId("forgotten-keep", {}, { timeout: 3000 })).toBeTruthy();
+  });
+
+  it("restores the duration when saving fails after Finish now", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    jest.spyOn(runtime().app.session, "finish").mockRejectedValueOnce(new Error("disk full"));
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Save"));
+    await waitFor(() => expect(runtime().app.session.finish).toHaveBeenCalled());
+    await waitFor(async () => {
+      const cur = (await runtime().app.session.current()).session!;
+      expect(activeDurationSeconds(cur, Date.now())).toBeGreaterThan(3 * 3600);
+    });
+  });
+
+  it("discards only after confirming", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await screen.findByText("Bench Press (Barbell)");
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-discard", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Discard"));
+    await waitFor(async () => expect((await runtime().app.session.current()).session).toBeUndefined());
+  });
+});
 
 describe("Active workout", () => {
   it("logs a routine workout end to end", async () => {

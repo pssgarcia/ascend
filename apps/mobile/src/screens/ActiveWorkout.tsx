@@ -1,6 +1,8 @@
 import {
+  activeDurationSeconds,
   DomainError,
   formatClock,
+  suggestedForgottenDurationSeconds,
   setLabels,
   workoutVolume,
   type ActiveSession,
@@ -34,7 +36,7 @@ export default function ActiveWorkout() {
   const router = useRouter();
   const { rt, profile, toast } = useApp();
   const pick = usePicker();
-  const { session, ready, elapsedSeconds, restTimer, restRemaining, restExpired, run, complete, discard, finish, addRest, subtractRest, skipRest, togglePause, paused } = useSession();
+  const { session, ready, elapsedSeconds, restTimer, restRemaining, restExpired, run, complete, discard, finish, addRest, subtractRest, skipRest, togglePause, paused, forgottenDue, forgottenNextSeconds, snoozeForgotten } = useSession();
   const { confirm, dialog } = useConfirm();
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [typeFor, setTypeFor] = useState<{ i: number; j: number } | null>(null);
@@ -43,6 +45,8 @@ export default function ActiveWorkout() {
   const [durationOpen, setDurationOpen] = useState(false);
   const [report, setReport] = useState<FinishReport | null>(null);
   const [busy, setBusy] = useState(false);
+  // Hides the "forgot to finish?" sheet while a follow-up confirmation is open.
+  const [forgottenHeld, setForgottenHeld] = useState(false);
 
   useEffect(() => {
     if (ready && !session && !report) router.replace("/");
@@ -57,41 +61,72 @@ export default function ActiveWorkout() {
     for (const id of ids) await run((svc) => svc.addExercise(id));
   };
 
-  const doFinish = async () => {
-    if (busy) return;
+  /**
+   * Runs the finish flow. `shortenTo` (the "forgot to finish" suggestion) is only written to the workout once every
+   * confirmation passed, and is put back if saving fails, so cancelling leaves the workout exactly as it was.
+   * Resolves to whether the workout was saved.
+   */
+  const doFinish = async (shortenTo?: number): Promise<boolean> => {
+    if (busy) return false;
+    const elapsed = shortenTo ?? elapsedSeconds;
     const completedSets = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0);
     const totalSets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
     if (completedSets === 0) {
       toast(t("Complete at least one set before finishing."), "error");
-      return;
+      return false;
     }
     const open = totalSets - completedSets;
     if (open > 0) {
       const ok = await confirm({ title: t("Finish workout?"), body: tn(open, "{n} set is not completed and will not be saved.", "{n} sets are not completed and will not be saved."), confirmLabel: t("Finish and save") });
-      if (!ok) return;
+      if (!ok) return false;
     }
-    if (elapsedSeconds < 180) {
-      if (!(await confirm({ title: t("That was quick"), body: t("This workout is shorter than 3 minutes. Save it anyway?"), confirmLabel: t("Save") }))) return;
-    } else if (elapsedSeconds > 420 * 60) {
-      if (!(await confirm({ title: t("Very long workout"), body: t("This workout is longer than 7 hours. Did you forget to finish it? Save it anyway?"), confirmLabel: t("Save") }))) return;
+    if (elapsed < 180) {
+      if (!(await confirm({ title: t("That was quick"), body: t("This workout is shorter than 3 minutes. Save it anyway?"), confirmLabel: t("Save") }))) return false;
+    } else if (elapsed > 420 * 60) {
+      if (!(await confirm({ title: t("Very long workout"), body: t("This workout is longer than 7 hours. Did you forget to finish it? Save it anyway?"), confirmLabel: t("Save") }))) return false;
     }
     setBusy(true);
+    const previous = shortenTo !== undefined ? activeDurationSeconds(session, Date.now()) : undefined;
+    let saved = false;
     try {
+      if (shortenTo !== undefined) await run((svc) => svc.duration(shortenTo));
       let rep: FinishReport;
       try {
         rep = await finish();
       } catch (e) {
         if (e instanceof DomainError && e.code === "ConfirmationRequired") {
-          if (!(await confirm({ title: t("Workout over 5 hours"), body: t("Confirm that this duration is correct."), confirmLabel: t("Yes, save") }))) return;
+          if (!(await confirm({ title: t("Workout over 5 hours"), body: t("Confirm that this duration is correct."), confirmLabel: t("Yes, save") }))) return false;
           rep = await finish({ acknowledgeLongWorkout: true });
         } else throw e;
       }
+      saved = true;
       setReport(rep);
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {
+      // Not saved (cancelled at the last confirmation or failed): undo the shortened duration.
+      if (!saved && previous !== undefined) await run((svc) => svc.duration(previous));
       setBusy(false);
     }
+    return saved;
+  };
+
+  const hoursPrompted = Math.floor((forgottenNextSeconds ?? 0) / 3600);
+  const forgottenFinish = async () => {
+    // The workout was over after the last completed set: finish with the duration shortened to that point (plus two
+    // minutes). Nothing is changed or snoozed until the user confirms; cancelling brings the prompt back.
+    setForgottenHeld(true);
+    const suggested = suggestedForgottenDurationSeconds(session, Date.now());
+    const saved = await doFinish(suggested ?? undefined);
+    if (!saved) setForgottenHeld(false);
+  };
+  const forgottenDiscard = async () => {
+    setForgottenHeld(true);
+    const ok = await confirm({ title: t("Discard this workout?"), body: t("Nothing from it will be saved."), confirmLabel: t("Discard"), danger: true });
+    if (ok) {
+      await discard();
+      router.replace("/");
+    } else setForgottenHeld(false);
   };
 
   const menuEx = menuFor !== null ? session.exercises[menuFor] : undefined;
@@ -156,7 +191,7 @@ export default function ActiveWorkout() {
         <IconButton icon={<Icon name="chevronDown" size={28} />} label={t("Back to app")} onPress={() => router.back()} />
         <T v="h3" style={{ flex: 1, fontSize: 19, fontWeight: "500" }} numberOfLines={1}>{paused ? t("Paused") : t("Log workout")}</T>
         <IconButton icon={<Icon name={paused ? "play" : "pause"} size={24} color={paused ? colors.warn : colors.text} />} label={paused ? t("Resume timer") : t("Pause timer")} onPress={togglePause} />
-        <Button label={busy ? t("Saving…") : t("Finish")} kind="primary" onPress={doFinish} disabled={busy} testID="finish" style={{ minHeight: 40 }} />
+        <Button label={busy ? t("Saving…") : t("Finish")} kind="primary" onPress={() => void doFinish()} disabled={busy} testID="finish" style={{ minHeight: 40 }} />
       </View>
 
       <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
@@ -245,6 +280,12 @@ export default function ActiveWorkout() {
         onStart={(at) => void run((svc) => svc.startTime(at))}
         onTogglePause={() => void togglePause()}
       />
+      <Sheet visible={forgottenDue && !forgottenHeld && !busy} onClose={snoozeForgotten} title={t("Long workout")}>
+        <T color={colors.muted}>{t("This workout has been going for over {h} hours. Did you forget to finish it?", { h: hoursPrompted })}</T>
+        <Button label={t("Finish now")} kind="primary" onPress={() => void forgottenFinish()} testID="forgotten-finish" />
+        <Button label={t("Keep going")} onPress={snoozeForgotten} testID="forgotten-keep" />
+        <Button label={t("Discard workout")} kind="danger" onPress={() => void forgottenDiscard()} testID="forgotten-discard" />
+      </Sheet>
       {dialog}
     </Screen>
   );

@@ -4,6 +4,7 @@ import {
   detectLivePRs,
   emptyHistoryIndex,
   isExpired,
+  nextForgottenPromptSeconds,
   placeholderFor,
   previousSetFor,
   repGoalFor,
@@ -23,11 +24,14 @@ import {
 } from "@ascend/domain";
 import type { FinishReport, StartResult, StartSource } from "@ascend/app";
 import * as Haptics from "expo-haptics";
+import { AppState } from "react-native";
 import { t } from "../i18n";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { commitActiveCell } from "../ui/kit";
 import { errorMessage, useApp } from "./AppProvider";
 import { createKvStore, type KvStore } from "./kvStore";
+import { playRestBeep } from "./restBeep";
+import { shouldPlayRestCue } from "./restCue";
 
 interface SessionContextValue {
   ready: boolean;
@@ -61,11 +65,18 @@ interface SessionContextValue {
   skipRest: () => void;
   togglePause: () => Promise<void>;
   paused: boolean;
+  /** Active seconds at which the "forgot to finish?" prompt is due next; null once the user answered it twice. */
+  forgottenNextSeconds: number | null;
+  /** The workout has run past that point and the user has not answered yet. */
+  forgottenDue: boolean;
+  /** "Keep going": silences this prompt; the next one comes an hour later, once. */
+  snoozeForgotten: () => void;
 }
 
 const Ctx = createContext<SessionContextValue | null>(null);
 
 const DISMISSED_KEY = "aft.dismissed-progression";
+const FORGOTTEN_KEY = "aft.forgotten-prompt";
 let kv: KvStore | undefined;
 function store(): KvStore {
   return (kv ??= createKvStore());
@@ -90,6 +101,25 @@ function saveDismissed(sessionId: string, ids: ReadonlySet<string>) {
   }
 }
 
+/** How many times the user already answered "keep going" in this workout (kept per workout on the device). */
+function loadForgottenAnswered(sessionId: string): number {
+  try {
+    const raw = store().get(FORGOTTEN_KEY);
+    const saved = raw ? (JSON.parse(raw) as { sessionId?: string; answered?: number }) : undefined;
+    return saved?.sessionId === sessionId && typeof saved.answered === "number" ? saved.answered : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveForgottenAnswered(sessionId: string, answered: number) {
+  try {
+    store().set(FORGOTTEN_KEY, JSON.stringify({ sessionId, answered }));
+  } catch {
+    // stays answered in memory for this run
+  }
+}
+
 export function useSession(): SessionContextValue {
   const v = useContext(Ctx);
   if (!v) throw new Error("useSession must be used inside SessionProvider");
@@ -109,6 +139,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (session?.id) setDismissed(loadDismissed(session.id));
+  }, [session?.id]);
+  const [forgottenAnswered, setForgottenAnswered] = useState(0);
+  useEffect(() => {
+    setForgottenAnswered(session?.id ? loadForgottenAnswered(session.id) : 0);
   }, [session?.id]);
   const [now, setNow] = useState(Date.now());
   const buzzed = useRef<number | null>(null);
@@ -173,12 +207,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(t);
   }, [active]);
 
+  // Coming back to the app: refresh the clock at once instead of waiting for a throttled timer.
+  useEffect(() => {
+    if (!session) return;
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "active") setNow(Date.now());
+    });
+    return () => sub.remove();
+  }, [!!session]);
+
   const restExpired = !!restTimer && isExpired(restTimer, now);
   useEffect(() => {
     if (restTimer && restExpired && buzzed.current !== restTimer.endAt) {
+      // Consumed either way: an expiry that happened while hidden is not replayed when the app comes back.
       buzzed.current = restTimer.endAt;
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      if (shouldPlayRestCue(restTimer.endAt, now)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+        playRestBeep();
+      }
     }
+    // `now` is the render in which the timer expired; it is deliberately not a dependency.
   }, [restTimer, restExpired]);
 
   const run = useCallback<SessionContextValue["run"]>(
@@ -250,6 +298,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     await run((svc) => (paused ? svc.resume() : svc.pause()));
   }, [run, paused]);
 
+  const forgottenNextSeconds = nextForgottenPromptSeconds(forgottenAnswered);
+  const snoozeForgotten = useCallback(() => {
+    if (!session) return;
+    const next = forgottenAnswered + 1;
+    setForgottenAnswered(next);
+    saveForgottenAnswered(session.id, next);
+  }, [session, forgottenAnswered]);
+
   const value = useMemo<SessionContextValue>(
     () => ({
       ready,
@@ -293,8 +349,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       skipRest: () => setRestTimer(null),
       togglePause,
       paused,
+      forgottenNextSeconds,
+      forgottenDue: !!session && forgottenNextSeconds !== null && activeDurationSeconds(session, now) >= forgottenNextSeconds,
+      snoozeForgotten,
     }),
-    [ready, session, recovered, now, restTimer, restExpired, start, discard, finish, run, complete, index, records, profile, togglePause, paused, dismissed],
+    [ready, session, recovered, now, restTimer, restExpired, start, discard, finish, run, complete, index, records, profile, togglePause, paused, dismissed, forgottenNextSeconds, snoozeForgotten],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

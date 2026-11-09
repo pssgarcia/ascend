@@ -1,10 +1,12 @@
 import { isRunningInExpoGo } from "expo";
+import { forgottenPromptFireAt } from "@ascend/domain";
 import type * as NotificationsModule from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import { t } from "../i18n";
 import { useApp } from "./AppProvider";
+import { createForgottenAlert } from "./forgottenAlert";
 import { useSession } from "./SessionProvider";
 import { workoutNotice } from "./workoutNotice";
 
@@ -12,8 +14,10 @@ import { workoutNotice } from "./workoutNotice";
 // alert when the rest is over, which also reaches the phone when the app is in the background.
 const ONGOING_ID = "workout-ongoing";
 const REST_ID = "workout-rest-over";
+const FORGOTTEN_ID = "workout-forgotten";
 const ONGOING_CHANNEL = "workout";
 const REST_CHANNEL = "rest";
+const FORGOTTEN_CHANNEL = "forgotten";
 // Expo Go on Android throws as soon as expo-notifications is imported (its push-token listener is gone since SDK 53),
 // so the module is only loaded in a real build; in Expo Go there are no workout notifications.
 const enabled = Platform.OS === "android" && !isRunningInExpoGo();
@@ -41,6 +45,11 @@ function ensureSetup(): Promise<boolean> {
       vibrationPattern: [0, 400, 200, 400],
       showBadge: false,
     });
+    await Notifications.setNotificationChannelAsync(FORGOTTEN_CHANNEL, {
+      name: t("Long workout"),
+      importance: Notifications.AndroidImportance.DEFAULT,
+      showBadge: false,
+    });
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return true;
     if (!current.canAskAgain) return false;
@@ -52,7 +61,7 @@ function ensureSetup(): Promise<boolean> {
 export function WorkoutNotification() {
   const router = useRouter();
   const { profile } = useApp();
-  const { session, restTimer, placeholder } = useSession();
+  const { session, restTimer, placeholder, forgottenNextSeconds } = useSession();
   const shown = useRef<string | null>(null);
 
   // Tapping either notification opens the workout.
@@ -60,7 +69,7 @@ export function WorkoutNotification() {
     if (!enabled) return;
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const id = r.notification.request.identifier;
-      if (id === ONGOING_ID || id === REST_ID) router.push("/workout");
+      if (id === ONGOING_ID || id === REST_ID || id === FORGOTTEN_ID) router.push("/workout");
     });
     return () => sub.remove();
   }, [router]);
@@ -104,11 +113,49 @@ export function WorkoutNotification() {
     })();
   }, [restEnd]);
 
+  // "Forgot to finish?" alert for when the active duration reaches the next prompt point (3 h, then 4 h). Reconciled
+  // whenever the clock changes (start, pause, resume, duration correction, "keep going") and removed when the workout
+  // ends. Runs are serialized and stale ones are dropped, so a slow permission/setup can never schedule an orphan.
+  const latest = useRef({ session, forgottenNextSeconds });
+  latest.current = { session, forgottenNextSeconds };
+  const alert = useRef<ReturnType<typeof createForgottenAlert>>(undefined);
+  alert.current ??= createForgottenAlert(
+    {
+      cancelScheduled: () => Notifications.cancelScheduledNotificationAsync(FORGOTTEN_ID),
+      dismissPresented: () => Notifications.dismissNotificationAsync(FORGOTTEN_ID),
+      ensureSetup,
+      schedule: async (fireAt) => {
+        await Notifications.scheduleNotificationAsync({
+          identifier: FORGOTTEN_ID,
+          content: { title: t("Long workout"), body: t("Did you forget to finish your workout? Tap to review it."), data: { url: "/workout" } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt, channelId: FORGOTTEN_CHANNEL },
+        });
+      },
+    },
+    () => {
+      const { session: current, forgottenNextSeconds: next } = latest.current;
+      return { active: !!current, fireAt: current ? forgottenPromptFireAt(current, Date.now(), next) : null };
+    },
+  );
+  const hasSession = !!session;
+  const lastEvent = session?.timeEvents.at(-1)?.at;
+  const adjust = session?.durationAdjustSeconds;
+  const startedAt = session?.startedAt;
+  const sessionId = session?.id;
+  useEffect(() => {
+    if (!enabled) return;
+    void alert.current?.sync();
+    // The values above are exactly what changes the moment the clock would reach the prompt.
+  }, [hasSession, sessionId, lastEvent, adjust, startedAt, forgottenNextSeconds]);
+  useEffect(() => () => alert.current?.dispose(), []);
+
   // When the app comes back to the foreground the rest-over alert has done its job.
   useEffect(() => {
     if (!enabled) return;
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void Notifications.dismissNotificationAsync(REST_ID).catch(() => undefined);
+      if (s !== "active") return;
+      void Notifications.dismissNotificationAsync(REST_ID).catch(() => undefined);
+      void Notifications.dismissNotificationAsync(FORGOTTEN_ID).catch(() => undefined);
     });
     return () => sub.remove();
   }, []);
