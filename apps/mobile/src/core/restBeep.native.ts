@@ -11,8 +11,12 @@ export function playRestBeep(): void {
       player = createAudioPlayer(require("../../assets/rest-beep.wav"));
     }
     if (!player) return;
-    void player.seekTo(0);
-    player.play();
+    // Rewind first so a repeated cue starts from the top; a failed seek must not block (or crash) the cue.
+    const p = player;
+    void Promise.resolve(p.seekTo(0))
+      .catch(() => undefined)
+      .then(() => p.play())
+      .catch(() => undefined);
   } catch {
     player = null;
   }
