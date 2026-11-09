@@ -3,12 +3,13 @@ import { createAppServices, type AppServices } from "@ascend/app";
 import type { IdGenerator, Storage } from "@ascend/domain";
 import { systemClock } from "@ascend/domain";
 import { createIndexedDbStorage, createMemoryStorage, createSqliteStorage } from "@ascend/storage";
-import { CoachService, RemoteCoach } from "@ascend/tutor";
+import { CoachService, RemoteCoach, type CoachRequestMetadata } from "@ascend/tutor";
 import * as Crypto from "expo-crypto";
 import { Platform } from "react-native";
 import { openSqliteDriver } from "./sqliteDriver";
 import type { ClientSettingsStore } from "./clientSettings";
 import { createCoachChats, type CoachChats } from "./coachChats";
+import { expoRequestMetadata } from "./coachRequestMetadata";
 import { createKvStore, type KvStore } from "./kvStore";
 import { cloudConfigured, supabase } from "./cloud";
 
@@ -27,7 +28,7 @@ export interface Runtime {
 // Database names keep the pre-rename id ("aft") so data already on phones is not lost.
 const ids: IdGenerator = { next: () => Crypto.randomUUID() };
 
-export async function createRuntime(settings: ClientSettingsStore, opts: { forceMemory?: boolean; dbName?: string; accessToken?: () => Promise<string | undefined> } = {}): Promise<Runtime> {
+export async function createRuntime(settings: ClientSettingsStore, opts: { forceMemory?: boolean; dbName?: string; accessToken?: () => Promise<string | undefined>; requestMetadata?: () => CoachRequestMetadata } = {}): Promise<Runtime> {
   let storage: Storage;
   let ephemeral = false;
   try {
@@ -40,7 +41,8 @@ export async function createRuntime(settings: ClientSettingsStore, opts: { force
   const deps = { storage, clock: systemClock, ids };
   const app = createAppServices(deps);
   const accessToken = opts.accessToken ?? signedInToken;
-  const coachServer = new RemoteCoach(() => ({ endpoint: settings.get().coachUrl, accessToken }));
+  const requestMetadata = opts.requestMetadata ?? expoRequestMetadata();
+  const coachServer = new RemoteCoach(() => ({ endpoint: settings.get().coachUrl, accessToken, requestMetadata }));
   const coach = new CoachService({
     history: storage.history,
     plans: {

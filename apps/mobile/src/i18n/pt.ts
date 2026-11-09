@@ -1089,6 +1089,14 @@ const pt: Record<string, string> = {
   "The coach could not produce a reliable answer; try rephrasing the question": "O coach não conseguiu dar uma resposta confiável; tente reformular a pergunta",
   "The coach model request failed": "A chamada ao modelo do coach falhou",
   "The model declined this request": "O modelo recusou este pedido",
+  // Provider and output failures (P0 reliability): fixed, non-technical, no provider, model or status details.
+  "The coach is temporarily unavailable; try again later": "Coach temporariamente indisponível. Tente novamente mais tarde.",
+  "The coach could not answer right now; try rephrasing your message": "Não consegui responder agora. Tente reformular sua mensagem.",
+  "The coach is busy; wait a moment and try again": "O Coach está ocupado. Aguarde um pouco e tente novamente.",
+  "The coach is unavailable right now; try again later": "O Coach está indisponível no momento. Tente novamente mais tarde.",
+  "The coach took too long to answer; you can try again": "O Coach demorou para responder. Você pode tentar novamente.",
+  "The coach could not prepare a reliable answer; try again": "Não consegui preparar uma resposta confiável. Tente novamente.",
+  "The coach could not finish right now; try again": "Não foi possível concluir agora. Tente novamente.",
 };
 
 export default pt;
