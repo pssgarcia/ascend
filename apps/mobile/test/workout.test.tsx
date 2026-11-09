@@ -52,6 +52,69 @@ describe("Rest-end beep", () => {
   });
 });
 
+describe("Forgotten workout prompt", () => {
+  const H = 3600_000;
+  afterEach(() => jest.restoreAllMocks());
+  function clock() {
+    const real = Date.now.bind(Date);
+    const c = { offset: 0 };
+    jest.spyOn(Date, "now").mockImplementation(() => real() + c.offset);
+    return c;
+  }
+  async function doneSets() {
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await fireEvent.press(screen.getByTestId("check-0-1"));
+    await waitFor(() => expect(cellValue("cell-0-1-reps")).toBe("8"));
+  }
+
+  it("asks at 3 h, again once at 4 h after keep going, then stops", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H - 60_000;
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(screen.queryByText("Long workout")).toBeNull();
+
+    c.offset = 3 * H + 60_000;
+    expect(await screen.findByText("Long workout", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText(/over 3 hours/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("forgotten-keep"));
+    await waitFor(() => expect(screen.queryByText("Long workout")).toBeNull());
+
+    c.offset = 4 * H + 60_000;
+    expect(await screen.findByText("Long workout", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText(/over 4 hours/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("forgotten-keep"));
+    c.offset = 6 * H;
+    await new Promise((r) => setTimeout(r, 2200));
+    expect(screen.queryByText("Long workout")).toBeNull();
+  });
+
+  it("finishes at the last completed set plus two minutes", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    // Two minutes is under the 3 minute "quick" check.
+    await fireEvent.press(await screen.findByText("Save"));
+    expect(await screen.findByText("Workout saved")).toBeTruthy();
+    const w = (await runtime().app.history.list())[0]!;
+    expect(w.durationSeconds).toBeGreaterThanOrEqual(115);
+    expect(w.durationSeconds).toBeLessThanOrEqual(130);
+  });
+
+  it("discards only after confirming", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await screen.findByText("Bench Press (Barbell)");
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-discard", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Discard"));
+    await waitFor(async () => expect((await runtime().app.session.current()).session).toBeUndefined());
+  });
+});
+
 describe("Active workout", () => {
   it("logs a routine workout end to end", async () => {
     await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });

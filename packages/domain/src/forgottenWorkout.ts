@@ -31,3 +31,13 @@ export function suggestedForgottenDurationSeconds(session: ActiveSession, now: n
   const truncated: ActiveSession = { ...session, timeEvents: session.timeEvents.filter((ev) => ev.at <= end) };
   return Math.max(0, activeDurationSeconds(truncated, end));
 }
+
+/**
+ * Wall-clock time at which the active duration reaches `nextPromptSeconds` if the workout keeps running from `now`.
+ * Null when there is nothing to schedule: no next prompt, the workout is paused (the clock is stopped) or it is already past.
+ */
+export function forgottenPromptFireAt(session: ActiveSession, now: number, nextPromptSeconds: number | null): number | null {
+  if (nextPromptSeconds === null || session.timeEvents.at(-1)?.type === "pause") return null;
+  const remaining = nextPromptSeconds - activeDurationSeconds(session, now);
+  return remaining > 0 ? now + remaining * 1000 : null;
+}

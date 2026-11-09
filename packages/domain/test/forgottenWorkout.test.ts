@@ -3,6 +3,7 @@ import {
   FORGOTTEN_WORKOUT_PROMPT_SECONDS,
   FORGOTTEN_WORKOUT_SNOOZE_SECONDS,
   activeDurationSeconds,
+  forgottenPromptFireAt,
   addExercise,
   nextForgottenPromptSeconds,
   pauseSession,
@@ -69,5 +70,18 @@ describe("forgotten workout", () => {
     const d = suggestedForgottenDurationSeconds(s, clock.now())!;
     expect(d).toBeGreaterThanOrEqual(0);
     expect(d).toBe(activeDurationSeconds(s, clock.now()));
+  });
+
+  it("schedules the prompt for when the active clock reaches the threshold", () => {
+    const { s, clock } = withSet();
+    clock.advance(600); // 1800 s active
+    expect(forgottenPromptFireAt(s, clock.now(), 10800)).toBe(clock.now() + (10800 - 1800) * 1000);
+  });
+
+  it("does not schedule while paused, when past, or with no next prompt", () => {
+    const { s, ctx, clock } = withSet();
+    expect(forgottenPromptFireAt(s, clock.now(), null)).toBeNull();
+    expect(forgottenPromptFireAt(s, clock.now(), 600)).toBeNull();
+    expect(forgottenPromptFireAt(pauseSession(s, ctx), clock.now(), 10800)).toBeNull();
   });
 });
