@@ -91,20 +91,40 @@ export default function Coach() {
   const scrollPending = useRef(false);
   const seen = useRef<{ chatId: string | null; lastId: string | null; waiting: boolean }>({ chatId: null, lastId: null, waiting: false });
 
-  const [chat, setChat] = useState<CoachChat | null>(null);
-  // The conversation on screen, read after an await: a reply that arrives after the user switched goes to its own chat.
+  // The conversation on screen is an id into the store, which every screen and the app-level coordinator share: what is shown
+  // is always the latest stored chat, never a snapshot taken when a request started.
+  const [openChatId, setOpenChatId] = useState<string | null>(null);
   const openId = useRef<string | null>(null);
+  const [storeRev, setStoreRev] = useState(0);
+  useEffect(() => rt.chats.subscribe(() => setStoreRev((v) => v + 1)), [rt]);
+  const chat = useMemo(() => (openChatId ? (rt.chats.get(openChatId) ?? null) : null), [rt, openChatId, storeRev]);
   const [draft, setDraft] = useState("");
   /** The coach question the next message answers (set by Reply, shown as a quote in the composer). Never carried to another conversation. */
   const [activeReply, setActiveReply] = useState<Reply | null>(null);
-  /** Conversations waiting for an answer. */
+  /** Conversations waiting for an answer through the synchronous endpoint (the screen waits for those itself). */
   const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
-  const pending = !!chat && waiting.has(chat.id);
-  const [status, setStatus] = useState<{ configured: boolean } | null>(null);
+  /** Conversations whose answer is being produced in the background: the coordinator owns those, whatever screen is open. */
+  const working = useMemo(() => rt.coordinator.workingChatIds(), [rt, storeRev]);
+  const busy = (id: string) => waiting.has(id) || working.has(id);
+  const pending = !!chat && busy(chat.id);
+  const [status, setStatus] = useState<{ configured: boolean; generations?: boolean } | null>(null);
   const [rejectedLogin, setRejectedLogin] = useState(false);
   const [sheet, setSheet] = useState<"help" | "chats" | "about" | null>(null);
   const [dismissing, setDismissing] = useState<Recommendation | null>(null);
-  const [chats, setChats] = useState(() => rt.chats.list());
+  const chats = useMemo(() => rt.chats.list(), [rt, storeRev]);
+  // Leaving the screen while an answer is on its way, and coming back: the conversation is still there, still waiting or answered.
+  useEffect(() => {
+    const id = rt.chats.recallOpen();
+    if (id && !openId.current) {
+      openId.current = id;
+      setOpenChatId(id);
+      rt.coordinator.kick(id);
+    }
+    return () => {
+      const open = openId.current;
+      if (open && rt.coordinator.workingChatIds().has(open)) rt.chats.rememberOpen(open);
+    };
+  }, [rt]);
   const [suggestions, setSuggestions] = useState(() => pickSuggestions());
 
   // The AI coach answers signed-in users only (the server checks the account and a daily limit).
@@ -143,7 +163,9 @@ export default function Coach() {
 
   const showChat = (c: CoachChat | null) => {
     openId.current = c?.id ?? null;
-    setChat(c);
+    setOpenChatId(c?.id ?? null);
+    // Coming back to a conversation with an answer on its way: look at once instead of waiting for the next poll.
+    if (c) rt.coordinator.kick(c.id);
   };
   /** The user moves to another conversation (or a new one): nothing of a reply being composed goes with them. */
   const openChat = (c: CoachChat | null) => {
@@ -160,19 +182,20 @@ export default function Coach() {
     });
 
   /**
-   * Adds messages to a conversation (creating it on the first message) and saves it on this phone. It is shown
-   * only if it is still the one on screen; a conversation deleted while waiting stays deleted.
+   * Adds messages to a conversation (creating it on the first message), merged by id into the LATEST stored chat, so nothing
+   * written meanwhile is lost. A conversation deleted while waiting stays deleted. Returns the stored chat, or null when the
+   * write was refused or failed (the user is told when it failed).
    */
-  const append = (base: CoachChat | null, added: ChatMessage[]): CoachChat => {
-    const now = Date.now();
+  const append = (base: CoachChat | null, added: ChatMessage[]): CoachChat | null => {
     const firstUser = added.find((m) => m.role === "user");
-    const c: CoachChat = base ?? { id: newId(), title: chatTitle(firstUser?.text ?? t("Conversation")), createdAt: now, updatedAt: now, messages: [] };
-    const next = { ...c, updatedAt: now, messages: [...c.messages, ...added] };
-    if (base && !rt.chats.get(base.id) && openId.current !== base.id) return next;
-    rt.chats.save(next);
-    if (!base || openId.current === base.id) showChat(next);
-    setChats(rt.chats.list());
-    return next;
+    const id = base?.id ?? newId();
+    const saved = rt.chats.append(id, added, base ? {} : { create: { title: chatTitle(firstUser?.text ?? t("Conversation")) } });
+    if (!saved.ok) {
+      if (saved.reason === "storage") toast(t("Could not save the conversation on this phone."), "error");
+      return null;
+    }
+    if (!base) showChat(saved.value);
+    return saved.value;
   };
 
   /**
@@ -181,8 +204,27 @@ export default function Coach() {
    */
   const send = async (text: string, base: CoachChat | null = chat, association: Reply | null = null) => {
     const question = text.trim();
-    if (!question || (base && waiting.has(base.id))) return;
-    const withQuestion = append(base, [{ id: newId(), role: "user", text: question, at: Date.now(), ...(association ? { replyTo: association.replyTo } : {}) }]);
+    if (!question || (base && busy(base.id))) return;
+    const userMessage: ChatMessage = { id: newId(), role: "user", text: question, at: Date.now(), ...(association ? { replyTo: association.replyTo } : {}) };
+    // Transport is chosen once, before the first request, from what the server says it can do. A background send is never
+    // resent through the synchronous endpoint afterwards (that could answer, and count, the same question twice).
+    const caps = status ?? (await rt.coachServer.status());
+    // A phone whose chat storage would not survive a restart cannot promise "close the app and the answer waits": it uses the
+    // synchronous endpoint, chosen here before any request.
+    if (caps.generations && rt.coordinator.durable()) {
+      const chatId = base?.id ?? newId();
+      const sent = await rt.coordinator.send({ chatId, ...(base ? {} : { title: chatTitle(question) }), userMessage, history: toHistory(base?.messages ?? [], recsById), replyContext: association?.replyContext });
+      if (!sent.ok) {
+        if (sent.reason === "signed_out") setRejectedLogin(true);
+        else if (sent.reason !== "busy") toast(t("Could not save the conversation on this phone."), "error");
+        return;
+      }
+      setRejectedLogin(false);
+      if (!base) showChat(rt.chats.get(chatId) ?? null);
+      return;
+    }
+    const withQuestion = append(base, [userMessage]);
+    if (!withQuestion) return;
     setWaitingFor(withQuestion.id, true);
     let reply: ChatMessage;
     try {
@@ -206,8 +248,18 @@ export default function Coach() {
     const i = chat.messages.findIndex((m) => m.id === failed.id);
     const question = chat.messages[i - 1];
     if (i < 1 || question?.role !== "user") return;
-    const trimmed = { ...chat, messages: chat.messages.slice(0, i - 1) };
-    void send(question.text, trimmed, retryReply(trimmed.messages, question));
+    const earlier = chat.messages.slice(0, i - 1);
+    // The server failed this very answer: retry exactly that attempt, same question bubble. The retry is saved before it is sent.
+    const intent = chat.generations?.find((g) => g.userMessageId === question.id && g.terminal === "failed" && g.failedMessageId === failed.id);
+    if (intent) {
+      void rt.coordinator.retry({ chatId: chat.id, userMessageId: question.id, history: toHistory(earlier, recsById), replyContext: retryReply(earlier, question)?.replyContext }).then((r) => {
+        if (!r.ok && r.reason === "signed_out") setRejectedLogin(true);
+      });
+      return;
+    }
+    // Anything else (a local end, an answer from the synchronous endpoint): ask again as a fresh question.
+    rt.chats.removeMessages(chat.id, [question.id, failed.id]);
+    void send(question.text, { ...chat, messages: earlier }, retryReply(earlier, question));
   };
 
   /** Sends what is in the composer, as a reply when one is active. */
@@ -328,7 +380,7 @@ export default function Coach() {
                 {m.discarded ? <T v="small" color={colors.faint}>{tn(m.discarded, "{n} exercise swap was discarded because it did not pass the compatibility checks.", "{n} exercise swaps were discarded because they did not pass the compatibility checks.")}</T> : null}
                 <CoachQuestion message={m} state={questionState(messages, mi)} pending={pending} onAnswer={(q, option) => void send(option, chat, replyMetadata(m.id, q, option))} onReply={(q) => startReply(m.id, q)} />
                 {views.get(m.id) ? <AnalysisDetails view={views.get(m.id)!} names={data?.names ?? {}} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} /> : null}
-                {m.failed && !needsLogin ? (
+                {m.failed && !needsLogin && !pending ? (
                   <Pressable onPress={() => retry(m)} accessibilityRole="button" hitSlop={6}>
                     <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("Try again")}</T>
                   </Pressable>
@@ -398,7 +450,6 @@ export default function Coach() {
         }}
         onDelete={(id) => {
           rt.chats.remove(id);
-          setChats(rt.chats.list());
           if (chat?.id === id) openChat(null);
         }}
       />

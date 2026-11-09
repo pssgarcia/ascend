@@ -474,13 +474,13 @@ describe("coach loop", () => {
 
   it("a gateway that skipped schema validation is held to it", async () => {
     const gateway = new ScriptedGateway([{ message: "m", followUp: null, proposals: [] } as unknown as TutorOutput]);
-    await expect(runCoach(gateway, { request: "x", context: ctx })).rejects.toMatchObject({ code: "unparseable" });
+    await expect(runCoach(gateway, { request: "x", context: ctx })).rejects.toMatchObject({ code: "invalid_output" });
   });
 
   it("an inconsistent follow-up from the model is rejected, never repaired into a different question", async () => {
     const inconsistent = coachOutput({ followUp: { question: "Objetivo?", kind: "closed", options: ["A", "a"] } });
     const gateway = new ScriptedGateway([inconsistent, coachOutput()]);
-    await expect(runCoach(gateway, { request: "x", context: ctx })).rejects.toMatchObject({ code: "unparseable" });
+    await expect(runCoach(gateway, { request: "x", context: ctx })).rejects.toMatchObject({ code: "invalid_output" });
     expect(gateway.requests).toHaveLength(1);
   });
 

@@ -9,6 +9,7 @@ import {
   AnthropicGateway,
   DEFAULT_MODEL,
   DEFAULT_OPENAI_MODEL,
+  DEFAULT_OPENROUTER_MAX_OUTPUT_TOKENS,
   DEFAULT_OPENROUTER_MODEL,
   MIN_OUTPUT_TOKENS,
   OPENROUTER_PROVIDER_POLICY,
@@ -95,7 +96,7 @@ describe("AnthropicGateway request shape", () => {
     await expect(call({ stop_reason: "max_tokens", parsed_output: null })).rejects.toMatchObject({ code: "truncated" });
     await expect(call({ stop_reason: "end_turn", parsed_output: null })).rejects.toMatchObject({ code: "unparseable" });
     const apiErr = new Anthropic.RateLimitError(429, { type: "error", error: { type: "rate_limit_error", message: "slow down" } }, "slow down", new Headers());
-    await expect(call(apiErr)).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(call(apiErr)).rejects.toMatchObject({ code: "provider_rate_limited" });
   });
 
   it("never retries inside the SDK and has a timeout", () => {
@@ -271,9 +272,13 @@ describe("OpenAIGateway", () => {
 describe("OpenRouter (DeepSeek V4.1 Flash) via the OpenAI-compatible gateway", () => {
   const openrouter = (extra: Record<string, unknown> = {}) => new OpenAIGateway({ provider: "openrouter", apiKey: "or-key", ...extra });
 
-  it("defaults to DeepSeek V4.1 Flash and reports itself as openrouter", () => {
-    expect(DEFAULT_OPENROUTER_MODEL).toBe("deepseek/deepseek-v4.1-flash");
-    expect(openrouter().info).toMatchObject({ provider: "openrouter", model: "deepseek/deepseek-v4.1-flash" });
+  it("defaults to the PINNED DeepSeek V4.1 Flash build the benchmarks ran on and reports itself as openrouter", () => {
+    expect(DEFAULT_OPENROUTER_MODEL).toBe("deepseek/deepseek-v4.1-flash-1017");
+    expect(openrouter().info).toMatchObject({ provider: "openrouter", model: "deepseek/deepseek-v4.1-flash-1017" });
+    expect(createGateway({ TUTOR_PROVIDER: "openrouter", TUTOR_API_KEY: "synthetic" }).info.model).toBe("deepseek/deepseek-v4.1-flash-1017");
+    // An explicit override still wins (trimmed); an empty or blank one falls back to the pinned default.
+    expect(createGateway({ TUTOR_PROVIDER: "openrouter", TUTOR_API_KEY: "synthetic", TUTOR_MODEL: "  allowed-test-override  " }).info.model).toBe("allowed-test-override");
+    expect(createGateway({ TUTOR_PROVIDER: "openrouter", TUTOR_API_KEY: "synthetic", TUTOR_MODEL: "   " }).info.model).toBe("deepseek/deepseek-v4.1-flash-1017");
   });
 
   it("sends the privacy policy, a >= 8000 token budget and no fallback models on EVERY call, repair included", async () => {
@@ -285,8 +290,8 @@ describe("OpenRouter (DeepSeek V4.1 Flash) via the OpenAI-compatible gateway", (
     expect(calls).toHaveLength(2);
     for (const a of calls) {
       expect(a.provider).toEqual({ zdr: true, data_collection: "deny", require_parameters: true });
-      expect(a.model).toBe("deepseek/deepseek-v4.1-flash");
-      expect(a.max_output_tokens as number).toBeGreaterThanOrEqual(8000);
+      expect(a.model).toBe("deepseek/deepseek-v4.1-flash-1017");
+      expect(a.max_output_tokens).toBe(16000);
       for (const fallback of ["models", "route", "transforms"]) expect(a).not.toHaveProperty(fallback);
     }
     expect(Object.isFrozen(OPENROUTER_PROVIDER_POLICY)).toBe(true);
@@ -298,7 +303,9 @@ describe("OpenRouter (DeepSeek V4.1 Flash) via the OpenAI-compatible gateway", (
       const gw = openrouter({ maxOutputTokens });
       return (gw as unknown as { maxOutputTokens: number }).maxOutputTokens;
     };
-    expect(build()).toBe(8000);
+    // OpenRouter defaults to the benchmarked 16000 (8000 truncated volume answers); the floor and the cap stay.
+    expect(build()).toBe(16000);
+    expect(DEFAULT_OPENROUTER_MAX_OUTPUT_TOKENS).toBe(16000);
     expect(build(4000)).toBe(8000);
     expect(build(12000)).toBe(12000);
     expect(build(10_000_000)).toBe(32000);
@@ -336,13 +343,21 @@ describe("OpenRouter (DeepSeek V4.1 Flash) via the OpenAI-compatible gateway", (
 describe("provider errors are classified, never echoed", () => {
   const apiError = (Ctor: new (...a: never[]) => Error, status: number, message: string) => new (Ctor as unknown as new (s: number, e: unknown, m: string, h: Headers) => Error)(status, { message }, message, new Headers());
 
-  it("429 -> rate_limited, 5xx -> provider_unavailable, timeout -> timeout, no endpoint under the policy -> provider_policy", () => {
-    expect(classifyProviderError(apiError(OpenAI.RateLimitError, 429, "limit: sk-LEAK"))).toMatchObject({ code: "rate_limited" });
+  it("429 -> provider_rate_limited, 5xx -> provider_unavailable, timeout -> timeout, no endpoint under the policy -> provider_policy", () => {
+    expect(classifyProviderError(apiError(OpenAI.RateLimitError, 429, "limit: sk-LEAK"))).toMatchObject({ code: "provider_rate_limited" });
     expect(classifyProviderError(apiError(OpenAI.InternalServerError, 502, "bad gateway sk-LEAK"))).toMatchObject({ code: "provider_unavailable" });
     expect(classifyProviderError(new OpenAI.APIConnectionTimeoutError())).toMatchObject({ code: "timeout" });
     expect(classifyProviderError(new OpenAI.APIConnectionError({ message: "fetch failed" }))).toMatchObject({ code: "provider_unavailable" });
     expect(classifyProviderError(apiError(OpenAI.NotFoundError, 404, "No endpoints found matching your data policy (Zero data retention)"))).toMatchObject({ code: "provider_policy" });
-    expect(classifyProviderError(apiError(OpenAI.AuthenticationError, 401, "Invalid key sk-LEAK"))).toMatchObject({ code: "api" });
+    expect(classifyProviderError(apiError(OpenAI.AuthenticationError, 401, "Invalid key sk-LEAK"))).toMatchObject({ code: "provider_auth" });
+    expect(classifyProviderError(apiError(OpenAI.PermissionDeniedError, 403, "Forbidden sk-LEAK"))).toMatchObject({ code: "provider_auth" });
+    expect(classifyProviderError(apiError(OpenAI.BadRequestError, 400, "Invalid request sk-LEAK"))).toMatchObject({ code: "provider_bad_request" });
+    // 402 is "credit admission" on OpenRouter only; elsewhere an undocumented status keeps the generic classification.
+    expect(classifyProviderError(apiError(OpenAI.APIError as never, 402, "Insufficient credits sk-LEAK"), "openrouter")).toMatchObject({ code: "provider_billing" });
+    expect(classifyProviderError(apiError(OpenAI.APIError as never, 402, "Payment sk-LEAK"), "openai")).toMatchObject({ code: "api" });
+    expect(classifyProviderError(apiError(OpenAI.APIError as never, 402, "Payment sk-LEAK"))).toMatchObject({ code: "api" });
+    // A recognized data-policy 400 is still provider_policy, not a bad request.
+    expect(classifyProviderError(apiError(OpenAI.BadRequestError, 400, "No endpoints found matching your data policy"))).toMatchObject({ code: "provider_policy" });
     expect(classifyProviderError(new Error("plain bug"))).toBeUndefined();
   });
 

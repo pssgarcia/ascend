@@ -3,6 +3,7 @@ import type { ChatTurn, ReplyContext, TokenUsage, TrainingContext, TutorOutput }
 
 export type { TokenUsage };
 import { GatewayError } from "./gateway";
+import type { CoachObserver } from "./observability";
 import { PROMPT_VERSION } from "./prompt";
 
 // Server-only (reached through @ascend/tutor/server). The app never talks to a model directly.
@@ -27,10 +28,30 @@ export interface ModelResult {
   costUsd?: number;
 }
 
+/**
+ * How one model call is run, kept apart from {@link TutorRequest} so tracing and time limits can never end up in the
+ * prompt or the provider request. Every field is optional for existing callers.
+ */
+export type ModelExecution = {
+  observer?: CoachObserver;
+  /** 1 for the first call, 2 for the existing semantic repair (never a transport retry). */
+  attempt: number;
+  /** Absolute time (same clock as `now`, ms) by which the whole invocation must be done; the call gets what is left of it. */
+  deadlineMs?: number;
+  /** The clock `deadlineMs` is measured on (default Date.now); tests inject a fake one. */
+  now?: () => number;
+};
+
+/** Milliseconds a call may still use under its execution budget (Infinity without one). */
+export function remainingBudgetMs(execution: ModelExecution | undefined): number {
+  if (execution?.deadlineMs === undefined) return Number.POSITIVE_INFINITY;
+  return execution.deadlineMs - (execution.now ?? Date.now)();
+}
+
 /** The tutor talks to a model only through this interface. Implementations hold no write access to app data. */
 export interface ModelGateway {
   readonly info: ModelInfo;
-  generate(req: TutorRequest): Promise<ModelResult>;
+  generate(req: TutorRequest, execution?: ModelExecution): Promise<ModelResult>;
 }
 
 export const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0 };
@@ -56,8 +77,13 @@ export class ScriptedGateway implements ModelGateway {
     private usage?: TokenUsage,
   ) {}
 
-  async generate(req: TutorRequest): Promise<ModelResult> {
+  /** What each call was run with (attempt numbers and budgets), for tests; the request itself carries none of it. */
+  readonly executions: Array<ModelExecution | undefined> = [];
+
+  async generate(req: TutorRequest, execution?: ModelExecution): Promise<ModelResult> {
     this.requests.push(structuredClone(req));
+    this.executions.push(execution && { attempt: execution.attempt, deadlineMs: execution.deadlineMs });
+    if (remainingBudgetMs(execution) <= 0) throw new GatewayError("timeout", "The coach model took too long to answer");
     const next = this.outputs.shift();
     if (!next) throw new GatewayError("api", "ScriptedGateway has no more outputs");
     if (next instanceof Error) throw next;

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 const root = resolve(__dirname, "../../..");
 const entryTs = resolve(root, "api/tutor.ts");
 const entryJs = resolve(root, "api/tutor.js");
+const generationsJs = resolve(root, "api/tutor/[...path].js");
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const vercel = JSON.parse(readFileSync(resolve(root, "vercel.json"), "utf8"));
@@ -42,7 +43,10 @@ describe("root Vercel entry api/tutor", () => {
     const cmd = String(vercel.buildCommand);
     expect(cmd).toMatch(/bundle:vercel-tutor/);
     expect(cmd.indexOf("bundle:vercel-tutor")).toBeLessThan(cmd.indexOf("build:web"));
-    expect(Object.keys(vercel.functions ?? {})).toEqual(["api/tutor.js"]);
+    // Both coach functions state their own duration: the generation catch-all is not covered by the tutor.js rule.
+    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/tutor.js", "api/tutor/*.js"]);
+    expect(vercel.functions["api/tutor.js"].maxDuration).toBe(60);
+    expect(vercel.functions["api/tutor/*.js"].maxDuration).toBe(60);
   });
 
   it("committed api/tutor.js is up to date with its sources (run `npm run bundle:vercel-tutor`)", async () => {
@@ -51,5 +55,18 @@ describe("root Vercel entry api/tutor", () => {
     const { bundleVercelTutor } = await import(pathToFileURL(script).href);
     const fresh: string = await bundleVercelTutor({ write: false });
     expect(fresh === read(entryJs), "api/tutor.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
+  }, 30_000);
+  it("ships a bundled generation catch-all with no runtime @ascend/* import, the service key read only there, and is up to date", async () => {
+    expect(existsSync(generationsJs)).toBe(true);
+    const js = read(generationsJs);
+    expect(js).toMatch(/export\s+(async\s+)?function\s+GET\b|export\s*\{[^}]*\bGET\b/);
+    expect(js).toMatch(/export\s+(async\s+)?function\s+POST\b|export\s*\{[^}]*\bPOST\b/);
+    expect(js).not.toMatch(/from\s*["']@ascend\//);
+    expect(js).toContain("SUPABASE_SERVICE_ROLE_KEY");
+    // The synchronous function never needs (or sees) the service key.
+    expect(read(entryJs)).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
+    const { bundleVercelGenerations } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
+    const fresh: string = await bundleVercelGenerations({ write: false });
+    expect(fresh === js, "api/tutor/[...path].js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
   }, 30_000);
 });

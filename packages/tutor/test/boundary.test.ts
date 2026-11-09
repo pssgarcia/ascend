@@ -47,7 +47,7 @@ describe("SAFETY: architectural boundary of the tutor package", () => {
       for (const m of text.matchAll(/from "\.\/([\w-]+)"/g)) visit(`${m[1]}.ts`);
     };
     visit("index.ts");
-    for (const serverOnly of ["prompt.ts", "model.ts", "ask.ts", "server.ts"]) expect(reached.has(serverOnly), serverOnly).toBe(false);
+    for (const serverOnly of ["prompt.ts", "model.ts", "ask.ts", "server.ts", "generations.ts", "generationRepository.ts", "observability.ts", "productionSmoke.ts"]) expect(reached.has(serverOnly), serverOnly).toBe(false);
   });
 
   it("a HistoryReader exposes no write methods (compile-time check)", () => {
