@@ -7,7 +7,7 @@ import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import { runCoach, type CoachRun } from "./ask";
 import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, ReplyContextSchema, TutorModelOutputSchema, type ChatTurn, type TrainingContext, type TutorOutput } from "./contracts";
-import { GatewayError } from "./gateway";
+import { GatewayError, type CoachQuestion } from "./gateway";
 import { remainingBudgetMs, type ModelExecution, type ModelGateway, type ModelResult, type TutorRequest } from "./model";
 import { exceptionClassOf, summarizeIssues, traceStage, upstreamFacts, type CoachErrorCategory, type CoachObserver, type CoachStage, type ExceptionClass } from "./observability";
 import { COACH_OWNER_IDS } from "./owner";
@@ -19,6 +19,8 @@ import { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } fr
 export { InProcessCoach, runCoach, type CoachRun } from "./ask";
 export { ScriptedGateway, type ModelExecution, type ModelGateway, type ModelResult, type TokenUsage, type TutorRequest } from "./model";
 export * from "./observability";
+export * from "./generations";
+export * from "./generationRepository";
 export { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } from "./prompt";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
@@ -519,6 +521,30 @@ function isHistory(v: unknown): v is ChatTurn[] {
   );
 }
 
+export type TutorInputResult = { ok: true; question: CoachQuestion } | { ok: false; status: number; error: CoachErrorCategory; message: string };
+
+/**
+ * The checks every coach question passes before anything is counted or sent to a model: the same pure function serves the
+ * synchronous endpoint and the background generation endpoints. Only these four fields are read; a user id (or anything
+ * else) in the body is ignored, identity comes from the token.
+ */
+export function validateTutorInput(body: unknown): TutorInputResult {
+  const fail = (status: number, error: CoachErrorCategory, message: string): TutorInputResult => ({ ok: false, status, error, message });
+  const o = body as { request?: unknown; context?: unknown; history?: unknown; replyContext?: unknown } | null;
+  if (!o || typeof o !== "object") return fail(400, "bad_request", "Expected a JSON object");
+  if (typeof o.request !== "string" || o.request.trim().length === 0 || o.request.length > 2000) return fail(400, "bad_request", "request must be 1-2000 characters");
+  if (!o.context || typeof o.context !== "object" || Array.isArray(o.context)) return fail(400, "bad_request", "context is required");
+  if (JSON.stringify(o.context).length > MAX_CONTEXT_CHARS) return fail(413, "too_large", "context is too large");
+  if (!isTrainingContext(o.context)) return fail(400, "bad_request", "context is invalid");
+  if (o.history !== undefined && !isHistory(o.history)) return fail(400, "bad_request", "history is invalid");
+  // An answer to a coach question: bounded context for the model, nothing else. selectedOption must be the user's actual text.
+  const parsedReply = ReplyContextSchema.optional().safeParse(o.replyContext);
+  if (!parsedReply.success || (parsedReply.data?.selectedOption !== undefined && parsedReply.data.selectedOption !== o.request.trim())) {
+    return fail(400, "bad_request", "replyContext is invalid");
+  }
+  return { ok: true, question: { request: o.request, context: o.context as TrainingContext, history: o.history as ChatTurn[] | undefined, ...(parsedReply.data ? { replyContext: parsedReply.data } : {}) } };
+}
+
 /** The token from an `Authorization: Bearer <token>` header. */
 export function bearerToken(header: string | null | undefined): string | undefined {
   const m = /^Bearer\s+(\S+)$/i.exec(header?.trim() ?? "");
@@ -637,20 +663,8 @@ export async function handleTutorRequest(
 
   // Only these four fields are read. A user id (or anything else) in the body is ignored: identity comes from the token.
   const validate = traceStage(observer, "request_validate", {}, now);
-  const o = body as { request?: unknown; context?: unknown; history?: unknown; replyContext?: unknown } | null;
-  if (!o || typeof o !== "object") return early("request_validate", 400, "bad_request", "Expected a JSON object", validate);
-  if (typeof o.request !== "string" || o.request.trim().length === 0 || o.request.length > 2000) {
-    return early("request_validate", 400, "bad_request", "request must be 1-2000 characters", validate);
-  }
-  if (!o.context || typeof o.context !== "object" || Array.isArray(o.context)) return early("request_validate", 400, "bad_request", "context is required", validate);
-  if (JSON.stringify(o.context).length > MAX_CONTEXT_CHARS) return early("request_validate", 413, "too_large", "context is too large", validate);
-  if (!isTrainingContext(o.context)) return early("request_validate", 400, "bad_request", "context is invalid", validate);
-  if (o.history !== undefined && !isHistory(o.history)) return early("request_validate", 400, "bad_request", "history is invalid", validate);
-  // An answer to a coach question: bounded context for the model, nothing else. selectedOption must be the user's actual text.
-  const parsedReply = ReplyContextSchema.optional().safeParse(o.replyContext);
-  if (!parsedReply.success || (parsedReply.data?.selectedOption !== undefined && parsedReply.data.selectedOption !== o.request.trim())) {
-    return early("request_validate", 400, "bad_request", "replyContext is invalid", validate);
-  }
+  const input = validateTutorInput(body);
+  if (!input.ok) return early("request_validate", input.status, input.error, input.message, validate);
   validate.end();
 
   // Owner gate (temporary, single user): verify who the token belongs to, then check the allowlist BEFORE the quota
@@ -680,7 +694,7 @@ export async function handleTutorRequest(
 
   let gateway: ModelGateway;
   const started = now();
-  const question = { request: o.request, context: o.context as TrainingContext, history: o.history as ChatTurn[] | undefined, ...(parsedReply.data ? { replyContext: parsedReply.data } : {}) };
+  const question = input.question;
   let result: HandlerResult;
   let run: CoachRun | undefined;
   let outcome = "ok";

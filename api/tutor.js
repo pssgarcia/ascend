@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import OpenAI from "openai";
-import { z as z3 } from "zod";
+import { z as z4 } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 
 // packages/tutor/src/contracts.ts
@@ -2162,6 +2162,67 @@ async function runCoach(gateway, question, now = Date.now, options = {}) {
 // packages/tutor/src/owner.ts
 var COACH_OWNER_IDS = ["d41da888-43c0-481c-ad30-9eacd9388724"];
 
+// packages/tutor/src/generationProtocol.ts
+import { z as z3 } from "zod";
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var UuidSchema = z3.string().regex(UUID);
+var GENERATION_STATUSES = ["pending", "processing", "completed", "failed"];
+var GENERATION_ERROR_CATEGORIES = [
+  "provider_billing",
+  "provider_bad_request",
+  "provider_auth",
+  "provider_rate_limited",
+  "provider_unavailable",
+  "provider_policy",
+  "timeout",
+  "unparseable",
+  "invalid_output",
+  "internal",
+  "api",
+  "refusal",
+  "truncated",
+  "not_configured",
+  "generation_expired",
+  "interrupted"
+];
+var GenerationEnvelopeSchema = z3.object({
+  chatId: UuidSchema,
+  userMessageId: UuidSchema,
+  input: z3.object({}).loose()
+});
+var GenerationAcceptedSchema = z3.object({
+  generationId: UuidSchema,
+  chatId: UuidSchema,
+  userMessageId: UuidSchema,
+  status: z3.enum(GENERATION_STATUSES),
+  deadlineAt: z3.string()
+});
+var GenerationViewSchema = z3.object({
+  generationId: UuidSchema,
+  chatId: UuidSchema,
+  userMessageId: UuidSchema,
+  assistantMessageId: UuidSchema,
+  swapRecommendationId: UuidSchema,
+  status: z3.enum(GENERATION_STATUSES),
+  attemptNo: z3.number().int().min(1),
+  retryOfGenerationId: UuidSchema.nullable().optional(),
+  deadlineAt: z3.string(),
+  createdAt: z3.string(),
+  updatedAt: z3.string(),
+  finishedAt: z3.string().nullable(),
+  errorCategory: z3.enum(GENERATION_ERROR_CATEGORIES).nullable(),
+  /** Fixed English source key for a failed attempt (translated by the app); never provider text. */
+  error: z3.object({ category: z3.enum(GENERATION_ERROR_CATEGORIES), message: z3.string() }).nullable().optional(),
+  delivered: z3.boolean(),
+  deliveryExpired: z3.boolean(),
+  result: CoachAnswerSchema.nullable(),
+  requestedModel: z3.string().optional(),
+  returnedModel: z3.string().nullable().optional(),
+  promptVersion: z3.string().optional(),
+  schemaVersion: z3.string().optional()
+});
+var GenerationAckSchema = z3.object({ assistantMessageId: UuidSchema });
+
 // packages/tutor/src/server.ts
 var DEFAULT_MODEL = "claude-opus-5-5";
 var DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1017";
@@ -2442,16 +2503,16 @@ function supabaseQuota(env2, fetchImpl = (...a) => fetch(...a)) {
     return { ticket: out.ticket };
   };
 }
-var item = z3.looseObject({});
-var ContextShape = z3.looseObject({
-  profile: z3.looseObject({ goals: z3.array(z3.string()).max(20), availableEquipment: z3.array(z3.string()).max(30), constraints: z3.array(z3.string()).max(20) }),
-  adherence: z3.looseObject({ workoutsPerWeek: z3.array(z3.number()).max(60) }),
-  routines: z3.array(z3.looseObject({ exercises: z3.array(z3.looseObject({ sets: z3.array(item).max(50) })).max(60) })).max(150),
-  programs: z3.array(z3.looseObject({ slots: z3.array(item).max(30) })).max(20),
-  recentWorkouts: z3.array(item).max(30),
-  exercises: z3.array(z3.looseObject({ recent: z3.array(item).max(20) })).max(60),
-  setsPerMuscleGroup: z3.record(z3.string(), z3.number()),
-  catalog: z3.array(item).max(300)
+var item = z4.looseObject({});
+var ContextShape = z4.looseObject({
+  profile: z4.looseObject({ goals: z4.array(z4.string()).max(20), availableEquipment: z4.array(z4.string()).max(30), constraints: z4.array(z4.string()).max(20) }),
+  adherence: z4.looseObject({ workoutsPerWeek: z4.array(z4.number()).max(60) }),
+  routines: z4.array(z4.looseObject({ exercises: z4.array(z4.looseObject({ sets: z4.array(item).max(50) })).max(60) })).max(150),
+  programs: z4.array(z4.looseObject({ slots: z4.array(item).max(30) })).max(20),
+  recentWorkouts: z4.array(item).max(30),
+  exercises: z4.array(z4.looseObject({ recent: z4.array(item).max(20) })).max(60),
+  setsPerMuscleGroup: z4.record(z4.string(), z4.number()),
+  catalog: z4.array(item).max(300)
 });
 function boundedValue(v, depth = 0) {
   if (typeof v === "string") return v.length <= MAX_STRING_CHARS;
@@ -2464,6 +2525,21 @@ function isTrainingContext(v) {
 }
 function isHistory(v) {
   return Array.isArray(v) && v.length <= MAX_HISTORY_TURNS && v.every((h) => !!h && typeof h === "object" && (h.role === "user" || h.role === "coach") && typeof h.text === "string" && h.text.length <= MAX_TURN_CHARS);
+}
+function validateTutorInput(body) {
+  const fail = (status, error, message) => ({ ok: false, status, error, message });
+  const o = body;
+  if (!o || typeof o !== "object") return fail(400, "bad_request", "Expected a JSON object");
+  if (typeof o.request !== "string" || o.request.trim().length === 0 || o.request.length > 2e3) return fail(400, "bad_request", "request must be 1-2000 characters");
+  if (!o.context || typeof o.context !== "object" || Array.isArray(o.context)) return fail(400, "bad_request", "context is required");
+  if (JSON.stringify(o.context).length > MAX_CONTEXT_CHARS) return fail(413, "too_large", "context is too large");
+  if (!isTrainingContext(o.context)) return fail(400, "bad_request", "context is invalid");
+  if (o.history !== void 0 && !isHistory(o.history)) return fail(400, "bad_request", "history is invalid");
+  const parsedReply = ReplyContextSchema.optional().safeParse(o.replyContext);
+  if (!parsedReply.success || parsedReply.data?.selectedOption !== void 0 && parsedReply.data.selectedOption !== o.request.trim()) {
+    return fail(400, "bad_request", "replyContext is invalid");
+  }
+  return { ok: true, question: { request: o.request, context: o.context, history: o.history, ...parsedReply.data ? { replyContext: parsedReply.data } : {} } };
 }
 function bearerToken(header) {
   const m = /^Bearer\s+(\S+)$/i.exec(header?.trim() ?? "");
@@ -2529,19 +2605,8 @@ async function handleTutorRequest(body, env2, opts = {}) {
   const token = bearerToken(opts.authorization);
   if (!token) return early("auth", 401, "unauthorized", "Sign in to use the AI coach");
   const validate = traceStage(observer, "request_validate", {}, now);
-  const o = body;
-  if (!o || typeof o !== "object") return early("request_validate", 400, "bad_request", "Expected a JSON object", validate);
-  if (typeof o.request !== "string" || o.request.trim().length === 0 || o.request.length > 2e3) {
-    return early("request_validate", 400, "bad_request", "request must be 1-2000 characters", validate);
-  }
-  if (!o.context || typeof o.context !== "object" || Array.isArray(o.context)) return early("request_validate", 400, "bad_request", "context is required", validate);
-  if (JSON.stringify(o.context).length > MAX_CONTEXT_CHARS) return early("request_validate", 413, "too_large", "context is too large", validate);
-  if (!isTrainingContext(o.context)) return early("request_validate", 400, "bad_request", "context is invalid", validate);
-  if (o.history !== void 0 && !isHistory(o.history)) return early("request_validate", 400, "bad_request", "history is invalid", validate);
-  const parsedReply = ReplyContextSchema.optional().safeParse(o.replyContext);
-  if (!parsedReply.success || parsedReply.data?.selectedOption !== void 0 && parsedReply.data.selectedOption !== o.request.trim()) {
-    return early("request_validate", 400, "bad_request", "replyContext is invalid", validate);
-  }
+  const input = validateTutorInput(body);
+  if (!input.ok) return early("request_validate", input.status, input.error, input.message, validate);
   validate.end();
   const authSpan = traceStage(observer, "auth", {}, now);
   let userId;
@@ -2566,7 +2631,7 @@ async function handleTutorRequest(body, env2, opts = {}) {
   quotaSpan.end();
   let gateway;
   const started = now();
-  const question = { request: o.request, context: o.context, history: o.history, ...parsedReply.data ? { replyContext: parsedReply.data } : {} };
+  const question = input.question;
   let result;
   let run;
   let outcome = "ok";
@@ -2669,7 +2734,56 @@ function supabaseCallLog(env2, fetchImpl = (...a) => fetch(...a)) {
 }
 
 // apps/api/src/vercel-tutor.ts
-import { getDeadline, waitUntil } from "@vercel/functions";
+import { waitUntil } from "@vercel/functions";
+
+// apps/api/src/coachHttp.ts
+import { getDeadline } from "@vercel/functions";
+function callerOf(request) {
+  const real = request.headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const chain = request.headers.get("x-forwarded-for")?.split(",").map((x) => x.trim()).filter(Boolean) ?? [];
+  return chain[chain.length - 1] ?? "unknown";
+}
+function platformDeadlineMs() {
+  try {
+    return getDeadline()?.getTime();
+  } catch {
+    return void 0;
+  }
+}
+function openScope(request) {
+  const startedAtMs = Date.now();
+  const meta = sanitizeRequestMetadata(request.headers, () => crypto.randomUUID());
+  const observer = createCoachObserver({
+    requestId: meta.requestId,
+    now: Date.now,
+    startedAtMs,
+    // Provider failures log at error level (a caught info line is not seen by runtime error views).
+    sink: (line) => line.includes('"level":"error"') ? console.error(line) : console.log(line)
+  });
+  observer({ stage: "request_received", phase: "end", outcome: "ok", app_build: meta.appBuild, schema_version: meta.schemaVersion });
+  const respond = (status, body, diag) => {
+    observer({
+      stage: "response",
+      phase: status < 400 ? "end" : "error",
+      terminal: true,
+      outcome: status < 400 ? "ok" : "error",
+      public_http_status: status,
+      app_build: meta.appBuild,
+      schema_version: meta.schemaVersion,
+      ...diag?.errorCategory ? { error_category: diag.errorCategory } : {},
+      ...diag?.failedStage ? { failed_stage: diag.failedStage } : {},
+      ...diag?.attempts !== void 0 ? { attempts: diag.attempts } : {},
+      ...diag?.exceptionClass ? { exception_class: diag.exceptionClass } : {}
+    });
+    const headers = { "cache-control": "no-store", "x-ascend-request-id": meta.requestId };
+    if (body === void 0) return new Response(null, { status, headers });
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+  };
+  return { startedAtMs, requestId: meta.requestId, observer, respond };
+}
+
+// apps/api/src/vercel-tutor.ts
 var env = () => ({
   TUTOR_PROVIDER: process.env.TUTOR_PROVIDER || void 0,
   TUTOR_API_KEY: process.env.TUTOR_API_KEY,
@@ -2685,50 +2799,13 @@ var env = () => ({
 });
 var allow = createRateLimiter(30, 6e4);
 var allowInstance = createRateLimiter(120, 6e4);
-function callerOf(request) {
-  const real = request.headers.get("x-real-ip")?.trim();
-  if (real) return real;
-  const chain = request.headers.get("x-forwarded-for")?.split(",").map((x) => x.trim()).filter(Boolean) ?? [];
-  return chain[chain.length - 1] ?? "unknown";
-}
 var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 async function GET() {
   return json(200, tutorStatus(env()).json);
 }
-function platformDeadlineMs() {
-  try {
-    return getDeadline()?.getTime();
-  } catch {
-    return void 0;
-  }
-}
 async function POST(request) {
-  const startedAtMs = Date.now();
-  const meta = sanitizeRequestMetadata(request.headers, () => crypto.randomUUID());
-  const observer = createCoachObserver({
-    requestId: meta.requestId,
-    now: Date.now,
-    startedAtMs,
-    // Provider failures log at error level (a caught info line is not seen by runtime error views).
-    sink: (line) => line.includes('"level":"error"') ? console.error(line) : console.log(line)
-  });
-  observer({ stage: "request_received", phase: "end", outcome: "ok", app_build: meta.appBuild, schema_version: meta.schemaVersion });
-  const respond = (status, body2, diag) => {
-    observer({
-      stage: "response",
-      phase: status < 400 ? "end" : "error",
-      terminal: true,
-      outcome: status < 400 ? "ok" : "error",
-      public_http_status: status,
-      app_build: meta.appBuild,
-      schema_version: meta.schemaVersion,
-      ...diag?.errorCategory ? { error_category: diag.errorCategory } : {},
-      ...diag?.failedStage ? { failed_stage: diag.failedStage } : {},
-      ...diag?.attempts !== void 0 ? { attempts: diag.attempts } : {},
-      ...diag?.exceptionClass ? { exception_class: diag.exceptionClass } : {}
-    });
-    return new Response(JSON.stringify(body2), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-ascend-request-id": meta.requestId } });
-  };
+  const scope = openScope(request);
+  const { respond } = scope;
   if (!allowInstance("*") || !allow(callerOf(request))) return respond(429, { error: "rate_limited", message: "Too many requests; try again in a minute" }, { failedStage: "request_received", errorCategory: "rate_limited", attempts: 0 });
   let body;
   try {
@@ -2740,10 +2817,10 @@ async function POST(request) {
   }
   const result = await handleTutorRequest(body, env(), {
     authorization: request.headers.get("authorization"),
-    observer,
-    requestId: meta.requestId,
+    observer: scope.observer,
+    requestId: scope.requestId,
     // One budget for the whole invocation, counted from receipt (or the platform's earlier deadline), minus the reserve.
-    deadlineMs: invocationDeadlineMs(startedAtMs, platformDeadlineMs())
+    deadlineMs: invocationDeadlineMs(scope.startedAtMs, platformDeadlineMs())
   });
   if (result.after) waitUntil(result.after);
   return respond(result.status, result.json, result.diag);
