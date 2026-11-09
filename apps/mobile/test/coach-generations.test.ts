@@ -105,7 +105,7 @@ function fakeClient(now: () => number) {
   return { client, calls, queues, hooks, of: (kind: string) => calls.filter((c) => c.kind === kind) };
 }
 
-function setup(opts: { owner?: string | undefined; lock?: ReturnType<typeof createTabLock> } = {}) {
+function setup(opts: { owner?: string | undefined; lock?: ReturnType<typeof createTabLock>; durable?: boolean } = {}) {
   const store = new Map<string, string>();
   const state = { failChatWrites: 0, owner: "owner" in opts ? opts.owner : OWNER };
   const kv: KvStore = {
@@ -122,7 +122,7 @@ function setup(opts: { owner?: string | undefined; lock?: ReturnType<typeof crea
   const chats = createCoachChats(kv, { now: sched.now });
   const server = fakeClient(sched.now);
   const materialized: string[] = [];
-  const make = (extra: { owner?: () => string | undefined; lock?: ReturnType<typeof createTabLock> } = {}) =>
+  const make = (extra: { owner?: () => string | undefined; lock?: ReturnType<typeof createTabLock>; durable?: boolean } = {}) =>
     createCoachGenerationCoordinator({
       chats,
       client: server.client,
@@ -136,6 +136,7 @@ function setup(opts: { owner?: string | undefined; lock?: ReturnType<typeof crea
       scheduler: sched,
       random: () => 0.5,
       lock: extra.lock ?? opts.lock,
+      durable: () => extra.durable ?? opts.durable ?? true,
     });
   // The app starts the coordinator once with the runtime (AppProvider); tests do the same.
   const coord = make();
@@ -719,5 +720,32 @@ describe("the store", () => {
     expect(intentIsActive(done)).toBe(false);
     chats.save({ ...chats.get("c")!, messages: [] });
     expect(chats.intentsOf("c")).toEqual([]);
+  });
+});
+
+describe("ACK only after truly durable local storage", () => {
+  it("an ephemeral (memory-only) chat store refuses background sends: no request is made", async () => {
+    const w = setup({ durable: false });
+    const { res } = await sendNew(w);
+    expect(res).toEqual({ ok: false, reason: "ephemeral" });
+    await w.sched.advance(60_000);
+    expect(w.server.calls).toHaveLength(0);
+  });
+
+  it("a completed answer found while the store is ephemeral is NEVER acknowledged (the server keeps it)", async () => {
+    const w = setup();
+    const a = { chatId: uid(), userMessageId: uid() };
+    w.server.queues.create = [accepted(a, "g1")];
+    w.server.queues.get = [{ kind: "view", view: view({ ...a, generationId: "g1" }) }];
+    await w.coord.send({ chatId: a.chatId, title: "t", userMessage: userMsg(a.userMessageId), history: [] });
+    await w.sched.advance(0);
+    w.coord.stop();
+    // The app restarts in a fallback mode whose storage does not survive a restart.
+    const volatile = w.make({ durable: false });
+    w.server.queues.get = [{ kind: "view", view: view({ ...a, generationId: "g1" }, { status: "completed", result: answer("only in memory") }) }];
+    await volatile.start();
+    await w.sched.advance(60_000);
+    expect(w.server.of("ack")).toHaveLength(0);
+    volatile.stop();
   });
 });

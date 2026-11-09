@@ -53,6 +53,8 @@ export interface CoordinatorDeps {
   failureText: (f: { category: GenerationErrorCategory; message?: string } | { local: LocalFailure; error?: string }) => string;
   scheduler?: Scheduler;
   random?: () => number;
+  /** Whether the chat store survives an app restart. When it does not, nothing is sent in the background and nothing is acknowledged (the server keeps the answer). */
+  durable: () => boolean;
   /** Web only: at most one tab drives the sends (a lease in storage); other tabs just show what is saved. */
   lock?: TabLock;
   /** A hook for tests and diagnostics: every state change worth seeing. */
@@ -112,10 +114,10 @@ export type SendInput = {
   history: SubmissionSnapshot["history"];
   replyContext?: SubmissionSnapshot["replyContext"];
 };
-export type SendResult = { ok: true } | { ok: false; reason: "signed_out" | "busy" | "storage" | "capacity" | "tombstoned" | "missing" | "context" };
+export type SendResult = { ok: true } | { ok: false; reason: "signed_out" | "busy" | "storage" | "capacity" | "tombstoned" | "missing" | "context" | "ephemeral" };
 
 export type RetryInput = { chatId: string; userMessageId: string; history: SubmissionSnapshot["history"]; replyContext?: SubmissionSnapshot["replyContext"] };
-export type RetryResult = { ok: true } | { ok: false; reason: "signed_out" | "busy" | "not_failed" | "storage" | "missing" | "context" };
+export type RetryResult = { ok: true } | { ok: false; reason: "signed_out" | "busy" | "not_failed" | "storage" | "missing" | "context" | "ephemeral" };
 
 export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
   const scheduler = deps.scheduler ?? realScheduler;
@@ -382,6 +384,13 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
     }
     const out = await client.ack(intent.generationId, intent.assistantMessageId);
     if (out === "ok" || out === "not_found") {
+    // The server deletes the stored answer on acknowledgement: never when the local copy would not survive a restart.
+    if (!deps.durable()) {
+      // Nothing durable to protect and nothing to recover later: the local intent ends, the server keeps its copy until its TTL.
+      chats.dropIntent(intent.chatId, intent.userMessageId);
+      emit("ack_skipped_ephemeral", intent);
+      return "done";
+    }
       // The answer is safe in the chat; the send is finished (a missing id on the server needs nothing more from us).
       chats.dropIntent(intent.chatId, intent.userMessageId);
       emit("acknowledged", intent, out);
@@ -476,6 +485,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       try {
         context = await deps.buildContext();
       } catch {
+      if (!deps.durable()) return { ok: false, reason: "ephemeral" };
         return { ok: false, reason: "context" };
       }
       const intent: LocalGenerationIntent = {
@@ -507,6 +517,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       if (current.terminal !== "failed" || !current.generationId) return { ok: false, reason: intentIsWorking(current) ? "busy" : "not_failed" };
       const question = chats.get(input.chatId)?.messages.find((m) => m.id === input.userMessageId);
       if (!question) return { ok: false, reason: "missing" };
+      if (!deps.durable()) return { ok: false, reason: "ephemeral" };
       let context: unknown;
       try {
         context = await deps.buildContext();
@@ -545,3 +556,5 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
 }
 
 export type CoachGenerationCoordinator = ReturnType<typeof createCoachGenerationCoordinator>;
+    /** Whether background sends are allowed at all (the chat store survives a restart). */
+    durable: (): boolean => deps.durable(),

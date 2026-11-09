@@ -33,7 +33,7 @@ export interface Runtime {
 // Database names keep the pre-rename id ("aft") so data already on phones is not lost.
 const ids: IdGenerator = { next: () => Crypto.randomUUID() };
 
-export async function createRuntime(settings: ClientSettingsStore, opts: { forceMemory?: boolean; dbName?: string; accessToken?: () => Promise<string | undefined>; requestMetadata?: () => CoachRequestMetadata; ownerId?: () => Promise<string | undefined> } = {}): Promise<Runtime> {
+export async function createRuntime(settings: ClientSettingsStore, opts: { forceMemory?: boolean; dbName?: string; accessToken?: () => Promise<string | undefined>; requestMetadata?: () => CoachRequestMetadata; ownerId?: () => Promise<string | undefined>; kv?: KvStore } = {}): Promise<Runtime> {
   let storage: Storage;
   let ephemeral = false;
   try {
@@ -62,12 +62,14 @@ export async function createRuntime(settings: ClientSettingsStore, opts: { force
     ids,
     tzOffsetMinutes: -new Date().getTimezoneOffset(),
   });
-  const kv = opts.forceMemory ? memoryKv() : deviceKv();
+  const kv = opts.kv ?? (opts.forceMemory ? memoryKv() : deviceKv());
   const chats = createCoachChats(kv);
   const coordinator = createCoachGenerationCoordinator({
     chats,
     client: createGenerationClient({ endpoint: () => settings.get().coachUrl, accessToken, requestMetadata }),
     owner: opts.ownerId ?? signedInUserId,
+    // An answer is acknowledged to the server (which then deletes it) only when this store survives a restart.
+    durable: () => kv.durable === true,
     buildContext: () => coach.buildContext(),
     materialize: async (answer, o) => {
       const r = await coach.materializeAnswer(answer, { recommendationId: o.recommendationId });
@@ -113,7 +115,7 @@ async function signedInToken(): Promise<string | undefined> {
 
 function memoryKv(): KvStore {
   const mem = new Map<string, string>();
-  return { get: (k) => mem.get(k) ?? null, set: (k, v) => void mem.set(k, v) };
+  return { durable: false, get: (k) => mem.get(k) ?? null, set: (k, v) => void mem.set(k, v) };
 }
 
 function deviceKv(): KvStore {

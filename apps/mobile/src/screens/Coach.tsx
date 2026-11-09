@@ -209,7 +209,9 @@ export default function Coach() {
     // Transport is chosen once, before the first request, from what the server says it can do. A background send is never
     // resent through the synchronous endpoint afterwards (that could answer, and count, the same question twice).
     const caps = status ?? (await rt.coachServer.status());
-    if (caps.generations) {
+    // A phone whose chat storage would not survive a restart cannot promise "close the app and the answer waits": it uses the
+    // synchronous endpoint, chosen here before any request.
+    if (caps.generations && rt.coordinator.durable()) {
       const chatId = base?.id ?? newId();
       const sent = await rt.coordinator.send({ chatId, ...(base ? {} : { title: chatTitle(question) }), userMessage, history: toHistory(base?.messages ?? [], recsById), replyContext: association?.replyContext });
       if (!sent.ok) {
