@@ -2,6 +2,9 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import ActiveWorkout from "../src/screens/ActiveWorkout";
 import { renderScreen, runtime } from "./harness";
+import { playRestBeep } from "../src/core/restBeep";
+
+jest.mock("../src/core/restBeep", () => ({ playRestBeep: jest.fn() }));
 
 const BENCH = "lib:barbell-bench-press";
 
@@ -24,6 +27,30 @@ async function typeInto(testID: string, text: string) {
 const cellValue = (testID: string) => screen.getByTestId(testID).props.value;
 /** Placeholder of a cell (the routine target or the previous value). */
 const cellShown = (testID: string) => screen.getByTestId(testID).props.placeholder;
+
+describe("Rest-end beep", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("beeps once when the rest timer expires, and again for the next timer", async () => {
+    const real = Date.now.bind(Date);
+    let offset = 0;
+    jest.spyOn(Date, "now").mockImplementation(() => real() + offset);
+    (playRestBeep as jest.Mock).mockClear();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30"));
+    expect(playRestBeep).not.toHaveBeenCalled();
+
+    offset = 95_000;
+    await waitFor(() => expect(playRestBeep).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 2200));
+    expect(playRestBeep).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByTestId("check-0-1"));
+    offset = 200_000;
+    await waitFor(() => expect(playRestBeep).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  });
+});
 
 describe("Active workout", () => {
   it("logs a routine workout end to end", async () => {

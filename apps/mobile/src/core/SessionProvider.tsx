@@ -28,6 +28,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { commitActiveCell } from "../ui/kit";
 import { errorMessage, useApp } from "./AppProvider";
 import { createKvStore, type KvStore } from "./kvStore";
+import { playRestBeep } from "./restBeep";
 
 interface SessionContextValue {
   ready: boolean;
@@ -178,6 +179,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (restTimer && restExpired && buzzed.current !== restTimer.endAt) {
       buzzed.current = restTimer.endAt;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      playRestBeep();
     }
   }, [restTimer, restExpired]);
 
