@@ -191,6 +191,8 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
           if (jobs.size > 0 || chats.activeIntents().length > 0) cancelTimer = scheduler.after(10_000, () => void tick());
           continue;
         }
+        // Every look with a known account adopts its saved sends: sign-in, an account switch and a resume need no chat write.
+        adopt(owner);
         const now = scheduler.now();
         const due = [...jobs.values()].filter((j) => !j.busy && j.nextAt <= now).sort((a, b) => a.nextAt - b.nextAt);
         for (const job of due) {
@@ -199,9 +201,11 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
         }
         // Only FUTURE work needs a timer; a job that is due but waiting for a free slot starts when a running one ends.
         const waits = [...jobs.values()].filter((j) => !j.busy && j.nextAt > scheduler.now()).map((j) => j.nextAt);
-        if (waits.length > 0 && running) {
-          const wake = Math.max(0, Math.min(...waits) - scheduler.now());
-          cancelTimer = scheduler.after(wake, () => void tick());
+        // A saved send of another account, or one that no job covers yet, is looked at again later: that account may return.
+        const dormant = chats.activeIntents().some((i) => !jobs.has(keyOf(i.chatId, i.userMessageId)));
+        if ((waits.length > 0 || dormant) && running) {
+          const wake = waits.length > 0 ? Math.max(0, Math.min(...waits) - scheduler.now()) : DORMANT_RECHECK_MS;
+          cancelTimer = scheduler.after(dormant ? Math.min(wake, DORMANT_RECHECK_MS) : wake, () => void tick());
         }
       } while (again);
     } finally {
@@ -244,14 +248,12 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
 
   async function submitStep(job: Job, intent: LocalGenerationIntent): Promise<number | "done"> {
     if (scheduler.now() - Date.parse(intent.createdAt) > SUBMISSION_WINDOW_MS) {
-      endLocally(intent, "submission_expired");
-      return "done";
+      return endLocally(intent, "submission_expired") ? "done" : transportDelay(job);
     }
     const snapshot = intent.submissionSnapshot;
     if (!snapshot) {
       // Nothing to replay and no server id: cannot continue. Say so instead of spinning forever.
-      endLocally(intent, "submission_expired");
-      return "done";
+      return endLocally(intent, "submission_expired") ? "done" : transportDelay(job);
     }
     const result: SubmitResult =
       intent.operation.kind === "retry"
@@ -272,8 +274,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
         return 0; // poll at once: a replayed send may already be finished
       }
       case "rejected":
-        endLocally(intent, "rejected", result.error);
-        return "done";
+        return endLocally(intent, "rejected", result.error) ? "done" : transportDelay(job);
       case "auth":
         emit("needs_auth", intent);
         return jitter(30_000, random);
@@ -296,14 +297,12 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       case "invalid":
         job.invalid += 1;
         if (job.invalid >= MAX_INVALID) {
-          failLocally(intent, { category: "api" });
-          return "done";
+          return failLocally(intent, { category: "api" }) ? "done" : transportDelay(job);
         }
         return transportDelay(job);
       case "not_found":
         // The server no longer knows the id (older than its retention, or not ours): the answer cannot be recovered.
-        endLocally(intent, "delivery_expired");
-        return "done";
+        return endLocally(intent, "delivery_expired") ? "done" : transportDelay(job);
       case "view":
         job.failStep = 0;
         job.invalid = 0;
@@ -325,8 +324,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       return jitter(stepOf(POLL_STEPS_MS, job.pollStep++), random);
     }
     if (view.status === "failed") {
-      failLocally(intent, { category: view.errorCategory ?? "api", message: view.error?.message, assistantMessageId: view.assistantMessageId });
-      return "done";
+      return failLocally(intent, { category: view.errorCategory ?? "api", message: view.error?.message, assistantMessageId: view.assistantMessageId }) ? "done" : transportDelay(job);
     }
     // completed
     if (view.result) return deliver(job, intent, view, view.result);
@@ -336,8 +334,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       chats.dropIntent(intent.chatId, intent.userMessageId);
       return "done";
     }
-    endLocally(intent, "delivery_expired");
-    return "done";
+    return endLocally(intent, "delivery_expired") ? "done" : transportDelay(job);
   }
 
   // ---- deliver and acknowledge ----------------------------------------------------------------------------------------
@@ -387,8 +384,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       chats.dropIntent(intent.chatId, intent.userMessageId);
       return "done";
     }
-    const out = await client.ack(intent.generationId, intent.assistantMessageId);
-    if (out === "ok" || out === "not_found") {
     // The server deletes the stored answer on acknowledgement: never when the local copy would not survive a restart.
     if (!deps.durable()) {
       // Nothing durable to protect and nothing to recover later: the local intent ends, the server keeps its copy until its TTL.
@@ -396,6 +391,8 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       emit("ack_skipped_ephemeral", intent);
       return "done";
     }
+    const out = await client.ack(intent.generationId, intent.assistantMessageId);
+    if (out === "ok" || out === "not_found") {
       // The answer is safe in the chat; the send is finished (a missing id on the server needs nothing more from us).
       chats.dropIntent(intent.chatId, intent.userMessageId);
       emit("acknowledged", intent, out);
@@ -410,27 +407,31 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
   const failureId = (userMessageId: string) => `local-failure-${userMessageId}`;
 
   /** The server failed this attempt: show it, keep the intent so the user can retry exactly this attempt. */
-  function failLocally(intent: LocalGenerationIntent, f: { category: GenerationErrorCategory; message?: string; assistantMessageId?: string }): void {
+  function failLocally(intent: LocalGenerationIntent, f: { category: GenerationErrorCategory; message?: string; assistantMessageId?: string }): boolean {
     const id = f.assistantMessageId ?? failureId(intent.userMessageId);
     const message: ChatMessage = { id, role: "coach", text: deps.failureText({ category: f.category, message: f.message }), at: scheduler.now(), failed: true };
-    chats.deliver(intent.chatId, intent.userMessageId, message, {
+    const saved = chats.deliver(intent.chatId, intent.userMessageId, message, {
       replaceId: intent.failedMessageId,
       intent: (g) => g && { ...g, status: "failed", terminal: "failed", errorCategory: f.category, failedMessageId: id, submissionSnapshot: undefined },
     });
-    return true;
+    // A storage refusal leaves the intent active: the next step shows the failure again instead of leaving it dormant.
+    if (!saved.ok && saved.reason === "storage") return false;
     emit("failed", intent, f.category);
+    return true;
   }
 
   /** An end that was decided here (not the server's failure): shown as a failure, resent as a fresh question. */
-  function endLocally(intent: LocalGenerationIntent, local: LocalFailure, error?: string): void {
+  function endLocally(intent: LocalGenerationIntent, local: LocalFailure, error?: string): boolean {
     const id = failureId(intent.userMessageId);
     const message: ChatMessage = { id, role: "coach", text: deps.failureText({ local, error }), at: scheduler.now(), failed: true };
     const saved = chats.deliver(intent.chatId, intent.userMessageId, message, {
       replaceId: intent.failedMessageId,
       intent: (g) => g && { ...g, terminal: local, failedMessageId: id, submissionSnapshot: undefined },
     });
-    if (!saved.ok && saved.reason !== "storage") chats.dropIntent(intent.chatId, intent.userMessageId);
+    if (!saved.ok && saved.reason === "storage") return false;
+    if (!saved.ok) chats.dropIntent(intent.chatId, intent.userMessageId);
     emit(local, intent, error);
+    return true;
   }
 
   // ---- public ---------------------------------------------------------------------------------------------------------
@@ -476,7 +477,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
         job.failStep = 0;
         job.submitStep = 0;
       }
-      void tick();
+      void hydrateAll();
     },
 
     /**
@@ -484,6 +485,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
      * conversation; only then does anything go to the network. A storage failure sends nothing.
      */
     async send(input: SendInput): Promise<SendResult> {
+      if (!deps.durable()) return { ok: false, reason: "ephemeral" };
       const owner = await ownerNow();
       if (!owner) return { ok: false, reason: "signed_out" };
       if (chats.intentsOf(input.chatId).some(intentIsWorking)) return { ok: false, reason: "busy" };
@@ -491,7 +493,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       try {
         context = await deps.buildContext();
       } catch {
-      if (!deps.durable()) return { ok: false, reason: "ephemeral" };
         return { ok: false, reason: "context" };
       }
       const intent: LocalGenerationIntent = {
@@ -516,6 +517,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
      * BEFORE the request and replayed unchanged if the answer is lost. The same user message stays; no second bubble.
      */
     async retry(input: RetryInput): Promise<RetryResult> {
+      if (!deps.durable()) return { ok: false, reason: "ephemeral" };
       const owner = await ownerNow();
       if (!owner) return { ok: false, reason: "signed_out" };
       const current = find(input.chatId, input.userMessageId);
@@ -523,7 +525,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       if (current.terminal !== "failed" || !current.generationId) return { ok: false, reason: intentIsWorking(current) ? "busy" : "not_failed" };
       const question = chats.get(input.chatId)?.messages.find((m) => m.id === input.userMessageId);
       if (!question) return { ok: false, reason: "missing" };
-      if (!deps.durable()) return { ok: false, reason: "ephemeral" };
       let context: unknown;
       try {
         context = await deps.buildContext();
@@ -555,6 +556,8 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
     workingChatIds(): ReadonlySet<string> {
       return new Set(chats.activeIntents().filter(intentIsWorking).map((g) => g.chatId));
     },
+    /** Whether background sends are allowed at all (the chat store survives a restart). */
+    durable: (): boolean => deps.durable(),
     /** For tests and diagnostics. */
     jobCount: () => jobs.size,
     inFlightCount: () => inFlight,
@@ -562,5 +565,3 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
 }
 
 export type CoachGenerationCoordinator = ReturnType<typeof createCoachGenerationCoordinator>;
-    /** Whether background sends are allowed at all (the chat store survives a restart). */
-    durable: (): boolean => deps.durable(),

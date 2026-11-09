@@ -793,3 +793,17 @@ describe("recovery when the account becomes available again", () => {
     w.coord.stop();
   });
 });
+
+describe("a local write that is refused is not forgotten", () => {
+  it("a server failure whose bubble could not be stored is shown by the next poll", async () => {
+    const w = setup();
+    const a = { chatId: uid(), userMessageId: uid() };
+    w.server.queues.create = [accepted(a, "g1")];
+    w.server.queues.get = [{ kind: "view", view: view({ ...a, generationId: "g1" }, { status: "failed", errorCategory: "timeout" }) }];
+    await w.coord.send({ chatId: a.chatId, title: "t", userMessage: userMsg(a.userMessageId), history: [] });
+    w.state.failChatWrites = 1; // the first write after the send (the accepted id or the failure bubble) is refused once
+    await w.sched.advance(120_000);
+    expect(intentOf(w, a)).toMatchObject({ terminal: "failed", errorCategory: "timeout" });
+    expect(messagesOf(w, a.chatId).filter((m) => m.failed)).toHaveLength(1);
+  });
+});
