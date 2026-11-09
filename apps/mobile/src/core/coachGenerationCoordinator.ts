@@ -35,6 +35,8 @@ export const SUBMIT_STEPS_MS = [2_000, 5_000, 10_000, 30_000] as const;
 export const SUBMISSION_WINDOW_MS = 24 * 3_600_000;
 export const MAX_CONCURRENT = 3;
 const MAX_INVALID = 5;
+/** How often saved sends nobody is working on (another account's, or a signed-out device's) are looked at again. */
+const DORMANT_RECHECK_MS = 10_000;
 
 const jitter = (ms: number, random: () => number) => Math.round(ms * (1 + (random() * 0.4 - 0.2)));
 
@@ -51,10 +53,10 @@ export interface CoordinatorDeps {
   materialize: (answer: CoachAnswer, options: { recommendationId: string }) => Promise<{ message: string; followUp: ChatMessage["followUp"]; analysis: ChatMessage["analysis"]; recommendationIds: string[]; discarded: number }>;
   /** The text of a failed answer in the chat: a stored category with the server's safe message, or a local end. */
   failureText: (f: { category: GenerationErrorCategory; message?: string } | { local: LocalFailure; error?: string }) => string;
-  scheduler?: Scheduler;
-  random?: () => number;
   /** Whether the chat store survives an app restart. When it does not, nothing is sent in the background and nothing is acknowledged (the server keeps the answer). */
   durable: () => boolean;
+  scheduler?: Scheduler;
+  random?: () => number;
   /** Web only: at most one tab drives the sends (a lease in storage); other tabs just show what is saved. */
   lock?: TabLock;
   /** A hook for tests and diagnostics: every state change worth seeing. */
@@ -157,10 +159,12 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
   }
 
   /** The state of every active send of this account becomes a job; sends of other accounts are ignored. */
+  function adopt(owner: string): void {
+    for (const i of chats.activeIntents()) if (i.ownerScope === owner) ensureJob(i, false);
+  }
   async function hydrateAll(): Promise<void> {
     const owner = await ownerNow();
-    if (!owner) return;
-    for (const i of chats.activeIntents()) if (i.ownerScope === owner) ensureJob(i, false);
+    if (owner) adopt(owner);
     void tick();
   }
 
@@ -183,7 +187,8 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
         }
         const owner = await ownerNow();
         if (!owner) {
-          if (jobs.size > 0) cancelTimer = scheduler.after(10_000, () => void tick());
+          // Signed out: saved sends of an account that may come back keep waiting, and are looked at again below.
+          if (jobs.size > 0 || chats.activeIntents().length > 0) cancelTimer = scheduler.after(10_000, () => void tick());
           continue;
         }
         const now = scheduler.now();
@@ -412,6 +417,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       replaceId: intent.failedMessageId,
       intent: (g) => g && { ...g, status: "failed", terminal: "failed", errorCategory: f.category, failedMessageId: id, submissionSnapshot: undefined },
     });
+    return true;
     emit("failed", intent, f.category);
   }
 

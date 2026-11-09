@@ -749,3 +749,47 @@ describe("ACK only after truly durable local storage", () => {
     volatile.stop();
   });
 });
+
+describe("recovery when the account becomes available again", () => {
+  it("an intent saved while signed out is picked up after sign-in with NO new chat write and no restart", async () => {
+    const w = setup();
+    const a = { chatId: uid(), userMessageId: uid() };
+    w.server.queues.create = [accepted(a, "g1")];
+    w.server.queues.get = [{ kind: "view", view: view({ ...a, generationId: "g1" }) }];
+    await w.coord.send({ chatId: a.chatId, title: "t", userMessage: userMsg(a.userMessageId), history: [] });
+    await w.sched.advance(0);
+    w.coord.stop();
+    // New app run while signed out: the intent exists, but there is no owner to hydrate it for.
+    w.state.owner = undefined;
+    const fresh = w.make();
+    await fresh.start();
+    await w.sched.advance(60_000);
+    expect(fresh.jobCount()).toBe(0);
+    const getsBefore = w.server.of("get").length;
+    // The user signs in: nothing else is written to the chat.
+    w.state.owner = OWNER;
+    w.server.queues.get = [{ kind: "view", view: view({ ...a, generationId: "g1" }, { status: "completed", result: answer("recovered after sign-in") }) }];
+    await w.sched.advance(30_000);
+    expect(w.server.of("get").length).toBeGreaterThan(getsBefore);
+    expect(messagesOf(w, a.chatId).filter((m) => m.role === "coach").map((m) => m.text)).toEqual(["recovered after sign-in"]);
+    expect(w.server.of("ack")).toHaveLength(1);
+    fresh.stop();
+  });
+
+  it("switching accounts and back brings the first account's send back without a restart", async () => {
+    const w = setup();
+    const a = { chatId: uid(), userMessageId: uid() };
+    w.server.queues.create = [accepted(a, "g1")];
+    w.server.queues.get = [{ kind: "view", view: view({ ...a, generationId: "g1" }) }];
+    await w.coord.send({ chatId: a.chatId, title: "t", userMessage: userMsg(a.userMessageId), history: [] });
+    await w.sched.advance(10_000);
+    w.state.owner = "someone-else"; // another account signs in: the first account's job is dropped
+    await w.sched.advance(30_000);
+    expect(w.coord.jobCount()).toBe(0);
+    w.state.owner = OWNER;
+    w.server.queues.get = [{ kind: "view", view: view({ ...a, generationId: "g1" }, { status: "completed", result: answer("back again") }) }];
+    await w.sched.advance(30_000);
+    expect(messagesOf(w, a.chatId).filter((m) => m.role === "coach").map((m) => m.text)).toEqual(["back again"]);
+    w.coord.stop();
+  });
+});
