@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { AppState } from "react-native";
 import ActiveWorkout from "../src/screens/ActiveWorkout";
 import { renderScreen, runtime } from "./harness";
 import { playRestBeep } from "../src/core/restBeep";
@@ -41,14 +42,64 @@ describe("Rest-end beep", () => {
     await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30"));
     expect(playRestBeep).not.toHaveBeenCalled();
 
-    offset = 95_000;
+    offset = 91_000;
     await waitFor(() => expect(playRestBeep).toHaveBeenCalledTimes(1), { timeout: 3000 });
     await new Promise((r) => setTimeout(r, 2200));
     expect(playRestBeep).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByTestId("check-0-1"));
-    offset = 200_000;
+    offset = 183_000; // second rest started at ~91 s and lasts 90 s
     await waitFor(() => expect(playRestBeep).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  });
+});
+
+describe("Rest-end beep is foreground only", () => {
+  const real = Date.now.bind(Date);
+  let offset = 0;
+  const setAppState = (v: string) => Object.defineProperty(AppState, "currentState", { value: v, configurable: true });
+  beforeEach(() => {
+    offset = 0;
+    jest.spyOn(Date, "now").mockImplementation(() => real() + offset);
+    (playRestBeep as jest.Mock).mockClear();
+  });
+  afterEach(() => {
+    setAppState("active");
+    delete (globalThis as { document?: unknown }).document;
+    jest.restoreAllMocks();
+  });
+
+  async function startRest() {
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30"));
+  }
+
+  it("does not beep when the rest expires while the app is in the background, nor when returning later", async () => {
+    await startRest();
+    setAppState("background");
+    offset = 95_000;
+    await new Promise((r) => setTimeout(r, 1500));
+    setAppState("active");
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(playRestBeep).not.toHaveBeenCalled();
+  });
+
+  it("does not play a stale beep when a suspended app resumes long after the rest ended", async () => {
+    await startRest();
+    // Suspended: no ticks ran. Resume 10 minutes later.
+    setAppState("background");
+    offset = 600_000;
+    setAppState("active");
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(playRestBeep).not.toHaveBeenCalled();
+  });
+
+  it("does not beep in a hidden web tab", async () => {
+    await startRest();
+    (globalThis as { document?: unknown }).document = { visibilityState: "hidden" };
+    offset = 95_000;
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(playRestBeep).not.toHaveBeenCalled();
   });
 });
 

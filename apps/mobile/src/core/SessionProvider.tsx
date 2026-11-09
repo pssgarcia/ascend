@@ -31,6 +31,7 @@ import { commitActiveCell } from "../ui/kit";
 import { errorMessage, useApp } from "./AppProvider";
 import { createKvStore, type KvStore } from "./kvStore";
 import { playRestBeep } from "./restBeep";
+import { shouldPlayRestCue } from "./restCue";
 
 interface SessionContextValue {
   ready: boolean;
@@ -218,10 +219,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const restExpired = !!restTimer && isExpired(restTimer, now);
   useEffect(() => {
     if (restTimer && restExpired && buzzed.current !== restTimer.endAt) {
+      // Consumed either way: an expiry that happened while hidden is not replayed when the app comes back.
       buzzed.current = restTimer.endAt;
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-      playRestBeep();
+      if (shouldPlayRestCue(restTimer.endAt, now)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+        playRestBeep();
+      }
     }
+    // `now` is the render in which the timer expired; it is deliberately not a dependency.
   }, [restTimer, restExpired]);
 
   const run = useCallback<SessionContextValue["run"]>(
