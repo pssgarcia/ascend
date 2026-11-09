@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import { t } from "../i18n";
 import { useApp } from "./AppProvider";
+import { createForgottenAlert } from "./forgottenAlert";
 import { useSession } from "./SessionProvider";
 import { workoutNotice } from "./workoutNotice";
 
@@ -112,29 +113,41 @@ export function WorkoutNotification() {
     })();
   }, [restEnd]);
 
-  // "Forgot to finish?" alert for when the active duration reaches the next prompt point (3 h, then 4 h). Rescheduled
-  // whenever the clock changes (start, pause, resume, duration correction, "keep going") and removed when the workout ends.
-  const sessionRef = useRef(session);
-  sessionRef.current = session;
+  // "Forgot to finish?" alert for when the active duration reaches the next prompt point (3 h, then 4 h). Reconciled
+  // whenever the clock changes (start, pause, resume, duration correction, "keep going") and removed when the workout
+  // ends. Runs are serialized and stale ones are dropped, so a slow permission/setup can never schedule an orphan.
+  const latest = useRef({ session, forgottenNextSeconds });
+  latest.current = { session, forgottenNextSeconds };
+  const alert = useRef<ReturnType<typeof createForgottenAlert>>(undefined);
+  alert.current ??= createForgottenAlert(
+    {
+      cancelScheduled: () => Notifications.cancelScheduledNotificationAsync(FORGOTTEN_ID),
+      dismissPresented: () => Notifications.dismissNotificationAsync(FORGOTTEN_ID),
+      ensureSetup,
+      schedule: async (fireAt) => {
+        await Notifications.scheduleNotificationAsync({
+          identifier: FORGOTTEN_ID,
+          content: { title: t("Long workout"), body: t("Did you forget to finish your workout? Tap to review it."), data: { url: "/workout" } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt, channelId: FORGOTTEN_CHANNEL },
+        });
+      },
+    },
+    () => {
+      const { session: current, forgottenNextSeconds: next } = latest.current;
+      return { active: !!current, fireAt: current ? forgottenPromptFireAt(current, Date.now(), next) : null };
+    },
+  );
   const hasSession = !!session;
   const lastEvent = session?.timeEvents.at(-1)?.at;
   const adjust = session?.durationAdjustSeconds;
   const startedAt = session?.startedAt;
+  const sessionId = session?.id;
   useEffect(() => {
     if (!enabled) return;
-    void (async () => {
-      await Notifications.cancelScheduledNotificationAsync(FORGOTTEN_ID).catch(() => undefined);
-      const current = sessionRef.current;
-      const fireAt = current ? forgottenPromptFireAt(current, Date.now(), forgottenNextSeconds) : null;
-      if (!fireAt || !(await ensureSetup())) return;
-      await Notifications.scheduleNotificationAsync({
-        identifier: FORGOTTEN_ID,
-        content: { title: t("Long workout"), body: t("Did you forget to finish your workout? Tap to review it."), data: { url: "/workout" } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt, channelId: FORGOTTEN_CHANNEL },
-      }).catch(() => undefined);
-    })();
-    // The refs and values above are exactly what changes the moment the clock would reach the prompt.
-  }, [hasSession, lastEvent, adjust, startedAt, forgottenNextSeconds]);
+    void alert.current?.sync();
+    // The values above are exactly what changes the moment the clock would reach the prompt.
+  }, [hasSession, sessionId, lastEvent, adjust, startedAt, forgottenNextSeconds]);
+  useEffect(() => () => alert.current?.dispose(), []);
 
   // When the app comes back to the foreground the rest-over alert has done its job.
   useEffect(() => {
