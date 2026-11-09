@@ -14,13 +14,14 @@ export const readCheck = (name: string) => readFileSync(join(root, "checks", nam
 const SUPABASE_STANDIN = `
 create role anon nologin;
 create role authenticated nologin;
-grant usage on schema public to anon, authenticated;
-alter default privileges in schema public grant all on tables to anon, authenticated;
-alter default privileges in schema public grant all on sequences to anon, authenticated;
-alter default privileges in schema public grant all on functions to anon, authenticated;
+create role service_role nologin bypassrls;
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 
 create schema auth;
-grant usage on schema auth to anon, authenticated;
+grant usage on schema auth to anon, authenticated, service_role;
 create table auth.users (
   id uuid primary key,
   email text,
@@ -72,7 +73,7 @@ export async function newUser(db: PGlite, email = `user${++next}@example.com`): 
   return id;
 }
 
-export type Caller = { user: string } | "anon";
+export type Caller = { user: string } | "anon" | "service";
 
 /**
  * Runs `fn` as the app does: the `authenticated` role with the user's id in the token claims, or `anon`. In a
@@ -82,6 +83,9 @@ export function as<T>(db: PGlite, caller: Caller, fn: (tx: Transaction) => Promi
   return db.transaction(async (tx) => {
     if (caller === "anon") {
       await tx.exec("set local role anon");
+    } else if (caller === "service") {
+      // The coach server's service-role key: bypasses RLS, so every function predicates on the verified user id itself.
+      await tx.exec("set local role service_role");
     } else {
       await tx.exec("set local role authenticated");
       await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: caller.user, role: "authenticated" })]);

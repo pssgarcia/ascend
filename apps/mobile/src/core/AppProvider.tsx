@@ -1,7 +1,7 @@
 import { defaultProfile, type UserProfile } from "@ascend/domain";
 import { StatusBar } from "expo-status-bar";
 import React, { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Appearance, Pressable, View } from "react-native";
+import { AppState, Appearance, Pressable, View } from "react-native";
 import { setLang, t } from "../i18n";
 import { errorText } from "../i18n/errors";
 import { T } from "../ui/kit";
@@ -76,6 +76,32 @@ export function AppProvider({
       alive = false;
     };
   }, [forceMemory]);
+
+  // Background coach sends belong to the app, not to a screen: the coordinator starts with the runtime, pauses in the
+  // background or offline, and resumes (polling at once) when the app returns.
+  useEffect(() => {
+    if (!rt) return;
+    void rt.coordinator.start();
+    const state = AppState.addEventListener("change", (s) => rt.coordinator.setForeground(s === "active"));
+    const online = () => rt.coordinator.setOnline(true);
+    const offline = () => rt.coordinator.setOnline(false);
+    const hasWindow = typeof window !== "undefined" && typeof window.addEventListener === "function";
+    if (hasWindow) {
+      window.addEventListener("online", online);
+      window.addEventListener("offline", offline);
+    }
+    // A saved answer may carry a new swap card: screens that list suggestions reload.
+    const unsubscribe = rt.coordinator.subscribeDeliveries(() => setRev((r) => r + 1));
+    return () => {
+      unsubscribe();
+      state.remove();
+      if (hasWindow) {
+        window.removeEventListener("online", online);
+        window.removeEventListener("offline", offline);
+      }
+      rt.coordinator.stop();
+    };
+  }, [rt]);
 
   useEffect(() => {
     if (!rt) return;

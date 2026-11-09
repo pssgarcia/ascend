@@ -195,7 +195,7 @@ describe("asking the AI coach (Contract A)", () => {
 
   it("fails closed on a message over the cap instead of truncating it", async () => {
     const s = await steadyWorld();
-    await expect(s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(9000) })])).ask("x")).rejects.toMatchObject({ code: "unparseable" });
+    await expect(s.w.coach(new ScriptedGateway([coachOutput({ message: "m".repeat(9000) })])).ask("x")).rejects.toMatchObject({ code: "invalid_output" });
   });
 
   it("feedback is stored on the recommendation and changes no plan", async () => {

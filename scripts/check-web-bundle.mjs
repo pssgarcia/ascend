@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // Text that only exists in packages/tutor/src/prompt.ts, ask.ts and server.ts.
-const MARKERS = ["<training_context>", "You are the training coach", "previous_attempt_problems", "consume_coach_quota", "ScriptedGateway has no more outputs", "You are the analysis coach", "The ENGINE alone prescribes training", "No private (zero data retention) model endpoint"];
+const MARKERS = ["<training_context>", "You are the training coach", "previous_attempt_problems", "consume_coach_quota", "ScriptedGateway has no more outputs", "You are the analysis coach", "The ENGINE alone prescribes training", "No private (zero data retention) model endpoint", "SUPABASE_SERVICE_ROLE_KEY", "coach_gen_accept", "coach_gen_finish", "coach_gen_claim", "coach_coordinator_secret", "coach_request_end"];
 
 const root = process.argv[2];
 if (!root) {
