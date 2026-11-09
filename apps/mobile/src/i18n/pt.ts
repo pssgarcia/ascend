@@ -247,6 +247,7 @@ const pt: Record<string, string> = {
   "That was quick": "Foi rápido",
   "This workout is shorter than 3 minutes. Save it anyway?": "Este treino tem menos de 3 minutos. Salvar mesmo assim?",
   "Long workout": "Treino longo",
+  "Did you forget to finish your workout? Tap to review it.": "Você esqueceu de finalizar o treino? Toque para revisar.",
   "This workout has been going for over {h} hours. Did you forget to finish it?": "Este treino já dura mais de {h} horas. Você esqueceu de finalizar?",
   "Finish now": "Finalizar agora",
   "Keep going": "Continuar treinando",
