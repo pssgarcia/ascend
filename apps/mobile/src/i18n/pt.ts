@@ -1097,6 +1097,10 @@ const pt: Record<string, string> = {
   "The coach took too long to answer; you can try again": "O Coach demorou para responder. Você pode tentar novamente.",
   "The coach could not prepare a reliable answer; try again": "Não consegui preparar uma resposta confiável. Tente novamente.",
   "The coach could not finish right now; try again": "Não foi possível concluir agora. Tente novamente.",
+  // Background sends (the coach keeps answering while the screen is closed).
+  "Could not save the conversation on this phone.": "Não foi possível salvar a conversa neste aparelho.",
+  "The message could not be sent to the coach; try again": "Não foi possível enviar sua mensagem ao Coach. Tente novamente.",
+  "The coach's answer is no longer available; send the question again": "A resposta do Coach não está mais disponível. Envie a pergunta novamente.",
 };
 
 export default pt;

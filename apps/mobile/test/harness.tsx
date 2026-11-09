@@ -34,7 +34,9 @@ export async function renderScreen(
       <AppProvider
         initialTheme="dark"
         runtimeFactory={async (settings) => {
-          const rt = await createRuntime(settings, { forceMemory: true, accessToken: opts.accessToken ?? (async () => "test-token") });
+          const accessToken = opts.accessToken ?? (async () => "test-token");
+          // A signed-in test user has an account id; a signed-out one has none (background sends then wait).
+          const rt = await createRuntime(settings, { forceMemory: true, accessToken, ownerId: async () => ((await accessToken()) ? "test-owner" : undefined) });
           captured = rt;
           await rt.app.profile.save({ language: opts.language ?? "en" });
           if (opts.seed) await opts.seed(rt);

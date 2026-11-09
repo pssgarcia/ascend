@@ -299,9 +299,12 @@ describe("RemoteCoach", () => {
 
   it("status() is false when the server is unreachable or unconfigured", async () => {
     const status = (r: Parameters<typeof fakeFetch>[0]) => new RemoteCoach({ endpoint: "/x", accessToken: signedIn }, fakeFetch(r).impl).status();
-    expect(await status({ ok: true, status: 200, json: { configured: true } })).toEqual({ configured: true });
-    expect(await status(new Error("down"))).toEqual({ configured: false });
-    expect(await status({ ok: false, status: 404, json: {} })).toEqual({ configured: false });
+    expect(await status({ ok: true, status: 200, json: { configured: true } })).toEqual({ configured: true, generations: false });
+    // The mailbox capability is reported only when the server says so explicitly.
+    expect(await status({ ok: true, status: 200, json: { configured: true, generations: true } })).toEqual({ configured: true, generations: true });
+    expect(await status({ ok: true, status: 200, json: { configured: true, generations: "yes" } })).toEqual({ configured: true, generations: false });
+    expect(await status(new Error("down"))).toEqual({ configured: false, generations: false });
+    expect(await status({ ok: false, status: 404, json: {} })).toEqual({ configured: false, generations: false });
   });
 });
 

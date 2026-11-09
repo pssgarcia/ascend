@@ -176,9 +176,9 @@ export async function handleGenerationRequest(route: GenerationRoute, body: unkn
     if (ev.phase === "error" && !ev.terminal) failedStage = ev.stage;
     deps.observer?.(ev);
   };
-  const stop = (stage: CoachStage, status: number, error: CoachErrorCategory, message: string, span?: ReturnType<typeof traceStage>): GenerationHttpResult => {
+  const stop = (stage: CoachStage, status: number, error: CoachErrorCategory, message: string, span?: ReturnType<typeof traceStage>, publicError?: string): GenerationHttpResult => {
     span?.fail({ error_category: error, public_http_status: status });
-    return { status, json: { error, message }, diag: { failedStage: stage, errorCategory: error, requestId: deps.requestId } };
+    return { status, json: { error: publicError ?? error, message }, diag: { failedStage: stage, errorCategory: error, requestId: deps.requestId } };
   };
 
   const authConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
@@ -266,7 +266,7 @@ export async function handleGenerationRequest(route: GenerationRoute, body: unkn
       case "fingerprint_conflict":
         return stop("generation_accept", 409, "conflict", "This message was already sent with different content", span);
       case "active_conflict":
-        return stop("generation_accept", 409, "conflict", "The coach is still answering the previous message in this chat", span);
+        return stop("generation_accept", 409, "conflict", "The coach is still answering the previous message in this chat", span, "active_generation");
       case "over_quota":
         return stop("generation_accept", 429, "quota_exceeded", "You reached today's limit of coach questions. Try again tomorrow.", span);
       case "not_found":

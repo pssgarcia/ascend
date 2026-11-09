@@ -108,14 +108,14 @@ export class RemoteCoach implements CoachBackend {
     this.config = typeof config === "function" ? config : () => config;
   }
 
-  async status(): Promise<{ configured: boolean }> {
+  async status(): Promise<{ configured: boolean; generations: boolean }> {
     try {
       const res = await this.fetchImpl(this.config().endpoint, { method: "GET" });
-      if (!res.ok) return { configured: false };
-      const body = (await res.json()) as { configured?: unknown };
-      return { configured: body.configured === true };
+      if (!res.ok) return { configured: false, generations: false };
+      const body = (await res.json()) as { configured?: unknown; generations?: unknown };
+      return { configured: body.configured === true, generations: body.generations === true };
     } catch {
-      return { configured: false };
+      return { configured: false, generations: false };
     }
   }
 

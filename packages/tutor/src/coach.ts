@@ -13,7 +13,7 @@ import {
   type UserProfile,
 } from "@ascend/domain";
 import { buildTrainingContext } from "./context";
-import type { ChatTurn, CoachAnalysis, FollowUp, ReplyContext, TrainingContext } from "./contracts";
+import type { ChatTurn, CoachAnalysis, CoachAnswer, FollowUp, ReplyContext, TrainingContext } from "./contracts";
 import { GatewayError, type CoachBackend } from "./gateway";
 import { DEFAULT_LIMITS, historyEvidence, validateDraft, type GuardrailLimits } from "./guardrails";
 import { messages } from "./messages";
@@ -124,6 +124,20 @@ export class CoachService {
     if (!backend) throw new GatewayError("api", "No model is configured for the tutor");
     const ctx = await this.buildContext();
     const answer = await backend.ask({ request, context: ctx, history, ...(replyContext ? { replyContext } : {}) });
+    return this.materialize(answer, ctx);
+  }
+
+  /**
+   * Turns an answer the server already produced (a background generation's stored result) into what the chat shows. Same
+   * checks as ask(): the swap is validated against the user's CURRENT routines and exercise catalog, not the ones at send time.
+   * `recommendationId` makes the stored swap idempotent: delivering the same result twice reuses the first record instead of
+   * adding a second card. Nothing is applied; the user still confirms.
+   */
+  async materializeAnswer(answer: CoachAnswer, options: { recommendationId?: string } = {}): Promise<CoachReply> {
+    return this.materialize(answer, await this.buildContext(), options.recommendationId);
+  }
+
+  private async materialize(answer: CoachAnswer, ctx: TrainingContext, recommendationId?: string): Promise<CoachReply> {
     const { output } = answer;
     const flags = [...answer.flags];
 
@@ -139,8 +153,9 @@ export class CoachService {
         const routine = routines.find((r) => r.id === swap.routineId)!;
         const msg = messages(ctx.profile.language === "en" ? "en" : "pt");
         const nameOf = (id: string) => ctx.catalog.find((c) => c.id === id)?.name ?? ctx.routines.flatMap((r) => r.exercises).find((e) => e.exerciseId === id)?.name ?? id;
-        const rec: Recommendation = {
-          id: this.deps.ids.next(),
+        const existing = recommendationId ? await this.deps.recommendations.get(recommendationId) : undefined;
+        const rec: Recommendation = existing ?? {
+          id: recommendationId ?? this.deps.ids.next(),
           createdAt: this.deps.clock.now(),
           kind: "swap_exercise",
           title: msg.swap.title(nameOf(swap.currentExerciseId), nameOf(swap.proposedExerciseId)).slice(0, 100),
@@ -154,7 +169,7 @@ export class CoachService {
           status: "proposed",
           model: { ...answer.model },
         };
-        await this.deps.recommendations.save(rec);
+        if (!existing) await this.deps.recommendations.save(rec);
         recommendations.push(rec);
       }
     }

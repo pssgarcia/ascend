@@ -57,3 +57,51 @@ were run with an equivalent config using `testRegex`; normal checkouts run `npm 
 3. New session: first message in an empty chat.
 4. Temporary-unavailable state (only possible against a controlled failing server/preview): fixed Portuguese text, "Tentar de novo", no sign-in prompt.
 5. A real signed-out state still asks to sign in.
+
+---
+
+# Background generation (Option 2, Supabase mailbox) — implemented, NOT deployed
+
+Everything below is code and tests in the branch. **Nothing was applied**: the migration is a file only, no env var, service key, cron,
+deploy or live call was touched.
+
+## What exists
+
+| Piece | Where |
+|---|---|
+| Migration (tables, RLS, guard trigger, service-role-only RPCs, purge) | `supabase/migrations/0014_coach_generations.sql` (idempotent; **not applied**) |
+| Wire protocol (client-safe) | `packages/tutor/src/generationProtocol.ts` |
+| Handlers, worker, fingerprint, route parser | `packages/tutor/src/generations.ts`; RPC repository + PostgREST adapter `generationRepository.ts` |
+| Vercel catch-all + shared scope | `apps/api/src/vercel-tutor-generations.ts`, `coachHttp.ts` → generated `api/tutor/[...path].js`; `vercel.json` `api/tutor/*.js` maxDuration 60 |
+| Store (merge-by-id, checked commit, subscribe, intents, tombstones, protected retention) | `apps/mobile/src/core/coachChats.ts` |
+| HTTP client, app-level coordinator (poll/backoff/jitter, replay, deliver, ACK, retry, tab lease) | `coachGenerationClient.ts`, `coachGenerationCoordinator.ts`; started by `AppProvider`, not by `Coach.tsx` |
+| Screen | `Coach.tsx` subscribes to the store; background transport only when the server reports `generations: true` |
+
+Semantics honoured: POST validates → authenticates → one atomic accept (unique key chat+userMessage, one quota ticket, per-chat single
+active attempt) → 202 `{generationId}`; the model run is an already-invoked promise registered with `waitUntil` **before** the 202 and never
+reads a client signal (a test greps for it); `deadline_at = start + 60 s + 5 s`; expired pending/processing reads as
+`failed(generation_expired)` on every GET and in `coach_gen_purge`; late/duplicate finishes are fenced; ACK clears the result only after the app saved
+it; 7-day result TTL, 30-day metadata; owner-only SELECT, no client writes; retry is an explicit persisted user action naming the failed id.
+
+## Tests actually run
+
+| Command | Result |
+|---|---|
+| `npm test -w @ascend/tutor` | 17 files, 351 tests (generation API/worker: `generationApi.test.ts`, 50) |
+| `npm test -w @ascend/supabase` | 4 files, 133 tests on PGlite: `coach-generations.test.ts` (33: constraints, races, lease, retry chain, ack/TTL/purge, RLS/grants, guard, idempotent migration) and `coach-generation-stack.test.ts` (13: real handlers + worker over the real SQL) |
+| mobile jest (testRegex workaround) | 37 suites, 270 tests: `coach-generations.test.ts` (32: persistence order, cadence, recovery, ack ordering, retry, isolation, lease, store), `coach-generation-navigation.test.tsx` (6: leave/return screen) |
+| typecheck tutor/mobile/api/supabase | clean |
+| `npm run build:web -w @ascend/mobile` | `check-web-bundle: 3 files clean` (now also rejects the service key name and `coach_gen_*`) |
+
+PGlite is a single connection: "concurrent" cases prove idempotency/constraints, **not** parallel lock timing. Real Postgres concurrency, the
+Vercel catch-all coexisting with `api/tutor.js`, `waitUntil` surviving a real disconnect, and the 8 device scenarios are **not run** (they need
+the gated preview/production steps below).
+
+## Rollout gates still open (nothing here is authorized by this branch)
+
+1. Pedro's manual OpenRouter key/account mapping and top-up; align `TUTOR_MODEL` override to `...-1017`.
+2. Verify Fluid/duration/cancellation in the Vercel dashboard; verify the catch-all route and a real disconnect in an authorized preview.
+3. Apply `0014` (SQL editor), store `SUPABASE_SERVICE_ROLE_KEY` as a server-only secret, schedule `select public.coach_gen_purge(200)` hourly.
+4. Only then set `COACH_GENERATIONS=1` (the plain flag `GET /api/tutor` reports as `generations`; the app picks its transport from it before its first send).
+   Without it the app keeps the synchronous path unchanged. Rollback = unset the flag; existing ids stay pollable/ackable until TTL.
+5. Physical-device run of the 8-case checklist (plan Task 5) with redacted evidence.

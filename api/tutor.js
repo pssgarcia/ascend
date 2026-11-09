@@ -2801,7 +2801,7 @@ var allow = createRateLimiter(30, 6e4);
 var allowInstance = createRateLimiter(120, 6e4);
 var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 async function GET() {
-  return json(200, tutorStatus(env()).json);
+  return json(200, { ...tutorStatus(env()).json, generations: process.env.COACH_GENERATIONS === "1" });
 }
 async function POST(request) {
   const scope = openScope(request);

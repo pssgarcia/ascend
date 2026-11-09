@@ -2280,9 +2280,9 @@ async function handleGenerationRequest(route, body, authorization, deps) {
     if (ev.phase === "error" && !ev.terminal) failedStage = ev.stage;
     deps.observer?.(ev);
   };
-  const stop = (stage, status, error, message, span) => {
+  const stop = (stage, status, error, message, span, publicError) => {
     span?.fail({ error_category: error, public_http_status: status });
-    return { status, json: { error, message }, diag: { failedStage: stage, errorCategory: error, requestId: deps.requestId } };
+    return { status, json: { error: publicError ?? error, message }, diag: { failedStage: stage, errorCategory: error, requestId: deps.requestId } };
   };
   const authConfigured = Boolean(env2.SUPABASE_URL && env2.SUPABASE_ANON_KEY);
   if (!deps.user && !authConfigured) return stop("request_validate", 503, "not_configured", "The coach is not configured on this server (missing Supabase settings).");
@@ -2359,7 +2359,7 @@ async function handleGenerationRequest(route, body, authorization, deps) {
       case "fingerprint_conflict":
         return stop("generation_accept", 409, "conflict", "This message was already sent with different content", span);
       case "active_conflict":
-        return stop("generation_accept", 409, "conflict", "The coach is still answering the previous message in this chat", span);
+        return stop("generation_accept", 409, "conflict", "The coach is still answering the previous message in this chat", span, "active_generation");
       case "over_quota":
         return stop("generation_accept", 429, "quota_exceeded", "You reached today's limit of coach questions. Try again tomorrow.", span);
       case "not_found":
