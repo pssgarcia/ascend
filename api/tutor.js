@@ -1007,6 +1007,9 @@ var MIN_REASONABLE_SECONDS = 3 * 60;
 var LONG_WORKOUT_ALERT_SECONDS = 420 * 60;
 var LONG_WORKOUT_CONFIRM_SECONDS = 5 * 60 * 60;
 
+// packages/domain/src/forgottenWorkout.ts
+var FORGOTTEN_WORKOUT_PROMPT_SECONDS = 3 * 3600;
+
 // packages/domain/src/swap.ts
 function checkSwapCompatibility(input) {
   const { current, proposed } = input;
