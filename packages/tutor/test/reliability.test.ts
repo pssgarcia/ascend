@@ -1,6 +1,7 @@
+import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
-import type { TutorOutput } from "../src";
-import { createCoachObserver, handleTutorRequest, OpenAIGateway, type CoachObserver, type TutorEnv } from "../src/server";
+import { TutorModelOutputSchema, type TutorOutput } from "../src";
+import { createCoachObserver, handleTutorRequest, OpenAIGateway, renderUserTurn, SYSTEM_PROMPT, type CoachObserver, type TutorEnv } from "../src/server";
 import { BENCH, coachOutput, world } from "./fixtures";
 
 // The real OpenAI SDK parser and the real server handler, with ONLY the HTTP transport mocked: what the production path does
@@ -241,7 +242,30 @@ describe("structured-output failures are output failures, never a generic 500 (r
     for (const c of h.calls) {
       expect(c.body).toMatchObject({ model: "deepseek/deepseek-v4.1-flash-1017", max_output_tokens: 16000, provider: { zdr: true, data_collection: "deny", require_parameters: true } });
       expect(c.body).not.toHaveProperty("models");
+      // Tracing metadata (request id, attempt, deadline) never enters the provider request.
+      expect(Object.keys(c.body).sort()).toEqual(["input", "instructions", "max_output_tokens", "model", "provider", "text"]);
+      expect(JSON.stringify(c.body)).not.toMatch(new RegExp(REQUEST_ID));
     }
+  });
+
+  it("the outgoing request body equals buildParams on the real schema (no schema mirror), with strict structured output", async () => {
+    const context = await world().coach().buildContext();
+    const gateway = new OpenAIGateway({ provider: "openrouter", apiKey: "k" });
+    const params = gateway.buildParams({ request: "help me", context });
+    expect(params).toEqual({
+      model: "deepseek/deepseek-v4.1-flash-1017",
+      max_output_tokens: 16000,
+      instructions: SYSTEM_PROMPT,
+      input: renderUserTurn(context, "help me"),
+      text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
+      provider: { zdr: true, data_collection: "deny", require_parameters: true },
+    });
+    expect(params.text.format.strict).toBe(true);
+    // The requested model and the one that answered are recorded separately.
+    const h = harness([responsesOk(okText(), { model: "deepseek/deepseek-v4.1-flash-1017-returned" })]);
+    await h.run();
+    expect(h.events.find((e) => e.stage === "provider_request" && e.phase === "start")).toMatchObject({ requested_model: "deepseek/deepseek-v4.1-flash-1017" });
+    expect(h.events.find((e) => e.stage === "parse" && e.phase === "end")).toMatchObject({ requested_model: "deepseek/deepseek-v4.1-flash-1017", returned_model: "deepseek/deepseek-v4.1-flash-1017-returned", endpoint_provider: null });
   });
 });
 
