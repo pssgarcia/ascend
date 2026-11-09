@@ -1,4 +1,5 @@
 import {
+  activeDurationSeconds,
   DomainError,
   formatClock,
   suggestedForgottenDurationSeconds,
@@ -60,50 +61,64 @@ export default function ActiveWorkout() {
     for (const id of ids) await run((svc) => svc.addExercise(id));
   };
 
-  const doFinish = async (elapsed: number = elapsedSeconds) => {
-    if (busy) return;
+  /**
+   * Runs the finish flow. `shortenTo` (the "forgot to finish" suggestion) is only written to the workout once every
+   * confirmation passed, and is put back if saving fails, so cancelling leaves the workout exactly as it was.
+   * Resolves to whether the workout was saved.
+   */
+  const doFinish = async (shortenTo?: number): Promise<boolean> => {
+    if (busy) return false;
+    const elapsed = shortenTo ?? elapsedSeconds;
     const completedSets = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.completed).length, 0);
     const totalSets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
     if (completedSets === 0) {
       toast(t("Complete at least one set before finishing."), "error");
-      return;
+      return false;
     }
     const open = totalSets - completedSets;
     if (open > 0) {
       const ok = await confirm({ title: t("Finish workout?"), body: tn(open, "{n} set is not completed and will not be saved.", "{n} sets are not completed and will not be saved."), confirmLabel: t("Finish and save") });
-      if (!ok) return;
+      if (!ok) return false;
     }
     if (elapsed < 180) {
-      if (!(await confirm({ title: t("That was quick"), body: t("This workout is shorter than 3 minutes. Save it anyway?"), confirmLabel: t("Save") }))) return;
+      if (!(await confirm({ title: t("That was quick"), body: t("This workout is shorter than 3 minutes. Save it anyway?"), confirmLabel: t("Save") }))) return false;
     } else if (elapsed > 420 * 60) {
-      if (!(await confirm({ title: t("Very long workout"), body: t("This workout is longer than 7 hours. Did you forget to finish it? Save it anyway?"), confirmLabel: t("Save") }))) return;
+      if (!(await confirm({ title: t("Very long workout"), body: t("This workout is longer than 7 hours. Did you forget to finish it? Save it anyway?"), confirmLabel: t("Save") }))) return false;
     }
     setBusy(true);
+    const previous = shortenTo !== undefined ? activeDurationSeconds(session, Date.now()) : undefined;
+    let saved = false;
     try {
+      if (shortenTo !== undefined) await run((svc) => svc.duration(shortenTo));
       let rep: FinishReport;
       try {
         rep = await finish();
       } catch (e) {
         if (e instanceof DomainError && e.code === "ConfirmationRequired") {
-          if (!(await confirm({ title: t("Workout over 5 hours"), body: t("Confirm that this duration is correct."), confirmLabel: t("Yes, save") }))) return;
+          if (!(await confirm({ title: t("Workout over 5 hours"), body: t("Confirm that this duration is correct."), confirmLabel: t("Yes, save") }))) return false;
           rep = await finish({ acknowledgeLongWorkout: true });
         } else throw e;
       }
+      saved = true;
       setReport(rep);
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {
+      // Not saved (cancelled at the last confirmation or failed): undo the shortened duration.
+      if (!saved && previous !== undefined) await run((svc) => svc.duration(previous));
       setBusy(false);
     }
+    return saved;
   };
 
   const hoursPrompted = Math.floor((forgottenNextSeconds ?? 0) / 3600);
   const forgottenFinish = async () => {
-    snoozeForgotten();
-    // The workout was over after the last completed set: shorten the duration to that point (plus two minutes) first.
+    // The workout was over after the last completed set: finish with the duration shortened to that point (plus two
+    // minutes). Nothing is changed or snoozed until the user confirms; cancelling brings the prompt back.
+    setForgottenHeld(true);
     const suggested = suggestedForgottenDurationSeconds(session, Date.now());
-    if (suggested !== null) await run((svc) => svc.duration(suggested));
-    await doFinish(suggested ?? elapsedSeconds);
+    const saved = await doFinish(suggested ?? undefined);
+    if (!saved) setForgottenHeld(false);
   };
   const forgottenDiscard = async () => {
     setForgottenHeld(true);

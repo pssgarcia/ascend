@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { AppState } from "react-native";
+import { activeDurationSeconds } from "@ascend/domain";
 import ActiveWorkout from "../src/screens/ActiveWorkout";
 import { renderScreen, runtime } from "./harness";
 import { playRestBeep } from "../src/core/restBeep";
@@ -153,6 +154,48 @@ describe("Forgotten workout prompt", () => {
     const w = (await runtime().app.history.list())[0]!;
     expect(w.durationSeconds).toBeGreaterThanOrEqual(115);
     expect(w.durationSeconds).toBeLessThanOrEqual(130);
+  });
+
+  it("keeps the workout untouched when Finish now is cancelled at the quick-workout confirmation", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Cancel"));
+    const cur = (await runtime().app.session.current()).session!;
+    expect(cur.durationAdjustSeconds).toBeUndefined();
+    expect(activeDurationSeconds(cur, Date.now())).toBeGreaterThan(3 * 3600);
+    // The prompt is still unanswered, so it comes back.
+    expect(await screen.findByTestId("forgotten-keep", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText(/over 3 hours/)).toBeTruthy();
+  });
+
+  it("keeps the workout untouched when Finish now is cancelled at the open-sets confirmation", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Cancel"));
+    const cur = (await runtime().app.session.current()).session!;
+    expect(cur.durationAdjustSeconds).toBeUndefined();
+    expect(await screen.findByTestId("forgotten-keep", {}, { timeout: 3000 })).toBeTruthy();
+  });
+
+  it("restores the duration when saving fails after Finish now", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    jest.spyOn(runtime().app.session, "finish").mockRejectedValueOnce(new Error("disk full"));
+    await fireEvent.press(await screen.findByTestId("forgotten-finish", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByText("Save"));
+    await waitFor(() => expect(runtime().app.session.finish).toHaveBeenCalled());
+    await waitFor(async () => {
+      const cur = (await runtime().app.session.current()).session!;
+      expect(activeDurationSeconds(cur, Date.now())).toBeGreaterThan(3 * 3600);
+    });
   });
 
   it("discards only after confirming", async () => {
