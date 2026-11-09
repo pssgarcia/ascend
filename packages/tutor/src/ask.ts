@@ -1,6 +1,7 @@
 import { TutorOutputSchema, type CoachAnswer, type TrainingContext, type TutorOutput } from "./contracts";
 import { GatewayError, trimHistory, type CoachBackend, type CoachQuestion } from "./gateway";
-import { NO_USAGE, addUsage, type ModelGateway, type TokenUsage } from "./model";
+import { NO_USAGE, addUsage, type ModelExecution, type ModelGateway, type TokenUsage } from "./model";
+import { exceptionClassOf, summarizeIssues, traceStage, type CoachObserver } from "./observability";
 import { deterministicProgression } from "./rules";
 import { validateCoachOutput, type SemanticResult } from "./semantic";
 
@@ -28,40 +29,77 @@ export function withEngineProgression(ctx: TrainingContext): TrainingContext {
   return { ...ctx, deterministicProgression: { recommendations: deterministicProgression(ctx) } };
 }
 
-function check(output: unknown, ctx: TrainingContext, request: string): SemanticResult {
+function check(output: unknown, ctx: TrainingContext, request: string, observer: CoachObserver | undefined, attempt: number, now: () => number): SemanticResult {
   // Defense in depth: the SDK already parsed against the schema; a gateway that did not (tests, other providers) is held to it too.
+  const runtime = traceStage(observer, "runtime_validate", { attempt }, now);
   const parsed = TutorOutputSchema.safeParse(output);
-  if (!parsed.success) throw new GatewayError("unparseable", "The model response did not match the expected format");
-  return validateCoachOutput(parsed.data, ctx, request);
+  if (!parsed.success) {
+    // Shape, bounds and the follow-up consistency rules: an output failure, never an internal error. Only known codes/paths are logged.
+    runtime.fail({ error_category: "invalid_output", issues: summarizeIssues(parsed.error.issues) });
+    throw new GatewayError("invalid_output", UNRELIABLE);
+  }
+  runtime.end();
+  const semantic = traceStage(observer, "semantic_validate", { attempt }, now);
+  try {
+    const result = validateCoachOutput(parsed.data, ctx, request);
+    // Hard issues are expected input to the repair; the stage only fails when the checks themselves crash.
+    semantic.end();
+    return result;
+  } catch (e) {
+    semantic.fail({ exception_class: exceptionClassOf(e) });
+    throw e;
+  }
+}
+
+export interface RunCoachOptions {
+  observer?: CoachObserver;
+  /** Absolute time (ms, on `now`'s clock) by which the whole invocation must be done. No attempt starts after it, and none gets more than what is left. */
+  deadlineMs?: number;
 }
 
 /**
  * Asks the model. The answer is validated (Contract A, see semantic.ts); hard issues (fabricated evidence ids, a load
  * that contradicts the engine, invented lab values) get one repair attempt with the problems listed, and a second
- * failure fails closed. A swap that fails its checks is dropped, never repaired. Transport errors are not retried.
+ * failure fails closed. A swap that fails its checks is dropped, never repaired. Transport errors are not retried, and
+ * schema or JSON failures are not repaired either: the repair is only for the semantic issues above, within the budget left.
  */
-export async function runCoach(gateway: ModelGateway, question: CoachQuestion, now: () => number = Date.now): Promise<CoachRun> {
+export async function runCoach(gateway: ModelGateway, question: CoachQuestion, now: () => number = Date.now, options: RunCoachOptions = {}): Promise<CoachRun> {
   const { request, replyContext } = question;
+  const { observer, deadlineMs } = options;
   const started = now();
-  const ctx = withEngineProgression(question.context);
+  const engine = traceStage(observer, "context_engine", {}, now);
+  let ctx: TrainingContext;
+  try {
+    ctx = withEngineProgression(question.context);
+    engine.end();
+  } catch (e) {
+    engine.fail({ exception_class: exceptionClassOf(e) });
+    throw e;
+  }
   const history = trimHistory(question.history);
   const reply = replyContext ? { replyContext } : {};
-  const first = await gateway.generate({ request, context: ctx, history, ...reply });
+  const execution = (attempt: number): ModelExecution => ({ observer, attempt, deadlineMs, now });
+  const outOfTime = () => deadlineMs !== undefined && deadlineMs - now() <= 0;
+
+  if (outOfTime()) throw new GatewayError("timeout", "The coach model took too long to answer");
+  const first = await gateway.generate({ request, context: ctx, history, ...reply }, execution(1));
   let usage = addUsage(NO_USAGE, first.usage);
   let model = first.model;
   let cost = first.costUsd;
-  let sem = check(first.output, ctx, request);
+  let sem = check(first.output, ctx, request, observer, 1, now);
   const issueCodes = sem.hard.map((i) => i.code);
   let attempts = 1;
 
   if (sem.hard.length > 0) {
     if (now() - started > REPAIR_MAX_ELAPSED_MS) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
+    // The repair gets only what is left of the shared budget, never a fresh one; with none left the answer times out.
+    if (outOfTime()) throw new GatewayError("timeout", "The coach model took too long to answer", { usage, attempts, issueCodes });
     attempts = 2;
-    const second = await gateway.generate({ request, context: ctx, history, ...reply, priorIssues: sem.hard.map((i) => i.message) });
+    const second = await gateway.generate({ request, context: ctx, history, ...reply, priorIssues: sem.hard.map((i) => i.message) }, execution(2));
     usage = addUsage(usage, second.usage);
     model = second.model ?? model;
     cost = first.costUsd === undefined && second.costUsd === undefined ? undefined : (first.costUsd ?? 0) + (second.costUsd ?? 0);
-    sem = check(second.output, ctx, request);
+    sem = check(second.output, ctx, request, observer, 2, now);
     issueCodes.push(...sem.hard.map((i) => i.code));
     if (sem.hard.length > 0) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
   }

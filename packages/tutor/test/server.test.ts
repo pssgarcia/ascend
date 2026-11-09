@@ -549,7 +549,7 @@ describe("legacy wire alias for installed clients", () => {
   it("is never asked of the model, and an invalid answer never reaches the alias", async () => {
     const gateway = new ScriptedGateway([coachOutput({ followUp: { question: "Q?", kind: "closed", options: ["a", "A"] } })]);
     const res = await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => gateway }));
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(422);
     expect(JSON.stringify(res.json)).not.toContain("followUpQuestions");
   });
 });
