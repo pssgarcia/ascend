@@ -9,6 +9,8 @@ const num = (n: number, lang: Lang) => (lang === "pt" ? String(r1(n)).replace(".
 export function messages(lang: Lang) {
   const pt = lang === "pt";
   const n = (v: number) => num(v, lang);
+  /** A load, exactly as the change applies it (61.25 kg is not shown as 61.3). */
+  const kg = (v: number) => { const x = String(Math.round(v * 100) / 100); return pt ? x.replace(".", ",") : x; };
   return {
     swap: {
       title: (from: string, to: string) => (pt ? `Trocar ${from} por ${to}` : `Swap ${from} for ${to}`),
@@ -31,8 +33,8 @@ export function messages(lang: Lang) {
       summary: (count: number) => (pt ? `${count} exercício(s) estão prontos para um pequeno aumento de carga.` : `${count} exercise(s) are ready for a small load increase.`),
       note: (name: string, sets: number, reps: number, from: number, to: number) =>
         pt
-          ? `${name}: as ${sets} séries de trabalho chegaram a ${reps} repetições com ${n(from)} kg na última sessão, então vá para ${n(to)} kg.`
-          : `${name}: all ${sets} working sets reached ${reps} reps at ${n(from)} kg in the last session, so go to ${n(to)} kg.`,
+          ? `${name}: as ${sets} séries de trabalho chegaram a ${reps} repetições com ${kg(from)} kg na última sessão, então vá para ${kg(to)} kg.`
+          : `${name}: all ${sets} working sets reached ${reps} reps at ${kg(from)} kg in the last session, so go to ${kg(to)} kg.`,
       tail: pt
         ? "É a dupla progressão: só aumente a carga depois de bater o topo da faixa de repetições em todas as séries de trabalho na última sessão. A cada treino, a meta é superar o anterior."
         : "This is double progression: add load only after hitting the top of the rep range on every working set in the last session. Every workout aims to beat the previous one.",
@@ -48,9 +50,9 @@ export function messages(lang: Lang) {
         const why = !pt
           ? signal.reason
           : signal.kind === "regressing"
-            ? `A última sessão (${n(d.newest ?? 0)}) ficou mais de 5% abaixo do melhor recente (${n(d.best ?? 0)}).`
+            ? `As duas últimas sessões (${n(d.previous ?? 0)} e ${n(d.newest ?? 0)}) ficaram mais de 5% abaixo do melhor recente (${n(d.best ?? 0)}).`
             : `Nas últimas ${d.n ?? 4} sessões a pontuação foi de ${n(d.oldest ?? 0)} para ${n(d.newest ?? 0)} (sem aumento).`;
-        return pt ? `${name}: ${why} Sugestão: ${n(to)} kg (cerca de 10% mais leve) para reconstruir.` : `${name}: ${why} Suggested ${n(to)} kg (about 10% lighter) to rebuild.`;
+        return pt ? `${name}: ${why} Sugestão: ${kg(to)} kg (cerca de 10% mais leve) para reconstruir.` : `${name}: ${why} Suggested ${kg(to)} kg (about 10% lighter) to rebuild.`;
       },
       tail: pt
         ? "Uma redução curta de carga seguida de reconstrução costuma destravar o progresso; confira também sono, alimentação e volume total."

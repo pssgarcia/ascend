@@ -13,8 +13,19 @@ export type EngineInput = Omit<TrainingContext, "deterministicProgression">;
 export const DELOAD_FACTOR = 0.9;
 export const BREAK_DAYS = 28;
 
-function roundTo(value: number, step: number): number {
-  return step > 0 ? Math.round(value / step) * step : value;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Deload load: about 10% lighter, taken off in whole load steps of the exercise's equipment (at least one), so the
+ * result is a load the lifter can actually put on the bar: 60 kg on a barbell (2.5 kg steps) gives 55, not 53.75.
+ * Steps are counted down from the current load, so a load off the usual grid stays on its own. Undefined when a step
+ * down would leave nothing to lift.
+ */
+export function deloadKg(baseKg: number, incrementKg: number): number | undefined {
+  if (incrementKg <= 0) return undefined;
+  const steps = Math.max(1, Math.round((baseKg * (1 - DELOAD_FACTOR)) / incrementKg));
+  const toKg = r2(baseKg - steps * incrementKg);
+  return toKg > 0 ? toKg : undefined;
 }
 
 type Row = RoutineSummary["exercises"][number];
@@ -78,12 +89,12 @@ function analyzeRow(row: Row, ex: ExerciseSummary | undefined, ctx: EngineInput)
   // --- plateau / regression: reduce load and rebuild ---
   if (ex.signal.kind === "stalled" || ex.signal.kind === "regressing") {
     const baseWeight = Math.max(prescribedWeight, lastTwo[lastTwo.length - 1]?.minWeightKg ?? 0);
-    if (baseWeight > 0) return { kind: "deload", rule: "plateau_deload", setIndexes: idx, fromKg: baseWeight, toKg: roundTo(baseWeight * DELOAD_FACTOR, 1.25), sessionIds: lastTwo.map((s) => s.workoutId) };
+    const toKg = baseWeight > 0 ? deloadKg(baseWeight, inc) : undefined;
+    if (toKg !== undefined) return { kind: "deload", rule: "plateau_deload", setIndexes: idx, fromKg: baseWeight, toKg, sessionIds: lastTwo.map((s) => s.workoutId) };
   }
   return { kind: "hold", rule: "hold", setIndexes: idx, fromKg: held, toKg: held };
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 function engineReason(d: RowDecision, ex: ExerciseSummary, row: Row, ctx: EngineInput): string {
   switch (d.rule) {

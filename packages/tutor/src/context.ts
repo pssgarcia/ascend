@@ -20,6 +20,8 @@ import { deterministicProgression } from "./rules";
 import { analyzeProgress } from "./signals";
 
 const DAY = 86_400_000;
+/** Most exercise summaries a context carries; the coach server accepts no more (`contextShape` in server.ts). */
+export const MAX_ROUTINE_EXERCISES = 60;
 
 export interface ContextInput {
   workouts: readonly CompletedWorkout[];
@@ -95,7 +97,14 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
       freq.set(e.exercise.exerciseId, { count: (cur?.count ?? 0) + 1, sample: e });
     }
   }
-  const ranked = [...freq.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, input.maxExercises ?? 25);
+  // Every exercise of a routine gets a summary, so the engine decides every routine row (the cap used to leave the
+  // rows of the least-trained routine without a decision, silently). The cap only limits exercises outside routines.
+  const inRoutine = new Set(input.routines.filter((r) => !r.archived).flatMap((r) => r.exercises.map((e) => e.exerciseId)));
+  const byFrequency = [...freq.entries()].sort((a, b) => b[1].count - a[1].count);
+  const planned = byFrequency.filter(([id]) => inRoutine.has(id)).slice(0, MAX_ROUTINE_EXERCISES);
+  const others = byFrequency.filter(([id]) => !inRoutine.has(id)).slice(0, Math.max(0, (input.maxExercises ?? 25) - planned.length));
+  const keep = new Set([...planned, ...others].map(([id]) => id));
+  const ranked = byFrequency.filter(([id]) => keep.has(id));
 
   const exercises: ExerciseSummary[] = ranked.map(([exerciseId, { sample }]) => {
     const sessions: SessionSummary[] = [];

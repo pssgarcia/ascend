@@ -254,6 +254,15 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Prompt `2026-11-08.conversational`; `normalizeAnalysis(raw, message)` removes exact repeats; arrival-only scrolling; 44 pt analysis toggle; `api/tutor.js` rebuilt.
 - [x] Web screenshots before/after from a scripted fixture: `docs/superpowers/evidence/2026-11-08-coach-conversational-ux/`.
 - [ ] TECH live multi-turn before/after bench (closed answer, open answer, facts already known -> null) before the coach is enabled.
+
+## Coach progression consistency (2026-11-10, D99)
+- [x] `analyzeProgress`: more total reps over the same sets at the same load is `progressing`, not `stalled` (ENG-1); thresholds, regression rule and deload unchanged.
+- [x] Prompt `2026-11-10.conversational.3`: training premise restored, engine authoritative over stall and deload wording (ENG-5); `api/tutor.js` and `api/tutor-generations.js` rebuilt.
+- [x] `packages/tutor/test/repProgression.test.ts`: the investigation's trajectories through the real services (progress, genuine plateau, thresholds, regression).
+- [x] ENG-2 (D100): every routine exercise trained in the window is summarized, so every routine row has an engine decision; the 25 cap only limits exercises outside routines.
+- [x] ENG-3 (D100): `deloadKg` takes about 10% off in whole steps of the equipment (60 kg barbell -> 55 kg); card texts print the exact load. `packages/tutor/test/engineCoverage.test.ts`.
+- [x] ENG-4 (D101): `regressing` needs two sessions in a row more than 5% below the recent best; one weak session is set aside and the earlier sessions are judged.
+- [ ] Not built (no data recorded): effort (RPE), recovery (sleep, mood, soreness) and a cross-exercise fatigue signal for a general deload suggestion.
 - [ ] Pedro: Android keyboard, safe area, long draft with a reply quote, final analysis toggle reachable (web screenshots do not prove native behaviour).
 - [ ] Remove the `followUpQuestions` wire alias in a later change, when no supported installed client needs it.
 
