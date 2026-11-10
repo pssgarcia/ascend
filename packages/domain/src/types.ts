@@ -54,7 +54,11 @@ export type Equipment = (typeof EQUIPMENT)[number];
 export const SIMPLIFIED_GROUPS = ["core", "shoulders", "arms", "legs", "back", "chest"] as const;
 export type SimplifiedGroup = (typeof SIMPLIFIED_GROUPS)[number];
 
-export const SET_TYPES = ["normal", "warmup", "dropset", "failure"] as const;
+/**
+ * `backoff`: a lighter work set after the heavy set(s). `cluster`: one set done in short blocks of reps with a short
+ * rest between them (see cluster.ts). Neither takes part in double progression (D49).
+ */
+export const SET_TYPES = ["normal", "warmup", "dropset", "failure", "backoff", "cluster"] as const;
 export type SetType = (typeof SET_TYPES)[number];
 
 /** Who performs a change. The AI actor can never change history (see history.ts). */

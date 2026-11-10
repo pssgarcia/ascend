@@ -371,6 +371,16 @@ describe("planRoutineInput", () => {
     ]);
     expect(planSets({ sets: 1 })).toEqual([{ type: "normal", target: {} }]);
   });
+
+  it("types the sets of a Cluster exercise as cluster sets; other methods stay normal", () => {
+    expect(planSets({ sets: 1, technique: "Cluster" })).toEqual([{ type: "cluster", target: {} }]);
+    expect(planSets({ sets: 2, technique: "cluster", repMin: 6, repMax: 8 })).toEqual([
+      { type: "cluster", target: { repRange: { min: 6, max: 8 } } },
+      { type: "cluster", target: { repRange: { min: 6, max: 8 } } },
+    ]);
+    expect(planSets({ sets: 1, technique: "Falha" })).toEqual([{ type: "normal", target: {} }]);
+    expect(planSets({ sets: 3, repMin: 10, repMax: 10 }).map((s) => s.type)).toEqual(["normal", "normal", "normal"]);
+  });
 });
 
 describe("an exercise printed at the top or bottom of every page", () => {
