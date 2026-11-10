@@ -212,10 +212,11 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
   );
 }
 
-export function Spinner() {
+/** Loading indicator: a spinning circle in the brand colour (screen readers hear "Loading…"). */
+export function Spinner({ size = "large" }: { size?: "small" | "large" }) {
   return (
-    <View style={{ padding: space.xl, alignItems: "center" }}>
-      <ActivityIndicator color={colors.accent} />
+    <View style={{ padding: space.xl, alignItems: "center" }} accessibilityRole="progressbar" accessibilityLabel={t("Loading…")} testID="spinner">
+      <ActivityIndicator color={colors.accent} size={size} />
     </View>
   );
 }

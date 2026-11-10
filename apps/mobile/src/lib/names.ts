@@ -17,6 +17,17 @@ export const exerciseName = (id: string, fallback: string): string => {
 };
 export const defName = (d: ExerciseDefinition): string => (getLang() === "pt" ? (d.namePt ?? d.name) : d.name);
 
+// One collator per language: `localeCompare(other, locale)` builds a new one on every call, which is slow on Hermes.
+const collators = new Map<string, Intl.Collator>();
+const collator = (): Intl.Collator => {
+  const locale = getLang() === "pt" ? "pt-BR" : "en";
+  let c = collators.get(locale);
+  if (!c) collators.set(locale, (c = new Intl.Collator(locale)));
+  return c;
+};
+
 /** Alphabetical by the name shown in the app language (the domain sorts by the English name). */
-export const byDisplayName = (defs: readonly ExerciseDefinition[]): ExerciseDefinition[] =>
-  [...defs].sort((a, b) => defName(a).localeCompare(defName(b), getLang() === "pt" ? "pt-BR" : "en"));
+export const byDisplayName = (defs: readonly ExerciseDefinition[]): ExerciseDefinition[] => {
+  const { compare } = collator();
+  return defs.map((d) => ({ d, name: defName(d) })).sort((a, b) => compare(a.name, b.name)).map((x) => x.d);
+};

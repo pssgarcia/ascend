@@ -276,6 +276,13 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Coach context: skip cluster sets in `summarizeSession` `topSet`/`e1rmKg` (needs a tutor edit).
 - [ ] Per-routine cluster rest / block targets; parse "descansando 20-30" and "4-6 blocos" from imported notes.
 
+## Instant screens (2026-11-10, D103)
+- [x] Exercise catalog kept in memory and sorted in `AppProvider` (`exercises` in the context): the Exercises screen, the picker and the routine editor render it at once and filter synchronously; the Exercises screen is a virtualized `FlatList`.
+- [x] `searchExercises` indexes each definition once and sorts with a cached collator (~10x faster); `byDisplayName` uses one collator per language.
+- [x] `useData(..., { cacheKey })`: stale-while-revalidate cache for Home, Workout tab, Diet, Profile, Statistics and the routine page; `prefetchData` from the tabs layout fills the Workout tab, today's diet, Profile and the picker's recent exercises.
+- [x] `Spinner`: a large spinning circle, no text; only for a first load that was not prefetched. Tests in `test/exercises.test.tsx`.
+- [ ] Not checked on the phone or the web (local `node_modules` is missing `expo-build-properties`, so Metro does not start here).
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

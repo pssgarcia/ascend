@@ -4,13 +4,14 @@ import {
   groupMuscles,
   MUSCLES,
   recentExerciseIds,
+  searchExercises,
   suggestKind,
   type Equipment,
   type ExerciseDefinition,
   type ExerciseKind,
   type Muscle,
 } from "@ascend/domain";
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { Button, Chip, Row, Sheet, T, TextField } from "../ui/kit";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
@@ -18,8 +19,13 @@ import { Icon } from "../ui/graphics";
 import { colors, radius, space } from "../ui/theme";
 import { t } from "../i18n";
 import { L } from "../i18n/labels";
-import { byDisplayName, defName } from "../lib/names";
-import { errorMessage, useApp } from "./AppProvider";
+import { defName } from "../lib/names";
+import type { Runtime } from "./runtime";
+import { errorMessage, useApp, useData } from "./AppProvider";
+
+/** Exercises of the last workouts, for the picker's "Recent" group (cached, and prefetched at start-up). */
+export const RECENT_EXERCISES_KEY = "picker-recent";
+export const loadRecentExerciseIds = async (rt: Runtime): Promise<string[]> => recentExerciseIds(await rt.app.history.list({ limit: 10 }), 10, 12);
 
 interface PickOptions {
   multi?: boolean;
@@ -57,39 +63,32 @@ export function PickerProvider({ children }: { children: React.ReactNode }) {
 }
 
 function PickerSheet({ options, onClose }: { options: PickOptions; onClose: (ids: string[] | null) => void }) {
-  const { rt, bump, toast } = useApp();
+  const { exercises, bump, toast } = useApp();
   const [query, setQuery] = useState("");
   const [muscles, setMuscles] = useState<Muscle[]>([]);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
-  const [results, setResults] = useState<ExerciseDefinition[]>([]);
-  const [recent, setRecent] = useState<ExerciseDefinition[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
-  const [reload, setReload] = useState(0);
-  const exclude = new Set(options.exclude ?? []);
+  const excludeKey = (options.exclude ?? []).join("|");
 
-  useEffect(() => {
-    let alive = true;
-    rt.app.exercises.search({ query, muscles, equipment }).then((r) => alive && setResults((query.trim() ? r : byDisplayName(r)).filter((e) => !exclude.has(e.id))));
-    return () => {
-      alive = false;
-    };
+  // The catalog is already in memory and sorted (AppProvider): the sheet opens filled, and filtering is synchronous.
+  const search = useDeferredValue(query);
+  const results = useMemo(() => {
+    const exclude = new Set(options.exclude ?? []);
+    const found = search.trim()
+      ? searchExercises(exercises, { query: search, muscles, equipment })
+      : exercises.filter((e) => !e.archived && (!muscles.length || muscles.includes(e.primaryMuscle)) && (!equipment.length || equipment.includes(e.equipment)));
+    return found.filter((e) => !exclude.has(e.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rt, query, muscles, equipment, reload]);
+  }, [exercises, search, muscles, equipment, excludeKey]);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const workouts = await rt.app.history.list({ limit: 10 });
-      const ids = recentExerciseIds(workouts, 10, 12);
-      const all = await rt.app.exercises.all();
-      if (alive) setRecent(ids.map((id) => all.find((e) => e.id === id)).filter((e): e is ExerciseDefinition => !!e && !e.archived && !exclude.has(e.id)));
-    })();
-    return () => {
-      alive = false;
-    };
+  const { data: recentIds } = useData(loadRecentExerciseIds, [], { cacheKey: RECENT_EXERCISES_KEY });
+  const recent = useMemo(() => {
+    const exclude = new Set(options.exclude ?? []);
+    const byId = new Map(exercises.map((e) => [e.id, e]));
+    return (recentIds ?? []).map((id) => byId.get(id)).filter((e): e is ExerciseDefinition => !!e && !e.archived && !exclude.has(e.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rt, reload]);
+  }, [exercises, recentIds, excludeKey]);
 
   const toggle = (id: string) => {
     if (!options.multi) return onClose([id]);
@@ -160,7 +159,6 @@ function PickerSheet({ options, onClose }: { options: PickOptions; onClose: (ids
         onCreated={(e) => {
           setCreating(false);
           bump();
-          setReload((r) => r + 1);
           toast(t("Created {name}", { name: e.name }));
           toggle(e.id);
         }}

@@ -21,7 +21,7 @@ export default function Home() {
   const { data, loading } = useData(async (rt) => {
     const list = await rt.app.history.list();
     return { list, records: workoutRecordCounts(list, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }) };
-  });
+  }, [], { cacheKey: "home" });
 
   const column = useContentColumn();
   const install = useInstallApp();

@@ -1,8 +1,9 @@
-import { workoutRecordCounts, workoutVolume, type CompletedWorkout } from "@ascend/domain";
+import { workoutRecordCounts, workoutVolume, type CompletedWorkout, type UserProfile } from "@ascend/domain";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
+import type { Runtime } from "../core/runtime";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { formatDuration } from "../lib/format";
 import { weeklyTotals } from "../lib/weekly";
@@ -15,15 +16,19 @@ const WEEKS = 13;
 const FEED_LIMIT = 10;
 type Metric = "duration" | "volume" | "reps";
 
+/** Cached and prefetched at start-up (tabs layout), so the page opens filled. */
+export const PROFILE_DATA_KEY = "profile";
+export const loadProfileData = (profile: UserProfile) => async (rt: Runtime) => {
+  const [stats, list] = await Promise.all([rt.app.history.stats(-new Date().getTimezoneOffset(), WEEKS), rt.app.history.list()]);
+  return { stats, list, records: workoutRecordCounts(list, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }) };
+};
+
 /** Profile: totals, weekly chart, shortcuts to statistics and the exercise library, and recent workouts. */
 export default function Profile() {
   const router = useRouter();
   const { profile } = useApp();
   const [metric, setMetric] = useState<Metric>("duration");
-  const { data, loading } = useData(async (rt) => {
-    const [stats, list] = await Promise.all([rt.app.history.stats(-new Date().getTimezoneOffset(), WEEKS), rt.app.history.list()]);
-    return { stats, list, records: workoutRecordCounts(list, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }) };
-  });
+  const { data, loading } = useData(loadProfileData(profile), [], { cacheKey: PROFILE_DATA_KEY });
 
   const value = (w: CompletedWorkout): number => {
     if (metric === "duration") return w.durationSeconds / 3600;

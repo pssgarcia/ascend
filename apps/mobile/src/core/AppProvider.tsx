@@ -1,14 +1,14 @@
-import { defaultProfile, type UserProfile } from "@ascend/domain";
+import { defaultProfile, type ExerciseDefinition, type UserProfile } from "@ascend/domain";
 import { StatusBar } from "expo-status-bar";
 import React, { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Appearance, Pressable, View } from "react-native";
-import { setLang, t } from "../i18n";
+import { getLang, setLang, t } from "../i18n";
 import { errorText } from "../i18n/errors";
 import { T } from "../ui/kit";
 import { applyScheme, colors, radius, space, type Scheme } from "../ui/theme";
 import { createClientSettings, type ClientSettings, type ClientSettingsStore } from "./clientSettings";
 import { createRuntime, type Runtime } from "./runtime";
-import { setCustomExerciseNames } from "../lib/names";
+import { byDisplayName, setCustomExerciseNames } from "../lib/names";
 
 interface AppContextValue {
   rt: Runtime;
@@ -17,6 +17,11 @@ interface AppContextValue {
   rev: number;
   bump: () => void;
   profile: UserProfile;
+  /**
+   * The whole exercise catalog (library + custom, archived included), sorted by the name in the app language. Kept in
+   * memory from start-up and refreshed after every change, so lists and pickers render it at once, without a load.
+   */
+  exercises: ExerciseDefinition[];
   scheme: Scheme;
   setTheme: (theme: ClientSettings["theme"]) => void;
   toast: (message: string, tone?: "info" | "error") => void;
@@ -31,6 +36,10 @@ export function useApp(): AppContextValue {
 }
 
 export const errorMessage = errorText;
+
+/** Same catalog (the library objects never change; custom ones are compared by content), so no re-sort or re-render. */
+const sameCatalog = (a: readonly ExerciseDefinition[], b: readonly ExerciseDefinition[]): boolean =>
+  a.length === b.length && a.every((d, i) => d === b[i] || JSON.stringify(d) === JSON.stringify(b[i]));
 
 const resolveScheme = (theme: ClientSettings["theme"]): Scheme => (theme === "system" ? (Appearance.getColorScheme() === "light" ? "light" : "dark") : theme);
 
@@ -50,6 +59,11 @@ export function AppProvider({
   const [failure, setFailure] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
   const [profile, setProfile] = useState<UserProfile>(defaultProfile());
+  const [catalog, setCatalog] = useState<ExerciseDefinition[]>([]);
+  const applyCatalog = useCallback((all: ExerciseDefinition[]) => {
+    setCustomExerciseNames(all);
+    setCatalog((prev) => (sameCatalog(prev, all) ? prev : all));
+  }, []);
   const [message, setMessage] = useState<{ text: string; tone: "info" | "error"; id: number } | null>(null);
   const settings = useRef<ClientSettingsStore | null>(null);
   if (!settings.current) settings.current = createClientSettings();
@@ -65,8 +79,9 @@ export function AppProvider({
     (runtimeFactory ? runtimeFactory(settings.current!) : createRuntime(settings.current!, { forceMemory }))
       .then(async (r) => {
         const p = await r.app.profile.get();
-        setCustomExerciseNames(await r.app.exercises.all());
+        const all = await r.app.exercises.all();
         if (alive) {
+          applyCatalog(all);
           setProfile(p);
           setRt(r);
         }
@@ -106,8 +121,8 @@ export function AppProvider({
   useEffect(() => {
     if (!rt) return;
     void rt.app.profile.get().then(setProfile);
-    void rt.app.exercises.all().then(setCustomExerciseNames);
-  }, [rt, rev]);
+    void rt.app.exercises.all().then(applyCatalog);
+  }, [rt, rev, applyCatalog]);
 
   useEffect(() => {
     setScheme(resolveScheme(theme));
@@ -127,7 +142,9 @@ export function AppProvider({
     setTimeout(() => setMessage((m) => (m && m.id === id ? null : m)), 3500);
   }, []);
 
-  const value = useMemo(() => (rt ? { rt, settings: settings.current!, rev, bump, profile, scheme, setTheme, toast } : null), [rt, rev, bump, profile, scheme, setTheme, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the sort follows the language (module-level, set above)
+  const exercises = useMemo(() => byDisplayName(catalog), [catalog, profile.language]);
+  const value = useMemo(() => (rt ? { rt, settings: settings.current!, rev, bump, profile, exercises, scheme, setTheme, toast } : null), [rt, rev, bump, profile, exercises, scheme, setTheme, toast]);
 
   if (failure) {
     return (
@@ -160,21 +177,58 @@ export function AppProvider({
   );
 }
 
-/** Loads data through the services and reloads whenever `rev` changes. */
-export function useData<T>(load: (rt: Runtime) => Promise<T>, deps: React.DependencyList = []): { data?: T; loading: boolean; error?: string; reload: () => void } {
+// Last result of each cached `useData`, per runtime (a new runtime, e.g. in each test, starts empty).
+const dataCache = new WeakMap<Runtime, Map<string, unknown>>();
+const cacheOf = (rt: Runtime): Map<string, unknown> => {
+  let m = dataCache.get(rt);
+  if (!m) dataCache.set(rt, (m = new Map()));
+  return m;
+};
+// Cached data can hold names in the app language.
+const fullKey = (key: string) => `${getLang()}:${key}`;
+
+/** Loads a screen's data ahead of time (e.g. the other tabs at start-up), so the screen opens already filled. */
+export function prefetchData<T>(rt: Runtime, cacheKey: string, load: (rt: Runtime) => Promise<T>): void {
+  const key = fullKey(cacheKey);
+  if (cacheOf(rt).has(key)) return;
+  load(rt).then((data) => cacheOf(rt).set(key, data), () => undefined);
+}
+
+/**
+ * Loads data through the services and reloads whenever `rev` changes. With a `cacheKey`, the screen opens at once
+ * with the last result (stale-while-revalidate) and refreshes it in the background; `loading` is then only true the
+ * very first time.
+ */
+export function useData<T>(
+  load: (rt: Runtime) => Promise<T>,
+  deps: React.DependencyList = [],
+  opts: { cacheKey?: string } = {},
+): { data?: T; loading: boolean; error?: string; reload: () => void } {
   const { rt, rev } = useApp();
-  const [state, setState] = useState<{ data?: T; loading: boolean; error?: string }>({ loading: true });
+  const key = opts.cacheKey === undefined ? undefined : fullKey(opts.cacheKey);
+  const fromCache = (): { data?: T; loading: boolean } => (key !== undefined && cacheOf(rt).has(key) ? { data: cacheOf(rt).get(key) as T, loading: false } : { loading: true });
+  const [state, setState] = useState<{ data?: T; loading: boolean; error?: string }>(fromCache);
+  // A new key (e.g. another day on the diet tab) shows that key's cached result right away, when there is one.
+  const [shownKey, setShownKey] = useState(key);
+  if (shownKey !== key) {
+    setShownKey(key);
+    const cached = fromCache();
+    if (!cached.loading) setState(cached);
+  }
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
     load(rt)
-      .then((data) => alive && setState({ data, loading: false }))
+      .then((data) => {
+        if (key !== undefined) cacheOf(rt).set(key, data);
+        if (alive) setState({ data, loading: false });
+      })
       .catch((e) => alive && setState((s) => ({ ...s, loading: false, error: errorText(e) })));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rt, rev, tick, ...deps]);
+  }, [rt, rev, tick, key, ...deps]);
   return { ...state, reload: () => setTick((t) => t + 1) };
 }
 

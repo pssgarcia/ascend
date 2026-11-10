@@ -23,6 +23,7 @@ import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useAction, useApp, useData } from "../core/AppProvider";
 import { queueCloudDeletions } from "../core/CloudProvider";
+import type { Runtime } from "../core/runtime";
 import { fmtNum, t, tn } from "../i18n";
 import { foodAmount } from "../lib/diet";
 import { Icon, type IconName } from "../ui/graphics";
@@ -31,6 +32,12 @@ import { colors, radius, space } from "../ui/theme";
 import { TabTitle } from "../ui/TopBar";
 
 const today = () => dietDate(Date.now(), -new Date().getTimezoneOffset());
+
+/** The week around a day, cached per day (and prefetched for today at start-up), so the tab opens filled. */
+export const dietWeekKey = (date: string, weekStartsOn: number) => `diet:${date}:${weekStartsOn}`;
+export const dietTodayKey = (weekStartsOn: number) => dietWeekKey(today(), weekStartsOn);
+export const loadDietWeek = (date: string, weekStartsOn: number) => (rt: Runtime) => rt.app.diet.week(date, weekStartsOn);
+export const loadDietToday = (weekStartsOn: number) => loadDietWeek(today(), weekStartsOn);
 const WEEKDAYS = () => [t("Sun"), t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat")];
 const PHASE = (p: DietProtocol["phase"]) => (p === "cut" ? t("Cutting") : p === "bulk" ? t("Bulking") : p === "maintenance" ? t("Maintenance") : undefined);
 
@@ -47,7 +54,7 @@ export default function Diet() {
   const [tools, setTools] = useState<Tool | null>(null);
   const [info, setInfo] = useState(false);
   const { confirm, dialog } = useConfirm();
-  const { data, loading } = useData((rt) => rt.app.diet.week(date, profile.weekStartsOn), [date, profile.weekStartsOn]);
+  const { data, loading } = useData(loadDietWeek(date, profile.weekStartsOn), [date, profile.weekStartsOn], { cacheKey: dietWeekKey(date, profile.weekStartsOn) });
 
   if (loading && !data) {
     return (
