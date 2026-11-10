@@ -57,7 +57,7 @@ var EQUIPMENT = [
   "suspension",
   "other"
 ];
-var SET_TYPES = ["normal", "warmup", "dropset", "failure"];
+var SET_TYPES = ["normal", "warmup", "dropset", "failure", "backoff", "cluster"];
 
 // packages/domain/src/catalog.ts
 var CUSTOM_EXERCISE_KINDS = EXERCISE_KINDS.filter(
@@ -1000,6 +1000,10 @@ var BUILTIN_EXERCISES = BASE.map((e) => ({ ...e, namePt: PT_NAMES[e.id.slice(4)]
 var PT_BY_ID = new Map(BUILTIN_EXERCISES.map((e) => [e.id, e.namePt]));
 var builtinNamePt = (id3) => PT_BY_ID.get(id3);
 
+// packages/domain/src/cluster.ts
+var MAX_CLUSTER_BLOCKS = 30;
+var MAX_CLUSTER_BLOCK_REPS = 999;
+
 // packages/domain/src/session.ts
 var MAX_DURATION_SECONDS = 24 * 60 * 60;
 
@@ -1254,6 +1258,7 @@ var completedSet = z.object({
   customMetric: z.number().optional(),
   rpe: z.number().optional(),
   completedAt: epoch.optional(),
+  blocks: z.array(z.number().int().min(1).max(MAX_CLUSTER_BLOCK_REPS)).max(MAX_CLUSTER_BLOCKS).optional(),
   plannedIndex: z.number().optional()
 });
 var completedExercise = z.object({
