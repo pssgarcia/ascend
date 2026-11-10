@@ -145,7 +145,9 @@ export default function Coach() {
     };
   }, [rt]);
 
-  const messages = chat?.messages ?? [];
+  /** Answers from the fixed-rule actions ("Check my training", "Show open suggestions"): shown in the thread, never stored in the conversation history. */
+  const [localMessages, setLocalMessages] = useState<ChatMessage[]>([]);
+  const messages = useMemo(() => (localMessages.length ? [...(chat?.messages ?? []), ...localMessages] : (chat?.messages ?? [])), [chat, localMessages]);
   const chatId = chat?.id ?? null;
   const lastId = messages[messages.length - 1]?.id ?? null;
   useLayoutEffect(() => {
@@ -169,6 +171,7 @@ export default function Coach() {
   };
   /** The user moves to another conversation (or a new one): nothing of a reply being composed goes with them. */
   const openChat = (c: CoachChat | null) => {
+    setLocalMessages([]);
     showChat(c);
     setActiveReply(null);
   };
@@ -205,6 +208,7 @@ export default function Coach() {
   const send = async (text: string, base: CoachChat | null = chat, association: Reply | null = null) => {
     const question = text.trim();
     if (!question || (base && busy(base.id))) return;
+    setLocalMessages([]);
     const userMessage: ChatMessage = { id: newId(), role: "user", text: question, at: Date.now(), ...(association ? { replyTo: association.replyTo } : {}) };
     // Transport is chosen once, before the first request, from what the server says it can do. A background send is never
     // resent through the synchronous endpoint afterwards (that could answer, and count, the same question twice).
@@ -280,7 +284,6 @@ export default function Coach() {
   /** Fixed-rule suggestions (no AI, offline), posted as a reply in the chat. */
   const checkTraining = async () => {
     if (pending) return;
-    const base = chat;
     // Question and answer are added together, so a failed check leaves no question without a reply.
     const created = await act(() => rt.coach.refreshRuleBased());
     if (!created) return;
@@ -290,7 +293,8 @@ export default function Coach() {
       : open.length
         ? t("Nothing new since last time. These suggestions are still open:")
         : t("No suggestions right now. Keep logging and check back.");
-    append(base, [
+    setLocalMessages((cur) => [
+      ...cur,
       { id: newId(), role: "user", text: t("Check my training"), at: Date.now(), local: true },
       { id: newId(), role: "coach", text, at: Date.now(), recommendationIds: open.map((r) => r.id), local: true },
     ]);
@@ -298,8 +302,11 @@ export default function Coach() {
 
   const showOpen = () => {
     const open = (data?.recs ?? []).filter((r) => r.status === "proposed");
-    const withQuestion = append(chat, [{ id: newId(), role: "user", text: t("Show open suggestions"), at: Date.now(), local: true }]);
-    append(withQuestion, [{ id: newId(), role: "coach", text: tn(open.length, "You have {n} open suggestion:", "You have {n} open suggestions:"), at: Date.now(), recommendationIds: open.map((r) => r.id), local: true }]);
+    setLocalMessages((cur) => [
+      ...cur,
+      { id: newId(), role: "user", text: t("Show open suggestions"), at: Date.now(), local: true },
+      { id: newId(), role: "coach", text: tn(open.length, "You have {n} open suggestion:", "You have {n} open suggestions:"), at: Date.now(), recommendationIds: open.map((r) => r.id), local: true },
+    ]);
   };
 
   const apply = async (r: Recommendation) => {
@@ -432,6 +439,7 @@ export default function Coach() {
                 <Icon name="arrowUp" size={18} color={pending || !draft.trim() ? colors.faint : colors.accentInk} />
               </Pressable>
             </View>
+            <T v="tiny" color={colors.faint} style={{ textAlign: "center" }} testID="coach-disclaimer">{t("The Coach is an AI and can make mistakes. Check important information.")}</T>
           </>
         )}
       </View>

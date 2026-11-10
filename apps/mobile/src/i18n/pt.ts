@@ -1073,6 +1073,7 @@ const pt: Record<string, string> = {
   "Works without internet": "Funciona sem internet",
   "Log your workouts in the gym even with no signal.": "Registre seus treinos na academia mesmo sem sinal.",
   // Coach Contract A
+  "The Coach is an AI and can make mistakes. Check important information.": "O Coach é uma IA e pode cometer erros. Confira informações importantes.",
   "Look at my recent workouts and tell me where I'm progressing": "Analise meus treinos recentes e diga onde estou evoluindo",
   "Explain why the app suggests these loads": "Explique por que o app sugere essas cargas",
   "Has any lift stalled, and why?": "Algum exercício estagnou? Por quê?",
