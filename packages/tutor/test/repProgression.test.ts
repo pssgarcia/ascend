@@ -24,7 +24,7 @@ describe("one more rep at the same load is progress (ENG-1)", () => {
   it("A. intermediate: 10,8,8 -> 10,9,8 -> 10,9,9 -> 10,10,9 is progress, with no plateau, deload or card", async () => {
     const { signal, row, cards } = await benchAt60("intermediate", [[10, 8, 8], [10, 9, 8], [10, 9, 9], [10, 10, 9]]);
     expect(signal.kind).toBe("progressing");
-    expect(signal.reason).toMatch(/total reps .* went from 26 to 29/);
+    expect(signal.reason).toMatch(/total reps .* went from 27 to 29/);
     // The engine row agrees with the in-workout goal (10, 10, 10 next): hold the load, one rep to go.
     expect(row).toMatchObject({ kind: "hold", rule: "hold", fromKg: 60, toKg: 60 });
     expect(cards).toEqual([]);
@@ -37,24 +37,27 @@ describe("one more rep at the same load is progress (ENG-1)", () => {
     expect(cards.filter((c) => c.kind === "deload")).toEqual([]);
   });
 
-  it("C. genuine plateau: identical sessions still stall and deload (beginner over 2 sessions, others over 4)", async () => {
+  it("C. genuine plateau: identical sessions still stall and deload (over 3 sessions, any experience; D102)", async () => {
     const same = [10, 9, 8];
     const intermediate = await benchAt60("intermediate", [same, same, same, same]);
-    expect(intermediate.signal).toMatchObject({ kind: "stalled", sessionsConsidered: 4 });
+    expect(intermediate.signal).toMatchObject({ kind: "stalled", sessionsConsidered: 3 });
     expect(intermediate.row).toMatchObject({ kind: "deload", rule: "plateau_deload", fromKg: 60 });
     expect(intermediate.cards.map((c) => c.kind)).toEqual(["deload"]);
 
     const beginner = await benchAt60("beginner", [same, same, same]);
-    expect(beginner.signal).toMatchObject({ kind: "stalled", sessionsConsidered: 2 });
+    expect(beginner.signal).toMatchObject({ kind: "stalled", sessionsConsidered: 3 });
     expect(beginner.cards.map((c) => c.kind)).toEqual(["deload"]);
   });
 
-  it("C. the thresholds are unchanged: a rep gained three sessions ago counts for intermediates, not for beginners", async () => {
+  it("C. a rep gained before the last 3 sessions does not count: 3 sessions without beating the oldest is a stall", async () => {
     const history = [[10, 8, 8], [10, 9, 8], [10, 9, 8], [10, 9, 8]];
-    expect((await benchAt60("intermediate", history)).signal.kind).toBe("progressing");
-    const beginner = await benchAt60("beginner", history);
-    expect(beginner.signal.kind).toBe("stalled");
-    expect(beginner.row.kind).toBe("deload");
+    for (const experience of ["intermediate", "beginner"] as const) {
+      const { signal, row } = await benchAt60(experience, history);
+      expect(signal.kind).toBe("stalled");
+      expect(row.kind).toBe("deload");
+    }
+    // Two sessions without a gain are not yet a stall.
+    expect((await benchAt60("intermediate", [[10, 8, 8], [10, 8, 8], [10, 9, 8], [10, 9, 8]])).signal.kind).toBe("progressing");
   });
 
   it("C. fewer reps at the same load is not progress", async () => {
@@ -114,10 +117,58 @@ describe("one weak session alone is not a trend (ENG-4, D101)", () => {
 
   it("more reps only count at the same load and over the sets both sessions have", () => {
     const s = (id: string, kg: number, reps: number[]): SessionSummary => ({ workoutId: id, date: "2026-01-01", workingSets: reps.length, repsPerSet: reps, minWeightKg: kg, volumeKg: 0, e1rmKg: 80, topSet: { weightKg: kg, reps: reps[0] } });
-    // Same score, lighter load and more reps: not the same-load case, the plateau rule applies as before.
-    expect(analyzeProgress([s("a", 60, [10, 8, 8]), s("b", 60, [10, 8, 8]), s("c", 57.5, [11, 9, 9])], "beginner").kind).toBe("stalled");
+    // Same score, lighter load and more reps: only one session at the new load, too few to judge a stall (D102).
+    expect(analyzeProgress([s("a", 60, [10, 8, 8]), s("b", 60, [10, 8, 8]), s("c", 57.5, [11, 9, 9])]).kind).toBe("insufficient_data");
     // An extra set is not "one more rep": only the first three sets are compared.
-    expect(analyzeProgress([s("a", 60, [10, 8, 8]), s("b", 60, [10, 8, 8]), s("c", 60, [10, 8, 8, 6])], "beginner").kind).toBe("stalled");
-    expect(analyzeProgress([s("a", 60, [10, 8, 8]), s("b", 60, [10, 8, 8]), s("c", 60, [10, 9, 8])], "beginner").kind).toBe("progressing");
+    expect(analyzeProgress([s("a", 60, [10, 8, 8]), s("b", 60, [10, 8, 8]), s("c", 60, [10, 8, 8, 6])]).kind).toBe("stalled");
+    expect(analyzeProgress([s("a", 60, [10, 8, 8]), s("b", 60, [10, 8, 8]), s("c", 60, [10, 9, 8])]).kind).toBe("progressing");
+  });
+});
+
+describe("fewer reps right after a load step is progress (D102)", () => {
+  /** Bench 3 x 6-10 with the routine following the last workout, as the app does by default. */
+  async function benchSteps(sessions: Array<[number, number[]]>) {
+    const w = world();
+    await setup(w, { autoUpdate: true });
+    const routine = await pushRoutine(w, 60, { min: 6, max: 10 });
+    await runSessions(w, routine.id, sessions.map(([kg, reps]) => ({ [BENCH]: sets(kg, ...reps) })));
+    const coach = w.coach();
+    const ctx = await coach.buildContext();
+    const row = ctx.deterministicProgression.recommendations.find((r) => r.exerciseId === BENCH)!;
+    const cards = await coach.refreshRuleBased();
+    return { signal: ctx.exercises.find((e) => e.exerciseId === BENCH)!.signal, row, cards };
+  }
+  const top: [number, number[]] = [60, [10, 10, 10]];
+  const stepped: [number, number[]] = [62.5, [6, 6, 6]];
+
+  it("10,10,10 then two sessions of 6,6,6 one load step up: progressing, hold the new load, no deload", async () => {
+    const { signal, row, cards } = await benchSteps([[60, [8, 8, 8]], [60, [9, 9, 9]], top, stepped, stepped]);
+    expect(signal.kind).toBe("progressing");
+    expect(signal.reason).toMatch(/load went up from 60 to 62.5 kg 2 session\(s\) ago/);
+    expect(row).toMatchObject({ kind: "hold", rule: "hold", toKg: 62.5 });
+    expect(cards.filter((c) => c.kind === "deload")).toEqual([]);
+  });
+
+  it("one more rep at the new load is progress: 6,6,6 -> 7,6,6 -> 7,6,6 holds", async () => {
+    const { signal, row } = await benchSteps([top, stepped, [62.5, [7, 6, 6]], [62.5, [7, 6, 6]]]);
+    expect(signal.kind).toBe("progressing");
+    expect(row.kind).toBe("hold");
+  });
+
+  it("three sessions in a row at the new load without improvement is a stall: deload", async () => {
+    const three = await benchSteps([top, stepped, stepped, stepped]);
+    expect(three.signal).toMatchObject({ kind: "stalled", sessionsConsidered: 3 });
+    expect(three.row).toMatchObject({ kind: "deload", rule: "plateau_deload", fromKg: 62.5 });
+    expect(three.cards.map((c) => c.kind)).toEqual(["deload"]);
+
+    const afterAGain = await benchSteps([top, stepped, [62.5, [7, 6, 6]], [62.5, [7, 6, 6]], [62.5, [7, 6, 6]]]);
+    expect(afterAGain.signal.kind).toBe("stalled");
+    expect(afterAGain.row.kind).toBe("deload");
+  });
+
+  it("reps falling at the new load are still judged at that load: two weak sessions there are a regression", async () => {
+    const { signal, row } = await benchSteps([top, [62.5, [8, 8, 7]], [62.5, [8, 8, 7]], [62.5, [6, 5, 5]], [62.5, [6, 5, 5]]]);
+    expect(signal.kind).toBe("regressing");
+    expect(row.kind).toBe("deload");
   });
 });

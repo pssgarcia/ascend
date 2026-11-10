@@ -15,23 +15,22 @@ const session = (id: string, e1rm: number | undefined, extra: Partial<SessionSum
 
 describe("progress signals", () => {
   it("needs three scored sessions", () => {
-    expect(analyzeProgress([session("a", 80), session("b", 82)], "intermediate").kind).toBe("insufficient_data");
+    expect(analyzeProgress([session("a", 80), session("b", 82)]).kind).toBe("insufficient_data");
   });
   it("detects progress, stall, and regression", () => {
-    expect(analyzeProgress([session("a", 80), session("b", 82), session("c", 85), session("d", 86)], "intermediate").kind).toBe("progressing");
-    expect(analyzeProgress([session("a", 90), session("b", 90), session("c", 89), session("d", 90)], "intermediate").kind).toBe("stalled");
-    expect(analyzeProgress([session("a", 90), session("b", 91), session("c", 92), session("d", 80), session("e", 81)], "intermediate").kind).toBe("regressing");
+    expect(analyzeProgress([session("a", 80), session("b", 82), session("c", 85), session("d", 86)]).kind).toBe("progressing");
+    expect(analyzeProgress([session("a", 90), session("b", 90), session("c", 89), session("d", 90)]).kind).toBe("stalled");
+    expect(analyzeProgress([session("a", 90), session("b", 91), session("c", 92), session("d", 80), session("e", 81)]).kind).toBe("regressing");
     // One weak session alone is not a trend (D101): the sessions before it are judged.
-    expect(analyzeProgress([session("a", 90), session("b", 91), session("c", 92), session("d", 93), session("e", 80)], "intermediate").kind).toBe("progressing");
+    expect(analyzeProgress([session("a", 90), session("b", 91), session("c", 92), session("d", 93), session("e", 80)]).kind).toBe("progressing");
   });
-  it("beginners are judged over 2 sessions, others over 4", () => {
-    const flatTwo = [session("a", 70), session("b", 80), session("c", 85), session("d", 85)];
-    expect(analyzeProgress(flatTwo, "beginner").kind).toBe("stalled");
-    expect(analyzeProgress(flatTwo, "intermediate").kind).toBe("progressing");
+  it("a stall is judged over the last 3 sessions, whatever the experience (D102)", () => {
+    expect(analyzeProgress([session("a", 70), session("b", 80), session("c", 85), session("d", 85)]).kind).toBe("progressing");
+    expect(analyzeProgress([session("a", 70), session("b", 85), session("c", 85), session("d", 85)]).kind).toBe("stalled");
   });
   it("falls back to reps when there is no e1RM", () => {
     const r = (id: string, reps: number) => session(id, undefined, { topSet: { reps } });
-    expect(analyzeProgress([r("a", 10), r("b", 12), r("c", 14)], "intermediate").kind).toBe("progressing");
+    expect(analyzeProgress([r("a", 10), r("b", 12), r("c", 14)]).kind).toBe("progressing");
   });
 });
 

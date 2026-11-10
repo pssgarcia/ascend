@@ -131,7 +131,7 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
       lastPerformed: sessions.length ? sessions[sessions.length - 1]!.date : undefined,
       recent,
       records: recOut,
-      signal: analyzeProgress(recent, profile.experience),
+      signal: analyzeProgress(recent),
     };
   });
 
