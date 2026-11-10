@@ -1,5 +1,6 @@
-// Vercel handler of the background coach generation endpoints, deployed as api/tutor/[...path].js (an esbuild bundle of this
-// file, npm run bundle:vercel-tutor):
+// Vercel handler of the background coach generation endpoints, deployed as api/tutor-generations.js (an esbuild bundle of this
+// file, npm run bundle:vercel-tutor). vercel.json rewrites /api/tutor/generations/:path* to it (a bracket catch-all file matched
+// one path segment only in production, PROD-1); the public paths are:
 //   POST /api/tutor/generations          accept a send (202 { generationId, ... }), the model keeps running after the response
 //   GET  /api/tutor/generations/:id      status, and the result once completed (never runs a model)
 //   POST /api/tutor/generations/:id/ack  the app saved the answer locally: clear it from the mailbox
@@ -9,7 +10,7 @@
 // The model run is an already-invoked promise registered with waitUntil BEFORE the 202 is sent. It never uses
 // `request.signal`: a client that disconnects (or never reads the 202) cannot cancel it. Its only clock is this invocation's
 // own deadline. The service-role key is read here and nowhere else: it is not in the app, the tutor package or the web bundle.
-import { createGenerationRepository, createRateLimiter, handleGenerationRequest, parseGenerationRoute, postgrestRpc } from "@ascend/tutor/server";
+import { createGenerationRepository, createRateLimiter, generationRequestPath, handleGenerationRequest, parseGenerationRoute, postgrestRpc } from "@ascend/tutor/server";
 import { waitUntil } from "@vercel/functions";
 import { callerOf, openScope, platformDeadlineMs } from "./coachHttp";
 
@@ -35,7 +36,7 @@ const allowInstance = createRateLimiter(600, 60_000);
 async function dispatch(request: Request): Promise<Response> {
   const scope = openScope(request);
   const { respond } = scope;
-  const route = parseGenerationRoute(request.method, new URL(request.url).pathname);
+  const route = parseGenerationRoute(request.method, generationRequestPath(new URL(request.url)));
   if (!route) return respond(404, { error: "not_found", message: "Not found" }, { failedStage: "request_received", errorCategory: "not_found", attempts: 0 });
   const poll = route.kind === "get";
   if (!allowInstance("*") || !(poll ? allowPoll : allowSend)(callerOf(request))) return respond(429, { error: "rate_limited", message: "Too many requests; try again in a minute" }, { failedStage: "request_received", errorCategory: "rate_limited", attempts: 0 });

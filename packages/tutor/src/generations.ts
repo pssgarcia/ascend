@@ -91,6 +91,22 @@ export function parseGenerationRoute(method: string, pathname: string): Generati
   return null;
 }
 
+const GENERATIONS_PREFIX = "/api/tutor/generations";
+
+/**
+ * The canonical `/api/tutor/generations…` path of a request, for `parseGenerationRoute`. vercel.json rewrites
+ * `/api/tutor/generations/:path*` to the function as `/api/tutor-generations?path=:path*` (a bracket file name matched one
+ * segment only in production). The runtime may show either the original URL or the rewritten one: a real
+ * `/api/tutor/generations…` pathname wins, otherwise the `path` query value is appended. Nothing is trusted here:
+ * the result is only ever handed to `parseGenerationRoute`, which accepts four exact shapes.
+ */
+export function generationRequestPath(url: URL): string {
+  const p = url.pathname;
+  if (p === GENERATIONS_PREFIX || p.startsWith(`${GENERATIONS_PREFIX}/`)) return p;
+  const rest = url.searchParams.get("path");
+  return rest === null ? p : `${GENERATIONS_PREFIX}/${rest}`;
+}
+
 export interface GenerationDeps {
   env: TutorEnv;
   repository: GenerationRepository;
