@@ -44,10 +44,12 @@ function ensureSetup(): Promise<boolean> {
       importance: Notifications.AndroidImportance.LOW,
       showBadge: false,
     });
+    await Notifications.deleteNotificationChannelAsync(LEGACY_REST_CHANNEL).catch(() => undefined);
     await Notifications.setNotificationChannelAsync(REST_CHANNEL, {
       name: t("Rest timer"),
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 400, 200, 400],
+      sound: REST_SOUND,
       showBadge: false,
     });
     await Notifications.setNotificationChannelAsync(FORGOTTEN_CHANNEL, {
@@ -112,7 +114,7 @@ export function WorkoutNotification() {
       if (!restEnd || restEnd <= Date.now() || !(await ensureSetup())) return;
       await Notifications.scheduleNotificationAsync({
         identifier: REST_ID,
-        content: { title: t("Rest over"), body: t("Time for the next set."), data: { url: "/workout" } },
+        content: { title: t("Rest over"), body: t("Time for the next set."), sound: REST_SOUND, data: { url: "/workout" } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: restEnd, channelId: REST_CHANNEL },
       }).catch(() => undefined);
     })();
