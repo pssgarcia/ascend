@@ -148,6 +148,8 @@ export default function Coach() {
   /** Answers from the fixed-rule actions ("Check my training", "Show open suggestions"): shown in the thread, never stored in the conversation history. */
   const [localMessages, setLocalMessages] = useState<ChatMessage[]>([]);
   const messages = useMemo(() => (localMessages.length ? [...(chat?.messages ?? []), ...localMessages] : (chat?.messages ?? [])), [chat, localMessages]);
+  // The AI notice sits under the latest AI answer only: not under offline rule answers (local), nor under a failure.
+  const lastAiAnswerId = useMemo(() => [...(chat?.messages ?? [])].reverse().find((m) => m.role === "coach" && !m.failed && !m.local)?.id, [chat]);
   const chatId = chat?.id ?? null;
   const lastId = messages[messages.length - 1]?.id ?? null;
   useLayoutEffect(() => {
@@ -392,6 +394,7 @@ export default function Coach() {
                     <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("Try again")}</T>
                   </Pressable>
                 ) : null}
+                {m.id === lastAiAnswerId ? <T v="tiny" color={colors.faint} testID="coach-disclaimer">{t("The Coach is an AI and can make mistakes. Check important information.")}</T> : null}
               </View>
             ),
           )
@@ -439,7 +442,6 @@ export default function Coach() {
                 <Icon name="arrowUp" size={18} color={pending || !draft.trim() ? colors.faint : colors.accentInk} />
               </Pressable>
             </View>
-            <T v="tiny" color={colors.faint} style={{ textAlign: "center" }} testID="coach-disclaimer">{t("The Coach is an AI and can make mistakes. Check important information.")}</T>
           </>
         )}
       </View>

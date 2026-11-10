@@ -135,6 +135,29 @@ describe("Coach chat", () => {
     expect(runtime().chats.list()[0]!.title).toBe("Can you swap my bench press for a dumbbell one?");
   });
 
+  it("shows the AI notice once, under the latest AI answer, not under the composer", async () => {
+    coachServer((q) => ({ message: q === "First" ? "First answer." : "Second answer." }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    expect(await screen.findByText("How can I help with your training?")).toBeTruthy();
+    expect(screen.queryByTestId("coach-disclaimer")).toBeNull();
+    await ask("First");
+    expect(await screen.findByText("First answer.")).toBeTruthy();
+    expect(screen.getAllByTestId("coach-disclaimer")).toHaveLength(1);
+    expect(within(screen.getByTestId("coach-thread")).getByTestId("coach-disclaimer")).toBeTruthy();
+    expect(within(screen.getByTestId("coach-composer")).queryByTestId("coach-disclaimer")).toBeNull();
+    await ask("Second");
+    expect(await screen.findByText("Second answer.")).toBeTruthy();
+    expect(screen.getAllByTestId("coach-disclaimer")).toHaveLength(1);
+  });
+
+  it("an offline rule answer (no AI) carries no AI notice", async () => {
+    coachServer(() => ({ message: "ok" }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await fireEvent.press(await screen.findByTestId("check-training"));
+    await waitFor(() => expect(screen.queryByText("How can I help with your training?")).toBeNull());
+    expect(screen.queryByTestId("coach-disclaimer")).toBeNull();
+  });
+
   describe("questions the coach asks", () => {
     const closed = { question: "What is your goal?", kind: "closed", options: ["Build muscle", "Maintain weight", "Lose fat"] };
     const open = { question: "How has your weight changed?", kind: "open", options: null };
