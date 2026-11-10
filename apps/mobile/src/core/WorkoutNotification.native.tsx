@@ -16,7 +16,12 @@ const ONGOING_ID = "workout-ongoing";
 const REST_ID = "workout-rest-over";
 const FORGOTTEN_ID = "workout-forgotten";
 const ONGOING_CHANNEL = "workout";
-const REST_CHANNEL = "rest";
+// An Android channel's sound can't change after creation, so the channel that plays the app's own beep got a new id
+// ("rest-beep"); the old silent-default one ("rest") is deleted in ensureSetup so users don't see two "Rest timer" rows.
+const REST_CHANNEL = "rest-beep";
+const LEGACY_REST_CHANNEL = "rest";
+// Raw resource copied into the APK by the expo-notifications plugin (app.json `sounds`); same cue as restBeep.native.ts.
+const REST_SOUND = "rest_beep.wav";
 const FORGOTTEN_CHANNEL = "forgotten";
 // Expo Go on Android throws as soon as expo-notifications is imported (its push-token listener is gone since SDK 53),
 // so the module is only loaded in a real build; in Expo Go there are no workout notifications.
@@ -39,10 +44,12 @@ function ensureSetup(): Promise<boolean> {
       importance: Notifications.AndroidImportance.LOW,
       showBadge: false,
     });
+    await Notifications.deleteNotificationChannelAsync(LEGACY_REST_CHANNEL).catch(() => undefined);
     await Notifications.setNotificationChannelAsync(REST_CHANNEL, {
       name: t("Rest timer"),
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 400, 200, 400],
+      sound: REST_SOUND,
       showBadge: false,
     });
     await Notifications.setNotificationChannelAsync(FORGOTTEN_CHANNEL, {
@@ -107,7 +114,7 @@ export function WorkoutNotification() {
       if (!restEnd || restEnd <= Date.now() || !(await ensureSetup())) return;
       await Notifications.scheduleNotificationAsync({
         identifier: REST_ID,
-        content: { title: t("Rest over"), body: t("Time for the next set."), data: { url: "/workout" } },
+        content: { title: t("Rest over"), body: t("Time for the next set."), sound: REST_SOUND, data: { url: "/workout" } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: restEnd, channelId: REST_CHANNEL },
       }).catch(() => undefined);
     })();
