@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { UserProfile } from "./profile";
+import { MAX_CLUSTER_BLOCK_REPS, MAX_CLUSTER_BLOCKS } from "./cluster";
 import { EQUIPMENT, EXERCISE_KINDS, MUSCLES, SET_TYPES } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -111,6 +112,7 @@ const completedSet = z.object({
   customMetric: z.number().optional(),
   rpe: z.number().optional(),
   completedAt: epoch.optional(),
+  blocks: z.array(z.number().int().min(1).max(MAX_CLUSTER_BLOCK_REPS)).max(MAX_CLUSTER_BLOCKS).optional(),
   plannedIndex: z.number().optional(),
 });
 

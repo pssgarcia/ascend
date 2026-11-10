@@ -54,7 +54,7 @@ describe("training plan import", () => {
     expect(a!.exercises[1]!.sets).toHaveLength(3);
     expect(a!.exercises[1]!.sets[0]).toEqual({ type: "normal", target: { repRange: { min: 6, max: 10 } } });
     expect(b!.exercises[1]).toMatchObject({ notes: "Cluster\nCarga 6-8, blocos de 2-3 rep" });
-    expect(b!.exercises[1]!.sets).toEqual([{ type: "normal", target: {} }]);
+    expect(b!.exercises[1]!.sets).toEqual([{ type: "cluster", target: {} }]);
     expect(await app.history.list()).toEqual([]);
   });
 

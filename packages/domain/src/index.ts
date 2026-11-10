@@ -7,6 +7,7 @@ export * from "./catalog";
 export * from "./library";
 export * from "./history";
 export * from "./historyIndex";
+export * from "./cluster";
 export * from "./session";
 export * from "./restTimer";
 export * from "./finish";

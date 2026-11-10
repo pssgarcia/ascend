@@ -1,3 +1,4 @@
+import { CLUSTER_REST_SECONDS, MAX_CLUSTER_BLOCK_REPS, MAX_CLUSTER_BLOCKS } from "./cluster";
 import { err } from "./errors";
 import type { CompletedSet, RoutineRef } from "./history";
 import type { HistoryIndex } from "./historyIndex";
@@ -28,6 +29,8 @@ export interface SessionSet {
   warning: boolean;
   /** Routine target, used as placeholder source only. */
   target?: SetTarget;
+  /** Cluster sets only: reps of each block so far; `values.reps` is their sum while any exist. */
+  blocks?: number[];
   /** Position of the routine set this set came from (absent for sets added during the workout). */
   plannedIndex?: number;
 }
@@ -308,6 +311,51 @@ export function setSetType(s: ActiveSession, i: number, j: number, type: SetType
     const set = d.exercises[i]!.sets[j]!;
     set.type = type;
     set.warning = false;
+    if (type !== "cluster") delete set.blocks;
+  });
+}
+
+function pendingClusterSet(s: ActiveSession, i: number, j: number): SessionSet {
+  const set = setAt(s, i, j);
+  if (set.type !== "cluster") throw err.invalid("Blocks belong to cluster sets");
+  if (set.completed) throw err.invalid("A completed set cannot take more blocks");
+  return set;
+}
+
+/**
+ * Adds one block of reps to a pending cluster set: `values.reps` becomes the sum of the blocks (the load is the set's
+ * own). Returns the short block rest to start, unless the exercise's rest timer is off.
+ */
+export function addClusterBlock(s: ActiveSession, i: number, j: number, reps: number): CompleteResult {
+  const current = pendingClusterSet(s, i, j);
+  if (!Number.isInteger(reps) || reps < 1 || reps > MAX_CLUSTER_BLOCK_REPS) throw err.invalid(`Block reps must be a whole number from 1 to ${MAX_CLUSTER_BLOCK_REPS}`);
+  if ((current.blocks?.length ?? 0) >= MAX_CLUSTER_BLOCKS) throw err.limit("Blocks", MAX_CLUSTER_BLOCKS);
+  const session = edit(s, (d) => {
+    const set = d.exercises[i]!.sets[j]!;
+    const blocks = [...(set.blocks ?? []), reps];
+    set.blocks = blocks;
+    set.values = { ...set.values, reps: blocks.reduce((sum, n) => sum + n, 0) };
+    set.warning = false;
+  });
+  return { session, startRestTimerSeconds: s.exercises[i]!.restSeconds > 0 ? CLUSTER_REST_SECONDS : undefined };
+}
+
+/** Undoes the last block of a pending cluster set; with none left the reps are cleared. */
+export function removeLastClusterBlock(s: ActiveSession, i: number, j: number): ActiveSession {
+  const current = pendingClusterSet(s, i, j);
+  if (!current.blocks?.length) return s;
+  return edit(s, (d) => {
+    const set = d.exercises[i]!.sets[j]!;
+    const blocks = set.blocks!.slice(0, -1);
+    if (blocks.length > 0) {
+      set.blocks = blocks;
+      set.values = { ...set.values, reps: blocks.reduce((sum, n) => sum + n, 0) };
+    } else {
+      delete set.blocks;
+      const { reps: _reps, ...rest } = set.values;
+      set.values = rest;
+    }
+    set.warning = false;
   });
 }
 
@@ -323,6 +371,8 @@ export function updateSetValues(s: ActiveSession, i: number, j: number, patch: P
     const set = d.exercises[i]!.sets[j]!;
     set.values = { ...set.values, ...patch };
     set.warning = false;
+    // A total typed by hand wins over the block breakdown, which would no longer add up.
+    if ("reps" in patch) delete set.blocks;
   });
 }
 
@@ -358,14 +408,17 @@ export function setPendingWeights(s: ActiveSession, i: number, byPlannedIndex: R
   });
 }
 
-/** Display labels: W / D / F or the running number; warmup and dropset are not counted (S6). */
+/**
+ * Display labels: W / D / F / B / C or the running number. Warmup and dropset are not counted (S6); failure, back-off
+ * and cluster sets are working sets and are.
+ */
 export function setLabels(sets: ReadonlyArray<{ type: SetType }>): string[] {
   let n = 0;
   return sets.map((set) => {
     if (set.type === "warmup") return "W";
     if (set.type === "dropset") return "D";
     n += 1;
-    return set.type === "failure" ? "F" : String(n);
+    return set.type === "failure" ? "F" : set.type === "backoff" ? "B" : set.type === "cluster" ? "C" : String(n);
   });
 }
 

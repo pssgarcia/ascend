@@ -18,6 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useContentColumn, useWide } from "../core/device";
+import type { SetType } from "@ascend/domain";
 import { t } from "../i18n";
 import { colors, currentScheme, font, MIN_TOUCH, radius, space, thumbRadius, typeface } from "./theme";
 
@@ -692,7 +693,7 @@ export function ActionSheet({ visible, onClose, title, actions }: { visible: boo
   );
 }
 
-/** Colour of a set label: warm-up yellow, drop set blue, failure red. */
-export function setTypeColor(type: "normal" | "warmup" | "dropset" | "failure"): string {
-  return type === "warmup" ? colors.warn : type === "dropset" ? colors.info : type === "failure" ? colors.danger : colors.text;
+/** Colour of a set label: warm-up yellow, drop set blue, failure red, back-off and cluster (the technique sets) the accent. */
+export function setTypeColor(type: SetType): string {
+  return type === "warmup" ? colors.warn : type === "dropset" ? colors.info : type === "failure" ? colors.danger : type === "backoff" || type === "cluster" ? colors.accent : colors.text;
 }

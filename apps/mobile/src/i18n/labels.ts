@@ -20,7 +20,7 @@ const en = {
     duration: "Duration", weight_duration: "Weight and duration", distance_duration: "Distance and duration",
     short_distance_weight: "Weight and distance", floors_duration: "Floors and duration", steps_duration: "Steps and duration",
   } satisfies Record<ExerciseKind, string>,
-  setType: { normal: "Normal set", warmup: "Warm-up", dropset: "Drop set", failure: "Failure" } satisfies Record<SetType, string>,
+  setType: { normal: "Normal set", warmup: "Warm-up", dropset: "Drop set", failure: "Failure", backoff: "Back-off set", cluster: "Cluster set" } satisfies Record<SetType, string>,
   pr: {
     best_weight: "Heaviest weight", best_volume: "Best set volume", best_1rm: "Best 1RM", best_reps: "Most reps", best_distance: "Longest distance",
     best_duration: "Longest time", most_floors: "Most floors", most_steps: "Most steps",
@@ -44,7 +44,7 @@ const pt: typeof en = {
     duration: "Duração", weight_duration: "Peso e duração", distance_duration: "Distância e duração",
     short_distance_weight: "Peso e distância", floors_duration: "Andares e duração", steps_duration: "Passos e duração",
   },
-  setType: { normal: "Série normal", warmup: "Aquecimento", dropset: "Drop set", failure: "Até a falha" },
+  setType: { normal: "Série normal", warmup: "Aquecimento", dropset: "Drop set", failure: "Até a falha", backoff: "Série back-off", cluster: "Série cluster" },
   pr: {
     best_weight: "Maior carga", best_volume: "Maior volume da série", best_1rm: "Melhor 1RM", best_reps: "Mais repetições", best_distance: "Maior distância",
     best_duration: "Maior tempo", most_floors: "Mais andares", most_steps: "Mais passos",

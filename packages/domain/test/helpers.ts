@@ -1,4 +1,4 @@
-import { buildHistoryIndex, emptyHistoryIndex, type CompletedWorkout, type ExerciseSnapshot, type HistoryIndex, type SessionContext } from "../src";
+import { buildHistoryIndex, emptyHistoryIndex, type CompletedWorkout, type ExerciseSnapshot, type HistoryIndex, type SessionContext, type SetType } from "../src";
 
 export class FakeClock {
   constructor(public t = 1_700_000_000_000) {}
@@ -79,7 +79,7 @@ export function workout(partial: Partial<CompletedWorkout> & Pick<CompletedWorko
   };
 }
 
-export function lift(exercise: ExerciseSnapshot, sets: Array<{ weightKg?: number; reps?: number; type?: "normal" | "warmup" | "dropset" | "failure"; durationSeconds?: number }>, restSeconds = 90) {
+export function lift(exercise: ExerciseSnapshot, sets: Array<{ weightKg?: number; reps?: number; type?: SetType; durationSeconds?: number }>, restSeconds = 90) {
   return {
     exercise,
     restSeconds,

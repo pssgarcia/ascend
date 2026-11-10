@@ -622,11 +622,12 @@ export function inferPlanExercise(name: string): CustomExerciseInput {
   };
 }
 
-/** Prescribed sets of a plan exercise: N normal sets with the rep range (or the single rep count). */
-export function planSets(ex: Pick<PlanExercise, "sets" | "repMin" | "repMax">): PrescribedSet[] {
+/** Prescribed sets of a plan exercise: N sets (cluster sets when the technique is "Cluster", else normal) with the rep range (or the single rep count). */
+export function planSets(ex: Pick<PlanExercise, "sets" | "repMin" | "repMax" | "technique">): PrescribedSet[] {
   const target =
     ex.repMin === undefined ? {} : ex.repMax !== undefined && ex.repMax !== ex.repMin ? { repRange: { min: ex.repMin, max: ex.repMax } } : { reps: ex.repMin };
-  return Array.from({ length: ex.sets }, () => ({ type: "normal" as const, target: { ...target } }));
+  const type = /^cluster$/i.test(ex.technique?.trim() ?? "") ? ("cluster" as const) : ("normal" as const);
+  return Array.from({ length: ex.sets }, () => ({ type, target: { ...target } }));
 }
 
 /**

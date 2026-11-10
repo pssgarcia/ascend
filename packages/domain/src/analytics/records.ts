@@ -39,6 +39,8 @@ export interface RecordOptions extends VolumeOptions {
 /** Value a set contributes to a record type, or undefined when it cannot contribute. */
 export function recordValue(type: PRType, exercise: ExerciseSnapshot, set: CompletedSet, opts: RecordOptions = {}): number | undefined {
   if (!PR_SUPPORT[type].includes(exercise.kind)) return undefined;
+  // The reps of a cluster set include rests inside the set, so they are not comparable with straight sets: only its load counts.
+  if (set.type === "cluster" && (type === "best_1rm" || type === "best_volume" || type === "best_reps")) return undefined;
   let v: number | undefined;
   switch (type) {
     case "best_weight":

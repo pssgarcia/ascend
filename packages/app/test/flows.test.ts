@@ -343,3 +343,63 @@ describe("routine write-back", () => {
     expect(sets).toEqual([{ reps: 10, weightKg: 20 }, { reps: 5, weightKg: 110 }, { reps: 4, weightKg: 110 }]);
   });
 });
+
+describe("cluster and back-off sets", () => {
+  it("cluster blocks persist in the draft, start the short rest and are saved with the workout", async () => {
+    const { app, clock } = setup();
+    await app.session.start({ kind: "empty" });
+    await app.session.addExercise(BENCH);
+    await app.session.setType(0, 0, "cluster");
+    await app.session.updateValues(0, 0, { weightKg: 70 });
+    const a = await app.session.clusterBlock(0, 0, 5);
+    expect(a.startRestTimerSeconds).toBe(20);
+    clock.advance(25);
+    await app.session.clusterBlock(0, 0, 3);
+    clock.advance(25);
+    await app.session.clusterBlock(0, 0, 2);
+    await app.session.removeClusterBlock(0, 0);
+    const draft = (await app.session.current()).session!;
+    expect(draft.exercises[0]!.sets[0]).toMatchObject({ type: "cluster", blocks: [5, 3], values: { weightKg: 70, reps: 8 } });
+
+    const done = await app.session.complete(0, 0, true);
+    expect(done.startRestTimerSeconds).toBe(90);
+    clock.advance(1800);
+    await app.session.finish();
+    const saved = (await app.history.list())[0]!.exercises[0]!.sets[0]!;
+    expect(saved).toMatchObject({ type: "cluster", weightKg: 70, reps: 8, blocks: [5, 3] });
+  });
+
+  it("a routine with a back-off and a cluster set starts, logs and writes the loads back by position", async () => {
+    const { app, clock } = setup();
+    const r = await app.routines.create({
+      name: "Push",
+      exercises: [
+        {
+          exerciseId: BENCH,
+          restSeconds: 120,
+          notes: "",
+          sets: [
+            { type: "normal", target: { repRange: { min: 6, max: 8 }, weightKg: 80 } },
+            { type: "backoff", target: { repRange: { min: 8, max: 12 }, weightKg: 65 } },
+            { type: "cluster", target: { weightKg: 70 } },
+          ],
+        },
+      ],
+    });
+    await app.session.start({ kind: "routine", routineId: r.id });
+    const s = (await app.session.current()).session!;
+    expect(s.exercises[0]!.sets.map((x) => x.type)).toEqual(["normal", "backoff", "cluster"]);
+    await doSet(app, clock, 0, 0, 82.5, 6);
+    await doSet(app, clock, 0, 1, 67.5, 9);
+    await app.session.updateValues(0, 2, { weightKg: 72.5 });
+    await app.session.clusterBlock(0, 2, 4);
+    await app.session.clusterBlock(0, 2, 3);
+    await app.session.complete(0, 2, true);
+    clock.advance(1800);
+    const report = await app.session.finish();
+    expect(report.routineUpdated).toBeDefined();
+    const next = (await app.routines.get(r.id))!;
+    expect(next.exercises[0]!.sets.map((x) => [x.type, x.target.weightKg])).toEqual([["normal", 82.5], ["backoff", 67.5], ["cluster", 72.5]]);
+    expect(next.exercises[0]!.sets[2]!.target.reps).toBe(7);
+  });
+});

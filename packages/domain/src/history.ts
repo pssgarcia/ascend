@@ -12,6 +12,8 @@ export interface CompletedSet extends SetValues {
   type: SetType;
   rpe?: number;
   completedAt?: EpochMs;
+  /** Reps of each block of a cluster set, in order (they add up to `reps`; see `clusterBlocksOf`). */
+  blocks?: number[];
   /** Routine set position this came from; lets the routine write-back match sets after skipped ones. */
   plannedIndex?: number;
 }

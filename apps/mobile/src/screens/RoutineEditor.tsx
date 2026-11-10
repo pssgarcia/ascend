@@ -1,4 +1,4 @@
-import { formatClock, setLabels, toSnapshot, type ExerciseDefinition, type ExerciseKind, type PrescribedSet, type Routine, type RoutineExercise, type SetTarget, type SetType } from "@ascend/domain";
+import { SET_TYPES, formatClock, setLabels, toSnapshot, type ExerciseDefinition, type ExerciseKind, type PrescribedSet, type Routine, type RoutineExercise, type SetTarget, type SetType } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
@@ -22,7 +22,6 @@ interface Draft {
   exercises: RoutineExercise[];
 }
 
-const SET_TYPES: SetType[] = ["normal", "warmup", "dropset", "failure"];
 
 function parseReps(text: string): Pick<SetTarget, "reps" | "repRange"> | undefined {
   const v = text.trim();

@@ -1,3 +1,4 @@
+import { clusterBlocksOf } from "./cluster";
 import { DomainError, err } from "./errors";
 import type { CompletedExercise, CompletedWorkout } from "./history";
 import { activeDurationSeconds, type ActiveSession, type SessionContext } from "./session";
@@ -48,6 +49,7 @@ export function finishSession(
       ...s.values,
       rpe: s.rpe,
       completedAt: s.completedAt,
+      ...(s.type === "cluster" && clusterBlocksOf({ blocks: s.blocks, reps: s.values.reps }) ? { blocks: [...s.blocks!] } : {}),
       ...(s.plannedIndex !== undefined ? { plannedIndex: s.plannedIndex } : {}),
     })),
     ...(e.plannedIndex !== undefined ? { plannedIndex: e.plannedIndex } : {}),

@@ -1,5 +1,6 @@
 import {
   DomainError,
+  addClusterBlock,
   addExercise,
   addSet,
   addToSuperset,
@@ -10,6 +11,7 @@ import {
   refreshRoutineFromWorkout,
   removeExercise,
   removeFromSuperset,
+  removeLastClusterBlock,
   removeSet,
   reorderExercises,
   replaceExercise,
@@ -218,6 +220,20 @@ export class SessionService {
   /** Moves the start of the workout (epoch ms). */
   startTime(at: number) {
     return this.edit((s, c) => setSessionStart(s, at, c));
+  }
+
+  /** Adds a block of reps to a cluster set; returns the short block rest to start, if any. */
+  clusterBlock(i: number, j: number, reps: number): Promise<{ session: ActiveSession; startRestTimerSeconds?: number }> {
+    return this.serial(async () => {
+      const session = await this.require();
+      const result = addClusterBlock(session, i, j, reps);
+      await this.save(result.session);
+      return result;
+    });
+  }
+  /** Undoes the last block of a cluster set. */
+  removeClusterBlock(i: number, j: number) {
+    return this.edit((s) => removeLastClusterBlock(s, i, j));
   }
 
   /** Returns the updated session and, when due, the rest timer length to start (SPEC S8). */

@@ -150,7 +150,7 @@ export default function ExerciseDetail() {
               <T v="small" color={colors.muted}>{formatDate(w.endedAt)}</T>
             </Row>
             {sets.map((s, j) => (
-              <T key={j} v="small" color={colors.muted}>{s.type === "warmup" ? "W " : s.type === "dropset" ? "D " : s.type === "failure" ? "F " : ""}{setSummary(kind, s, profile)}</T>
+              <T key={j} v="small" color={colors.muted}>{{ warmup: "W ", dropset: "D ", failure: "F ", backoff: "B ", cluster: "C ", normal: "" }[s.type]}{setSummary(kind, s, profile)}</T>
             ))}
           </Card>
         ))}
