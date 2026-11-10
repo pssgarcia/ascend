@@ -27,7 +27,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 export async function GET() {
   // "generations": the operator has switched the mailbox on (COACH_GENERATIONS=1, a plain flag set only after the migration,
-  // the service credential and api/tutor/[...path].js are in place; this function never sees that credential). The app picks
+  // the service credential and api/tutor-generations.js are in place; this function never sees that credential). The app picks
   // its transport from this BEFORE its first send and never falls back to the synchronous endpoint after an ambiguous acceptance.
   return json(200, { ...(tutorStatus(env()).json as object), generations: process.env.COACH_GENERATIONS === "1" });
 }

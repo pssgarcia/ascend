@@ -2246,6 +2246,13 @@ function parseGenerationRoute(method, pathname) {
   if (rest.length === 2 && rest[1] === "retry" && m === "POST") return { kind: "retry", id: id3 };
   return null;
 }
+var GENERATIONS_PREFIX = "/api/tutor/generations";
+function generationRequestPath(url) {
+  const p = url.pathname;
+  if (p === GENERATIONS_PREFIX || p.startsWith(`${GENERATIONS_PREFIX}/`)) return p;
+  const rest = url.searchParams.get("path");
+  return rest === null ? p : `${GENERATIONS_PREFIX}/${rest}`;
+}
 var LEASE_MARGIN_MS = 5e3;
 var hex = (s) => createHash("sha256").update(s).digest("hex");
 function canonical(v) {
@@ -2992,7 +2999,7 @@ var allowInstance = createRateLimiter(600, 6e4);
 async function dispatch(request) {
   const scope = openScope(request);
   const { respond } = scope;
-  const route = parseGenerationRoute(request.method, new URL(request.url).pathname);
+  const route = parseGenerationRoute(request.method, generationRequestPath(new URL(request.url)));
   if (!route) return respond(404, { error: "not_found", message: "Not found" }, { failedStage: "request_received", errorCategory: "not_found", attempts: 0 });
   const poll = route.kind === "get";
   if (!allowInstance("*") || !(poll ? allowPoll : allowSend)(callerOf(request))) return respond(429, { error: "rate_limited", message: "Too many requests; try again in a minute" }, { failedStage: "request_received", errorCategory: "rate_limited", attempts: 0 });

@@ -7,6 +7,7 @@ import {
   createCoachObserver,
   handleGenerationRequest,
   inputFingerprint,
+  generationRequestPath,
   parseGenerationRoute,
   type GenerationDeps,
   type GenerationRepository,
@@ -117,6 +118,31 @@ describe("routes", () => {
       ["POST", "/api/tutor"],
       ["POST", "/api/other/generations"],
     ]) expect(parseGenerationRoute(m!, p!), `${m} ${p}`).toBeNull();
+  });
+
+  // PROD-1: behind vercel.json's rewrite the function may see the original URL or `/api/tutor-generations?path=<rest>`.
+  it("dispatches :id, :id/ack and :id/retry from the original URL and from the rewritten one", () => {
+    const dispatch = (method: string, url: string) => parseGenerationRoute(method, generationRequestPath(new URL(url, "https://x.test")));
+    const cases: Array<[string, string, GenerationRoute]> = [
+      ["POST", "/api/tutor/generations", { kind: "create" }],
+      ["GET", `/api/tutor/generations/${id}`, { kind: "get", id }],
+      ["POST", `/api/tutor/generations/${id}/ack`, { kind: "ack", id }],
+      ["POST", `/api/tutor/generations/${id}/retry`, { kind: "retry", id }],
+      ["POST", "/api/tutor-generations?path=", { kind: "create" }],
+      ["GET", `/api/tutor-generations?path=${id}`, { kind: "get", id }],
+      ["POST", `/api/tutor-generations?path=${id}/ack`, { kind: "ack", id }],
+      ["POST", `/api/tutor-generations?path=${id}/retry`, { kind: "retry", id }],
+      ["POST", `/api/tutor-generations?path=%2F${id}%2Fretry%2F`, { kind: "retry", id }],
+    ];
+    for (const [m, u, want] of cases) expect(dispatch(m, u), `${m} ${u}`).toEqual(want);
+    for (const [m, u] of [
+      ["GET", "/api/tutor-generations"],
+      ["POST", `/api/tutor-generations?path=${id}/other`],
+      ["POST", `/api/tutor-generations?path=../${id}/ack`],
+      ["POST", `/api/tutor-generations?path=${id}/ack/x`],
+    ] as const) expect(dispatch(m, u), `${m} ${u}`).toBeNull();
+    // A real /api/tutor/generations… pathname always wins over a `path` query value.
+    expect(dispatch("POST", `/api/tutor/generations/${id}/ack?path=${id}/retry`)).toEqual({ kind: "ack", id });
   });
 });
 
