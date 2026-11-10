@@ -1,11 +1,15 @@
 import {
   activeDurationSeconds,
+  clusterBlocksOf,
+  CLUSTER_REST_SECONDS,
   DomainError,
   formatClock,
+  SET_TYPES,
   suggestedForgottenDurationSeconds,
   setLabels,
   workoutVolume,
   type ActiveSession,
+  type CompletedSet,
   type ExerciseKind,
   type SessionExercise,
   type SessionSet,
@@ -25,7 +29,7 @@ import { exerciseName } from "../lib/names";
 import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatWeightUnit, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
 import { Icon, ProgressBar } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
-import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
+import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, commitActiveCell, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
@@ -253,7 +257,7 @@ export default function ActiveWorkout() {
 
       <Sheet visible={!!typeFor} onClose={() => setTypeFor(null)} title={t("Set type")}>
         {typeFor
-          ? (["normal", "warmup", "dropset", "failure"] as SetType[]).map((st) => (
+          ? SET_TYPES.map((st) => (
               <Button key={st} label={L.setType(st)} kind={session.exercises[typeFor.i]?.sets[typeFor.j]?.type === st ? "primary" : "secondary"} onPress={() => { const { i, j } = typeFor; setTypeFor(null); void run((svc) => svc.setType(i, j, st)); }} />
             ))
           : null}
@@ -445,6 +449,7 @@ function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise;
           <Icon name="check" color={set.completed ? colors.successInk : colors.faint} size={22} strokeWidth={3} />
         </Pressable>
       </Row>
+      {set.type === "cluster" ? <ClusterStrip ex={ex} set={set} i={i} j={j} prev={prev} /> : null}
       {gain ? (
         <View testID={`gain-${i}-${j}`} style={{ flexDirection: "row", alignItems: "center", paddingLeft: 36, gap: 6 }}>
           <Icon name="arrowUp" size={16} color={colors.success} strokeWidth={2.5} />
@@ -461,6 +466,57 @@ function SetRow({ ex, set, i, j, label, fields, onType }: { ex: SessionExercise;
           ))}
         </Row>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Blocks of a cluster set: the reps of each block so far (their sum is the set's reps), a field for the next block and
+ * the buttons to add it (starting the short block rest) or undo the last one. After the set is completed only the
+ * breakdown remains.
+ */
+function ClusterStrip({ ex, set, i, j, prev }: { ex: SessionExercise; set: SessionSet; i: number; j: number; prev: CompletedSet | undefined }) {
+  const { run, clusterBlock } = useSession();
+  const [draft, setDraft] = useState("");
+  const draftRef = React.useRef("");
+  const blocks = clusterBlocksOf({ blocks: set.blocks, reps: set.values.reps });
+  const placeholder = blocks?.at(-1) ?? prev?.blocks?.[0] ?? 3;
+  const name = exerciseName(ex.exercise.exerciseId, ex.exercise.name);
+  const add = () => {
+    // A block still being typed goes in first (the field commits on blur or here).
+    commitActiveCell();
+    const typed = Number.parseInt(draftRef.current, 10);
+    draftRef.current = "";
+    setDraft("");
+    void clusterBlock(i, j, Number.isFinite(typed) && typed > 0 ? typed : placeholder);
+  };
+  const summary = blocks ? (blocks.length > 1 ? `${blocks.join(" + ")} = ${blocks.reduce((a, b) => a + b, 0)}` : String(blocks[0])) : undefined;
+  return (
+    <View testID={`cluster-${i}-${j}`} style={{ gap: 6, paddingLeft: 36, paddingRight: 2, paddingBottom: 4 }}>
+      {summary ? (
+        <T v="small" color={colors.accent} style={{ fontWeight: "700" }} testID={`cluster-blocks-${i}-${j}`}>{summary}</T>
+      ) : set.completed ? null : (
+        <T v="small" color={colors.muted}>{t("Add each block of reps; a {n} s rest starts after each one.", { n: CLUSTER_REST_SECONDS })}</T>
+      )}
+      {set.completed ? null : (
+        <Row gap={6} style={{ alignItems: "center" }}>
+          <View style={{ width: 64 }}>
+            <CellInput
+              testID={`block-reps-${i}-${j}`}
+              accessibilityLabel={t("Reps in this block of {name}", { name })}
+              value={draft}
+              placeholder={String(placeholder)}
+              keyboardType="number-pad"
+              onCommit={(text) => {
+                draftRef.current = text;
+                setDraft(text);
+              }}
+            />
+          </View>
+          <Button label={t("Add block")} kind="secondary" small onPress={add} testID={`block-add-${i}-${j}`} />
+          {blocks ? <Button label={t("Undo")} kind="surface" small onPress={() => void run((svc) => svc.removeClusterBlock(i, j))} testID={`block-undo-${i}-${j}`} /> : null}
+        </Row>
+      )}
     </View>
   );
 }

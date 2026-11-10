@@ -49,6 +49,8 @@ interface SessionContextValue {
   /** Runs a command on the session service and adopts the returned session. */
   run: (fn: (svc: ReturnType<typeof useApp>["rt"]["app"]["session"]) => Promise<ActiveSession>) => Promise<void>;
   complete: (i: number, j: number, done: boolean) => Promise<void>;
+  /** Adds a block of reps to a cluster set and starts the short block rest. */
+  clusterBlock: (i: number, j: number, reps: number) => Promise<void>;
   placeholder: (i: number, j: number) => SetValues;
   /** Last performance of the equivalent set (same exercise, set type and position), if any. */
   previous: (i: number, j: number) => CompletedSet | undefined;
@@ -293,6 +295,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [rt, toast],
   );
 
+  const clusterBlock = useCallback(
+    async (i: number, j: number, reps: number) => {
+      commitActiveCell();
+      try {
+        const r = await rt.app.session.clusterBlock(i, j, reps);
+        setSession(r.session);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+        if (r.startRestTimerSeconds) setRestTimer(startRestTimer(r.startRestTimerSeconds, Date.now()));
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      }
+    },
+    [rt, toast],
+  );
+
   const paused = session?.timeEvents.at(-1)?.type === "pause";
   const togglePause = useCallback(async () => {
     await run((svc) => (paused ? svc.resume() : svc.pause()));
@@ -322,6 +339,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       finish,
       run,
       complete,
+      clusterBlock,
       placeholder: (i, j) => (session ? placeholderFor(session, i, j, index) : {}),
       previous: (i, j) => (session?.exercises[i]?.sets[j] ? previousSetFor(session, i, j, index) : undefined),
       repGoal: (i, j) => (session?.exercises[i]?.sets[j] ? repGoalFor(session, i, j, index) : undefined),
@@ -353,7 +371,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       forgottenDue: !!session && forgottenNextSeconds !== null && activeDurationSeconds(session, now) >= forgottenNextSeconds,
       snoozeForgotten,
     }),
-    [ready, session, recovered, now, restTimer, restExpired, start, discard, finish, run, complete, index, records, profile, togglePause, paused, dismissed, forgottenNextSeconds, snoozeForgotten],
+    [ready, session, recovered, now, restTimer, restExpired, start, discard, finish, run, complete, clusterBlock, index, records, profile, togglePause, paused, dismissed, forgottenNextSeconds, snoozeForgotten],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

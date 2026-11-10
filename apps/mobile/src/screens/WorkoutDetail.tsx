@@ -1,4 +1,4 @@
-import { SIMPLIFIED_GROUPS, muscleDistribution, retimeWorkout, setLabels, workoutSetRecords, workoutVolume, type CompletedSet, type CompletedWorkout, type PRType, type SetValues, type WorkoutRevision } from "@ascend/domain";
+import { SIMPLIFIED_GROUPS, clusterBlocksOf, muscleDistribution, retimeWorkout, setLabels, workoutSetRecords, workoutVolume, type CompletedSet, type CompletedWorkout, type PRType, type SetValues, type WorkoutRevision } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -193,6 +193,7 @@ export default function WorkoutDetail() {
                   <T v="h3" style={{ width: SET_COL }} color={setTypeColor(st.type)}>{labels[si]}</T>
                   <View style={{ flex: 1, gap: 2 }}>
                     <T style={{ fontSize: 16 }}>{setSummary(e.exercise.kind, st, profile)}</T>
+                    {clusterBlocksOf(st) ? <T v="small" color={colors.muted} testID={`set-blocks-${ei}-${si}`}>{clusterBlocksOf(st)!.join(" + ")}</T> : null}
                     {(records.get(`${ei}:${si}`) ?? []).length > 0 ? (
                       <Row gap={6} style={{ flexWrap: "wrap" }}>
                         <Icon name="medal" size={16} color={colors.pr} />
