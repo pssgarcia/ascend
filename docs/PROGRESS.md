@@ -285,6 +285,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 
 ## Exercise picker speed (2026-11-10, D104)
 - [x] Picker: fixed search and filters, one virtualized list (recent + all) that scrolls by itself (`Sheet scroll={false}`), memoized rows, a check circle in multi-select. Tests in `apps/mobile/test/picker.test.tsx`.
+- [x] Coach: the AI notice ("The Coach is an AI and can make mistakes…") moved from under the composer to under the latest AI answer only (not under offline rule answers or failures); tests in `test/coach.test.tsx`.
 - [ ] Not checked on the phone.
 
 ## Not done / not verified
