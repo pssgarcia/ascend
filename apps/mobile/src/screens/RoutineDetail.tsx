@@ -38,6 +38,7 @@ export default function RoutineDetail() {
       return { routine, workouts, defs };
     },
     [id],
+    { cacheKey: `routine-detail:${id}` },
   );
 
   const value = (w: CompletedWorkout): number => {

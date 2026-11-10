@@ -136,8 +136,41 @@ export interface SearchOptions {
   limit?: number;
 }
 
+interface SearchIndex {
+  nameTokens: string[];
+  aliasTokens: string[];
+  nameNorm: string;
+  namePtNorm?: string;
+  metaNorm: string;
+}
+
+/**
+ * Normalizing text (accents, plurals) is the costly part of a search, and the library does not change, so each
+ * definition is indexed once. Definitions are immutable (edits return a new object), so a WeakMap never goes stale.
+ */
+const searchIndex = new WeakMap<ExerciseDefinition, SearchIndex>();
+function indexFor(def: ExerciseDefinition): SearchIndex {
+  let idx = searchIndex.get(def);
+  if (!idx) {
+    idx = {
+      nameTokens: [...tokens(def.name), ...(def.namePt ? tokens(def.namePt) : [])],
+      aliasTokens: def.aliases.flatMap(tokens),
+      nameNorm: normalizeText(`${def.name} ${def.namePt ?? ""}`),
+      namePtNorm: def.namePt ? normalizeText(def.namePt) : undefined,
+      metaNorm: normalizeText(`${def.primaryMuscle} ${def.equipment}`),
+    };
+    searchIndex.set(def, idx);
+  }
+  return idx;
+}
+
+// One collator for every comparison: `localeCompare` builds a new one per call, which is slow on Hermes.
+let collator: Intl.Collator | undefined;
+const compareNames = (a: string, b: string): number => (collator ??= new Intl.Collator()).compare(a, b);
+
 export function searchExercises(list: readonly ExerciseDefinition[], opts: SearchOptions = {}): ExerciseDefinition[] {
   const q = tokens(opts.query ?? "");
+  const phrase = q.join(" ");
   const scored: Array<{ def: ExerciseDefinition; score: number }> = [];
   for (const def of list) {
     if (def.archived && !opts.includeArchived) continue;
@@ -147,9 +180,7 @@ export function searchExercises(list: readonly ExerciseDefinition[], opts: Searc
       scored.push({ def, score: 0 });
       continue;
     }
-    const nameTokens = [...tokens(def.name), ...(def.namePt ? tokens(def.namePt) : [])];
-    const aliasTokens = def.aliases.flatMap(tokens);
-    const nameNorm = normalizeText(`${def.name} ${def.namePt ?? ""}`);
+    const { nameTokens, aliasTokens, nameNorm, namePtNorm, metaNorm } = indexFor(def);
     let score = 0;
     let allMatched = true;
     for (const t of q) {
@@ -157,14 +188,17 @@ export function searchExercises(list: readonly ExerciseDefinition[], opts: Searc
       else if (nameTokens.some((n) => n.startsWith(t))) score += 3;
       else if (aliasTokens.some((n) => n.startsWith(t))) score += 2;
       else if (nameNorm.includes(t)) score += 1;
-      else if (normalizeText(`${def.primaryMuscle} ${def.equipment}`).includes(t)) score += 0.5;
-      else allMatched = false;
+      else if (metaNorm.includes(t)) score += 0.5;
+      else {
+        allMatched = false;
+        break;
+      }
     }
     if (!allMatched) continue;
-    if (nameNorm.startsWith(q.join(" ")) || (def.namePt && normalizeText(def.namePt).startsWith(q.join(" ")))) score += 5;
+    if (nameNorm.startsWith(phrase) || namePtNorm?.startsWith(phrase)) score += 5;
     scored.push({ def, score });
   }
-  scored.sort((a, b) => b.score - a.score || a.def.name.localeCompare(b.def.name));
+  scored.sort((a, b) => b.score - a.score || compareNames(a.def.name, b.def.name));
   const out = scored.map((s) => s.def);
   return opts.limit ? out.slice(0, opts.limit) : out;
 }

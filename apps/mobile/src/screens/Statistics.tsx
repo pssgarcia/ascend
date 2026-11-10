@@ -39,6 +39,7 @@ export default function Statistics() {
       return { stats, lifts, totalSeconds };
     },
     [weeks],
+    { cacheKey: `statistics:${weeks}` },
   );
 
   const w = (kg: number) => `${fmtNum(roundTo(toDisplayWeight(kg, profile.weightUnit), 1), 1)} ${profile.weightUnit}`;

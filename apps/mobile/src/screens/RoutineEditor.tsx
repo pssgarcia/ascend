@@ -1,6 +1,6 @@
 import { SET_TYPES, formatClock, setLabels, toSnapshot, type ExerciseDefinition, type ExerciseKind, type PrescribedSet, type Routine, type RoutineExercise, type SetTarget, type SetType } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { usePicker } from "../core/PickerProvider";
@@ -11,7 +11,7 @@ import { FIELDS_BY_KIND, fieldLabel, formatRest, parseLocalNumber, targetText, t
 import { fromDisplayDistance, fromDisplayWeight, parseClock, roundTo, toDisplayDistance } from "@ascend/domain";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
-import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sheet, T, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
+import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sheet, Spinner, T, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 
@@ -38,13 +38,14 @@ function parseReps(text: string): Pick<SetTarget, "reps" | "repRange"> | undefin
 export default function RoutineEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { rt, profile, toast, bump } = useApp();
+  const { rt, profile, toast, bump, exercises } = useApp();
   const pick = usePicker();
   const { confirm, dialog } = useConfirm();
   const isNew = id === "new";
   const [draft, setDraft] = useState<Draft | null>(isNew ? { name: "", notes: "", exercises: [] } : null);
   const [original, setOriginal] = useState<Routine | null>(null);
-  const [defs, setDefs] = useState<Record<string, ExerciseDefinition>>({});
+  // The catalog is in memory (AppProvider), and includes an exercise just created from the picker.
+  const defs = useMemo<Record<string, ExerciseDefinition>>(() => Object.fromEntries(exercises.map((e) => [e.id, e])), [exercises]);
   const [versions, setVersions] = useState<Routine[]>([]);
   const [typeFor, setTypeFor] = useState<{ e: number; s: number } | null>(null);
   const [restFor, setRestFor] = useState<number | null>(null);
@@ -54,9 +55,6 @@ export default function RoutineEditor() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const all = await rt.app.exercises.all();
-      if (!alive) return;
-      setDefs(Object.fromEntries(all.map((e) => [e.id, e])));
       if (!isNew) {
         const r = await rt.app.routines.get(id);
         if (!alive || !r) return;
@@ -70,7 +68,7 @@ export default function RoutineEditor() {
     };
   }, [rt, id, isNew]);
 
-  if (!draft) return <Screen><T color={colors.muted}>{t("Loading…")}</T></Screen>;
+  if (!draft) return <Screen><Spinner /></Screen>;
 
   const update = (fn: (d: Draft) => void) =>
     setDraft((d) => {

@@ -3,7 +3,11 @@ import { TabList, TabSlot, TabTrigger, Tabs } from "expo-router/ui";
 import React from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApp } from "../../src/core/AppProvider";
+import { prefetchData, useApp } from "../../src/core/AppProvider";
+import { loadRecentExerciseIds, RECENT_EXERCISES_KEY } from "../../src/core/PickerProvider";
+import { dietTodayKey, loadDietToday } from "../../src/screens/Diet";
+import { loadProfileData, PROFILE_DATA_KEY } from "../../src/screens/Profile";
+import { loadTrainData, TRAIN_DATA_KEY } from "../../src/screens/Train";
 import { useWide } from "../../src/core/device";
 import { loginPromptDismissed, namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
 import { t } from "../../src/i18n";
@@ -84,6 +88,26 @@ function NamePrompt() {
   return null;
 }
 
+/**
+ * Loads the other tabs' data (and the profile page and the picker's recent exercises) once the first screen is up, so
+ * they open already filled instead of showing a spinner.
+ */
+function Prefetch() {
+  const { rt, profile } = useApp();
+  React.useEffect(() => {
+    const id = setTimeout(() => {
+      prefetchData(rt, TRAIN_DATA_KEY, loadTrainData);
+      prefetchData(rt, dietTodayKey(profile.weekStartsOn), loadDietToday(profile.weekStartsOn));
+      prefetchData(rt, PROFILE_DATA_KEY, loadProfileData(profile));
+      prefetchData(rt, RECENT_EXERCISES_KEY, loadRecentExerciseIds);
+    }, 300);
+    return () => clearTimeout(id);
+    // Once per runtime: the screens keep their data fresh themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rt]);
+  return null;
+}
+
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   // Desktop layout (D77): the side navigation takes over the tab bar and the coach button. The list stays mounted
@@ -97,6 +121,7 @@ export default function TabsLayout() {
       </View>
       <LoginPrompt />
       <NamePrompt />
+      <Prefetch />
       <ActiveWorkoutBar />
       <TabList style={{ display: wide ? "none" : "flex", flexDirection: "row", backgroundColor: colors.tabBar, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 4) }}>
         {TABS.map((tab) => (

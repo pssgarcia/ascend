@@ -1,16 +1,17 @@
 import type { Program, Routine, RoutineFolder } from "@ascend/domain";
 import { formatClock } from "@ascend/domain";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useAction, useApp, useData } from "../core/AppProvider";
 import { useSession } from "../core/SessionProvider";
 import { canTrainHere } from "../core/device";
+import type { Runtime } from "../core/runtime";
 import { useStartWorkout } from "../core/useStartWorkout";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
-import { ActionSheet, Button, Card, Chip, EmptyState, IconButton, Row, Screen, Sheet, SurfaceButton, T, TextField } from "../ui/kit";
+import { ActionSheet, Button, Card, Chip, EmptyState, IconButton, Row, Screen, Sheet, Spinner, SurfaceButton, T, TextField } from "../ui/kit";
 import { TabTitle } from "../ui/TopBar";
 import { colors, radius, space } from "../ui/theme";
 
@@ -18,12 +19,18 @@ interface TrainData {
   routines: Routine[];
   folders: RoutineFolder[];
   programs: Program[];
-  names: Record<string, string>;
 }
+
+/** Cached and prefetched at start-up (tabs layout), so the tab opens filled. */
+export const TRAIN_DATA_KEY = "train";
+export const loadTrainData = async (r: Runtime): Promise<TrainData> => {
+  const [routines, folders, programs] = await Promise.all([r.app.routines.list(), r.app.routines.folders(), r.app.routines.programs()]);
+  return { routines, folders, programs };
+};
 
 export default function Train() {
   const router = useRouter();
-  const { rt } = useApp();
+  const { rt, exercises } = useApp();
   const act = useAction();
   const { session, recovered, discard, elapsedSeconds } = useSession();
   const { begin, confirm, dialog } = useStartWorkout();
@@ -35,12 +42,10 @@ export default function Train() {
   const [moveFor, setMoveFor] = useState<Routine | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
-  const { data } = useData<TrainData>(async (r) => {
-    const [routines, folders, programs, all] = await Promise.all([r.app.routines.list(), r.app.routines.folders(), r.app.routines.programs(), r.app.exercises.all()]);
-    return { routines, folders, programs, names: Object.fromEntries(all.map((e) => [e.id, exerciseName(e.id, e.name)])) };
-  });
+  const { data } = useData(loadTrainData, [], { cacheKey: TRAIN_DATA_KEY });
 
-  const exName = (id: string) => data?.names[id] ?? t("Exercise");
+  const names = useMemo(() => new Map(exercises.map((e) => [e.id, exerciseName(e.id, e.name)])), [exercises]);
+  const exName = (id: string) => names.get(id) ?? t("Exercise");
 
   // No button role on the card: it holds its own buttons (options, start), and on the web a button role renders
   // a <button>, which cannot contain other buttons.
@@ -126,6 +131,8 @@ export default function Train() {
         <SurfaceButton label={t("New routine")} icon={<Icon name="clipboard" size={22} />} style={{ flex: 1 }} onPress={() => router.push("/routine/new")} />
         <SurfaceButton label={t("Exercises")} icon={<Icon name="search" size={22} />} style={{ flex: 1 }} onPress={() => router.push("/exercises")} />
       </Row>
+
+      {data ? null : <Spinner />}
 
       {!hasRoutines && data ? (
         <EmptyState title={t("No routines yet")} body={t("Create a routine to plan your exercises, sets and rest times, then start it in one tap.")} action={
