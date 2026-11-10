@@ -257,6 +257,15 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Pedro: Android keyboard, safe area, long draft with a reply quote, final analysis toggle reachable (web screenshots do not prove native behaviour).
 - [ ] Remove the `followUpQuestions` wire alias in a later change, when no supported installed client needs it.
 
+## Back-off and cluster sets (2026-11-10, D98)
+- [x] Domain: `backoff` / `cluster` set types, cluster blocks (`addClusterBlock`, `removeLastClusterBlock`, `clusterBlocksOf`), saved blocks, zod schema, records rule, plan import "Cluster" → cluster sets (`packages/domain/test/cluster-backoff.test.ts`).
+- [x] App service `clusterBlock` / `removeClusterBlock`; routine write-back keeps working with both types (`packages/app/test/flows.test.ts`).
+- [x] Mobile: six set types in the active workout and the routine editor, cluster block strip (add block starts the 20 s rest, undo), `B`/`C` labels, saved workout shows the blocks (`apps/mobile/test/cluster-backoff.test.tsx`).
+- [x] `api/tutor.js` bundles rebuilt (domain inlined); no change to `packages/tutor/src`, `FEATURES`, Supabase.
+- [ ] Pedro on a device: cluster strip with the keyboard open (Android), vibration/notification at the 20 s block rest.
+- [ ] Coach context: skip cluster sets in `summarizeSession` `topSet`/`e1rmKg` (needs a tutor edit).
+- [ ] Per-routine cluster rest / block targets; parse "descansando 20-30" and "4-6 blocos" from imported notes.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

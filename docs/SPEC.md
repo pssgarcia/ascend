@@ -14,8 +14,8 @@ Source of intent: the Hevy reverse-engineering notes at `C:\dev\docs\reverse-eng
 - S2 [E] Start from empty or from a routine; routine sets become uncompleted sets whose targets are placeholders.
 - S3 [E] Adding an exercise: rest = last used rest for that exercise else profile default; if the exercise was done before, copy set structure (count + set types) with empty values; else one blank normal set [R: single blank set].
 - S4 [E] Replace exercise keeps superset group, rest and set types, resets values. Remove exercise leaves its superset first. Reorder permutes exercises.
-- S5 [E] Add set; remove set; change set type (normal, warmup, dropset, failure).
-- S6 [E] Numbering: warmup and dropset sets are not numbered; other sets numbered 1..n by position; failure keeps its label but still counts a position.
+- S5 [E] Add set; remove set; change set type (normal, warmup, dropset, failure; plus backoff and cluster, D98).
+- S6 [E] Numbering: warmup and dropset sets are not numbered; other sets numbered 1..n by position; failure keeps its label but still counts a position; back-off (B) and cluster (C) sets work the same way (D98).
 - S7 [E] Editing a value clears the set's warning. **Partially implemented**: the set-limit typo alert (and un-completing a set when its alert fired) is not implemented yet.
 - S8 [E] Completing a set: records completedAt; blank values are filled from placeholders (reps from first number of a range; duration 0 if no placeholder); starts rest timer unless exercise rest is 0 or the next set is a dropset; un-completing restores the "last completed" pointer and starts no timer.
 - S9 [E] Superset: joining allocates group id = max+1 when neither has one; leaving dissolves the group if fewer than 3 members were in it.
