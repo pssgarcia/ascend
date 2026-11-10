@@ -584,6 +584,8 @@ describe("Coach chat", () => {
     await fireEvent.press(await screen.findByTestId("check-training"));
     expect(await screen.findByText("Progress Push A")).toBeTruthy();
     expect(await screen.findByText(/60 kg → 62.5 kg/)).toBeTruthy();
+    // The offline check is shown on screen but never stored in the conversation history.
+    expect(runtime().chats.list()).toEqual([]);
     await fireEvent.press(screen.getByLabelText("Show the reasoning"));
     expect(await screen.findByText(/add load only after hitting the top of the rep range/)).toBeTruthy();
 
