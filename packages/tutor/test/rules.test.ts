@@ -20,7 +20,9 @@ describe("progress signals", () => {
   it("detects progress, stall, and regression", () => {
     expect(analyzeProgress([session("a", 80), session("b", 82), session("c", 85), session("d", 86)], "intermediate").kind).toBe("progressing");
     expect(analyzeProgress([session("a", 90), session("b", 90), session("c", 89), session("d", 90)], "intermediate").kind).toBe("stalled");
-    expect(analyzeProgress([session("a", 90), session("b", 91), session("c", 92), session("d", 80)], "intermediate").kind).toBe("regressing");
+    expect(analyzeProgress([session("a", 90), session("b", 91), session("c", 92), session("d", 80), session("e", 81)], "intermediate").kind).toBe("regressing");
+    // One weak session alone is not a trend (D101): the sessions before it are judged.
+    expect(analyzeProgress([session("a", 90), session("b", 91), session("c", 92), session("d", 93), session("e", 80)], "intermediate").kind).toBe("progressing");
   });
   it("beginners are judged over 2 sessions, others over 4", () => {
     const flatTwo = [session("a", 70), session("b", 80), session("c", 85), session("d", 85)];

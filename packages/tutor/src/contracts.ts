@@ -154,7 +154,7 @@ export interface ProgressSignal {
   reason: string;
   sessionsConsidered: number;
   /** Numbers behind the signal, used to render localized explanations. */
-  detail?: { newest?: number; oldest?: number; best?: number; n?: number };
+  detail?: { newest?: number; previous?: number; oldest?: number; best?: number; n?: number };
 }
 
 export interface SessionSummary {

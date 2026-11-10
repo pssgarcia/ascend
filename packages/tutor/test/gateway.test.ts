@@ -139,8 +139,16 @@ describe("prompt rendering (Contract A)", () => {
     expect(SYSTEM_PROMPT).toMatch(/at most ONE exercise swap/);
   });
 
+  it("states the training premise and keeps the engine authoritative over stalls and deloads (ENG-5)", () => {
+    expect(SYSTEM_PROMPT).toContain("Below the top of the rep range, adding even one repetition at the same load is progress. Recognize it as progress, not as a stall.");
+    expect(SYSTEM_PROMPT).toMatch(/engine's decisions are authoritative/i);
+    expect(SYSTEM_PROMPT).toMatch(/One weak session alone is not a trend/);
+    expect(SYSTEM_PROMPT).toMatch(/Never describe an exercise as stalled[\s\S]*increase_load or hold[\s\S]*"progressing"/);
+    expect(SYSTEM_PROMPT).toMatch(/Never recommend or hint at a deload[\s\S]*unless the engine row for that exercise has kind deload/);
+  });
+
   it("asks one purposeful question at most, and none when it has enough (2026-11-08.conversational)", () => {
-    expect(PROMPT_VERSION).toBe("2026-11-08.conversational.2");
+    expect(PROMPT_VERSION).toBe("2026-11-10.conversational.3");
     // One question, only when the answer could change the guidance; null otherwise; never to keep the chat going.
     expect(SYSTEM_PROMPT).toMatch(/followUp[\s\S]*at most ONE question[\s\S]*materially change/);
     expect(SYSTEM_PROMPT).toMatch(/followUp (is )?null when you have enough information/i);

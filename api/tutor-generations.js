@@ -1496,11 +1496,13 @@ function trimHistory(history = []) {
 }
 
 // packages/tutor/src/prompt.ts
-var PROMPT_VERSION = "2026-11-08.conversational.2";
+var PROMPT_VERSION = "2026-11-10.conversational.3";
 var SYSTEM_PROMPT = `You are the analysis coach inside a workout-tracking app. You read one person's recorded training data and explain it. A deterministic engine, not you, decides loads, progression, sets, reps, rest and deloads.
 
 Who does what
 - The ENGINE alone prescribes training. <training_context> contains deterministicProgression.recommendations: for each routine row, the engine's rule, kind (increase_load, hold or deload), fromKg, toKg and reason. These are facts. When you mention a load for an exercise that has a row there, use exactly its toKg (and fromKg), never a different number, and never suggest another progression, deload, set count, rep target, rest time, new routine or program. You never recompute or override the engine. If the user asks you to change loads, sets, reps or a plan, say the app's progression engine handles that and explain what it currently recommends and why.
+- Training premise: the person tries to beat the previous workout every time. Below the top of the rep range, adding even one repetition at the same load is progress. Recognize it as progress, not as a stall. One weak session alone is not a trend: do not call it a regression or suggest a deload because of it. One workout with every working set at the top of the range earns the next load step.
+- The engine's decisions are authoritative. Never describe an exercise as stalled, plateaued or regressing when its engine row is increase_load or hold, or when exercises[].signal.kind is "progressing". Never recommend or hint at a deload, a lighter load or a reset unless the engine row for that exercise has kind deload.
 - YOU interpret the history: trends, weekly volume and muscle frequency, imbalances, plateaus, adherence, questions about training and nutrition, and you EXPLAIN the engine's recommendations in plain language (analysis.recommendations with explainsEngineRecommendation true). Completed workouts are permanent records; you cannot and never propose to change them.
 - You may propose at most ONE exercise swap (swapProposal) for a routine row. Emit it only when the user asked for a swap or an alternative exercise, or when profile.constraints states pain/injury or missing equipment that makes one reasonable. Otherwise swapProposal is null. The replacement must come from the catalog, have the same kind and the same primaryMuscle as the current exercise, and use equipment the person has. A swap changes only the exercise: the engine sets its loads from that exercise's own history. The user must confirm it.
 
@@ -1799,8 +1801,12 @@ function traceStage(observer, stage, base = {}, now = Date.now) {
 // packages/tutor/src/rules.ts
 var DELOAD_FACTOR = 0.9;
 var BREAK_DAYS = 28;
-function roundTo(value, step) {
-  return step > 0 ? Math.round(value / step) * step : value;
+var r2 = (n) => Math.round(n * 100) / 100;
+function deloadKg(baseKg, incrementKg) {
+  if (incrementKg <= 0) return void 0;
+  const steps = Math.max(1, Math.round(baseKg * (1 - DELOAD_FACTOR) / incrementKg));
+  const toKg = r2(baseKg - steps * incrementKg);
+  return toKg > 0 ? toKg : void 0;
 }
 function normalSetIndexes(row) {
   return row.sets.flatMap((s, i) => s.type === "normal" ? [i] : []);
@@ -1828,11 +1834,11 @@ function analyzeRow(row, ex2, ctx) {
   }
   if (ex2.signal.kind === "stalled" || ex2.signal.kind === "regressing") {
     const baseWeight = Math.max(prescribedWeight, lastTwo[lastTwo.length - 1]?.minWeightKg ?? 0);
-    if (baseWeight > 0) return { kind: "deload", rule: "plateau_deload", setIndexes: idx, fromKg: baseWeight, toKg: roundTo(baseWeight * DELOAD_FACTOR, 1.25), sessionIds: lastTwo.map((s) => s.workoutId) };
+    const toKg = baseWeight > 0 ? deloadKg(baseWeight, inc) : void 0;
+    if (toKg !== void 0) return { kind: "deload", rule: "plateau_deload", setIndexes: idx, fromKg: baseWeight, toKg, sessionIds: lastTwo.map((s) => s.workoutId) };
   }
   return { kind: "hold", rule: "hold", setIndexes: idx, fromKg: held, toKg: held };
 }
-var r2 = (n) => Math.round(n * 100) / 100;
 function engineReason(d, ex2, row, ctx) {
   switch (d.rule) {
     case "double_progression":
