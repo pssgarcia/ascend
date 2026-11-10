@@ -16,7 +16,12 @@ const ONGOING_ID = "workout-ongoing";
 const REST_ID = "workout-rest-over";
 const FORGOTTEN_ID = "workout-forgotten";
 const ONGOING_CHANNEL = "workout";
-const REST_CHANNEL = "rest";
+// An Android channel's sound can't change after creation, so the channel that plays the app's own beep got a new id
+// ("rest-beep"); the old silent-default one ("rest") is deleted in ensureSetup so users don't see two "Rest timer" rows.
+const REST_CHANNEL = "rest-beep";
+const LEGACY_REST_CHANNEL = "rest";
+// Raw resource copied into the APK by the expo-notifications plugin (app.json `sounds`); same cue as restBeep.native.ts.
+const REST_SOUND = "rest_beep.wav";
 const FORGOTTEN_CHANNEL = "forgotten";
 // Expo Go on Android throws as soon as expo-notifications is imported (its push-token listener is gone since SDK 53),
 // so the module is only loaded in a real build; in Expo Go there are no workout notifications.
