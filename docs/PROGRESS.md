@@ -262,6 +262,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] ENG-2 (D100): every routine exercise trained in the window is summarized, so every routine row has an engine decision; the 25 cap only limits exercises outside routines.
 - [x] ENG-3 (D100): `deloadKg` takes about 10% off in whole steps of the equipment (60 kg barbell -> 55 kg); card texts print the exact load. `packages/tutor/test/engineCoverage.test.ts`.
 - [x] ENG-4 (D101): `regressing` needs two sessions in a row more than 5% below the recent best; one weak session is set aside and the earlier sessions are judged.
+- [x] D102: sessions compared only at comparable loads; fewer reps right after a load step is `progressing`; a stall is 3 sessions in a row at the same load without improvement (any experience). Prompt `2026-11-10.conversational.4`; `api/*.js` rebuilt. Tests in `repProgression.test.ts` ("fewer reps right after a load step is progress").
 - [ ] Not built (no data recorded): effort (RPE), recovery (sleep, mood, soreness) and a cross-exercise fatigue signal for a general deload suggestion.
 - [ ] Pedro: Android keyboard, safe area, long draft with a reply quote, final analysis toggle reachable (web screenshots do not prove native behaviour).
 - [ ] Remove the `followUpQuestions` wire alias in a later change, when no supported installed client needs it.

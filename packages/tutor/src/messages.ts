@@ -50,8 +50,8 @@ export function messages(lang: Lang) {
         const why = !pt
           ? signal.reason
           : signal.kind === "regressing"
-            ? `As duas últimas sessões (${n(d.previous ?? 0)} e ${n(d.newest ?? 0)}) ficaram mais de 5% abaixo do melhor recente (${n(d.best ?? 0)}).`
-            : `Nas últimas ${d.n ?? 4} sessões a pontuação foi de ${n(d.oldest ?? 0)} para ${n(d.newest ?? 0)} (sem aumento).`;
+            ? `As duas últimas sessões (${n(d.previous ?? 0)} e ${n(d.newest ?? 0)}) ficaram mais de 5% abaixo do melhor recente (${n(d.best ?? 0)}) com esta carga ou mais.`
+            : `Nas últimas ${d.n ?? 3} sessões com a mesma carga a pontuação foi de ${n(d.oldest ?? 0)} para ${n(d.newest ?? 0)} (sem aumento).`;
         return pt ? `${name}: ${why} Sugestão: ${kg(to)} kg (cerca de 10% mais leve) para reconstruir.` : `${name}: ${why} Suggested ${kg(to)} kg (about 10% lighter) to rebuild.`;
       },
       tail: pt

@@ -148,7 +148,7 @@ describe("prompt rendering (Contract A)", () => {
   });
 
   it("asks one purposeful question at most, and none when it has enough (2026-11-08.conversational)", () => {
-    expect(PROMPT_VERSION).toBe("2026-11-10.conversational.3");
+    expect(PROMPT_VERSION).toBe("2026-11-10.conversational.4");
     // One question, only when the answer could change the guidance; null otherwise; never to keep the chat going.
     expect(SYSTEM_PROMPT).toMatch(/followUp[\s\S]*at most ONE question[\s\S]*materially change/);
     expect(SYSTEM_PROMPT).toMatch(/followUp (is )?null when you have enough information/i);
