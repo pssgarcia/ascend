@@ -62,6 +62,37 @@ export function PickerProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+type PickerItem = { kind: "label"; key: string; label: string } | { kind: "exercise"; key: string; def: ExerciseDefinition };
+
+/**
+ * One row of the picker. Memoized: picking an exercise redraws that row only, not the whole list with its thumbnails.
+ * In multi-select a circle on the right shows what is picked.
+ */
+const PickerRow = React.memo(function PickerRow({ def, on, multi, onToggle }: { def: ExerciseDefinition; on: boolean; multi: boolean; onToggle: (id: string) => void }) {
+  const name = defName(def);
+  const thumb = useMemo(() => ({ exerciseId: def.id, name, equipment: def.equipment, primaryMuscle: def.primaryMuscle, isCustom: def.isCustom }), [def, name]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityState={{ selected: on }}
+      onPress={() => onToggle(def.id)}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, paddingHorizontal: space.sm, borderRadius: radius.md, backgroundColor: on ? colors.accentSoft : pressed ? colors.surface2 : "transparent" })}
+    >
+      <ExerciseThumb exercise={thumb} size={48} />
+      <View style={{ flex: 1 }}>
+        <T style={{ fontWeight: "600" }} numberOfLines={2}>{name}</T>
+        <T v="small" color={colors.muted} numberOfLines={1}>{L.muscle(def.primaryMuscle)} · {L.equipment(def.equipment)}{def.isCustom ? ` · ${t("custom")}` : ""}</T>
+      </View>
+      {multi ? (
+        <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? colors.accent : colors.border, backgroundColor: on ? colors.accent : "transparent", alignItems: "center", justifyContent: "center" }}>
+          {on ? <Icon name="check" size={16} color={colors.bg} strokeWidth={3} /> : null}
+        </View>
+      ) : null}
+    </Pressable>
+  );
+});
+
 function PickerSheet({ options, onClose }: { options: PickOptions; onClose: (ids: string[] | null) => void }) {
   const { exercises, bump, toast } = useApp();
   const [query, setQuery] = useState("");
@@ -70,6 +101,7 @@ function PickerSheet({ options, onClose }: { options: PickOptions; onClose: (ids
   const [selected, setSelected] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const excludeKey = (options.exclude ?? []).join("|");
+  const multi = !!options.multi;
 
   // The catalog is already in memory and sorted (AppProvider): the sheet opens filled, and filtering is synchronous.
   const search = useDeferredValue(query);
@@ -89,69 +121,82 @@ function PickerSheet({ options, onClose }: { options: PickOptions; onClose: (ids
     return (recentIds ?? []).map((id) => byId.get(id)).filter((e): e is ExerciseDefinition => !!e && !e.archived && !exclude.has(e.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercises, recentIds, excludeKey]);
+  const showRecent = !search.trim() && muscles.length === 0 && equipment.length === 0 && recent.length > 0;
 
-  const toggle = (id: string) => {
-    if (!options.multi) return onClose([id]);
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  };
-  const showRecent = !query && muscles.length === 0 && equipment.length === 0 && recent.length > 0;
+  // Recent and all exercises in one virtualized list: only the rows on screen are drawn.
+  const items = useMemo<PickerItem[]>(() => {
+    const all = results.map((def): PickerItem => ({ kind: "exercise", key: def.id, def }));
+    if (!showRecent) return all;
+    return [
+      { kind: "label", key: "label:recent", label: t("RECENT") },
+      ...recent.map((def): PickerItem => ({ kind: "exercise", key: `recent:${def.id}`, def })),
+      { kind: "label", key: "label:all", label: t("ALL EXERCISES") },
+      ...all,
+    ];
+  }, [results, recent, showRecent]);
 
-  const renderRow = (e: ExerciseDefinition) => {
-    const on = selected.includes(e.id);
-    return (
-      <Pressable
-        key={e.id}
-        accessibilityRole="button"
-        accessibilityLabel={defName(e)}
-        accessibilityState={{ selected: on }}
-        onPress={() => toggle(e.id)}
-        style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 10, paddingHorizontal: space.sm, borderRadius: radius.md, backgroundColor: on ? colors.accentSoft : "transparent" }}
-      >
-        <ExerciseThumb exercise={{ exerciseId: e.id, name: defName(e), equipment: e.equipment, primaryMuscle: e.primaryMuscle, isCustom: e.isCustom }} size={48} />
-        <View style={{ flex: 1 }}>
-          <T style={{ fontWeight: "600" }}>{defName(e)}</T>
-          <T v="small" color={colors.muted}>{L.muscle(e.primaryMuscle)} · {L.equipment(e.equipment)}{e.isCustom ? ` · ${t("custom")}` : ""}</T>
-        </View>
-        {on ? <Icon name="check" color={colors.accent} /> : null}
-      </Pressable>
-    );
-  };
+  // Stable across renders, so the memoized rows do not redraw when something else changes.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const toggle = useCallback(
+    (id: string) => {
+      if (!multi) return closeRef.current([id]);
+      setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+    },
+    [multi],
+  );
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const renderItem = useCallback(
+    ({ item }: { item: PickerItem }) =>
+      item.kind === "label" ? (
+        <T v="tiny" color={colors.muted} style={{ paddingTop: space.md, paddingBottom: space.xs, paddingHorizontal: space.sm }}>{item.label}</T>
+      ) : (
+        <PickerRow def={item.def} on={selectedSet.has(item.def.id)} multi={multi} onToggle={toggle} />
+      ),
+    [selectedSet, multi, toggle],
+  );
 
   return (
     <Sheet
       visible
       tall
-      title={options.title ?? (options.multi ? t("Add exercises") : t("Choose an exercise"))}
+      scroll={false}
+      title={options.title ?? (multi ? t("Add exercises") : t("Choose an exercise"))}
       onClose={() => onClose(null)}
       footer={
         <Row>
           <Button label={t("New exercise")} onPress={() => setCreating(true)} style={{ flex: 1 }} />
-          {options.multi ? <Button label={selected.length ? t("Add {n}", { n: selected.length }) : t("Add")} kind="primary" disabled={!selected.length} onPress={() => onClose(selected)} style={{ flex: 1 }} /> : null}
+          {multi ? <Button label={selected.length ? t("Add {n}", { n: selected.length }) : t("Add")} kind="primary" disabled={!selected.length} onPress={() => onClose(selected)} style={{ flex: 1 }} /> : null}
         </Row>
       }
     >
+      {/* Search and filters stay on top while the list scrolls under them. */}
       <TextField placeholder={t("Search exercises")} value={query} onChangeText={setQuery} autoCorrect={false} accessibilityLabel={t("Search exercises")} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.sm }} style={{ flexGrow: 0 }}>
         {(["chest", "back", "legs", "shoulders", "arms", "core"] as const).map((g) => {
           const members = groupMuscles(g);
           const on = members.every((m) => muscles.includes(m));
           return <Chip key={g} label={L.group(g)} selected={on} onPress={() => setMuscles(on ? muscles.filter((m) => !members.includes(m)) : [...new Set([...muscles, ...members])])} />;
         })}
       </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.sm }} style={{ flexGrow: 0 }}>
         {EQUIPMENT.map((q) => (
           <Chip key={q} label={L.equipment(q)} selected={equipment.includes(q)} onPress={() => setEquipment(equipment.includes(q) ? equipment.filter((x) => x !== q) : [...equipment, q])} />
         ))}
       </ScrollView>
-      {showRecent ? (
-        <View style={{ gap: 2 }}>
-          <T v="tiny" color={colors.muted}>{t("RECENT")}</T>
-          {recent.map(renderRow)}
-          <T v="tiny" color={colors.muted} style={{ marginTop: space.md }}>{t("ALL EXERCISES")}</T>
-        </View>
-      ) : null}
-      {results.length === 0 ? <T color={colors.muted} style={{ textAlign: "center", padding: space.lg }}>{t("No exercises match. Try fewer filters or create a new one.")}</T> : null}
-      <FlatList data={results} keyExtractor={(e) => e.id} renderItem={({ item }) => renderRow(item)} scrollEnabled={false} />
+      <FlatList
+        style={{ flex: 1, marginHorizontal: -space.sm }}
+        data={items}
+        keyExtractor={(item) => item.key}
+        renderItem={renderItem}
+        extraData={selectedSet}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        ListEmptyComponent={<T color={colors.muted} style={{ textAlign: "center", padding: space.lg }}>{t("No exercises match. Try fewer filters or create a new one.")}</T>}
+      />
       <CreateExercise
         visible={creating}
         initialName={query}

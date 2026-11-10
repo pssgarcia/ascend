@@ -458,7 +458,11 @@ function useAndroidKeyboardLift(active: boolean) {
   return { backdrop, ...state };
 }
 
-export function Sheet({ visible, onClose, title, children, footer, tall }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode; footer?: React.ReactNode; tall?: boolean }) {
+/**
+ * Bottom sheet (a centred dialog on desktop). `scroll={false}` hands scrolling to the content, e.g. a virtualized list
+ * under a fixed search field: a list inside the sheet's own scroll view cannot virtualize and mounts every row.
+ */
+export function Sheet({ visible, onClose, title, children, footer, tall, scroll = true }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode; footer?: React.ReactNode; tall?: boolean; scroll?: boolean }) {
   const insets = useSafeAreaInsets();
   const wide = useWide();
   const styles = getStyles();
@@ -473,9 +477,13 @@ export function Sheet({ visible, onClose, title, children, footer, tall }: { vis
         <View style={[styles.sheet, wide && styles.sheetWide, tall && { height: "85%" }, { paddingBottom: Math.max(insets.bottom, space.lg) }, raised]}>
           {wide ? null : <View style={styles.grab} />}
           {title ? <T v="h2" style={{ marginBottom: space.md }}>{title}</T> : null}
-          <KeyboardScrollView keyboardPadding={false} style={tall ? { flex: 1 } : { maxHeight: 520, flexShrink: 1 }} contentContainerStyle={{ gap: space.md }}>
-            {children}
-          </KeyboardScrollView>
+          {scroll ? (
+            <KeyboardScrollView keyboardPadding={false} style={tall ? { flex: 1 } : { maxHeight: 520, flexShrink: 1 }} contentContainerStyle={{ gap: space.md }}>
+              {children}
+            </KeyboardScrollView>
+          ) : (
+            <View style={[{ gap: space.md }, tall ? { flex: 1 } : { maxHeight: 520, flexShrink: 1 }]}>{children}</View>
+          )}
           {footer ? <View style={{ marginTop: space.md }}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>

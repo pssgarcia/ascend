@@ -283,6 +283,10 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] `Spinner`: a large spinning circle, no text; only for a first load that was not prefetched. Tests in `test/exercises.test.tsx`.
 - [ ] Not checked on the phone or the web (local `node_modules` is missing `expo-build-properties`, so Metro does not start here).
 
+## Exercise picker speed (2026-11-10, D104)
+- [x] Picker: fixed search and filters, one virtualized list (recent + all) that scrolls by itself (`Sheet scroll={false}`), memoized rows, a check circle in multi-select. Tests in `apps/mobile/test/picker.test.tsx`.
+- [ ] Not checked on the phone.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
