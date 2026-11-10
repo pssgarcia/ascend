@@ -1,4 +1,4 @@
-// Shared by the Vercel coach entries (api/tutor.js and api/tutor/[...path].js): caller address, platform deadline and the
+// Shared by the Vercel coach entries (api/tutor.js and api/tutor-generations.js): caller address, platform deadline and the
 // per-request scope (correlation id, observer, one terminal record, no-store responses).
 import { createCoachObserver, sanitizeRequestMetadata, type CoachErrorCategory, type CoachObserver, type CoachStage, type ExceptionClass } from "@ascend/tutor/server";
 import { getDeadline } from "@vercel/functions";

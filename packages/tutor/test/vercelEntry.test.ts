@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 const root = resolve(__dirname, "../../..");
 const entryTs = resolve(root, "api/tutor.ts");
 const entryJs = resolve(root, "api/tutor.js");
-const generationsJs = resolve(root, "api/tutor/[...path].js");
+const generationsJs = resolve(root, "api/tutor-generations.js");
+const legacyCatchAll = resolve(root, "api/tutor/[...path].js");
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const vercel = JSON.parse(readFileSync(resolve(root, "vercel.json"), "utf8"));
@@ -44,9 +45,9 @@ describe("root Vercel entry api/tutor", () => {
     expect(cmd).toMatch(/bundle:vercel-tutor/);
     expect(cmd.indexOf("bundle:vercel-tutor")).toBeLessThan(cmd.indexOf("build:web"));
     // Both coach functions state their own duration: the generation catch-all is not covered by the tutor.js rule.
-    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/tutor.js", "api/tutor/*.js"]);
+    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/tutor-generations.js", "api/tutor.js"]);
     expect(vercel.functions["api/tutor.js"].maxDuration).toBe(60);
-    expect(vercel.functions["api/tutor/*.js"].maxDuration).toBe(60);
+    expect(vercel.functions["api/tutor-generations.js"].maxDuration).toBe(60);
   });
 
   it("committed api/tutor.js is up to date with its sources (run `npm run bundle:vercel-tutor`)", async () => {
@@ -67,6 +68,48 @@ describe("root Vercel entry api/tutor", () => {
     expect(read(entryJs)).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
     const { bundleVercelGenerations } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
     const fresh: string = await bundleVercelGenerations({ write: false });
-    expect(fresh === js, "api/tutor/[...path].js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
+    expect(fresh === js, "api/tutor-generations.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
   }, 30_000);
+
+  // PROD-1: the platform routed only ONE path segment to api/tutor/[...path].js, so GET :id, POST :id/ack and POST :id/retry
+  // never reached the function (X-Vercel-Error NOT_FOUND). Plain functions need an explicit rewrite for a splat route.
+  describe("generation mailbox routing", () => {
+    const rewrites: Array<{ source: string; destination: string }> = vercel.rewrites ?? [];
+    const id = "6f1c0b3e-8a52-4d1e-9d63-2f4a7c9e1b10";
+    // Evaluates the path rewrites with Vercel's source syntax for what this config uses: literal segments and `:name*` (zero or more
+    // segments). The SPA fallback is a regex source and is not a path rewrite, so it is skipped here.
+    function apply(url: string): { destination: string } | null {
+      for (const r of rewrites) {
+        const star = r.source.lastIndexOf("/:");
+        if (star < 0 || !r.source.endsWith("*") || !r.source.startsWith("/api/")) continue;
+        const prefix = r.source.slice(0, star);
+        const param = r.source.slice(star + 1); // ":path*"
+        if (url !== prefix && !url.startsWith(prefix + "/")) continue;
+        const rest = url.slice(prefix.length).replace(/^\/+|\/+$/g, "");
+        return { destination: r.destination.replace(param, rest) };
+      }
+      return null;
+    }
+
+    it("does not rely on a bracket file name, which the platform matched for one segment only", () => {
+      expect(existsSync(legacyCatchAll)).toBe(false);
+    });
+
+    it("sends all four mailbox routes (create, get, ack, retry) to the generation function with the path kept", () => {
+      expect(apply("/api/tutor/generations")?.destination).toBe("/api/tutor-generations?path=");
+      expect(apply(`/api/tutor/generations/${id}`)?.destination).toBe(`/api/tutor-generations?path=${id}`);
+      expect(apply(`/api/tutor/generations/${id}/ack`)?.destination).toBe(`/api/tutor-generations?path=${id}/ack`);
+      expect(apply(`/api/tutor/generations/${id}/retry`)?.destination).toBe(`/api/tutor-generations?path=${id}/retry`);
+    });
+
+    it("leaves the synchronous endpoint, other api paths and the app shell alone", () => {
+      expect(apply("/api/tutor")).toBeNull();
+      expect(apply("/api/tutor/other")).toBeNull();
+      expect(apply("/api/tutor/generationsX")).toBeNull();
+    });
+
+    it("keeps the SPA fallback away from /api/", () => {
+      expect(rewrites.some((r) => r.destination === "/index.html" && r.source.includes("(?!api/"))).toBe(true);
+    });
+  });
 });
