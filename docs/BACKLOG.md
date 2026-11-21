@@ -23,6 +23,8 @@ Personal data from the user's documents (names, registration numbers, PDFs) is n
 - Log weight (any frequency); show 7-day moving average and weekly rate ("-0.6 kg/week").
 - Foundation for the phase-aware coach, the strength-loss alert and the check-in report.
 - Optional body measurements and progress photos (photos stay on device / user's own storage).
+  Body measurements were requested by a user through in-app feedback (noted 2026-11-20); Free feature in the
+  Ascend Pro spec (`docs/PRO-SPEC.md`).
 
 ## Diet ("Dieta" tab)
 Goal: track **adherence to a professional's protocol**, not calorie counting. The nutritionist already did the math;
@@ -95,6 +97,10 @@ Suggested priority: RIR per set → weekly volume per muscle vs target (suggeste
 - **Health Connect** (Android): weight, steps, sleep. Native app only; not possible in the iPhone PWA
   (Apple Health would need a native iOS build).
 - **Share workout as an image** (summary + records) for WhatsApp/stories.
+- **Social feed** (user request, 2026-11-20): follow friends, see their finished workouts in a feed, react/comment,
+  share a workout or routine by link. Needs: public profile + privacy settings (private by default; health data is
+  sensitive under LGPD), opt-in per workout, moderation/blocking, and server-side tables outside the sync model
+  (workouts stay private documents; the feed reads a published copy). Not tied to billing.
 
 ## Coach cost, auth and monetization
 Estimates only (no live call yet), from the current gateway (Opus 5.5, effort high, context up to 25 exercises × 6

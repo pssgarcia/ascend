@@ -288,6 +288,12 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] Coach: the AI notice ("The Coach is an AI and can make mistakes…") moved from under the composer to under the latest AI answer only (not under offline rule answers or failures); tests in `test/coach.test.tsx`.
 - [ ] Not checked on the phone.
 
+## Ascend Pro billing spec (2026-11-20, D105–D110)
+- [x] `docs/PRO-SPEC.md` v2.0: Pro v1 = coach, unlimited routines, weekly summary; account required; routine limit
+  by database trigger; weekly summary on demand; derived entitlements with manual grants; provider interface + mock.
+- [ ] Implementation (PR-02 onward). Blocked for the real gateway only: CNPJ and gateway choice. Pending product
+  decisions listed in the spec, section 5.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
