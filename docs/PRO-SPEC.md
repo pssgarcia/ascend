@@ -2,7 +2,7 @@
 
 **Versão:** 2.1 (2026-11-26)
 **Status:** Escopo da v1 aprovado; implementação pendente
-**Decisões:** D105–D118 em `docs/DECISIONS.md`
+**Decisões:** D105–D119 em `docs/DECISIONS.md`
 **Objetivo:** monetizar o Ascend PWA sem piorar o plano Free, sem acoplar as regras de negócio ao gateway e sem perder o
 funcionamento offline durante o treino.
 
@@ -100,6 +100,8 @@ Ao lançar o billing, o app passa a exigir conta. O modo "usar sem conta" (dados
 - Comentário do coach no resumo pós-treino (2.4).
 - Medidas corporais: funcionalidade Free nova, com spec própria (BACKLOG "Bodyweight + trend").
 - Compras na App Store / Play Store (fase das lojas; ver 3.7).
+- B2B2C para consultorias (D119): vem depois do lançamento do Pro. O billing só precisa não fechar a porta: o Pro
+  patrocinado é um grant `org`, e a consultoria é mais um pagador. Termos em `GLOSSARY.md`.
 
 ---
 
@@ -278,7 +280,7 @@ PWA ──checkout──► apps/api ──► Gateway
 | `plans` | Catálogo: `code` (`free`, `pro`), `name`, `active`, `limits` jsonb (`routines`: 5 ou null; `daily_coach`: 10; `rolling_30d_coach`: 150; `weekly_summary_retries`: 1), `features` jsonb. Preços e intervalos (mensal, anual) por plano. |
 | `billing_customers` | `user_id` ↔ `provider` + `provider_customer_id` (único por provider). |
 | `subscriptions` | `id`, `user_id`, `provider` (`web_<gateway>`, futuramente `app_store`, `play_store`), `provider_subscription_id` (único por provider), `plan_code`, `status` (normalizado, 3.4), `current_period_start`, `current_period_end`, `cancel_at_period_end`, `created_at`, `updated_at`. |
-| `entitlement_grants` | Acessos manuais: `user_id`, `plan_code`, `reason` (`owner`, `tester`, `comp`, `support`, `trial`), `expires_at` (nulo = sem prazo), `created_by`, `created_at`. Substitui `COACH_OWNER_IDS`. |
+| `entitlement_grants` | Acessos manuais: `user_id`, `plan_code`, `reason` (`owner`, `tester`, `comp`, `support`, `trial`; futuramente `org` para o Pro patrocinado por uma consultoria, D119), `expires_at` (nulo = sem prazo), `created_by`, `created_at`. Substitui `COACH_OWNER_IDS`. |
 | `coach_bonus_credits` | Bônus do anual (D116): `user_id`, `subscription_id`, `period_start`, `granted`, `used`, `expires_at`. Único em `(subscription_id, period_start)`. |
 | `billing_events` | `id`, `provider`, `provider_event_id`, `event_type`, `payload` jsonb, `received_at`, `processed_at`, `processing_status`, `error`. Único em `(provider, provider_event_id)`. |
 | `weekly_summaries` | `user_id`, `week_start`, `status`, `indicators` jsonb, `interpretation` jsonb, `prompt_version`, `created_at`. Único em `(user_id, week_start)`. |
