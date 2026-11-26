@@ -239,6 +239,39 @@ describe("sync", () => {
       expect(remote.pushes[0]).toContain("workout:bad");
     });
 
+    it("over the Free routine limit, is offered again on every sync until the cloud takes it", async () => {
+      const remote = memoryRemote();
+      let full = true;
+      const pushes: string[][] = [];
+      const a = new Device(createMemoryStorage(), {
+        pull: remote.pull,
+        push: async (docs) => {
+          pushes.push(docs.map((d) => d.key));
+          const over = (d: SyncDoc) => full && (d.key.startsWith("routine:") || d.key.startsWith("routine_version:"));
+          await remote.push(docs.filter((d) => !over(d)));
+          return {
+            rejected: docs.filter(over).map((d) => ({
+              key: d.key,
+              message: d.kind === "routine" ? "routine limit exceeded (5 of 5)" : "routine missing for version r:1",
+            })),
+          };
+        },
+      });
+      const r = createRoutine({ name: "Sixth" }, ctx);
+      await a.storage.routines.saveVersion(r);
+      const first = await a.sync();
+      expect(first.skipped.map((x) => x.message)).toEqual(expect.arrayContaining(["routine limit exceeded (5 of 5)"]));
+      expect(a.state.quarantined ?? {}).toEqual({});
+
+      // Unchanged, but sent again: after an upgrade (or a deletion) the cloud takes it.
+      full = false;
+      pushes.length = 0;
+      const second = await a.sync();
+      expect(pushes[0]).toEqual(expect.arrayContaining([`routine:${r.id}`]));
+      expect(second.skipped).toEqual([]);
+      expect(remote.rows.has(`routine:${r.id}`)).toBe(true);
+    });
+
     it("is not quarantined when the whole sync fails (account quota); the same documents are offered again", async () => {
       const remote = memoryRemote();
       let full = true;

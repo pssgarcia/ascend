@@ -19,6 +19,7 @@ import { queueCloudDeletions, useCloud } from "../core/CloudProvider";
 import { useData } from "../core/AppProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
 import { colors, space } from "../ui/theme";
+import { useRoutineLimit } from "../core/useRoutineLimit";
 
 /** Name of each profile field in the import confirmation. */
 const profileFieldLabel = (field: keyof UserProfile): string => {
@@ -56,6 +57,7 @@ export default function Settings() {
   const cloud = useCloud();
   const { entitlement } = useEntitlement();
   const { confirm, dialog } = useConfirm();
+  const limit = useRoutineLimit();
   const imported = useData((r) => r.app.history.importedCount());
   const install = useInstallApp();
 
@@ -156,6 +158,8 @@ export default function Settings() {
       return;
     }
     setConflicts(null);
+    // Clashing routines are replaced or kept; only the others are new (D108).
+    if (!(await limit.ensureRoom(csv.chosen.filter((name) => !csv.existing.includes(name)).length))) return;
     setCsvBusy(true);
     try {
       const order = csv.candidates.map((c) => c.title).filter((t) => csv.chosen.includes(t));
@@ -355,6 +359,7 @@ export default function Settings() {
         ) : null}
       </Sheet>
       {dialog}
+      {limit.dialog}
     </Screen>
   );
 }

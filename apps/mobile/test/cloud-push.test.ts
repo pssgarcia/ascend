@@ -30,4 +30,20 @@ describe("supabaseRemote.push", () => {
     expect(out).toEqual({ rejected: [{ key: "folder:2", message: "invalid input syntax" }] });
     expect(calls).toEqual([3, 1, 1, 1]);
   });
+
+  it("sends routines before their versions, whatever order they come in", async () => {
+    const tables: string[] = [];
+    const db = {
+      from: (table: string) => ({
+        upsert: async () => {
+          tables.push(table);
+          return { error: null };
+        },
+      }),
+    } as unknown as SupabaseClient;
+    const version: SyncDoc = { key: "routine_version:r1:1", kind: "routine_version", data: {}, deleted: false, updatedAt: 1 };
+    const routine: SyncDoc = { key: "routine:r1", kind: "routine", data: { id: "r1" }, deleted: false, updatedAt: 1 };
+    await supabaseRemote(db).push([version, routine]);
+    expect(tables).toEqual(["routines", "routine_versions"]);
+  });
 });

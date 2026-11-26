@@ -15,6 +15,7 @@ import {
   type WorkoutRevision,
 } from "@ascend/domain";
 import { exportBackup, importBackup, type BackupFile } from "./backup";
+import { isPlanLimitMessage } from "./cloudTables";
 import { sameSnapshot, stableStringify } from "./util";
 
 // Local-first sync. The device database stays the source of truth for the UI; a remote document store
@@ -251,7 +252,7 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
     const message = rejected.get(doc.key);
     if (message === undefined) continue;
     report.skipped.push({ key: doc.key, direction: "push", reason: "refused", message });
-    if (!doc.deleted) quarantined[doc.key] = { hash: hashDoc(doc.data), message };
+    if (!doc.deleted && !isPlanLimitMessage(message)) quarantined[doc.key] = { hash: hashDoc(doc.data), message };
   }
 
   // 3) New base: what the remote now holds.

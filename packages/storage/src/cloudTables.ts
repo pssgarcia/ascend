@@ -72,6 +72,13 @@ export interface UpsertFailure {
 export const isQuotaFailure = (e: UpsertFailure): boolean => e.code === "23514" && /^storage quota exceeded/.test(e.message);
 
 /**
+ * The Free plan's routine limit (migration 0016): a routine over the limit, or a version of a routine the server does
+ * not have. Unlike a malformed document, it can pass later (after an upgrade or a deletion), so it is offered again on
+ * every sync instead of being quarantined.
+ */
+export const isPlanLimitMessage = (message: string): boolean => /^routine (limit exceeded|missing for version)/.test(message);
+
+/**
  * The database refused these values because of their content: SQLSTATE class 22 (out of range, bad text for the column
  * type), 23502 (NOT NULL) or a per-document check such as the size cap (23514). Retrying one by one tells which
  * document it is; anything else (network, expired sign-in, permissions, the account quota) would fail every row alike.

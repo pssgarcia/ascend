@@ -17,6 +17,7 @@ import { Icon } from "../ui/graphics";
 import { Button, Card, Chip, NavHeader, Row, Screen, Sheet, Spinner, T, TextField } from "../ui/kit";
 import { RestPicker } from "../ui/RestPicker";
 import { colors, radius, space } from "../ui/theme";
+import { useRoutineLimit } from "../core/useRoutineLimit";
 
 interface RoutineRow {
   name: string;
@@ -68,6 +69,7 @@ export default function ImportPlan() {
   const router = useRouter();
   const { rt, profile, toast, bump } = useApp();
   const pick = usePicker();
+  const limit = useRoutineLimit();
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const [defs, setDefs] = useState<Map<string, ExerciseDefinition>>(new Map());
@@ -156,6 +158,8 @@ export default function ImportPlan() {
       return;
     }
     setConflicts(null);
+    // Clashing routines are replaced or kept; only the others are new (D108).
+    if (!(await limit.ensureRoom(chosen.filter((r) => !r.exists).length))) return;
     setBusy(true);
     try {
       const res = await rt.app.routines.importPlan({ routines: chosen, restSeconds: review.rest, effort: EFFORT(), folderName: review.folder, replace: replace ?? [] });
@@ -375,6 +379,7 @@ export default function ImportPlan() {
           </View>
         ) : null}
       </Sheet>
+      {limit.dialog}
     </Screen>
   );
 }

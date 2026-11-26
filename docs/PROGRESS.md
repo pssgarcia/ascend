@@ -315,6 +315,17 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
   and coach usage (30-day cap shown only when 20 or fewer are left), last saved plan when offline. pt-BR texts.
 - [x] `test/plan.test.tsx` (8 tests); full suite and typecheck green. Not yet seen on the phone.
 
+## Free routine limit (2026-11-26, PR-04 #57)
+- [x] `supabase/migrations/0016_routine_limit.sql`: trigger on `routines` refuses a new or restored routine past the
+  plan's limit (23514 `routine limit exceeded`, per-user advisory lock, archived count, edits/archive/delete always pass);
+  trigger on `routine_versions` refuses versions of a routine the server lacks. Only a person's own writes are checked.
+- [x] Sync: routines pushed before their versions; refusals over the limit are offered again on every sync (not
+  quarantined), so they go up after an upgrade or a deletion.
+- [x] App: `useRoutineLimit` before New routine, Duplicate, Save as routine, PDF plan import and CSV import (explains the
+  limit, "See plans" → `/plan`); refused routines marked "Not synced: Free plan limit" on the Workout tab.
+- [x] Tests: `supabase/test/routine-limit.test.ts` (10), storage sync (+1), push order (+1), `test/routine-limit.test.tsx` (5).
+- [ ] Run 0016 in the Supabase SQL editor before merging to `main`.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
