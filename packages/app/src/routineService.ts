@@ -269,8 +269,6 @@ export class RoutineService {
     });
   }
 
-  // ---- folders and ordering ----
-
   folders(): Promise<RoutineFolder[]> {
     return this.repo.folders.list();
   }
@@ -318,8 +316,6 @@ export class RoutineService {
     for (const m of moved) await this.repo.saveMetadata(m);
     return moved;
   }
-
-  // ---- programs ----
 
   programs(): Promise<Program[]> {
     return this.deps.storage.programs.list();
