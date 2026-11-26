@@ -133,7 +133,6 @@ export function detectLivePRs(
   if (set.type === "warmup" && !opts.includeWarmups) return [];
   const exercise = target.exercise;
 
-  // All completed, counted sets of the same exercise in this session, in order.
   const sameExercise: Array<{ key: string; set: CompletedSet }> = [];
   session.exercises.forEach((ex, i) => {
     if (ex.exercise.exerciseId !== exercise.exerciseId) return;

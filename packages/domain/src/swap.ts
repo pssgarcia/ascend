@@ -3,12 +3,10 @@ import { err } from "./errors";
 import type { Recommendation } from "./coaching";
 import type { Routine } from "./planning";
 
-// ---------------------------------------------------------------------------
 // Exercise swaps proposed by the AI coach (Contract A). The coach may only suggest replacing one exercise of a
 // routine by a compatible one; it never sets loads, sets or reps (the deterministic engine does). A swap is a
 // proposal until the user applies it. Compatibility is checked here, from recorded data, and the model gets no
 // chance to repair a rejected swap.
-// ---------------------------------------------------------------------------
 
 export type SwapIssueCode =
   | "unknown_routine"

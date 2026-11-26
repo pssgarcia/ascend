@@ -103,9 +103,7 @@ export function suggestKind(equipment: Equipment, primaryMuscle: Muscle): Exerci
   return "weight_reps";
 }
 
-// ---------------------------------------------------------------------------
 // Search (SPEC C5)
-// ---------------------------------------------------------------------------
 
 export function normalizeText(text: string): string {
   return text
@@ -219,9 +217,7 @@ export function recentExerciseIds(
   return [...seen];
 }
 
-// ---------------------------------------------------------------------------
 // Simplified muscle groups (SPEC C2, A6)
-// ---------------------------------------------------------------------------
 
 const GROUP_OF: Partial<Record<Muscle, SimplifiedGroup>> = {
   abdominals: "core",

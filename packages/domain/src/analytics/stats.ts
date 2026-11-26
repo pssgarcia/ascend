@@ -75,9 +75,7 @@ export function muscleDistribution(
   return out;
 }
 
-// ---------------------------------------------------------------------------
 // Exercise progress (SPEC A7)
-// ---------------------------------------------------------------------------
 
 export type ProgressMetric = "weight" | "one_rm" | "volume" | "reps" | "duration" | "distance";
 

@@ -219,10 +219,6 @@ export function validateDietProtocol(p: DietProtocol): void {
   if (p.freeMeal && !(p.freeMeal.perWeek >= 0 && p.freeMeal.replacesLastMeals >= 1)) throw err.invalid("Invalid free meal rule");
 }
 
-// ---------------------------------------------------------------------------
-// Dates
-// ---------------------------------------------------------------------------
-
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 
 /** Local calendar day of a moment, given the device's offset from UTC in minutes. */
@@ -243,10 +239,6 @@ export function weekday(date: string): number {
 export function weekStartOf(date: string, weekStartsOn: number): string {
   return addDays(date, -((weekday(date) - weekStartsOn + 7) % 7));
 }
-
-// ---------------------------------------------------------------------------
-// Adherence
-// ---------------------------------------------------------------------------
 
 export function emptyDietDay(date: string, protocolId: string, now: EpochMs): DietDay {
   return { date, protocolId, meals: {}, waterMl: 0, supplements: {}, freeMeal: false, updatedAt: now };
@@ -317,9 +309,7 @@ export function freeMealStatus(p: DietProtocol, days: DietDay[], date: string, w
   return { perWeek: rule.perWeek, usedThisWeek, usedToday, lost, available: !usedToday && !lost && usedThisWeek < rule.perWeek };
 }
 
-// ---------------------------------------------------------------------------
 // Numbers derived from the protocol (never new prescriptions)
-// ---------------------------------------------------------------------------
 
 /** Dose of a supplement for the current bodyweight, rounded to half a unit. Undefined when it needs a weight we do not have. */
 export function supplementDose(s: DietSupplement, bodyweightKg: number | undefined): { amount: number; unit: string } | undefined {
