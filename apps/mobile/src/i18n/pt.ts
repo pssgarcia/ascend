@@ -1091,6 +1091,7 @@ const pt: Record<string, string> = {
   "The coach can only propose exercise swaps.": "O coach só pode propor trocas de exercício.",
   "The swap refers to a routine exercise that no longer exists": "A troca se refere a um exercício da rotina que não existe mais",
   "The AI coach is not available for this account yet": "O coach de IA ainda não está disponível para esta conta",
+  "The AI coach is part of Ascend Pro": "O coach de IA faz parte do Ascend Pro",
   "The coach model is busy right now; try again in a minute": "O modelo do coach está ocupado agora; tente de novo em um minuto",
   "The coach model is unavailable right now; try again in a moment": "O modelo do coach está indisponível agora; tente de novo em instantes",
   "The coach model took too long to answer; try again": "O modelo do coach demorou demais para responder; tente de novo",

@@ -1,5 +1,6 @@
 import { GenerationViewSchema, type GenerationView } from "./generationProtocol";
 import type { GenerationRepository } from "./generations";
+import { quotaOf } from "./server";
 
 // Server-only. The mailbox repository over the service-role RPCs of supabase/migrations/0014_coach_generations.sql. It knows
 // nothing about credentials: the host supplies `rpc`, a function that calls one RPC by name with named JSON parameters (the
@@ -33,14 +34,17 @@ export function createGenerationRepository(rpc: GenerationRpc): GenerationReposi
         p_schema_version: a.schemaVersion,
         p_deadline_at: a.deadlineAt,
         p_limit: a.dailyLimit,
-      })) as { outcome?: string; generation?: unknown } | null;
+      })) as { outcome?: string; generation?: unknown; quota?: unknown } | null;
       switch (out?.outcome) {
         case "created":
+          return { outcome: out.outcome, generation: view(out.generation), quota: quotaOf(out.quota) };
         case "existing":
           return { outcome: out.outcome, generation: view(out.generation) };
+        case "plan_required":
+        case "over_quota":
+          return { outcome: out.outcome, quota: quotaOf(out.quota) };
         case "fingerprint_conflict":
         case "active_conflict":
-        case "over_quota":
           return { outcome: out.outcome };
         default:
           throw bad("accept outcome");
@@ -80,16 +84,19 @@ export function createGenerationRepository(rpc: GenerationRpc): GenerationReposi
         p_schema_version: a.schemaVersion,
         p_deadline_at: a.deadlineAt,
         p_limit: a.dailyLimit,
-      })) as { outcome?: string; generation?: unknown } | null;
+      })) as { outcome?: string; generation?: unknown; quota?: unknown } | null;
       switch (out?.outcome) {
         case "created":
+          return { outcome: out.outcome, generation: view(out.generation), quota: quotaOf(out.quota) };
         case "existing":
         case "stale":
         case "not_failed":
           return { outcome: out.outcome, generation: view(out.generation) };
+        case "plan_required":
+        case "over_quota":
+          return { outcome: out.outcome, quota: quotaOf(out.quota) };
         case "not_found":
         case "active_conflict":
-        case "over_quota":
           return { outcome: out.outcome };
         default:
           throw bad("retry outcome");

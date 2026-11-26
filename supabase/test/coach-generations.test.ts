@@ -20,6 +20,10 @@ beforeAll(async () => {
   await db.query("insert into auth.users (id, email) values ($1, 'owner@example.com')", [OWNER]);
   stranger = crypto.randomUUID();
   await db.query("insert into auth.users (id, email) values ($1, 'stranger@example.com')", [stranger]);
+  // The coach is a Pro feature (0017): Pro launched, both accounts on Pro, and a daily limit above the 30 the tests pass.
+  await db.query("update public.app_flags set enabled = true where key = 'pro'");
+  await db.query(`update public.plans set limits = limits || '{"daily_coach": 100, "rolling_30d_coach": 10000}' where code = 'pro'`);
+  for (const id of [OWNER, stranger]) await db.query("insert into public.entitlement_grants (user_id, plan_code, reason) values ($1, 'pro', 'tester')", [id]);
 }, 60_000);
 
 const uuid = () => crypto.randomUUID();
@@ -83,6 +87,7 @@ const openTickets = (user: string) => count("select count(*) as n from public.co
 async function freshOwnerlessUser() {
   const id = uuid();
   await db.query("insert into auth.users (id, email) values ($1, $2)", [id, `${id}@example.com`]);
+  await db.query("insert into public.entitlement_grants (user_id, plan_code, reason) values ($1, 'pro', 'tester')", [id]);
   return id;
 }
 
@@ -443,7 +448,7 @@ describe("lifecycle guard (direct writes cannot break the rules)", () => {
 });
 
 describe("who may read and write", () => {
-  it("the owner reads their own attempts; another account, anon and a non-allowlisted account read nothing", async () => {
+  it("each person reads their own attempts (0017: no owner allowlist); another account and anon read nothing", async () => {
     const a = await accept();
     const token = uuid();
     await claim(a.generation.generationId, token);
@@ -454,9 +459,9 @@ describe("who may read and write", () => {
     expect(request.rows).toHaveLength(1);
     expect((await as(db, { user: stranger }, (tx) => tx.query("select id from public.coach_generations where id = $1", [a.generation.generationId]))).rows).toHaveLength(0);
     expect(await errorCode(() => as(db, "anon", (tx) => tx.query("select id from public.coach_generations")))).toBe(PERMISSION_DENIED);
-    // An allowlist control: a signed-in non-owner with a row of their own still cannot read it (the policy names the owner).
+    // 0017 replaced the owner-only policy: any account reads its own rows, and only those.
     await accept({ user: stranger });
-    expect((await as(db, { user: stranger }, (tx) => tx.query("select id from public.coach_generations where user_id = $1", [stranger]))).rows).toHaveLength(0);
+    expect((await as(db, { user: stranger }, (tx) => tx.query("select user_id from public.coach_generations"))).rows).toEqual([{ user_id: stranger }]);
   });
 
   it("clients cannot insert, update or delete, and cannot read private columns", async () => {
@@ -491,7 +496,7 @@ describe("who may read and write", () => {
   });
 });
 
-describe("the synchronous coach quota of 0006-0008 is untouched", () => {
+describe("the synchronous coach quota of 0006-0008 still works", () => {
   it("consume_coach_quota and finish_coach_call still work for a signed-in user, with refunds", async () => {
     const user = await freshOwnerlessUser();
     const { q } = await as(db, { user }, async (tx) => (await tx.query<{ q: { left: number; ticket: string } }>("select public.consume_coach_quota(30) as q")).rows[0]!);

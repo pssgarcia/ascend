@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CoachAnswerSchema, RemoteCoach, type CoachQuestion, type ReplyContext, type TrainingContext, type TutorOutput } from "../src";
 import { ScriptedGateway, handleTutorRequest, type TutorEnv } from "../src/server";
-import { coachOutput, world } from "./fixtures";
+import { QUOTA, coachOutput, world } from "./fixtures";
 
 // Existing, new and reply conversations through the real client contract (RemoteCoach) and the real server validation
 // (handleTutorRequest), joined by an in-process transport. Only the model is scripted.
@@ -22,8 +22,7 @@ function transport(gateway: ScriptedGateway) {
   const fetchImpl = (async (_url: string, init: RequestInit) => {
     const res = await handleTutorRequest(JSON.parse(String(init.body)), env, {
       authorization: "Bearer jwt",
-      user: async () => ({ id: OWNER }),
-      quota: async () => ({ ticket: "t" }),
+      quota: async () => ({ ticket: "t", quota: QUOTA }),
       callLog: async () => {},
       log: () => {},
       gatewayFactory: () => gateway,
@@ -88,7 +87,7 @@ describe("session and reply matrix (client contract + server validation)", () =>
 describe("invalid requests make zero provider calls", () => {
   const rawPost = async (body: unknown) => {
     const gateway = new ScriptedGateway([coachOutput()]);
-    const res = await handleTutorRequest(body, env, { authorization: "Bearer jwt", user: async () => ({ id: OWNER }), quota: async () => ({ ticket: "t" }), callLog: async () => {}, log: () => {}, gatewayFactory: () => gateway });
+    const res = await handleTutorRequest(body, env, { authorization: "Bearer jwt", quota: async () => ({ ticket: "t", quota: QUOTA }), callLog: async () => {}, log: () => {}, gatewayFactory: () => gateway });
     return { res, gateway };
   };
 
@@ -132,8 +131,7 @@ describe("invalid requests make zero provider calls", () => {
     const gateway = new ScriptedGateway([swap]);
     const res = await handleTutorRequest({ request: "Sim", context, replyContext: { question: "Quer trocar o exercicio?", kind: "closed", selectedOption: "Sim" } }, env, {
       authorization: "Bearer jwt",
-      user: async () => ({ id: OWNER }),
-      quota: async () => ({ ticket: "t" }),
+      quota: async () => ({ ticket: "t", quota: QUOTA }),
       callLog: async () => {},
       log: () => {},
       gatewayFactory: () => gateway,

@@ -294,23 +294,25 @@ describe("profiles", () => {
 });
 
 describe("coach quota", () => {
+  const proUser = async (user: string) => {
+    await db.query("update public.app_flags set enabled = true where key = 'pro'");
+    await db.query("insert into public.entitlement_grants (user_id, plan_code, reason) values ($1, 'pro', 'tester')", [user]);
+  };
+
   it("only signed-in people can spend it", async () => {
     expect(await errorCode(() => as(db, "anon", (tx) => tx.query("select public.consume_coach_quota(30)")))).toBe(RLS_VIOLATION);
   });
 
-  it("the daily limit is clamped to 100 whatever the caller passes", async () => {
+  it("Free people are refused; on Pro the daily limit is the plan's, whatever the caller passes (0017)", async () => {
     const user = await newUser(db);
-    const left = await as(db, { user }, async (tx) => {
-      const out: number[] = [];
-      for (let i = 0; i < 101; i++) {
-        const { rows } = await tx.query<{ q: { left: number } }>("select public.consume_coach_quota(1000000) as q");
-        out.push(rows[0]!.q.left);
-      }
-      return out;
-    });
-    expect(left[0]).toBe(99);
-    expect(left[99]).toBe(0);
-    expect(left[100]).toBe(-1);
+    const ask = (limit: number) => as(db, { user }, async (tx) => (await tx.query<{ q: { left: number; status: string } }>("select public.consume_coach_quota($1) as q", [limit])).rows[0]!.q);
+    expect(await ask(1_000_000)).toMatchObject({ status: "plan_required", left: -1 });
+    await proUser(user);
+    const left: number[] = [];
+    for (let i = 0; i < 11; i++) left.push((await ask(1_000_000)).left);
+    expect(left[0]).toBe(9);
+    expect(left[9]).toBe(0);
+    expect(left[10]).toBe(-1);
   });
 
   it("counts cannot be written directly, and each person reads only their own", async () => {
@@ -330,6 +332,7 @@ describe("coach quota", () => {
   it("a ticket is closed only by its owner, once, and a failed answer gives the question back", async () => {
     const user = await newUser(db);
     const thief = await newUser(db);
+    await proUser(user);
     const ticket = await as(db, { user }, async (tx) => {
       const { rows } = await tx.query<{ q: { ticket: string } }>("select public.consume_coach_quota(30) as q");
       return rows[0]!.q.ticket;

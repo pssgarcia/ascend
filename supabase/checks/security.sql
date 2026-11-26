@@ -122,6 +122,10 @@ checks(area, object, status, detail) as (
        and table_name = 'profiles' and column_name = 'display_name'), 'profiles.display_name'),
     ('0016 routine limit', exists (select 1 from pg_trigger where tgname = 'enforce_routine_limit' and tgenabled <> 'D'),
        'Free routine limit trigger + pro flag'),
+    ('0017 coach by plan', exists (select 1 from information_schema.columns where table_schema = 'public'
+       and table_name = 'coach_tickets' and column_name = 'bonus_credit_id')
+       and not exists (select 1 from pg_policies where schemaname = 'public' and qual like '%d41da888%'),
+       'coach gated by plan and pro flag, annual bonus, no hard-coded owner in policies'),
     ('0015 billing', exists (select 1 from public_tables where name = 'subscriptions'), 'plans, subscriptions, grants'),
     ('0012 drop documents', not exists (select 1 from public_tables where name = 'documents'), 'legacy documents table gone')
   ) m(name, applied, detail)

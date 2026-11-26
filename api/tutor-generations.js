@@ -1630,6 +1630,7 @@ var COACH_ERROR_CATEGORIES = [
   "api",
   "unauthorized",
   "forbidden",
+  "plan_required",
   "rate_limited",
   "provider_unavailable",
   "timeout",
@@ -2173,9 +2174,6 @@ async function runCoach(gateway, question, now = Date.now, options = {}) {
   return { output, flags: [...new Set(sem.flags)], retried: attempts > 1, model: { ...gateway.info, model: model ?? gateway.info.model }, usage, attempts, issueCodes, swap: output.swapProposal !== null, costUsd: cost };
 }
 
-// packages/tutor/src/owner.ts
-var COACH_OWNER_IDS = ["d41da888-43c0-481c-ad30-9eacd9388724"];
-
 // packages/tutor/src/generations.ts
 import { createHash } from "node:crypto";
 
@@ -2279,7 +2277,7 @@ function inputFingerprint(question) {
 }
 function storedCategory(code) {
   if (code === "rate_limited") return "provider_rate_limited";
-  if (code === "unauthorized" || code === "forbidden") return "api";
+  if (code === "unauthorized" || code === "forbidden" || code === "plan_required") return "api";
   return code;
 }
 function failureMessage(category) {
@@ -2335,7 +2333,6 @@ async function handleGenerationRequest(route, body, authorization, deps) {
   } catch {
     return stop("auth", 502, "auth_unavailable", "Could not check your account; try again in a moment", authSpan);
   }
-  if (!(deps.owners ?? COACH_OWNER_IDS).includes(userId)) return stop("auth", 403, "forbidden", "The AI coach is not available for this account yet", authSpan);
   authSpan.end();
   try {
     if (route.kind === "get") {
@@ -2363,7 +2360,7 @@ async function handleGenerationRequest(route, body, authorization, deps) {
     const platformEnd = deps.platformDeadlineMs;
     const cutoffMs = invocationDeadlineMs(startedAt, platformEnd);
     const leaseEnd = Math.min(startedAt + TUTOR_FUNCTION_BUDGET_MS, platformEnd ?? Number.POSITIVE_INFINITY) + LEASE_MARGIN_MS;
-    const dailyLimit = Number(env2.COACH_DAILY_LIMIT) > 0 ? Math.floor(Number(env2.COACH_DAILY_LIMIT)) : DEFAULT_DAILY_LIMIT;
+    const dailyLimit = dailyCap(env2);
     const ids = { generationId: newId(), assistantMessageId: newId(), swapRecommendationId: newId() };
     const common = { userId, fingerprint: inputFingerprint(question), ...ids, requestedModel: gateway.info.model, promptVersion: PROMPT_VERSION, schemaVersion: GENERATION_SCHEMA_VERSION, deadlineAt: new Date(leaseEnd).toISOString(), dailyLimit };
     const span = traceStage(observer, "generation_accept", {}, now);
@@ -2381,8 +2378,14 @@ async function handleGenerationRequest(route, body, authorization, deps) {
         return stop("generation_accept", 409, "conflict", "This message was already sent with different content", span);
       case "active_conflict":
         return stop("generation_accept", 409, "conflict", "The coach is still answering the previous message in this chat", span, "active_generation");
-      case "over_quota":
-        return stop("generation_accept", 429, "quota_exceeded", "You reached today's limit of coach questions. Try again tomorrow.", span);
+      case "plan_required": {
+        const r = stop("generation_accept", 403, "plan_required", PLAN_REQUIRED_MESSAGE, span);
+        return { ...r, json: { ...r.json, ...outcome.quota } };
+      }
+      case "over_quota": {
+        const r = stop("generation_accept", 429, "quota_exceeded", QUOTA_EXCEEDED_MESSAGE, span);
+        return { ...r, json: { ...r.json, ...outcome.quota } };
+      }
       case "not_found":
         return stop("generation_accept", 404, "not_found", "Generation not found", span);
       case "not_failed":
@@ -2392,7 +2395,8 @@ async function handleGenerationRequest(route, body, authorization, deps) {
     }
     const { generation } = outcome;
     span.end({ generation_id: generation.generationId, generation_status: generation.status });
-    const result = { status: 202, json: accepted(generation), diag: { requestId: deps.requestId } };
+    const quota = outcome.outcome === "created" ? outcome.quota : {};
+    const result = { status: 202, json: { ...accepted(generation), ...quota }, diag: { requestId: deps.requestId } };
     if (outcome.outcome === "created") {
       result.background = processGeneration({ deps: { ...deps, now, newId }, generation, userId, question, gateway, cutoffMs, startedAt, observer });
     }
@@ -2516,11 +2520,14 @@ function createGenerationRepository(rpc) {
       });
       switch (out?.outcome) {
         case "created":
+          return { outcome: out.outcome, generation: view(out.generation), quota: quotaOf(out.quota) };
         case "existing":
           return { outcome: out.outcome, generation: view(out.generation) };
+        case "plan_required":
+        case "over_quota":
+          return { outcome: out.outcome, quota: quotaOf(out.quota) };
         case "fingerprint_conflict":
         case "active_conflict":
-        case "over_quota":
           return { outcome: out.outcome };
         default:
           throw bad("accept outcome");
@@ -2560,13 +2567,16 @@ function createGenerationRepository(rpc) {
       });
       switch (out?.outcome) {
         case "created":
+          return { outcome: out.outcome, generation: view(out.generation), quota: quotaOf(out.quota) };
         case "existing":
         case "stale":
         case "not_failed":
           return { outcome: out.outcome, generation: view(out.generation) };
+        case "plan_required":
+        case "over_quota":
+          return { outcome: out.outcome, quota: quotaOf(out.quota) };
         case "not_found":
         case "active_conflict":
-        case "over_quota":
           return { outcome: out.outcome };
         default:
           throw bad("retry outcome");
@@ -2816,7 +2826,22 @@ var OpenAIGateway = class {
 var MAX_CONTEXT_CHARS = 2e5;
 var MAX_STRING_CHARS = 2e3;
 var MAX_DEPTH = 12;
-var DEFAULT_DAILY_LIMIT = 30;
+var PLAN_REQUIRED_MESSAGE = "The AI coach is part of Ascend Pro";
+var QUOTA_EXCEEDED_MESSAGE = "You reached today's limit of coach questions. Try again tomorrow.";
+function dailyCap(env2) {
+  const n = Number(env2.COACH_DAILY_LIMIT);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+var count2 = (v) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+function quotaOf(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return {
+    left: count2(r.left_today ?? r.left),
+    left_30d: count2(r.left_30d),
+    bonus_left: count2(r.bonus_left),
+    renews_at: typeof r.renews_at === "string" && Number.isFinite(Date.parse(r.renews_at)) ? new Date(r.renews_at).toISOString() : ""
+  };
+}
 function providerOf(env2) {
   const p = env2.TUTOR_PROVIDER?.trim().toLowerCase() || "openrouter";
   return p === "openrouter" || p === "openai" || p === "anthropic" ? p : void 0;
@@ -2927,6 +2952,7 @@ var PUBLIC_ERRORS = {
   api: { status: 502, error: "api", message: GENERIC_FAILURE },
   unauthorized: { status: 401, error: "unauthorized", message: "Sign in to use the AI coach" },
   forbidden: { status: 403, error: "forbidden", message: "The AI coach is not available for this account yet" },
+  plan_required: { status: 403, error: "plan_required", message: PLAN_REQUIRED_MESSAGE },
   rate_limited: { status: 429, error: "provider_rate_limited", message: "The coach is busy; wait a moment and try again" },
   provider_rate_limited: { status: 429, error: "provider_rate_limited", message: "The coach is busy; wait a moment and try again" },
   provider_unavailable: { status: 502, error: "provider_unavailable", message: UNAVAILABLE },

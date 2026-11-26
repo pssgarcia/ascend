@@ -10,7 +10,6 @@ import { MAX_HISTORY_TURNS, MAX_TURN_CHARS, ReplyContextSchema, TutorModelOutput
 import { GatewayError, type CoachQuestion } from "./gateway";
 import { remainingBudgetMs, type ModelExecution, type ModelGateway, type ModelResult, type TutorRequest } from "./model";
 import { exceptionClassOf, summarizeIssues, traceStage, upstreamFacts, type CoachErrorCategory, type CoachObserver, type CoachStage, type ExceptionClass } from "./observability";
-import { COACH_OWNER_IDS } from "./owner";
 import { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } from "./prompt";
 
 // Server-only entry (@ascend/tutor/server). Holds the API key, the prompt and the coach loop; never import this
@@ -366,7 +365,7 @@ export interface TutorEnv {
   /** The app's Supabase project: requests must carry a signed-in user's access token from it. */
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
-  /** Coach questions per user per day (default 30). */
+  /** Emergency cap on coach questions per user per day: it can only lower the plan's daily limit (0017), never raise it. */
   COACH_DAILY_LIMIT?: string;
 }
 
@@ -386,10 +385,24 @@ export interface HandlerResult {
 }
 
 /**
- * A ticket counts one question for the user and is closed once by the call log (which refunds a failed answer);
- * "over" means today's limit is used up.
+ * What is left of the person's coach quota, sent with every answer and every 429 (docs/PRO-SPEC.md 2.1): today, in the last
+ * 30 days, in the annual bonus, and when the daily quota renews (next midnight in Sao Paulo, ISO time).
  */
-export type QuotaCheck = (accessToken: string) => Promise<{ ticket: string } | "over" | "unauthorized">;
+export interface CoachQuota {
+  left: number;
+  left_30d: number;
+  bonus_left: number;
+  renews_at: string;
+}
+
+/**
+ * A ticket counts one question for the user and is closed once by the call log (which refunds a failed answer).
+ * `plan_required`: the plan has no coach (or Pro is not available to the person); `over_quota`: the day, the 30 days and
+ * the bonus are used up. Both are refused before anything is counted.
+ */
+export type QuotaCheck = (
+  accessToken: string,
+) => Promise<{ ticket: string; quota: CoachQuota } | { refused: "plan_required" | "over_quota"; quota: CoachQuota } | "unauthorized">;
 
 /** Who the access token belongs to, as Supabase Auth says; "unauthorized" for a missing, forged or expired token. */
 export type UserCheck = (accessToken: string) => Promise<{ id: string } | "unauthorized">;
@@ -399,7 +412,28 @@ export type UserCheck = (accessToken: string) => Promise<{ id: string } | "unaut
 export const MAX_CONTEXT_CHARS = 200_000;
 const MAX_STRING_CHARS = 2_000;
 const MAX_DEPTH = 12;
-export const DEFAULT_DAILY_LIMIT = 30;
+
+export const PLAN_REQUIRED_MESSAGE = "The AI coach is part of Ascend Pro";
+export const QUOTA_EXCEEDED_MESSAGE = "You reached today's limit of coach questions. Try again tomorrow.";
+
+/** The server's COACH_DAILY_LIMIT, an emergency cap below the plan's limit; null (no cap) when unset or invalid. */
+export function dailyCap(env: TutorEnv): number | null {
+  const n = Number(env.COACH_DAILY_LIMIT);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+
+/** The quota fields of a database answer (0017 `coach_reserve`), with anything missing read as nothing left. */
+export function quotaOf(raw: unknown): CoachQuota {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    left: count(r.left_today ?? r.left),
+    left_30d: count(r.left_30d),
+    bonus_left: count(r.bonus_left),
+    renews_at: typeof r.renews_at === "string" && Number.isFinite(Date.parse(r.renews_at)) ? new Date(r.renews_at).toISOString() : "",
+  };
+}
 
 const authConfigured = (env: TutorEnv) => Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
 
@@ -462,11 +496,11 @@ export function supabaseUser(env: TutorEnv, fetchImpl: typeof fetch = (...a) => 
 }
 
 /**
- * Authenticates and counts in one call: `consume_coach_quota` (supabase/migrations/0006, ticket since 0007) runs as
- * the user, so Supabase itself rejects a missing, forged or expired token, and the server needs no service key.
+ * Authenticates, checks the plan and counts in one call: `consume_coach_quota` (0006, ticket since 0007, plan since 0017)
+ * runs as the user, so Supabase itself rejects a missing, forged or expired token, and the server needs no service key.
  */
 export function supabaseQuota(env: TutorEnv, fetchImpl: typeof fetch = (...a) => fetch(...a)): QuotaCheck {
-  const limit = Number(env.COACH_DAILY_LIMIT) > 0 ? Math.floor(Number(env.COACH_DAILY_LIMIT)) : DEFAULT_DAILY_LIMIT;
+  const limit = dailyCap(env);
   return async (accessToken) => {
     const res = await fetchImpl(`${env.SUPABASE_URL!.replace(/\/+$/, "")}/rest/v1/rpc/consume_coach_quota`, {
       method: "POST",
@@ -475,11 +509,13 @@ export function supabaseQuota(env: TutorEnv, fetchImpl: typeof fetch = (...a) =>
     });
     if (res.status === 401 || res.status === 403) return "unauthorized";
     if (!res.ok) throw new Error(`Quota check failed (${res.status})`);
-    const out = (await res.json()) as { left?: unknown; ticket?: unknown } | null;
+    const out = (await res.json()) as { status?: unknown; left?: unknown; ticket?: unknown } | null;
     if (typeof out?.left !== "number") throw new Error("Quota check returned an unexpected answer");
-    if (out.left < 0) return "over";
+    const quota = quotaOf(out);
+    if (out.status === "plan_required") return { refused: "plan_required", quota };
+    if (out.left < 0) return { refused: "over_quota", quota };
     if (typeof out.ticket !== "string") throw new Error("Quota check returned no ticket");
-    return { ticket: out.ticket };
+    return { ticket: out.ticket, quota };
   };
 }
 
@@ -590,6 +626,7 @@ export const PUBLIC_ERRORS: Record<GatewayError["code"], { status: number; error
   api: { status: 502, error: "api", message: GENERIC_FAILURE },
   unauthorized: { status: 401, error: "unauthorized", message: "Sign in to use the AI coach" },
   forbidden: { status: 403, error: "forbidden", message: "The AI coach is not available for this account yet" },
+  plan_required: { status: 403, error: "plan_required", message: PLAN_REQUIRED_MESSAGE },
   rate_limited: { status: 429, error: "provider_rate_limited", message: "The coach is busy; wait a moment and try again" },
   provider_rate_limited: { status: 429, error: "provider_rate_limited", message: "The coach is busy; wait a moment and try again" },
   provider_unavailable: { status: 502, error: "provider_unavailable", message: UNAVAILABLE },
@@ -628,9 +665,6 @@ export async function handleTutorRequest(
     authorization?: string | null;
     gatewayFactory?: (env: TutorEnv) => ModelGateway;
     quota?: QuotaCheck;
-    user?: UserCheck;
-    /** Supabase user ids that may use the coach (default: the owner list in owner.ts). */
-    owners?: readonly string[];
     callLog?: CallLog;
     log?: (entry: CoachLogEntry) => void;
     /** Receives the safe stage events of this request (see observability.ts). */
@@ -657,7 +691,7 @@ export async function handleTutorRequest(
   };
 
   if (!providerKey(env) && !opts.gatewayFactory) return early("request_validate", 503, "not_configured", "The coach is not configured on this server (missing or unknown provider settings).");
-  if (!(opts.quota && opts.user) && !authConfigured(env)) return early("request_validate", 503, "not_configured", "The coach is not configured on this server (missing Supabase settings).");
+  if (!opts.quota && !authConfigured(env)) return early("request_validate", 503, "not_configured", "The coach is not configured on this server (missing Supabase settings).");
   const token = bearerToken(opts.authorization);
   if (!token) return early("auth", 401, "unauthorized", "Sign in to use the AI coach");
 
@@ -667,20 +701,9 @@ export async function handleTutorRequest(
   if (!input.ok) return early("request_validate", input.status, input.error, input.message, validate);
   validate.end();
 
-  // Owner gate (temporary, single user): verify who the token belongs to, then check the allowlist BEFORE the quota
-  // is consumed and before any provider call. 401 = not signed in (or token rejected); 403 = signed in, not allowed.
-  const authSpan = traceStage(observer, "auth", {}, now);
-  let userId: string;
-  try {
-    const who = await (opts.user ?? supabaseUser(env))(token);
-    if (who === "unauthorized") return early("auth", 401, "unauthorized", "Sign in to use the AI coach", authSpan);
-    userId = who.id;
-  } catch {
-    return early("auth", 502, "auth_unavailable", "Could not check your account; try again in a moment", authSpan);
-  }
-  if (!(opts.owners ?? COACH_OWNER_IDS).includes(userId.trim().toLowerCase())) return early("auth", 403, "forbidden", "The AI coach is not available for this account yet", authSpan);
-  authSpan.end();
-
+  // The quota call is the authentication (401 for a token Supabase rejects) and the plan check: a person without the
+  // coach in their plan (403 plan_required) or without questions left (429) is refused before anything is counted and
+  // before any provider call.
   const quotaSpan = traceStage(observer, "quota", {}, now);
   let quota: Awaited<ReturnType<QuotaCheck>>;
   try {
@@ -689,7 +712,10 @@ export async function handleTutorRequest(
     return early("quota", 502, "auth_unavailable", "Could not check your account; try again in a moment", quotaSpan);
   }
   if (quota === "unauthorized") return early("quota", 401, "unauthorized", "Sign in to use the AI coach", quotaSpan);
-  if (quota === "over") return early("quota", 429, "quota_exceeded", "You reached today's limit of coach questions. Try again tomorrow.", quotaSpan);
+  if ("refused" in quota) {
+    const refused = quota.refused === "plan_required" ? early("quota", 403, "plan_required", PLAN_REQUIRED_MESSAGE, quotaSpan) : early("quota", 429, "quota_exceeded", QUOTA_EXCEEDED_MESSAGE, quotaSpan);
+    return { ...refused, json: { ...(refused.json as object), ...quota.quota } };
+  }
   quotaSpan.end();
 
   let gateway: ModelGateway;
@@ -714,7 +740,7 @@ export async function handleTutorRequest(
       // Installed clients require followUpQuestions: derived here from the validated canonical question (never asked of the
       // model) and removable once no supported client needs it (see D97 in docs/DECISIONS.md).
       const wireOutput = { ...output, followUpQuestions: output.followUp ? [output.followUp.question] : [] };
-      result = { status: 200, json: { output: wireOutput, flags, retried, model } };
+      result = { status: 200, json: { output: wireOutput, flags, retried, model, ...quota.quota } };
       normalize.end();
     } catch (err) {
       normalize.fail({ exception_class: exceptionClassOf(err) });

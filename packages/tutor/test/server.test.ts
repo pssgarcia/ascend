@@ -1,20 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { COACH_OWNER_IDS, CoachAnalysisSchema, CoachAnswerSchema, GatewayError, RemoteCoach, SwapProposalSchema, contextEvidence, isCoachOwner, type CoachAnswer, type TrainingContext, type TutorOutput } from "../src";
-import { ScriptedGateway, bearerToken, createRateLimiter, handleTutorRequest, supabaseCallLog, supabaseQuota, supabaseUser, tutorStatus, type CallLog, type CoachCallRecord, type CoachLogEntry, type QuotaCheck, type TutorEnv, type UserCheck } from "../src/server";
-import { BENCH, OHP, coachOutput, pushRoutine, runSessions, setup, sets, world } from "./fixtures";
+import { CoachAnalysisSchema, CoachAnswerSchema, GatewayError, RemoteCoach, SwapProposalSchema, contextEvidence, type CoachAnswer, type TrainingContext, type TutorOutput } from "../src";
+import { ScriptedGateway, bearerToken, createRateLimiter, handleTutorRequest, supabaseCallLog, supabaseQuota, supabaseUser, tutorStatus, type CallLog, type CoachCallRecord, type CoachLogEntry, type QuotaCheck, type TutorEnv } from "../src/server";
+import { QUOTA, BENCH, OHP, coachOutput, pushRoutine, runSessions, setup, sets, world } from "./fixtures";
 
 const OWNER = "d41da888-43c0-481c-ad30-9eacd9388724";
-const STRANGER = "11111111-2222-3333-4444-555555555555";
 const output: TutorOutput = coachOutput({ message: "ok" });
 const env: TutorEnv = { TUTOR_API_KEY: "k", SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "anon" };
-const allowAll: QuotaCheck = async () => ({ ticket: "ticket-1" });
-const asOwner: UserCheck = async () => ({ id: OWNER });
+const allowAll: QuotaCheck = async () => ({ ticket: "ticket-1", quota: QUOTA });
 const noLog: CallLog = async () => {};
 const quiet = () => {};
 const auth = "Bearer user-jwt";
-/** The usual handler options for an allowed owner: only the model and Supabase are replaced. */
-const ownerOpts = (extra: Record<string, unknown> = {}) => ({ authorization: auth, user: asOwner, quota: allowAll, callLog: noLog, log: quiet, ...extra });
+/** The usual handler options for a Pro account within its quota: only the model and Supabase are replaced. */
+const ownerOpts = (extra: Record<string, unknown> = {}) => ({ authorization: auth, quota: allowAll, callLog: noLog, log: quiet, ...extra });
 
 async function body(over: Record<string, unknown> = {}) {
   return { request: "help me", context: await world().coach().buildContext(), ...over };
@@ -102,66 +100,48 @@ describe("tutor request handler", () => {
   });
 });
 
-describe("SECURITY: owner-only coach (server side)", () => {
-  it("exposes the owner id the plan names, and only that one", () => {
-    expect(COACH_OWNER_IDS).toEqual([OWNER]);
-    expect(isCoachOwner(OWNER)).toBe(true);
-    expect(isCoachOwner(OWNER.toUpperCase())).toBe(true);
-    for (const other of [STRANGER, "", undefined, null, `${OWNER} `.slice(0, 35)]) expect(isCoachOwner(other)).toBe(false);
-  });
-
-  it("401 for anonymous callers (no token, or a token Supabase rejects): quota and model untouched", async () => {
+describe("SECURITY: the coach by plan (server side, 0017)", () => {
+  it("401 for anonymous callers (no token, or a token Supabase rejects): model untouched", async () => {
     const gateway = new ScriptedGateway([output]);
     let quotaCalls = 0;
-    const quota: QuotaCheck = async () => (quotaCalls++, { ticket: "t" });
+    const quota: QuotaCheck = async () => (quotaCalls++, { ticket: "t", quota: QUOTA });
     for (const authorization of [undefined, null, "", "user-jwt", "Basic abc", "Bearer "]) {
       expect((await handleTutorRequest(await body(), env, ownerOpts({ authorization, quota, gatewayFactory: () => gateway }))).status).toBe(401);
     }
-    const rejected = await handleTutorRequest(await body(), env, ownerOpts({ user: async () => "unauthorized", quota, gatewayFactory: () => gateway }));
-    expect(rejected).toMatchObject({ status: 401, json: { error: "unauthorized" } });
     expect(quotaCalls).toBe(0);
+    const rejected = await handleTutorRequest(await body(), env, ownerOpts({ quota: async () => "unauthorized", gatewayFactory: () => gateway }));
+    expect(rejected).toMatchObject({ status: 401, json: { error: "unauthorized" } });
     expect(gateway.requests).toHaveLength(0);
   });
 
-  it("403 for a signed-in non-owner BEFORE the quota is consumed and before any provider call", async () => {
+  it("403 plan_required for an account without the coach in its plan: no model call, no call record", async () => {
     const gateway = new ScriptedGateway([output]);
-    let quotaCalls = 0;
     let logCalls = 0;
-    const quota: QuotaCheck = async () => (quotaCalls++, { ticket: "t" });
     const callLog: CallLog = async () => void logCalls++;
-    const res = await handleTutorRequest(await body(), env, ownerOpts({ user: async () => ({ id: STRANGER }), quota, callLog, gatewayFactory: () => gateway }));
-    expect(res).toMatchObject({ status: 403, json: { error: "forbidden" } });
+    const refused = { left: 0, left_30d: 0, bonus_left: 0, renews_at: QUOTA.renews_at };
+    const res = await handleTutorRequest(await body(), env, ownerOpts({ quota: async () => ({ refused: "plan_required", quota: refused }), callLog, gatewayFactory: () => gateway }));
+    expect(res).toMatchObject({ status: 403, json: { error: "plan_required", message: "The AI coach is part of Ascend Pro" } });
     expect(res.after).toBeUndefined();
-    expect(quotaCalls).toBe(0);
     expect(logCalls).toBe(0);
     expect(gateway.requests).toHaveLength(0);
   });
 
-  it("identity comes only from the verified token: a user id in the body never grants or denies access", async () => {
+  it("identity and plan come only from the token: a user id in the body never grants access", async () => {
     const spoofed = { userId: OWNER, user_id: OWNER, user: { id: OWNER }, sub: OWNER };
     const gateway = new ScriptedGateway([output]);
-    const denied = await handleTutorRequest(await body(spoofed), env, ownerOpts({ user: async () => ({ id: STRANGER }), gatewayFactory: () => gateway }));
+    const denied = await handleTutorRequest(await body(spoofed), env, ownerOpts({ quota: async () => ({ refused: "plan_required", quota: QUOTA }), gatewayFactory: () => gateway }));
     expect(denied.status).toBe(403);
     expect(gateway.requests).toHaveLength(0);
-    const allowed = await handleTutorRequest(await body({ userId: STRANGER, user: { id: STRANGER } }), env, ownerOpts({ gatewayFactory: () => new ScriptedGateway([output]) }));
-    expect(allowed.status).toBe(200);
   });
 
-  it("the owner gets an answer; a failed auth lookup is a 502, not a pass", async () => {
-    expect((await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => new ScriptedGateway([output]) }))).status).toBe(200);
-    const gateway = new ScriptedGateway([output]);
-    const down = await handleTutorRequest(await body(), env, ownerOpts({ user: async () => Promise.reject(new Error("supabase down")), gatewayFactory: () => gateway }));
-    expect(down).toMatchObject({ status: 502, json: { error: "auth_unavailable" } });
-    expect(gateway.requests).toHaveLength(0);
+  it("a Pro answer carries what is left today, in 30 days, in the bonus, and when the quota renews", async () => {
+    const res = await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => new ScriptedGateway([output]) }));
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ left: 9, left_30d: 149, bonus_left: 0, renews_at: "2026-11-27T03:00:00.000Z" });
+    expect(CoachAnswerSchema.safeParse(res.json).success).toBe(true);
   });
 
-  it("the allowlist can be overridden for tests, and the default is the owner list", async () => {
-    const opts = (owners?: readonly string[]) => ownerOpts({ user: async () => ({ id: STRANGER }), owners, gatewayFactory: () => new ScriptedGateway([output]) });
-    expect((await handleTutorRequest(await body(), env, opts())).status).toBe(403);
-    expect((await handleTutorRequest(await body(), env, opts([STRANGER]))).status).toBe(200);
-  });
-
-  it("verifies the token with Supabase Auth as the user (anon key, no service key) and reads only the id", async () => {
+  it("verifies a token with Supabase Auth as the user (anon key, no service key) and reads only the id", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const reply = (status: number, json: unknown) =>
       (async (url: string, init: RequestInit) => {
@@ -180,35 +160,47 @@ describe("SECURITY: owner-only coach (server side)", () => {
   });
 });
 
-describe("SECURITY: only signed-in users within their daily quota reach the model", () => {
-  it("429 when today's quota is used up, 401 when the quota RPC rejects the token; the model is never called", async () => {
+describe("SECURITY: only signed-in Pro users within their quota reach the model", () => {
+  it("429 with the renewal time when the quota and the bonus are used up, 401 when the quota RPC rejects the token; the model is never called", async () => {
     const gateway = new ScriptedGateway([output]);
     const run = (quota: QuotaCheck) => body().then((b) => handleTutorRequest(b, env, ownerOpts({ quota, gatewayFactory: () => gateway })));
     expect(await run(async () => "unauthorized")).toMatchObject({ status: 401, json: { error: "unauthorized" } });
-    expect(await run(async () => "over")).toMatchObject({ status: 429, json: { error: "quota_exceeded" } });
+    const empty = { left: 0, left_30d: 140, bonus_left: 0, renews_at: QUOTA.renews_at };
+    expect(await run(async () => ({ refused: "over_quota", quota: empty }))).toMatchObject({ status: 429, json: { error: "quota_exceeded", ...empty } });
     expect(await run(async () => Promise.reject(new Error("supabase down")))).toMatchObject({ status: 502, json: { error: "auth_unavailable" } });
     expect(gateway.requests).toHaveLength(0);
   });
 
-  it("the quota check passes the user's own token to Supabase (no service key) and reads the remaining count", async () => {
+  it("the quota check passes the user's own token to Supabase (no service key), the emergency cap, and reads the plan's answer", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const reply = (status: number, json: unknown) =>
       (async (url: string, init: RequestInit) => {
         calls.push({ url, init });
         return { ok: status < 300, status, json: async () => json } as Response;
       }) as unknown as typeof fetch;
-    expect(await supabaseQuota({ ...env, COACH_DAILY_LIMIT: "5" }, reply(200, { left: 4, ticket: "tk" }))("user-jwt")).toEqual({ ticket: "tk" });
+    const renews = "2026-11-27T03:00:00+00:00";
+    const ok = { status: "ok", left: 4, left_today: 4, left_30d: 100, bonus_left: 3, renews_at: renews, ticket: "tk" };
+    expect(await supabaseQuota({ ...env, COACH_DAILY_LIMIT: "5" }, reply(200, ok))("user-jwt")).toEqual({
+      ticket: "tk",
+      quota: { left: 4, left_30d: 100, bonus_left: 3, renews_at: "2026-11-27T03:00:00.000Z" },
+    });
     expect(calls[0]!.url).toBe("https://proj.supabase.co/rest/v1/rpc/consume_coach_quota");
     expect(calls[0]!.init.headers).toMatchObject({ apikey: "anon", authorization: "Bearer user-jwt" });
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ p_limit: 5 });
-    expect(await supabaseQuota(env, reply(200, { left: 0, ticket: "tk" }))("t")).toEqual({ ticket: "tk" });
-    expect(await supabaseQuota(env, reply(200, { left: -1, ticket: null }))("t")).toBe("over");
+    expect(await supabaseQuota(env, reply(200, { status: "plan_required", left: -1, left_today: 0, left_30d: 0, bonus_left: 0, renews_at: renews, ticket: null }))("t")).toMatchObject({ refused: "plan_required" });
+    expect(await supabaseQuota(env, reply(200, { status: "over_quota", left: -1, left_today: 0, left_30d: 7, bonus_left: 0, renews_at: renews, ticket: null }))("t")).toEqual({
+      refused: "over_quota",
+      quota: { left: 0, left_30d: 7, bonus_left: 0, renews_at: "2026-11-27T03:00:00.000Z" },
+    });
+    // The answer of a database before 0017 (no status): -1 is still over the limit.
+    expect(await supabaseQuota(env, reply(200, { left: -1, ticket: null }))("t")).toMatchObject({ refused: "over_quota" });
     await expect(supabaseQuota(env, reply(200, 4))("t")).rejects.toThrow(/unexpected answer/);
     await expect(supabaseQuota(env, reply(200, { left: 3, ticket: null }))("t")).rejects.toThrow(/no ticket/);
     expect(await supabaseQuota(env, reply(401, {}))("t")).toBe("unauthorized");
     expect(await supabaseQuota(env, reply(403, {}))("t")).toBe("unauthorized");
     await expect(supabaseQuota(env, reply(500, {}))("t")).rejects.toThrow(/Quota check failed/);
-    expect(JSON.parse(String(calls.at(-1)!.init.body))).toEqual({ p_limit: 30 });
+    // No COACH_DAILY_LIMIT: no cap, the plan's limit applies.
+    expect(JSON.parse(String(calls.at(-1)!.init.body))).toEqual({ p_limit: null });
   });
 
   it("reads only a well-formed bearer header", () => {
@@ -288,6 +280,7 @@ describe("RemoteCoach", () => {
     await expect(ask({ ok: true, status: 200, json: { ...answer, output: { message: "m", followUpQuestions: [], proposals: [] } } })).rejects.toMatchObject({ code: "unparseable" });
     await expect(ask({ ok: false, status: 401, json: { error: "unauthorized" } })).rejects.toMatchObject({ code: "unauthorized" });
     await expect(ask({ ok: false, status: 403, json: { error: "forbidden" } })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(ask({ ok: false, status: 403, json: { error: "plan_required" } })).rejects.toMatchObject({ code: "plan_required", message: "The AI coach is part of Ascend Pro" });
     await expect(ask({ ok: false, status: 429, json: { error: "quota_exceeded" } })).rejects.toMatchObject({ code: "rate_limited", message: expect.stringMatching(/today's limit/) });
     await expect(ask({ ok: false, status: 429, json: { error: "rate_limited" } })).rejects.toMatchObject({ code: "rate_limited", message: expect.stringMatching(/a minute/) });
     await expect(ask({ ok: false, status: 422, json: { error: "refusal", message: "declined" } })).rejects.toMatchObject({ code: "refusal" });
@@ -485,7 +478,7 @@ describe("reply context", () => {
   it("is validated strictly before the question is counted or the model is called", async () => {
     let counted = 0;
     const gateway = new ScriptedGateway([output]);
-    const quota = async () => (counted++, { ticket: "t" });
+    const quota = async () => (counted++, { ticket: "t", quota: QUOTA });
     const opts = ownerOpts({ quota, gatewayFactory: () => gateway });
     const long = (n: number) => "a".repeat(n);
     const bad: Array<[string, Record<string, unknown>, unknown]> = [
@@ -508,9 +501,9 @@ describe("reply context", () => {
     expect(gateway.requests).toHaveLength(0);
   });
 
-  it("stays behind the same identity and owner checks, and a body user id grants nothing", async () => {
+  it("stays behind the same identity and plan checks, and a body user id grants nothing", async () => {
     const gateway = new ScriptedGateway([output]);
-    const stranger = await handleTutorRequest(await body({ request: "Ganhar massa", replyContext: closedReply, userId: OWNER }), env, ownerOpts({ user: async () => ({ id: STRANGER }), gatewayFactory: () => gateway }));
+    const stranger = await handleTutorRequest(await body({ request: "Ganhar massa", replyContext: closedReply, userId: OWNER }), env, ownerOpts({ quota: async () => ({ refused: "plan_required", quota: QUOTA }), gatewayFactory: () => gateway }));
     expect(stranger.status).toBe(403);
     expect((await handleTutorRequest(await body({ request: "Ganhar massa", replyContext: closedReply }), env, { gatewayFactory: () => gateway })).status).toBe(401);
     expect(gateway.requests).toHaveLength(0);

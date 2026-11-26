@@ -93,9 +93,10 @@ export async function createRuntime(settings: ClientSettingsStore, opts: { force
 const GENERIC_FAILURE_KEY = "The coach could not finish right now; try again";
 
 /** The fixed sentence (an i18n source key) for an end that was decided on the phone. */
-function localFailureKey(f: { local: "submission_expired" | "delivery_expired" | "rejected"; error?: string }): string {
+export function localFailureKey(f: { local: "submission_expired" | "delivery_expired" | "rejected"; error?: string }): string {
   if (f.local === "submission_expired") return "The message could not be sent to the coach; try again";
   if (f.local === "delivery_expired") return "The coach's answer is no longer available; send the question again";
+  if (f.error === "plan_required") return "The AI coach is part of Ascend Pro";
   return f.error === "quota_exceeded" ? "You reached today's limit of coach questions. Try again tomorrow." : GENERIC_FAILURE_KEY;
 }
 
