@@ -74,7 +74,7 @@ The rule-based suggestions need nothing. For the AI coach, start the key-holding
 
 ```bash
 cd apps/api
-cp .env.example .env.local      # TUTOR_API_KEY (+ TUTOR_PROVIDER, TUTOR_BASE_URL, TUTOR_MODEL), SUPABASE_URL, SUPABASE_ANON_KEY (optional: COACH_DAILY_LIMIT). Only the owner account may use the coach for now
+cp .env.example .env.local      # TUTOR_API_KEY (+ TUTOR_PROVIDER, TUTOR_BASE_URL, TUTOR_MODEL), SUPABASE_URL, SUPABASE_ANON_KEY (optional: COACH_DAILY_LIMIT). Only accounts whose plan includes the coach (Pro, with the `pro` flag on) may use it
 npm run dev                     # http://localhost:8787/api/tutor
 ```
 

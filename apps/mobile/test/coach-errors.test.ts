@@ -10,6 +10,7 @@ describe("coach error messages in Portuguese", () => {
 
   it("translates the fixed server messages", () => {
     expect(errorText(new GatewayError("forbidden", "The AI coach is not available for this account yet"))).toBe("O coach de IA ainda não está disponível para esta conta");
+    expect(errorText(new GatewayError("plan_required", "The AI coach is part of Ascend Pro"))).toBe("O coach de IA faz parte do Ascend Pro");
     expect(errorText(new GatewayError("rate_limited", "The coach model is busy right now; try again in a minute"))).toMatch(/ocupado/);
     expect(errorText(new GatewayError("timeout", "The coach model took too long to answer; try again"))).toMatch(/demorou demais/);
     expect(errorText(new GatewayError("provider_unavailable", "The coach model is unavailable right now; try again in a moment"))).toMatch(/indisponível/);

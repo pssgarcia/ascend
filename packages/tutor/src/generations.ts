@@ -15,19 +15,21 @@ import {
 } from "./generationProtocol";
 import type { ModelGateway } from "./model";
 import { exceptionClassOf, traceStage, type CoachErrorCategory, type CoachObserver, type CoachStage, type ExceptionClass } from "./observability";
-import { COACH_OWNER_IDS } from "./owner";
 import { PROMPT_VERSION } from "./prompt";
 import {
-  DEFAULT_DAILY_LIMIT,
   GENERIC_FAILURE,
+  PLAN_REQUIRED_MESSAGE,
   PUBLIC_ERRORS,
+  QUOTA_EXCEEDED_MESSAGE,
   TUTOR_FUNCTION_BUDGET_MS,
   bearerToken,
   createGateway,
+  dailyCap,
   invocationDeadlineMs,
   supabaseUser,
   validateTutorInput,
   type CoachCallRecord,
+  type CoachQuota,
   type TutorEnv,
   type UserCheck,
 } from "./server";
@@ -53,8 +55,14 @@ export interface GenerationRepository {
     promptVersion: string;
     schemaVersion: string;
     deadlineAt: string;
-    dailyLimit: number;
-  }): Promise<{ outcome: "created" | "existing"; generation: GenerationView } | { outcome: "fingerprint_conflict" | "active_conflict" | "over_quota" }>;
+    /** Emergency cap below the plan's daily limit (COACH_DAILY_LIMIT); null: the plan's limit. */
+    dailyLimit: number | null;
+  }): Promise<
+    | { outcome: "created"; generation: GenerationView; quota: CoachQuota }
+    | { outcome: "existing"; generation: GenerationView }
+    | { outcome: "plan_required" | "over_quota"; quota: CoachQuota }
+    | { outcome: "fingerprint_conflict" | "active_conflict" }
+  >;
   claim(generationId: string, userId: string, claimToken: string): Promise<boolean>;
   finish(a: { generationId: string; userId: string; claimToken: string; result: unknown | null; errorCategory: GenerationErrorCategory | null; returnedModel?: string; metrics: CoachCallRecord }): Promise<"committed" | "ignored">;
   retry(a: {
@@ -68,8 +76,13 @@ export interface GenerationRepository {
     promptVersion: string;
     schemaVersion: string;
     deadlineAt: string;
-    dailyLimit: number;
-  }): Promise<{ outcome: "created" | "existing" | "stale" | "not_failed"; generation: GenerationView } | { outcome: "not_found" | "active_conflict" | "over_quota" }>;
+    dailyLimit: number | null;
+  }): Promise<
+    | { outcome: "created"; generation: GenerationView; quota: CoachQuota }
+    | { outcome: "existing" | "stale" | "not_failed"; generation: GenerationView }
+    | { outcome: "plan_required" | "over_quota"; quota: CoachQuota }
+    | { outcome: "not_found" | "active_conflict" }
+  >;
   get(generationId: string, userId: string): Promise<GenerationView | null>;
   ack(generationId: string, userId: string, assistantMessageId: string): Promise<"ok" | "not_found">;
 }
@@ -111,7 +124,6 @@ export interface GenerationDeps {
   env: TutorEnv;
   repository: GenerationRepository;
   user?: UserCheck;
-  owners?: readonly string[];
   gatewayFactory?: (env: TutorEnv) => ModelGateway;
   newId?: () => string;
   now?: () => number;
@@ -164,7 +176,7 @@ export function inputFingerprint(question: CoachQuestion): string {
 /** Stored failure category for a gateway error code (the database enum has no "rate_limited"/"unauthorized"/"forbidden"). */
 export function storedCategory(code: GatewayError["code"]): GenerationErrorCategory {
   if (code === "rate_limited") return "provider_rate_limited";
-  if (code === "unauthorized" || code === "forbidden") return "api";
+  if (code === "unauthorized" || code === "forbidden" || code === "plan_required") return "api";
   return code;
 }
 
@@ -221,7 +233,8 @@ export async function handleGenerationRequest(route: GenerationRoute, body: unkn
   }
   validate.end();
 
-  // Identity comes from the verified token only; never from the body. The owner allowlist applies before any data or model work.
+  // Identity comes from the verified token only; never from the body. The plan is checked where a question is reserved
+  // (coach_gen_accept / coach_gen_retry, 0017), before any model work.
   const authSpan = traceStage(observer, "auth", {}, now);
   let userId: string;
   try {
@@ -231,7 +244,6 @@ export async function handleGenerationRequest(route: GenerationRoute, body: unkn
   } catch {
     return stop("auth", 502, "auth_unavailable", "Could not check your account; try again in a moment", authSpan);
   }
-  if (!(deps.owners ?? COACH_OWNER_IDS).includes(userId)) return stop("auth", 403, "forbidden", "The AI coach is not available for this account yet", authSpan);
   authSpan.end();
 
   try {
@@ -263,7 +275,7 @@ export async function handleGenerationRequest(route: GenerationRoute, body: unkn
     const platformEnd = deps.platformDeadlineMs;
     const cutoffMs = invocationDeadlineMs(startedAt, platformEnd);
     const leaseEnd = Math.min(startedAt + TUTOR_FUNCTION_BUDGET_MS, platformEnd ?? Number.POSITIVE_INFINITY) + LEASE_MARGIN_MS;
-    const dailyLimit = Number(env.COACH_DAILY_LIMIT) > 0 ? Math.floor(Number(env.COACH_DAILY_LIMIT)) : DEFAULT_DAILY_LIMIT;
+    const dailyLimit = dailyCap(env);
     const ids = { generationId: newId(), assistantMessageId: newId(), swapRecommendationId: newId() };
     const common = { userId, fingerprint: inputFingerprint(question!), ...ids, requestedModel: gateway.info.model, promptVersion: PROMPT_VERSION, schemaVersion: GENERATION_SCHEMA_VERSION, deadlineAt: new Date(leaseEnd).toISOString(), dailyLimit };
 
@@ -283,8 +295,14 @@ export async function handleGenerationRequest(route: GenerationRoute, body: unkn
         return stop("generation_accept", 409, "conflict", "This message was already sent with different content", span);
       case "active_conflict":
         return stop("generation_accept", 409, "conflict", "The coach is still answering the previous message in this chat", span, "active_generation");
-      case "over_quota":
-        return stop("generation_accept", 429, "quota_exceeded", "You reached today's limit of coach questions. Try again tomorrow.", span);
+      case "plan_required": {
+        const r = stop("generation_accept", 403, "plan_required", PLAN_REQUIRED_MESSAGE, span);
+        return { ...r, json: { ...(r.json as object), ...outcome.quota } };
+      }
+      case "over_quota": {
+        const r = stop("generation_accept", 429, "quota_exceeded", QUOTA_EXCEEDED_MESSAGE, span);
+        return { ...r, json: { ...(r.json as object), ...outcome.quota } };
+      }
       case "not_found":
         return stop("generation_accept", 404, "not_found", "Generation not found", span);
       case "not_failed":
@@ -294,7 +312,8 @@ export async function handleGenerationRequest(route: GenerationRoute, body: unkn
     }
     const { generation } = outcome as { generation: GenerationView };
     span.end({ generation_id: generation.generationId, generation_status: generation.status });
-    const result: GenerationHttpResult = { status: 202, json: accepted(generation), diag: { requestId: deps.requestId } };
+    const quota = outcome.outcome === "created" ? outcome.quota : {};
+    const result: GenerationHttpResult = { status: 202, json: { ...accepted(generation), ...quota }, diag: { requestId: deps.requestId } };
     // Only the invocation that created the attempt may execute it; a replay (existing / stale) returns state and runs nothing.
     if (outcome.outcome === "created") {
       result.background = processGeneration({ deps: { ...deps, now, newId }, generation, userId, question: question!, gateway, cutoffMs, startedAt, observer });

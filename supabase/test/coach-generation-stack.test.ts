@@ -30,6 +30,9 @@ beforeAll(async () => {
   await db.query("insert into auth.users (id, email) values ($1, 'owner@example.com')", [OWNER]);
   second = crypto.randomUUID();
   await db.query("insert into auth.users (id, email) values ($1, 'second@example.com')", [second]);
+  // The coach is a Pro feature (0017): Pro launched and both accounts on Pro.
+  await db.query("update public.app_flags set enabled = true where key = 'pro'");
+  for (const id of [OWNER, second]) await db.query("insert into public.entitlement_grants (user_id, plan_code, reason) values ($1, 'pro', 'tester')", [id]);
 }, 60_000);
 
 /** The PostgREST named-parameter call, executed on PGlite as the service role. */
@@ -46,7 +49,7 @@ const uuid = () => crypto.randomUUID();
 const context = await world().coach().buildContext();
 const input = (request = "help me", extra: Record<string, unknown> = {}) => ({ request, context, ...extra });
 const gatewayOf = (g: ModelGateway) => () => g;
-const deps = (g: ModelGateway, extra: Partial<GenerationDeps> = {}, user = OWNER): GenerationDeps => ({ env, repository, user: async () => ({ id: user }), owners: [OWNER, second], gatewayFactory: gatewayOf(g), sleep: async () => {}, ...extra });
+const deps = (g: ModelGateway, extra: Partial<GenerationDeps> = {}, user = OWNER): GenerationDeps => ({ env, repository, user: async () => ({ id: user }), gatewayFactory: gatewayOf(g), sleep: async () => {}, ...extra });
 const send = (route: GenerationRoute, body: unknown, d: GenerationDeps) => handleGenerationRequest(route, body, "Bearer jwt", d);
 const create = (chatId: string, userMessageId: string, inp: unknown, d: GenerationDeps) => send({ kind: "create" }, { chatId, userMessageId, input: inp }, d);
 const get = (id: string, d: GenerationDeps) => send({ kind: "get", id }, undefined, d);
@@ -253,16 +256,29 @@ describe("ownership", () => {
   });
 });
 
-describe("the daily limit", () => {
-  it("stops a send over the limit with a 429 and stores nothing", async () => {
+describe("the plan and the daily limit (0017)", () => {
+  it("refuses a Free account with 403 plan_required before anything is stored or run", async () => {
     const user = uuid();
     await db.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.com`]);
-    const d = { ...deps(scripted({ message: "a" }, { message: "b" }), {}, user), owners: [user], env: { ...env, COACH_DAILY_LIMIT: "1" } };
+    const gateway = scripted({ message: "a" });
+    const res = await create(uuid(), uuid(), input(), deps(gateway, {}, user));
+    expect(res).toMatchObject({ status: 403, json: { error: "plan_required", left: 0, bonus_left: 0 } });
+    expect(res.background).toBeUndefined();
+    expect(gateway.requests).toHaveLength(0);
+    expect(await count("select count(*) as n from public.coach_generation_requests where user_id = $1", [user])).toBe(0);
+  });
+
+  it("stops a send over the limit with a 429 and the renewal time, and stores nothing", async () => {
+    const user = uuid();
+    await db.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.com`]);
+    await db.query("insert into public.entitlement_grants (user_id, plan_code, reason) values ($1, 'pro', 'tester')", [user]);
+    const d = { ...deps(scripted({ message: "a" }, { message: "b" }), {}, user), env: { ...env, COACH_DAILY_LIMIT: "1" } };
     const first = await create(uuid(), uuid(), input(), d);
     expect(first.status).toBe(202);
+    expect(first.json).toMatchObject({ left: 0, left_30d: 149, bonus_left: 0 });
     await first.background;
     const over = await create(uuid(), uuid(), input(), d);
-    expect(over.status).toBe(429);
+    expect(over).toMatchObject({ status: 429, json: { error: "quota_exceeded", left: 0, renews_at: expect.stringMatching(/T03:00:00\.000Z$/) } });
     expect(over.background).toBeUndefined();
     expect(await count("select count(*) as n from public.coach_generation_requests where user_id = $1", [user])).toBe(1);
   });

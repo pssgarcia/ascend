@@ -1,69 +1,71 @@
 import { screen } from "@testing-library/react-native";
-import { COACH_OWNER_IDS } from "@ascend/tutor";
+import { GatewayError } from "@ascend/tutor";
 import React from "react";
 import CoachRoute from "../app/coach";
-import { FEATURES, isCoachUnlocked } from "../src/core/features";
+import { parseEntitlement, type Entitlement } from "../src/core/entitlement";
+import { localFailureKey } from "../src/core/runtime";
+import { setLang } from "../src/i18n";
+import { errorText } from "../src/i18n/errors";
 import Settings from "../src/screens/Settings";
 import { renderScreen } from "./harness";
 
-// Owner-only coach (Contract A): FEATURES.coach stays off for everyone; the allowlisted Supabase user also gets the
-// coach UI. The server enforces the same list (403), so this only decides what the app shows.
+// The coach by plan (PR-05, docs/PRO-SPEC.md 2.1): the app shows the coach only when Pro exists for the person and their
+// plan has it. The server enforces the same rule (403 plan_required), so this only decides what the app shows.
 
-let mockUserId: string | undefined;
+let mockPlan: Entitlement | undefined;
+jest.mock("../src/core/EntitlementProvider", () => ({
+  useEntitlement: () => ({ entitlement: mockPlan, loading: false, refresh: async () => {} }),
+}));
 jest.mock("../src/core/CloudProvider", () => {
   const actual = jest.requireActual("../src/core/CloudProvider");
   return {
     ...actual,
-    useCloud: () => ({ ...actual.useCloud(), configured: true, ready: true, email: "someone@example.com", userId: mockUserId }),
+    useCloud: () => ({ ...actual.useCloud(), configured: true, ready: true, email: "someone@example.com", userId: "11111111-2222-3333-4444-555555555555" }),
   };
 });
 
-const OWNER = COACH_OWNER_IDS[0]!;
-const STRANGER = "11111111-2222-3333-4444-555555555555";
-
-describe("isCoachUnlocked", () => {
-  it("the global flag is off, and stays off", () => {
-    expect(FEATURES.coach).toBe(false);
-  });
-
-  it("opens for the owner only: not for anonymous, malformed or other accounts", () => {
-    expect(isCoachUnlocked(OWNER)).toBe(true);
-    for (const other of [undefined, null, "", STRANGER, "d41da888", `${OWNER}x`]) expect(isCoachUnlocked(other as string | null | undefined)).toBe(false);
-  });
-
-  it("the global flag opens it for everyone (the day it is switched on)", () => {
-    expect(isCoachUnlocked(undefined, { coach: true })).toBe(true);
-  });
-});
+const pro = parseEntitlement({ pro_available: true, plan: "pro", status: "granted", source: "owner", features: { coach: true } });
+const free = parseEntitlement({ pro_available: true, plan: "free", features: { coach: false } });
+// A Pro grant while Pro is not launched for the person (flag off): the server refuses, so the app does not offer it.
+const notLaunched = parseEntitlement({ pro_available: false, plan: "pro", features: { coach: true } });
 
 describe("Coach route", () => {
-  it("shows the real coach to the owner", async () => {
-    mockUserId = OWNER;
+  it("shows the real coach when the plan has it", async () => {
+    mockPlan = pro;
     await renderScreen(<CoachRoute />);
     expect(await screen.findByLabelText("Message the coach")).toBeTruthy();
     expect(screen.queryByText("COMING SOON")).toBeNull();
   });
 
-  it.each([["another account", STRANGER], ["signed out", undefined]])("keeps %s on the coming-soon page", async (_label, id) => {
-    mockUserId = id;
+  it.each([
+    ["Free", free],
+    ["a Pro grant while Pro is not launched for the person", notLaunched],
+    ["no plan read (signed out)", undefined],
+  ])("keeps %s on the coming-soon page", async (_label, plan) => {
+    mockPlan = plan;
     await renderScreen(<CoachRoute />);
     expect(await screen.findByText("COMING SOON")).toBeTruthy();
     expect(screen.queryByLabelText("Message the coach")).toBeNull();
   });
 });
 
+describe("plan_required in the chat", () => {
+  afterEach(() => setLang("en"));
+
+  it("a send refused for the plan says the coach is part of Ascend Pro, in Portuguese", () => {
+    setLang("pt");
+    const key = localFailureKey({ local: "rejected", error: "plan_required" });
+    expect(errorText(new GatewayError("api", key))).toBe("O coach de IA faz parte do Ascend Pro");
+    expect(errorText(new GatewayError("plan_required", "The AI coach is part of Ascend Pro"))).toBe("O coach de IA faz parte do Ascend Pro");
+  });
+});
+
 describe("Settings: coach server address", () => {
   it("is never shown: the endpoint is resolved automatically, not configured by people", async () => {
-    mockUserId = OWNER;
-    const owner = await renderScreen(<Settings />);
-    await screen.findByText("Privacy");
-    expect(screen.queryByText("Coach server")).toBeNull();
-    expect(screen.queryByText("Server address")).toBeNull();
-    owner.unmount();
-
-    mockUserId = STRANGER;
+    mockPlan = pro;
     await renderScreen(<Settings />);
     await screen.findByText("Privacy");
     expect(screen.queryByText("Coach server")).toBeNull();
+    expect(screen.queryByText("Server address")).toBeNull();
   });
 });

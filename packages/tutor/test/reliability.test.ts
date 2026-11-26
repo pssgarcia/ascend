@@ -2,7 +2,7 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
 import { TutorModelOutputSchema, type TutorOutput } from "../src";
 import { createCoachObserver, handleTutorRequest, OpenAIGateway, renderUserTurn, SYSTEM_PROMPT, type CoachObserver, type TutorEnv } from "../src/server";
-import { BENCH, coachOutput, world } from "./fixtures";
+import { QUOTA, BENCH, coachOutput, world } from "./fixtures";
 
 // The real OpenAI SDK parser and the real server handler, with ONLY the HTTP transport mocked: what the production path does
 // with each upstream status and each kind of broken model output. Synthetic data only; never a paid call.
@@ -56,8 +56,7 @@ function harness(responses: Array<Response | Error | ((init: RequestInit) => Pro
       const context = await world().coach().buildContext();
       return handleTutorRequest(opts.body ?? { request: "help me", context }, env, {
         authorization: "Bearer user-jwt",
-        user: async () => ({ id: OWNER }),
-        quota: async () => ({ ticket: "t-1" }),
+        quota: async () => ({ ticket: "t-1", quota: QUOTA }),
         callLog: async () => {},
         log: () => {},
         observer,
@@ -206,8 +205,7 @@ describe("structured-output failures are output failures, never a generic 500 (r
     const observer = createCoachObserver({ requestId: REQUEST_ID, now: Date.now, startedAtMs: Date.now(), sink: (l) => lines.push(l) });
     const res = await handleTutorRequest({ request: "x", context }, env, {
       authorization: "Bearer t",
-      user: async () => ({ id: OWNER }),
-      quota: async () => ({ ticket: "t" }),
+      quota: async () => ({ ticket: "t", quota: QUOTA }),
       callLog: async () => {},
       log: () => {},
       observer,
@@ -271,7 +269,7 @@ describe("structured-output failures are output failures, never a generic 500 (r
 
 describe("one shared deadline covers auth, quota, the first call and the repair (fake clock)", () => {
   const ctxPromise = world().coach().buildContext();
-  const asOwner = { authorization: "Bearer t", user: async () => ({ id: OWNER }), callLog: async () => {}, log: () => {} };
+  const asOwner = { authorization: "Bearer t", callLog: async () => {}, log: () => {} };
 
   it("no attempt starts when the deadline is already behind us, and the ticket still closes as a timeout", async () => {
     let t = 1_000_000;
@@ -280,7 +278,7 @@ describe("one shared deadline covers auth, quota, the first call and the repair 
     const res = await handleTutorRequest({ request: "x", context: await ctxPromise }, env, {
       ...asOwner,
       // Auth and quota "took" the whole budget.
-      quota: async () => ((t += 70_000), { ticket: "t" }),
+      quota: async () => ((t += 70_000), { ticket: "t", quota: QUOTA }),
       callLog: async (_a, _t, record) => void (closed = record.status),
       now: () => t,
       deadlineMs: 1_000_000 + 57_000,
@@ -304,7 +302,7 @@ describe("one shared deadline covers auth, quota, the first call and the repair 
         return { output: ex!.attempt === 1 ? fabricated : coachOutput() };
       },
     };
-    const res = await handleTutorRequest({ request: "x", context: await ctxPromise }, env, { ...asOwner, quota: async () => ({ ticket: "t" }), now: () => t, deadlineMs: 57_000, gatewayFactory: () => gateway });
+    const res = await handleTutorRequest({ request: "x", context: await ctxPromise }, env, { ...asOwner, quota: async () => ({ ticket: "t", quota: QUOTA }), now: () => t, deadlineMs: 57_000, gatewayFactory: () => gateway });
     expect(res.status).toBe(200);
     expect(seen).toEqual([
       { attempt: 1, left: 57_000 },
@@ -321,7 +319,7 @@ describe("one shared deadline covers auth, quota, the first call and the repair 
       generate: async () => ((calls += 1), (t += 29_000), { output: fabricated }),
     };
     // 29s elapsed: inside the 30s repair gate, but only 1s of a 30s invocation budget would remain... and it is spent here.
-    const res = await handleTutorRequest({ request: "x", context: await ctxPromise }, env, { ...asOwner, quota: async () => ({ ticket: "t" }), now: () => t, deadlineMs: 28_000, gatewayFactory: () => gateway });
+    const res = await handleTutorRequest({ request: "x", context: await ctxPromise }, env, { ...asOwner, quota: async () => ({ ticket: "t", quota: QUOTA }), now: () => t, deadlineMs: 28_000, gatewayFactory: () => gateway });
     expect(res).toMatchObject({ status: 504, json: { error: "timeout" } });
     expect(calls).toBe(1);
   });

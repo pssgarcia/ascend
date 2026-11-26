@@ -41,6 +41,7 @@ export const COACH_ERROR_CATEGORIES = [
   "api",
   "unauthorized",
   "forbidden",
+  "plan_required",
   "rate_limited",
   "provider_unavailable",
   "timeout",

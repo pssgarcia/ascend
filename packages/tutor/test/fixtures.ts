@@ -127,3 +127,6 @@ export function coachOutput(over: Partial<TutorOutput> = {}): TutorOutput {
     ...over,
   };
 }
+
+/** What a Pro account has left after one question (the quota fields the server sends with every answer). */
+export const QUOTA = { left: 9, left_30d: 149, bonus_left: 0, renews_at: "2026-11-27T03:00:00.000Z" };

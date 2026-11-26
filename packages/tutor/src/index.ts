@@ -4,7 +4,6 @@ export * from "./signals";
 export * from "./context";
 export * from "./rules";
 export * from "./guardrails";
-export * from "./owner";
 export * from "./gateway";
 export * from "./generationProtocol";
 export * from "./coach";

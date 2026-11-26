@@ -430,6 +430,16 @@ describe("recovery after the app was closed", () => {
     expect(w.server.of("create")).toHaveLength(1);
     expect(messagesOf(w, a.chatId).find((m) => m.role === "coach")).toMatchObject({ failed: true, text: "local:rejected:quota_exceeded" });
   });
+
+  it("a plan without the coach (403 plan_required) stops the replays and says so", async () => {
+    const w = setup();
+    const a = { chatId: uid(), userMessageId: uid() };
+    w.server.queues.create = [{ kind: "rejected", status: 403, error: "plan_required" }];
+    await w.coord.send({ chatId: a.chatId, title: "t", userMessage: userMsg(a.userMessageId), history: [] });
+    await w.sched.advance(60_000);
+    expect(w.server.of("create")).toHaveLength(1);
+    expect(messagesOf(w, a.chatId).find((m) => m.role === "coach")).toMatchObject({ failed: true, text: "local:rejected:plan_required" });
+  });
 });
 
 describe("provider failure and manual retry", () => {

@@ -8,6 +8,7 @@ export type GatewayErrorCode =
   | "api"
   | "unauthorized"
   | "forbidden"
+  | "plan_required"
   | "rate_limited"
   | "provider_unavailable"
   | "timeout"
@@ -22,6 +23,7 @@ export class GatewayError extends Error {
     /**
      * refusal / truncated / unparseable / invalid_output: the model answered, but not usably (fail closed).
      * api: other failure. unauthorized / forbidden: not signed in / not allowed to use the coach.
+     * plan_required: signed in, but the person's plan has no coach (Ascend Pro, docs/PRO-SPEC.md 2.1).
      * rate_limited: daily quota or provider limit. provider_unavailable / timeout: the model provider was down or slow.
      * provider_policy: no provider endpoint satisfies the privacy policy (zero data retention); never relaxed.
      * provider_billing / provider_bad_request / provider_auth / provider_rate_limited: the model provider refused the call
@@ -144,6 +146,7 @@ export class RemoteCoach implements CoachBackend {
       const diagnostics = { requestId, httpStatus: res.status };
       // Only a genuine app 401/403 means "sign in" / "not allowed": a provider failure arrives as 502/503 with its own code.
       if (res.status === 401) throw new GatewayError("unauthorized", "Sign in to use the AI coach", undefined, diagnostics);
+      if (res.status === 403 && payload?.error === "plan_required") throw new GatewayError("plan_required", "The AI coach is part of Ascend Pro", undefined, diagnostics);
       if (res.status === 403) throw new GatewayError("forbidden", "The AI coach is not available for this account yet", undefined, diagnostics);
       if (res.status === 429) {
         if (payload?.error === "provider_rate_limited") throw new GatewayError("provider_rate_limited", payload.message ?? "The coach is busy; wait a moment and try again", undefined, diagnostics);

@@ -1630,6 +1630,7 @@ var COACH_ERROR_CATEGORIES = [
   "api",
   "unauthorized",
   "forbidden",
+  "plan_required",
   "rate_limited",
   "provider_unavailable",
   "timeout",
@@ -2173,9 +2174,6 @@ async function runCoach(gateway, question, now = Date.now, options = {}) {
   return { output, flags: [...new Set(sem.flags)], retried: attempts > 1, model: { ...gateway.info, model: model ?? gateway.info.model }, usage, attempts, issueCodes, swap: output.swapProposal !== null, costUsd: cost };
 }
 
-// packages/tutor/src/owner.ts
-var COACH_OWNER_IDS = ["d41da888-43c0-481c-ad30-9eacd9388724"];
-
 // packages/tutor/src/generationProtocol.ts
 import { z as z3 } from "zod";
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -2456,7 +2454,22 @@ var OpenAIGateway = class {
 var MAX_CONTEXT_CHARS = 2e5;
 var MAX_STRING_CHARS = 2e3;
 var MAX_DEPTH = 12;
-var DEFAULT_DAILY_LIMIT = 30;
+var PLAN_REQUIRED_MESSAGE = "The AI coach is part of Ascend Pro";
+var QUOTA_EXCEEDED_MESSAGE = "You reached today's limit of coach questions. Try again tomorrow.";
+function dailyCap(env2) {
+  const n = Number(env2.COACH_DAILY_LIMIT);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+var count2 = (v) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+function quotaOf(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return {
+    left: count2(r.left_today ?? r.left),
+    left_30d: count2(r.left_30d),
+    bonus_left: count2(r.bonus_left),
+    renews_at: typeof r.renews_at === "string" && Number.isFinite(Date.parse(r.renews_at)) ? new Date(r.renews_at).toISOString() : ""
+  };
+}
 var authConfigured = (env2) => Boolean(env2.SUPABASE_URL && env2.SUPABASE_ANON_KEY);
 function providerOf(env2) {
   const p = env2.TUTOR_PROVIDER?.trim().toLowerCase() || "openrouter";
@@ -2487,21 +2500,8 @@ function createGateway(env2) {
 function tutorStatus(env2) {
   return { status: 200, json: { configured: Boolean(providerKey(env2)) && authConfigured(env2) } };
 }
-function supabaseUser(env2, fetchImpl = (...a) => fetch(...a)) {
-  return async (accessToken) => {
-    const res = await fetchImpl(`${env2.SUPABASE_URL.replace(/\/+$/, "")}/auth/v1/user`, {
-      method: "GET",
-      headers: { apikey: env2.SUPABASE_ANON_KEY, authorization: `Bearer ${accessToken}` }
-    });
-    if (res.status === 401 || res.status === 403) return "unauthorized";
-    if (!res.ok) throw new Error(`Auth check failed (${res.status})`);
-    const user = await res.json();
-    if (typeof user?.id !== "string" || !user.id) return "unauthorized";
-    return { id: user.id };
-  };
-}
 function supabaseQuota(env2, fetchImpl = (...a) => fetch(...a)) {
-  const limit = Number(env2.COACH_DAILY_LIMIT) > 0 ? Math.floor(Number(env2.COACH_DAILY_LIMIT)) : DEFAULT_DAILY_LIMIT;
+  const limit = dailyCap(env2);
   return async (accessToken) => {
     const res = await fetchImpl(`${env2.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/rpc/consume_coach_quota`, {
       method: "POST",
@@ -2512,9 +2512,11 @@ function supabaseQuota(env2, fetchImpl = (...a) => fetch(...a)) {
     if (!res.ok) throw new Error(`Quota check failed (${res.status})`);
     const out = await res.json();
     if (typeof out?.left !== "number") throw new Error("Quota check returned an unexpected answer");
-    if (out.left < 0) return "over";
+    const quota = quotaOf(out);
+    if (out.status === "plan_required") return { refused: "plan_required", quota };
+    if (out.left < 0) return { refused: "over_quota", quota };
     if (typeof out.ticket !== "string") throw new Error("Quota check returned no ticket");
-    return { ticket: out.ticket };
+    return { ticket: out.ticket, quota };
   };
 }
 var item = z4.looseObject({});
@@ -2589,6 +2591,7 @@ var PUBLIC_ERRORS = {
   api: { status: 502, error: "api", message: GENERIC_FAILURE },
   unauthorized: { status: 401, error: "unauthorized", message: "Sign in to use the AI coach" },
   forbidden: { status: 403, error: "forbidden", message: "The AI coach is not available for this account yet" },
+  plan_required: { status: 403, error: "plan_required", message: PLAN_REQUIRED_MESSAGE },
   rate_limited: { status: 429, error: "provider_rate_limited", message: "The coach is busy; wait a moment and try again" },
   provider_rate_limited: { status: 429, error: "provider_rate_limited", message: "The coach is busy; wait a moment and try again" },
   provider_unavailable: { status: 502, error: "provider_unavailable", message: UNAVAILABLE },
@@ -2615,24 +2618,13 @@ async function handleTutorRequest(body, env2, opts = {}) {
     return { status, json: { error, message }, diag: { failedStage: stage, errorCategory: error, attempts: 0, requestId: opts.requestId } };
   };
   if (!providerKey(env2) && !opts.gatewayFactory) return early("request_validate", 503, "not_configured", "The coach is not configured on this server (missing or unknown provider settings).");
-  if (!(opts.quota && opts.user) && !authConfigured(env2)) return early("request_validate", 503, "not_configured", "The coach is not configured on this server (missing Supabase settings).");
+  if (!opts.quota && !authConfigured(env2)) return early("request_validate", 503, "not_configured", "The coach is not configured on this server (missing Supabase settings).");
   const token = bearerToken(opts.authorization);
   if (!token) return early("auth", 401, "unauthorized", "Sign in to use the AI coach");
   const validate = traceStage(observer, "request_validate", {}, now);
   const input = validateTutorInput(body);
   if (!input.ok) return early("request_validate", input.status, input.error, input.message, validate);
   validate.end();
-  const authSpan = traceStage(observer, "auth", {}, now);
-  let userId;
-  try {
-    const who = await (opts.user ?? supabaseUser(env2))(token);
-    if (who === "unauthorized") return early("auth", 401, "unauthorized", "Sign in to use the AI coach", authSpan);
-    userId = who.id;
-  } catch {
-    return early("auth", 502, "auth_unavailable", "Could not check your account; try again in a moment", authSpan);
-  }
-  if (!(opts.owners ?? COACH_OWNER_IDS).includes(userId.trim().toLowerCase())) return early("auth", 403, "forbidden", "The AI coach is not available for this account yet", authSpan);
-  authSpan.end();
   const quotaSpan = traceStage(observer, "quota", {}, now);
   let quota;
   try {
@@ -2641,7 +2633,10 @@ async function handleTutorRequest(body, env2, opts = {}) {
     return early("quota", 502, "auth_unavailable", "Could not check your account; try again in a moment", quotaSpan);
   }
   if (quota === "unauthorized") return early("quota", 401, "unauthorized", "Sign in to use the AI coach", quotaSpan);
-  if (quota === "over") return early("quota", 429, "quota_exceeded", "You reached today's limit of coach questions. Try again tomorrow.", quotaSpan);
+  if ("refused" in quota) {
+    const refused = quota.refused === "plan_required" ? early("quota", 403, "plan_required", PLAN_REQUIRED_MESSAGE, quotaSpan) : early("quota", 429, "quota_exceeded", QUOTA_EXCEEDED_MESSAGE, quotaSpan);
+    return { ...refused, json: { ...refused.json, ...quota.quota } };
+  }
   quotaSpan.end();
   let gateway;
   const started = now();
@@ -2662,7 +2657,7 @@ async function handleTutorRequest(body, env2, opts = {}) {
     const normalize = traceStage(observer, "normalize", {}, now);
     try {
       const wireOutput = { ...output, followUpQuestions: output.followUp ? [output.followUp.question] : [] };
-      result = { status: 200, json: { output: wireOutput, flags, retried, model } };
+      result = { status: 200, json: { output: wireOutput, flags, retried, model, ...quota.quota } };
       normalize.end();
     } catch (err2) {
       normalize.fail({ exception_class: exceptionClassOf(err2) });

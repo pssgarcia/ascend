@@ -15,7 +15,7 @@ import {
   type ModelGateway,
   type TutorEnv,
 } from "../src/server";
-import { coachOutput, world } from "./fixtures";
+import { QUOTA, coachOutput, world } from "./fixtures";
 
 // The generation endpoints and the worker with a recording fake store: who may do what, what is written, when the model runs
 // and what happens when things go wrong. The SQL lifecycle itself is proven against Postgres in supabase/test.
@@ -60,7 +60,7 @@ function fakeStore(overrides: Partial<GenerationRepository> = {}) {
     async accept(a) {
       calls.push("accept");
       created = view({ chatId: a.chatId, userMessageId: a.userMessageId, generationId: a.generationId, assistantMessageId: a.assistantMessageId, swapRecommendationId: a.swapRecommendationId, deadlineAt: a.deadlineAt });
-      return { outcome: "created", generation: created };
+      return { outcome: "created", generation: created, quota: QUOTA };
     },
     async claim(_id, _user, token) {
       calls.push("claim");
@@ -75,7 +75,7 @@ function fakeStore(overrides: Partial<GenerationRepository> = {}) {
     async retry(a) {
       calls.push("retry");
       created = view({ generationId: a.generationId, attemptNo: 2 });
-      return { outcome: "created", generation: created };
+      return { outcome: "created", generation: created, quota: QUOTA };
     },
     async get(id) {
       calls.push("get");
@@ -150,7 +150,6 @@ describe("a request that fails validation or authentication writes nothing and r
   const cases: Array<{ label: string; run: (d: GenerationDeps) => Promise<{ status: number }> }> = [
     { label: "no token", run: async (d) => call(CREATE, await body(), d, null) },
     { label: "a rejected token", run: async (d) => call(CREATE, await body(), { ...d, user: async () => "unauthorized" }) },
-    { label: "an account that is not the owner", run: async (d) => call(CREATE, await body(), { ...d, user: async () => ({ id: STRANGER }) }) },
     { label: "an unavailable auth service", run: async (d) => call(CREATE, await body(), { ...d, user: async () => { throw new Error("down"); } }) },
     { label: "a body that is not an object", run: (d) => call(CREATE, "oops", d) },
     { label: "anchors that are not UUIDs", run: async (d) => call(CREATE, { ...(await body()), chatId: "chat-1" }, d) },
@@ -163,7 +162,6 @@ describe("a request that fails validation or authentication writes nothing and r
     { label: "an unusable provider setting", run: async (d) => call(CREATE, await body(), { ...d, gatewayFactory: () => { throw new Error("bad"); } }) },
     { label: "an ack without an assistant id", run: (d) => call({ kind: "ack", id: CHAT }, {}, d) },
     { label: "a retry with a bad body", run: (d) => call({ kind: "retry", id: CHAT }, { nope: true }, d) },
-    { label: "a get from a stranger", run: (d) => call({ kind: "get", id: CHAT }, undefined, { ...d, user: async () => ({ id: STRANGER }) }) },
   ];
   for (const c of cases) {
     it(c.label, async () => {
@@ -227,7 +225,7 @@ describe("create: 202 first, the model keeps running after it", () => {
     const res = await call(CREATE, await body(), deps(store, new ScriptedGateway([coachOutput()]), { startedAtMs: start, now: () => start + 100 }));
     await res.background;
     const a = accepts[0]!;
-    expect(a).toMatchObject({ userId: OWNER, chatId: CHAT, userMessageId: MSG, schemaVersion: "coach.followup.v1", dailyLimit: 30 });
+    expect(a).toMatchObject({ userId: OWNER, chatId: CHAT, userMessageId: MSG, schemaVersion: "coach.followup.v1", dailyLimit: null });
     expect(a.fingerprint).toMatch(/^[a-f0-9]{64}$/);
     expect(a.requestedModel).toBe("scripted");
     // start + 60 s function duration + 5 s settlement margin.
@@ -258,8 +256,36 @@ describe("create: 202 first, the model keeps running after it", () => {
     expect(gateway.requests).toHaveLength(0);
   });
 
-  it("maps refused admissions: changed content, a busy chat, the daily limit", async () => {
-    for (const [outcome, status] of [["fingerprint_conflict", 409], ["active_conflict", 409], ["over_quota", 429]] as const) {
+  it("a created attempt answers 202 with what is left of the quota", async () => {
+    const s = fakeStore();
+    const res = await call(CREATE, await body(), deps(s.store, new ScriptedGateway([coachOutput()])));
+    expect(res.status).toBe(202);
+    expect(res.json).toMatchObject(QUOTA);
+    await res.background;
+  });
+
+  it("a plan without the coach is 403 plan_required, a used-up quota 429 with the renewal time; no model runs", async () => {
+    const empty = { left: 0, left_30d: 0, bonus_left: 0, renews_at: QUOTA.renews_at };
+    for (const [outcome, status, error] of [["plan_required", 403, "plan_required"], ["over_quota", 429, "quota_exceeded"]] as const) {
+      const s = fakeStore({ accept: async () => ({ outcome, quota: empty }) });
+      const gateway = new ScriptedGateway([coachOutput()]);
+      const res = await call(CREATE, await body(), deps(s.store, gateway));
+      expect(res).toMatchObject({ status, json: { error, ...empty } });
+      expect(res.background).toBeUndefined();
+      expect(gateway.requests).toHaveLength(0);
+      const r = fakeStore({ get: async () => view({ status: "failed", errorCategory: "timeout" }), retry: async () => ({ outcome, quota: empty }) });
+      expect((await call({ kind: "retry", id: CHAT }, await body(), deps(r.store, gateway))).status).toBe(status);
+    }
+  });
+
+  it("a stranger's get finds nothing: the store predicates on the verified user id", async () => {
+    const s = fakeStore();
+    const res = await call({ kind: "get", id: CHAT }, undefined, deps(s.store, new ScriptedGateway([coachOutput()]), { user: async () => ({ id: STRANGER }) }));
+    expect(res.status).toBe(404);
+  });
+
+  it("maps refused admissions: changed content, a busy chat", async () => {
+    for (const [outcome, status] of [["fingerprint_conflict", 409], ["active_conflict", 409]] as const) {
       const s = fakeStore({ accept: async () => ({ outcome }) });
       const gateway = new ScriptedGateway([coachOutput()]);
       const res = await call(CREATE, await body(), deps(s.store, gateway));
@@ -437,7 +463,7 @@ describe("get, ack and retry never run a model on their own", () => {
     const replay = await call({ kind: "retry", id: failed.generationId }, await body(), deps(again.store, gateway));
     expect(replay.status).toBe(202);
     expect(replay.background).toBeUndefined();
-    for (const [outcome, status] of [["not_found", 404], ["active_conflict", 409], ["over_quota", 429]] as const) {
+    for (const [outcome, status] of [["not_found", 404], ["active_conflict", 409]] as const) {
       const r = fakeStore({ get: async () => failed, retry: async () => ({ outcome }) });
       expect((await call({ kind: "retry", id: failed.generationId }, await body(), deps(r.store, gateway))).status).toBe(status);
     }

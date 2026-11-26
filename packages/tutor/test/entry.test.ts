@@ -50,7 +50,12 @@ beforeEach(() => {
     vi.fn(async (url: string) => {
       const u = String(url);
       if (u.endsWith("/auth/v1/user")) return jsonRes(200, { id: userId });
-      if (u.endsWith("/rpc/consume_coach_quota")) return jsonRes(200, { left: 5, ticket: "t-1" });
+      if (u.endsWith("/rpc/consume_coach_quota")) {
+        const renews = "2026-11-27T03:00:00+00:00";
+        return userId === OWNER
+          ? jsonRes(200, { status: "ok", left: 5, left_today: 5, left_30d: 120, bonus_left: 0, renews_at: renews, ticket: "t-1" })
+          : jsonRes(200, { status: "plan_required", left: -1, left_today: 0, left_30d: 0, bonus_left: 0, renews_at: renews, ticket: null });
+      }
       if (u.endsWith("/rpc/finish_coach_call")) return jsonRes(finishCallStatus, {});
       providerCalls++;
       const next = providerQueue.shift();
@@ -109,7 +114,7 @@ describe("request correlation and the single terminal record", () => {
     { label: "oversized body", run: () => post(null, {}, JSON.stringify({ pad: "x".repeat(300_001) })), status: 413, stage: "request_validate", category: "too_large" },
     { label: "missing token", run: async () => post(await validBody(), { authorization: "" }), status: 401, stage: "auth", category: "unauthorized" },
     { label: "invalid request fields", run: () => post({ request: "", context: {} }), status: 400, stage: "request_validate", category: "bad_request" },
-    { label: "a signed-in user who is not the owner", run: async () => ((userId = STRANGER), post(await validBody())), status: 403, stage: "auth", category: "forbidden" },
+    { label: "a signed-in user without the coach in their plan", run: async () => ((userId = STRANGER), post(await validBody())), status: 403, stage: "quota", category: "plan_required" },
   ];
   for (const row of early) {
     it(`${row.label}: ${row.status}, request id echoed, one terminal record at stage ${row.stage}, no provider call`, async () => {
