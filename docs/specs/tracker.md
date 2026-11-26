@@ -124,9 +124,14 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   distances follow what was done; reps follow only where the target is a single number (rep ranges are kept). Nothing
   happens if the routine was archived or edited since the workout started, or if nothing changed.
 - R6 A program is an ordered list of slots pointing to routines. Finishing a workout started from slot k advances the
-  program to the next slot (wrapping around).
+  program to the next slot (wrapping around). Deleting a routine removes its slots from every program; the program
+  keeps pointing at the same next slot (or the one after, if the next one was removed), and a program left with no
+  slots is deleted.
 - R7 A routine has at most 50 exercises. How many routines a person may keep depends on the plan (`pro.md` 2.2).
-- R8 Routines are archived, which hides them and keeps their workouts intact. Deleting a routine frees a slot of the
-  plan's limit and archiving does not (`pro.md` 2.2); deleting a routine is not available yet (issue #106).
+- R8 A routine can be archived or deleted; both keep its past workouts intact (each workout holds its own copy).
+  Archiving hides it from the list (archived routines are listed, collapsed, at the end of the Workout tab); deleting
+  removes the routine and its versions on every device, after a confirmation. Deleting frees a slot of the plan's
+  limit and archiving does not (`pro.md` 2.2). A routine cannot be deleted while a workout started from it, or from a
+  program that uses it, is in progress. Deleted routines cannot be restored.
 - R9 An exercise in a routine can be replaced in the routine editor: sets and set types stay; targets stay only when
   the new exercise is measured the same way (same kind), otherwise they are cleared.

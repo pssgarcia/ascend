@@ -16,7 +16,9 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
 - Y5 History is append-only. A completed workout is never overwritten by sync; edits travel as revisions and are
   applied only if they start from the copy this device has. When two devices edited the same workout, both revisions
   are kept in the cloud and the clash is counted; history is never silently rewritten.
-- Y6 Deletions travel only when the person deleted something in the app (folder, program, diet, imported history). A
+- Y6 Deletions travel only when the person deleted something in the app (routine, folder, program, diet, imported
+  history). They are sent before the rest of a sync, so deleting a routine and creating another in the same sync fits
+  the plan's limit. An edit made on another device after the deletion wins and brings the routine back. A
   document that is merely missing on a device is never deleted in the cloud; it is restored from the cloud instead.
   Deleting rows directly in the database is not a deletion: the device pushes its copy back.
 - Y7 A document the cloud refuses (malformed, or over a per-document size limit) is set aside and not offered again
