@@ -21,3 +21,7 @@ coverage/
 
 # Claude Code agent worktrees (local, temporary)
 .claude/worktrees/
+
+# Superpowers plugin drafts (specs/plans/reviews): local scratch, never committed.
+# Specs and plans live in GitHub issues/PRs; decisions in docs/DECISIONS.md.
+docs/superpowers/

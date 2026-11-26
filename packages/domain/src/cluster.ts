@@ -1,6 +1,6 @@
 // Cluster sets: one set performed in short blocks of reps with a short rest between blocks. The set keeps one load
 // and the total reps (`values.reps`); `blocks` is the optional breakdown. Pure; see
-// docs/superpowers/specs/2026-11-10-cluster-backoff-sets-design.md.
+// D98 in docs/DECISIONS.md.
 
 /** Rest started after each block of a cluster set; the rest timer's ±15 s buttons adjust it. */
 export const CLUSTER_REST_SECONDS = 20;

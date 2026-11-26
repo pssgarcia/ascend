@@ -4,7 +4,7 @@ import { intentIsActive, intentIsWorking } from "./coachChats";
 import type { GenerationClient, SubmitResult } from "./coachGenerationClient";
 import type { KvStore } from "./kvStore";
 
-// The app-lifetime owner of background coach sends (docs/superpowers/specs/2026-11-08-coach-background-generation-design.md).
+// The app-lifetime owner of background coach sends (D121 in docs/DECISIONS.md).
 // It is NOT a screen effect: it starts with the signed-in runtime, scans every conversation, and keeps each send moving no matter
 // which screen is open or whether one is: persisted intent first, then submit (replaying the SAME persisted send until the server
 // answers), poll with backoff, deliver the answer into its chat exactly once, and only then acknowledge it to the server.

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CoachAnswerSchema } from "./contracts";
 
-// Wire contract of the background coach generation endpoints (docs/superpowers/specs/2026-11-08-coach-background-generation-design.md).
+// Wire contract of the background coach generation endpoints (D121 in docs/DECISIONS.md).
 // Independent of the database and of the mobile app: both sides validate against these schemas. No Node imports, so the
 // app can use it. Paths: POST /api/tutor/generations, GET /api/tutor/generations/:id, POST /:id/ack, POST /:failedId/retry.
 

@@ -1,6 +1,6 @@
 # Backlog
 
-Feature ideas not yet scheduled. When one starts, record the decision in DECISIONS.md and progress in PROGRESS.md.
+Feature ideas not yet scheduled. When one starts, it gets a GitHub issue (spec and plan live there) and its decisions go to DECISIONS.md.
 Personal data from the user's documents (names, registration numbers, PDFs) is never committed; describe only the shape.
 
 ## Done (moved out of the backlog)
@@ -66,7 +66,7 @@ Shape of a typical protocol PDF (checked on the user's real file, 9 pages, not c
 - Pain/injury notes per exercise → extra guardrail constraint (coach avoids or proposes a substitute).
 - "Machine taken" quick swap during a workout (same muscle group + available equipment, from the catalog).
 - Weekly coach summary (what improved, what stalled, adherence, next week's focus).
-- Plate calculator and warm-up generator (already pending in PROGRESS.md).
+- Plate calculator and warm-up generator (Free when built, PRO-SPEC 1.1).
 
 ## Second round (non-diet)
 Suggested priority: RIR per set → weekly volume per muscle vs target (suggested load and free questions are done).

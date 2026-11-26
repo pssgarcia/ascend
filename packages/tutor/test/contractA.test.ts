@@ -6,7 +6,7 @@ import { ScriptedGateway, runCoach } from "../src/server";
 import { Clock, coachOutput, runSessions, setup, sets, world, type World } from "./fixtures";
 
 // Contract A, offline: schema, the engine's recommendations in the context, the server-side semantic validator and
-// the coach loop, on a synthetic person modelled on the benchmark fixture (docs/superpowers/review/2026-11-03-contract-a-verification.md):
+// the coach loop, on a synthetic person modelled on the benchmark fixture (criteria and results in GitHub issue #54):
 // bench 100 -> 102.5 (engine increase), overhead press 50 (hold), barbell row 80 (hold).
 
 const BENCH = "lib:barbell-bench-press";
@@ -494,7 +494,7 @@ describe("coach loop", () => {
 // ---------------------------------------------------------------------------
 // Offline eval: answers shaped like the benchmark's (good ones and the failure modes seen there), run through the
 // whole server loop. A model or prompt change must keep every case at its expected outcome before Coach is enabled;
-// the live re-run (real provider, same cases) is manual and recorded under docs/superpowers/review/.
+// the live re-run (real provider, same cases) is manual and recorded in GitHub issue #54.
 // ---------------------------------------------------------------------------
 
 describe("offline eval of the benchmark scenarios", () => {
