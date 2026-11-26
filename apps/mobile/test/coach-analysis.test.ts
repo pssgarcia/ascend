@@ -70,9 +70,7 @@ describe("normalizeAnalysis", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Message-aware redundancy: the message wins, exact duplicates go, novel detail stays.
-// ---------------------------------------------------------------------------
 
 function deepFreeze<T>(v: T): T {
   if (v && typeof v === "object") {

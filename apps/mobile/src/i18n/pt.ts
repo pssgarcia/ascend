@@ -1,7 +1,6 @@
 // Brazilian Portuguese dictionary. Keys are the English source strings used in code (see i18n/index.ts).
 // A test (test/i18n.test.ts) fails when a t("...") literal has no entry here.
 const pt: Record<string, string> = {
-  // --- navigation and top-level screens
   Home: "Início",
   Workout: "Treino",
   Coach: "Coach",
@@ -25,7 +24,6 @@ const pt: Record<string, string> = {
   "Rest over - tap to continue": "Descanso acabou - toque para continuar",
   "Rest {time}": "Descanso {time}",
 
-  // --- generic actions
   OK: "OK",
   Cancel: "Cancelar",
   Close: "Fechar",
@@ -91,7 +89,6 @@ const pt: Record<string, string> = {
   edited: "editado",
   "update target": "atualizar meta",
 
-  // --- domain error messages (translated by errors.ts)
   "A workout is already in progress": "Já existe um treino em andamento",
   "There is no workout in progress": "Não há treino em andamento",
   "The workout has no completed sets": "O treino não tem séries concluídas",
@@ -128,7 +125,6 @@ const pt: Record<string, string> = {
   "This actor may not delete completed workouts": "O coach não pode excluir treinos concluídos",
   "This actor may not apply recommendations": "O coach não pode aplicar sugestões sozinho",
 
-  // --- Início (feed)
   "No workouts yet": "Nenhum treino ainda",
   "Finished workouts appear here, with every set you logged.": "Os treinos concluídos aparecem aqui, com todas as séries registradas.",
   Time: "Tempo",
@@ -142,7 +138,6 @@ const pt: Record<string, string> = {
   "{n} workout logged": "{n} treino registrado",
   "{n} workouts logged": "{n} treinos registrados",
 
-  // --- Treino (train)
   "Starting a new one discards the current workout. You can also resume it instead.": "Iniciar um novo descarta o treino atual. Você também pode retomá-lo.",
   "Discard and start new": "Descartar e iniciar novo",
   "Unsaved workout could not be restored": "Não foi possível restaurar o treino não salvo",
@@ -194,7 +189,6 @@ const pt: Record<string, string> = {
   "A program cycles through routines in order. Tap routines in the order you train them.": "Um programa percorre as rotinas em ordem. Toque nas rotinas na ordem em que você treina.",
   "e.g. 3-day split": "ex.: divisão em 3 dias",
 
-  // --- treino ativo
   Duration: "Duração",
   DURATION: "DURAÇÃO",
   PAUSED: "PAUSADO",
@@ -269,10 +263,8 @@ const pt: Record<string, string> = {
   "This workout was very short.": "Este treino foi muito curto.",
   "View workout": "Ver treino",
 
-  // --- tipos de série, rótulos
   "Heaviest weight": "Maior carga",
 
-  // --- editor de rotina
   "New routine": "Nova rotina",
   "Edit routine": "Editar rotina",
   "e.g. Push A": "ex.: Push A",
@@ -287,7 +279,6 @@ const pt: Record<string, string> = {
   'Saved "{name}"': 'Rotina "{name}" salva',
   'Saved "{name}" as version {version}': 'Rotina "{name}" salva como versão {version}',
 
-  // --- detalhe do treino
   "This workout no longer exists.": "Este treino não existe mais.",
   "Workout updated. The previous version is kept in its edit history.": "Treino atualizado. A versão anterior fica no histórico de edições.",
   'Started from routine "{name}" (v{version}). Editing that routine never changes this workout.': 'Iniciado a partir da rotina "{name}" (v{version}). Editar essa rotina nunca altera este treino.',
@@ -305,7 +296,6 @@ const pt: Record<string, string> = {
   "Builds a routine from the exercises, set types and numbers you did.": "Monta uma rotina com os exercícios, tipos de série e números que você fez.",
   "Delete set {label}": "Excluir série {label}",
 
-  // --- exercícios
   "{n} shown": "{n} exibidos",
   "+ New": "+ Novo",
   "No exercises match": "Nenhum exercício encontrado",
@@ -338,7 +328,6 @@ const pt: Record<string, string> = {
   "It is hidden from pickers. Past workouts keep it.": "Fica oculto nas listas de escolha. Treinos passados o mantêm.",
   "Rename exercise": "Renomear exercício",
 
-  // --- perfil
   WORKOUTS: "TREINOS",
   "WEEK STREAK": "SEMANAS SEGUIDAS",
   "TOTAL TIME": "TEMPO TOTAL",
@@ -357,7 +346,6 @@ const pt: Record<string, string> = {
   "{n} workouts saved on this device": "{n} treinos salvos neste aparelho",
   "Not enough data yet": "Ainda sem dados suficientes",
 
-  // --- configurações
   Language: "Idioma",
   "The coach also answers in this language.": "O coach também responde neste idioma.",
   Appearance: "Aparência",
@@ -513,7 +501,6 @@ const pt: Record<string, string> = {
   "Available equipment": "Equipamentos disponíveis",
   "Limitations": "Limitações",
 
-  // --- coach
   "Suggestions based on your logged training": "Sugestões com base nos seus treinos registrados",
   "How this works": "Como funciona",
   "The coach reads your recorded workouts and proposes changes to your routines. Nothing changes until you accept it, every accepted change becomes a new routine version, and your completed workouts are never edited by the coach.": "O coach lê seus treinos registrados e propõe mudanças nas suas rotinas. Nada muda até você aceitar, cada mudança aceita vira uma nova versão da rotina e seus treinos concluídos nunca são editados pelo coach.",
@@ -594,7 +581,6 @@ const pt: Record<string, string> = {
   sessionMinutes: "tempo por treino",
   availableEquipment: "equipamentos",
 
-  // --- descrições de mudanças propostas
   'Create routine "{name}": {list}': 'Criar rotina "{name}": {list}',
   "{routine}: add {exercise} ({sets}, rest {rest})": "{routine}: adicionar {exercise} ({sets}, descanso {rest})",
   "{routine} · {exercise}: add a set ({type})": "{routine} · {exercise}: adicionar uma série ({type})",
@@ -758,7 +744,6 @@ const pt: Record<string, string> = {
   "Your latest changes could not be backed up to your account (no connection?). Removing the data now deletes them for good.": "Não foi possível salvar suas últimas alterações na sua conta (sem conexão?). Remover os dados agora apaga essas alterações de vez.",
   "Remove anyway": "Remover mesmo assim",
 
-  // --- training plan import (PDF)
   "Import training plan (PDF)": "Importar plano de treino (PDF)",
   "Turns the PDF from your coach into routines. You review every exercise first.": "Transforma o PDF do seu treinador em rotinas. Você confere cada exercício antes.",
   "Import from a PDF": "Importar de um PDF",
@@ -821,7 +806,6 @@ const pt: Record<string, string> = {
   "Resting until {time} · next: {set}": "Descanso até {time} · próxima: {set}",
   "Rest over": "Descanso acabou",
   "Time for the next set.": "Hora da próxima série.",
-  // Double-progression hint in the active workout
   "Time to go up: {weight}": "Hora de subir: {weight}",
   "You hit {sets}×{reps} with {weight} last time.": "Você fez {sets}×{reps} com {weight} no último treino.",
   "You hit the top of every set's range last time.": "Você chegou ao topo da faixa de cada série no último treino.",
@@ -833,7 +817,7 @@ const pt: Record<string, string> = {
   "I already know this, don't show again": "Já sei, não mostrar mais",
   "Hidden. You can show it again in Settings.": "Ocultado. Você pode mostrar de novo em Configurações.",
   'Show "What is RIR?" under exercise notes': 'Mostrar "O que é RIR?" nas notas dos exercícios',
-  // --- diet tab (D51)
+  // diet tab (D51)
   Diet: "Dieta",
   "Open coach": "Abrir o coach",
   Sun: "Dom",
@@ -936,7 +920,6 @@ const pt: Record<string, string> = {
   "{n} items": "{n} itens",
   "{n} SUPPLEMENT": "{n} SUPLEMENTO",
   "{n} SUPPLEMENTS": "{n} SUPLEMENTOS",
-  // diet errors from the domain (shown through errorText)
   "The free meal was lost this week": "A refeição livre foi perdida nesta semana",
   "This week's free meal was already used": "A refeição livre desta semana já foi usada",
   "This diet has no free meal": "Esta dieta não tem refeição livre",
@@ -1032,7 +1015,6 @@ const pt: Record<string, string> = {
   "Add your name": "Adicionar seu nome",
   "Change your name": "Mudar seu nome",
 
-  // Add to home screen (install-app)
   "Add Ascend to your home screen": "Adicione o Ascend à tela de início",
   "Opens like an app and keeps your data safer. See how.": "Abre como um app e guarda seus dados com mais segurança. Veja como.",
   "Add to home screen": "Adicionar à tela de início",
@@ -1072,7 +1054,6 @@ const pt: Record<string, string> = {
   "Browsers may erase data of sites you have not opened in a while; the installed app keeps it. Sign in too, so a copy stays in your account.": "O navegador pode apagar os dados de sites que você não abre há um tempo; o app instalado mantém. Entre na sua conta também, para guardar uma cópia nela.",
   "Works without internet": "Funciona sem internet",
   "Log your workouts in the gym even with no signal.": "Registre seus treinos na academia mesmo sem sinal.",
-  // Coach Contract A
   "The Coach is an AI and can make mistakes. Check important information.": "O Coach é uma IA e pode cometer erros. Confira informações importantes.",
   "Look at my recent workouts and tell me where I'm progressing": "Analise meus treinos recentes e diga onde estou evoluindo",
   "Explain why the app suggests these loads": "Explique por que o app sugere essas cargas",
@@ -1106,7 +1087,6 @@ const pt: Record<string, string> = {
   "The coach took too long to answer; you can try again": "O Coach demorou para responder. Você pode tentar novamente.",
   "The coach could not prepare a reliable answer; try again": "Não consegui preparar uma resposta confiável. Tente novamente.",
   "The coach could not finish right now; try again": "Não foi possível concluir agora. Tente novamente.",
-  // Background sends (the coach keeps answering while the screen is closed).
   "Could not save the conversation on this phone.": "Não foi possível salvar a conversa neste aparelho.",
   "The message could not be sent to the coach; try again": "Não foi possível enviar sua mensagem ao Coach. Tente novamente.",
   "The coach's answer is no longer available; send the question again": "A resposta do Coach não está mais disponível. Envie a pergunta novamente.",

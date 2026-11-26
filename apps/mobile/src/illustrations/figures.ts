@@ -89,10 +89,6 @@ export interface FigureSpec {
   floor?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Geometry
-// ---------------------------------------------------------------------------
-
 const rad = (d: number) => (d * Math.PI) / 180;
 const v = (deg: number, len: number): Pt => [Math.sin(rad(deg)) * len, Math.cos(rad(deg)) * len];
 const add = (p: Pt, q: Pt): Pt => [p[0] + q[0], p[1] + q[1]];
@@ -229,10 +225,6 @@ export function poseAt(spec: FigureSpec, t: number): Pose {
   const i = Math.floor(k);
   return lerpPose(f[i]!, f[(i + 1) % f.length]!, ease(k - i));
 }
-
-// ---------------------------------------------------------------------------
-// Drawing
-// ---------------------------------------------------------------------------
 
 // The figure is a shaded mannequin: every body segment is a tapered capsule ("limb") that the renderer fills
 // with a gradient across its width, joints and the head are shaded spheres ("ball"), and the trained muscle
@@ -492,10 +484,6 @@ export function draw(spec: FigureSpec, t: number, primaryMuscle: string, seconda
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Equipment
-// ---------------------------------------------------------------------------
-
 const P = {
   plate: (c: Pt, r = 6.5): Shape[] => [
     { t: "circle", c, r, tone: "prop", fill: true },
@@ -538,10 +526,6 @@ const P = {
     { t: "line", a: [c[0] - 14, c[1]], b: [c[0] - 14, FLOOR + 2], w: 2.4, tone: "propSoft" },
   ],
 };
-
-// ---------------------------------------------------------------------------
-// Pose helpers
-// ---------------------------------------------------------------------------
 
 const GROUND: Pt = [50, FLOOR - 1.5];
 const stand = (o: Partial<SidePose> = {}): SidePose => ({ hip: [50, 56], torso: 180, arm: [4, 2], leg: [0, 0], leg2: [0, 0], anchor: { joint: "ankle", at: GROUND }, ...o });
@@ -751,10 +735,6 @@ const treadmill = (): Shape[] => [
   { t: "line", a: [80, FLOOR - 1], b: [74, 40], w: 2.4, tone: "propSoft" },
   { t: "line", a: [74, 40], b: [64, 44], w: 3, tone: "propSoft" },
 ];
-
-// ---------------------------------------------------------------------------
-// Library
-// ---------------------------------------------------------------------------
 
 export const FIGURES: Record<string, FigureSpec> = {
   "barbell-bench-press": press(false, "barbell"),
@@ -1138,7 +1118,6 @@ export const FIGURES: Record<string, FigureSpec> = {
     ],
   },
 
-  // ---- Chest ----
   "decline-bench-press": {
     frames: [
       posed({ hip: [58, 62], torso: 290, hand: [40, 57], armBend: "down", leg: [70, 20], extra: { head: -10, foot: 90 } }),
@@ -1198,7 +1177,6 @@ export const FIGURES: Record<string, FigureSpec> = {
     props: () => GEAR.box(4, 24, 54),
   },
 
-  // ---- Back ----
   "sumo-deadlift": {
     frames: [
       { view: "front", hip: [50, 68], torsoScale: 0.72, armL: [0, 0], armR: [0, 0], legL: [65, -35], legR: [65, -35] },
@@ -1257,7 +1235,6 @@ export const FIGURES: Record<string, FigureSpec> = {
     props: (j) => [{ t: "circle", c: [j.hand[0], j.hand[1] - 1], r: 1.8, tone: "prop", fill: true }, ...P.post(j.hand[0] + 4, j.hand[1] - 1)],
   },
 
-  // ---- Shoulders ----
   "shoulder-press-machine": {
     frames: [seatedPlanted([44, 66], 180, { arm: [40, 178] }), seatedPlanted([44, 66], 180, { arm: [168, 180] })],
     props: (j) => [...seatProps(28, 56, 70), ...P.post(76, 24), { t: "line", a: j.hand, b: [76, 24], w: 2.2, tone: "propSoft" }, ...GEAR.handle(j.hand)],
@@ -1314,7 +1291,6 @@ export const FIGURES: Record<string, FigureSpec> = {
     },
   },
 
-  // ---- Arms ----
   "ez-bar-curl": { frames: curlFrames(), props: (j) => P.plate(j.hand, 6) },
   "alternating-dumbbell-curl": {
     frames: [
@@ -1383,7 +1359,6 @@ export const FIGURES: Record<string, FigureSpec> = {
     props: (j) => [...P.bench(28, 56, 70), ...P.plate(j.tip, 5)],
   },
 
-  // ---- Legs ----
   "smith-squat": {
     frames: [stand({ arm: [-50, 160] }), stand({ torso: 152, leg: [84, -24], leg2: [84, -24], arm: [-34, 168] })],
     props: (j) => [...GEAR.rail(j.shoulder[0] - 1), ...P.plate([j.shoulder[0] - 1, j.shoulder[1] + 1])],
@@ -1516,7 +1491,6 @@ export const FIGURES: Record<string, FigureSpec> = {
     props: (j) => [...P.post(14, 40), ...P.cable(j.ankle2, [14, FLOOR - 3])],
   },
 
-  // ---- Core ----
   "side-plank": {
     frames: [
       { hip: [50, 74], torso: 103, arm: [0, 90], arm2: [180, 180], leg: [-77, -77], foot: 10, anchor: { joint: "elbow", at: [70, FLOOR - 1.5] } },
@@ -1605,7 +1579,6 @@ export const FIGURES: Record<string, FigureSpec> = {
     duration: 1200,
   },
 
-  // ---- Full body / conditioning ----
   thruster: {
     frames: [stand({ torso: 160, leg: [84, -32], leg2: [84, -32], arm: [96, 220] }), stand({ arm: [176, 180] })],
     duration: 1800,

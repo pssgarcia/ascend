@@ -46,10 +46,6 @@ export function getStyles() {
   return cache.s;
 }
 
-// ---------------------------------------------------------------------------
-// Text
-// ---------------------------------------------------------------------------
-
 type Variant = keyof typeof font;
 export function T({ v = "body", color, style, children, ...rest }: { v?: Variant; color?: string; style?: StyleProp<TextStyle>; children?: React.ReactNode } & Omit<React.ComponentProps<typeof Text>, "style">) {
   // The weight asked for (by the variant or the caller's style) picks the Manrope file.
@@ -60,10 +56,6 @@ export function T({ v = "body", color, style, children, ...rest }: { v?: Variant
     </Text>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Layout
-// ---------------------------------------------------------------------------
 
 /** Space kept between a focused field and the top of the keyboard. */
 const KEYBOARD_GAP = 12;
@@ -220,10 +212,6 @@ export function Spinner({ size = "large" }: { size?: "small" | "large" }) {
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Controls
-// ---------------------------------------------------------------------------
 
 type ButtonKind = "primary" | "secondary" | "surface" | "surfaceDanger" | "ghost" | "danger";
 export function Button({
@@ -428,10 +416,6 @@ export function CellInput({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Overlays
-// ---------------------------------------------------------------------------
-
 /**
  * Android draws edge to edge, so a modal is not resized for the keyboard: how far a sheet has to rise (the part of
  * the modal under the keyboard) and the height left above the keyboard. Measured, so a window that does resize gets 0.
@@ -532,9 +516,7 @@ export function useConfirm() {
   return { confirm, dialog };
 }
 
-// ---------------------------------------------------------------------------
 // Screen chrome and grouped lists (layout follows docs/UI-REFERENCE.md)
-// ---------------------------------------------------------------------------
 
 /** Large left-aligned screen title with optional action icons on the right. */
 export function TitleBar({ title, right }: { title: string; right?: React.ReactNode }) {

@@ -339,7 +339,6 @@ export default function ImportDiet() {
           ) : null}
         </View>
 
-        {/* Meals */}
         <View style={{ gap: space.sm }}>
           <T v="tiny" color={colors.muted}>{tn(review.meals.length, "{n} MEAL", "{n} MEALS")}</T>
           {review.meals.map((m, i) => (
@@ -365,7 +364,6 @@ export default function ImportDiet() {
           />
         </View>
 
-        {/* Supplements */}
         <View style={{ gap: space.sm }}>
           <T v="tiny" color={colors.muted}>{tn(review.supplements.length, "{n} SUPPLEMENT", "{n} SUPPLEMENTS")}</T>
           {review.supplements.length > 0 ? (
@@ -396,7 +394,6 @@ export default function ImportDiet() {
           )}
         </View>
 
-        {/* Free meal */}
         <Card style={{ gap: space.md }}>
           <SwitchRow
             label={t("Free meal")}
@@ -437,7 +434,6 @@ export default function ImportDiet() {
           ) : null}
         </Card>
 
-        {/* Equivalence tables */}
         <View style={{ gap: space.sm }}>
           <T v="tiny" color={colors.muted}>{tn(review.equivalences.length, "{n} EQUIVALENCE TABLE", "{n} EQUIVALENCE TABLES")}</T>
           {review.equivalencesMentioned && review.equivalences.length === 0 ? <Found ok={false} text={t("The equivalence tables in this PDF could not be read. Keep using the PDF for swaps.")} /> : null}
@@ -488,7 +484,6 @@ export default function ImportDiet() {
           />
         </View>
 
-        {/* Cooking losses */}
         <View style={{ gap: space.sm }}>
           <T v="tiny" color={colors.muted}>{t("WEIGHT LOST IN COOKING")}</T>
           {review.cookingLoss.length > 0 ? (

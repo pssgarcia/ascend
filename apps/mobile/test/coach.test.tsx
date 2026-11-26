@@ -442,11 +442,9 @@ describe("Coach chat", () => {
         await fireEvent.press(screen.getByText("Reply"));
         expect(screen.getByTestId("coach-reply-quote")).toBeTruthy();
       };
-      // New conversation.
       await reply();
       await fireEvent.press(screen.getByTestId("coach-new"));
       expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
-      // Switching conversations.
       await ask("Guide me");
       await screen.findByText("What is your goal?");
       await fireEvent.press(screen.getByText("Reply"));
@@ -454,7 +452,6 @@ describe("Coach chat", () => {
       await fireEvent.press(screen.getByTestId("coach-chats"));
       await fireEvent.press(await screen.findByLabelText("I am slow"));
       expect(screen.queryByTestId("coach-reply-quote")).toBeNull();
-      // Deleting the current one.
       await reply();
       await fireEvent.press(screen.getByTestId("coach-chats"));
       await fireEvent.press(await screen.findByLabelText("Delete conversation I am slow"));
