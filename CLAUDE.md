@@ -68,6 +68,15 @@ npm run dev                                 # servidor do coach
 - **Publicação = push na `main`**, tudo junto: a Vercel (integração Git) publica o PWA em produção sozinha, e o CI (D41) publica o EAS Update que o APK instalado baixa. Mudança nativa exige APK novo (o CI avisa). Não existe passo manual de deploy web.
 - Testes de UI (jest-expo + @testing-library/react-native v14): `test/harness.tsx` → `renderScreen(ui, { seed, language })` usa `runtimeFactory`, renderiza em **inglês** por padrão. Rode com `--forceExit`.
 
+### Checklist pré-PR (deslop)
+
+Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mudar comportamento** (atalho: `/deslop [arquivo|pasta]`):
+- Remover comentários que só narram o que o código faz.
+- Remover `try/catch`, fallbacks e checks defensivos desnecessários em caminhos internos confiáveis (validação em fronteiras — rede, storage, entrada do usuário, modelo — fica).
+- Remover `as any` evitáveis, código de compatibilidade morto e edições fora do escopo do PR.
+- Comentários só ficam para: licença, docstrings de API pública, links de issue/spec (ou `Dnn`) que o código não expressa, comportamento não óbvio imposto por biblioteca/plataforma externa e diretivas de ferramenta (`eslint-disable`, `@ts-expect-error`, `prettier-ignore`).
+- Depois: `npm run typecheck` e os testes dos workspaces afetados verdes.
+
 ## 5. Armadilhas já encontradas
 
 - React duplicado quebra o renderer: versão única via `overrides` na raiz (D14); após mudar, reinstalar tudo.
