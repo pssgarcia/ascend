@@ -123,8 +123,9 @@ sessions + last 12 workouts ≈ 10–15k input tokens, 3–8k output incl. think
 - **Free**: full tracker, offline, rule-based coach, backup/sync.
 - **Pro** (e.g. R$ 14,90/month or R$ 99/year): AI coach analyses and free questions, weekly summary, AI-assisted
   PDF import (diet/training), check-in report, training blocks. Free tier gets a small AI quota (e.g. 3/month).
-- **Professionals (B2B2C)**: nutritionists/personal trainers/online coaching teams pay per active client; clients use
-  the app free; professional imports the PDF they already produce and sees adherence and check-ins.
+- **Organizations (B2B2C)**, shaped in D119 (terms in `GLOSSARY.md`; milestone "B2B2C: consultorias"): a fitness
+  consultancy pays per active client and each linked client gets Sponsored Pro; its professionals follow adherence
+  and manage the client's routines and diet in a web panel. After the Pro launch; interviews with 3–5 consultancies first.
 - Payments: Android in-app digital subscriptions go through Play Billing (fee ~15% on subscriptions); the iPhone PWA
   is outside the App Store, so Stripe / Mercado Pago (Pix) directly. Confirm current store rules before launch.
 - Legal to check: LGPD (health data is sensitive personal data: explicit consent, deletion, processor terms with

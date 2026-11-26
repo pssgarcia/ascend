@@ -296,12 +296,17 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Implementation (PR-02 onward). Blocked for the real gateway only: CNPJ and gateway choice. Pending product
   decisions listed in the spec, section 5.
 
+## B2B2C shape (2026-11-26, D119)
+- [x] Model agreed and recorded: Organization, Professional, Client, Link, Managed routines/diet, Sponsored Pro
+  (`GLOSSARY.md`). Milestone "B2B2C: consultorias".
+- [ ] Interviews with 3–5 consultancies; no B2B code before the Pro launch.
+
 ## Billing schema (2026-11-26, PR-02 #55)
 - [x] `supabase/migrations/0015_billing.sql`: `plans` (Free/Pro limits and prices), `billing_customers`, `subscriptions`,
   `entitlement_grants` (one trial per account), `coach_bonus_credits`, `billing_events`; `effective_entitlement`
   (internal), `my_entitlement()`, `start_trial()`; owner grant seeded. `checks/security.sql` covers the new tables.
 - [x] `supabase/test/billing.test.ts` (18 tests, PGlite); supabase suite 152 passing; typecheck.
-- [ ] Run 0015 in the Supabase SQL editor before merging to `main`.
+- [x] 0015 run in the Supabase SQL editor (2026-11-26).
 
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
