@@ -30,8 +30,34 @@ alter table public.coach_tickets add column if not exists bonus_credit_id uuid;
 -- Reserves one question for a VERIFIED user id (the caller proves it: auth.uid() in consume_coach_quota, the coach
 -- server's verified token in the mailbox). Returns
 --   { status: ok | plan_required | over_quota, ticket, source: plan | bonus | null, left, left_30d, bonus_left, renews_at }
--- where left / left_30d / bonus_left are what remains AFTER this question, and renews_at is the next midnight in Sao
--- Paulo. Internal: service role and the functions below only.
+-- where left / left_30d / bonus_left are what remains AFTER this question, and renews_at is when the next question by the
+-- plan becomes possible: the next midnight in Sao Paulo, or, when the 30-day cap is used up, the first later midnight at
+-- which enough old days have left the window (coach_renews_at). Internal: service role and the functions below only.
+-- The first Sao Paulo midnight after `p_today` at which the person's usage in the 30-day window (days after that date - 30)
+-- is below `p_rolling`. No usage happens on later days yet, so on any later day the daily limit allows a question too.
+create or replace function public.coach_renews_at(p_user_id uuid, p_today date, p_rolling integer)
+returns timestamptz
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  d date := p_today + 1;
+begin
+  if p_rolling > 0 then
+    while d < p_today + 30
+      and (select coalesce(sum(u.calls), 0) from public.coach_usage u where u.user_id = p_user_id and u.day > d - 30) >= p_rolling loop
+      d := d + 1;
+    end loop;
+  end if;
+  return d::timestamp at time zone 'America/Sao_Paulo';
+end;
+$$;
+
+revoke all on function public.coach_renews_at(uuid, date, integer) from public, anon, authenticated;
+grant execute on function public.coach_renews_at(uuid, date, integer) to service_role;
+
 create or replace function public.coach_reserve(p_user_id uuid, p_limit integer)
 returns jsonb
 language plpgsql
@@ -84,6 +110,9 @@ begin
     returning id into ticket;
     select coalesce(sum(b.granted - b.used), 0) into bonus_left
     from public.coach_bonus_credits b where b.user_id = p_user_id and b.expires_at > now();
+    if used_30d + 1 >= rolling then
+      renews := public.coach_renews_at(p_user_id, today, rolling);
+    end if;
     return jsonb_build_object('status', 'ok', 'ticket', ticket, 'source', 'plan',
       'left', least(daily - used_today - 1, rolling - used_30d - 1), 'left_30d', rolling - used_30d - 1,
       'bonus_left', bonus_left, 'renews_at', renews);
@@ -102,6 +131,9 @@ begin
   end if;
   select coalesce(sum(b.granted - b.used), 0) into bonus_left
   from public.coach_bonus_credits b where b.user_id = p_user_id and b.expires_at > now();
+  if used_30d >= rolling then
+    renews := public.coach_renews_at(p_user_id, today, rolling);
+  end if;
   return jsonb_build_object('status', case when ticket is null then 'over_quota' else 'ok' end, 'ticket', ticket,
     'source', case when ticket is null then null else 'bonus' end,
     'left', greatest(least(daily - used_today, rolling - used_30d), 0), 'left_30d', greatest(rolling - used_30d, 0),

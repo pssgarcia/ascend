@@ -128,6 +128,56 @@ describe("limits from the plan", () => {
     expect(out[0]!).toMatchObject({ left: 1, left_30d: 1 });
   });
 
+  describe("renews_at: when the next question by the plan becomes possible", () => {
+    /** The Sao Paulo midnight `days` after today, as the database computes it. */
+    const midnightIn = async (days: number) =>
+      (await db.query<{ t: string }>("select (((now() at time zone 'America/Sao_Paulo')::date + $1::int)::timestamp at time zone 'America/Sao_Paulo') as t", [days])).rows[0]!.t;
+    const same = async (a: string, b: string) => (await db.query<{ ok: boolean }>("select $1::timestamptz = $2::timestamptz as ok", [a, b])).rows[0]!.ok;
+
+    it("only the day used up: the next midnight", async () => {
+      const user = await proUser();
+      await usedEarlier(user, [10, 10]);
+      const out = await askN(user, 11);
+      expect(await same(out[9]!.renews_at, await midnightIn(1))).toBe(true);
+      expect(out[10]!.status).toBe("over_quota");
+      expect(await same(out[10]!.renews_at, await midnightIn(1))).toBe(true);
+    });
+
+    it("the 30 days used up: the midnight the oldest usage leaves the window, not the next one", async () => {
+      const user = await proUser();
+      await usedEarlier(user, Array.from({ length: 15 }, () => 10)); // oldest: 15 days ago
+      const q = await ask(user);
+      expect(q.status).toBe("over_quota");
+      expect(await same(q.renews_at, await midnightIn(15))).toBe(true);
+      // Enough must leave: 1 question 21 days ago, 49 twenty days ago and 101 six days ago (151). The oldest leaves at +9
+      // (150, still at the cap); the 49 leave at +10 (101).
+      const late = await proUser();
+      await usedEarlier(late, [0, 0, 0, 0, 0, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 49, 1]);
+      const r = await ask(late);
+      expect(r.status).toBe("over_quota");
+      expect(await same(r.renews_at, await midnightIn(10))).toBe(true);
+    });
+
+    it("the question that reaches the 30-day cap already says when the next one is possible", async () => {
+      const user = await proUser();
+      await usedEarlier(user, Array.from({ length: 14 }, () => 10).concat([8])); // 148, oldest (8) 15 days ago
+      const out = await askN(user, 3);
+      expect(out.map((q) => q.status)).toEqual(["ok", "ok", "over_quota"]);
+      expect(await same(out[0]!.renews_at, await midnightIn(1))).toBe(true);
+      expect(await same(out[1]!.renews_at, await midnightIn(15))).toBe(true);
+      expect(await same(out[2]!.renews_at, await midnightIn(15))).toBe(true);
+    });
+
+    it("both used up (10 today, 150 in 30 days): the later of the two", async () => {
+      const user = await proUser();
+      await usedEarlier(user, Array.from({ length: 14 }, () => 10)); // 140 + 10 today = 150; oldest 14 days ago
+      const out = await askN(user, 11);
+      expect(out[10]!).toMatchObject({ status: "over_quota", left_today: 0, left_30d: 0 });
+      // The oldest day (14 ago) leaves the window at +16 (a day leaves when it is 30 or more days back).
+      expect(await same(out[10]!.renews_at, await midnightIn(16))).toBe(true);
+    });
+  });
+
   it("usage older than 30 days no longer counts", async () => {
     const user = await proUser();
     await db.query("insert into public.coach_usage (user_id, day, calls) values ($1, (now() at time zone 'America/Sao_Paulo')::date - 30, 150)", [user]);
