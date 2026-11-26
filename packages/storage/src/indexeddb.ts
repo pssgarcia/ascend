@@ -115,6 +115,13 @@ export async function createIndexedDbStorage(name = "aft", factory: IDBFactory =
         const all = await getAll<Routine>(STORES.routineVersions);
         return all.filter((r) => r.id === id).sort((a, b) => a.version - b.version);
       },
+      remove: async (id) => {
+        const versions = (await getAll<Routine>(STORES.routineVersions)).filter((r) => r.id === id);
+        const tx = db.transaction([STORES.routines, STORES.routineVersions], "readwrite");
+        tx.objectStore(STORES.routines).delete(id);
+        for (const v of versions) tx.objectStore(STORES.routineVersions).delete([id, v.version]);
+        await done(tx);
+      },
       folders: {
         list: async () => (await getAll<RoutineFolder>(STORES.folders)).sort((a, b) => a.order - b.order),
         save: (f) => put(STORES.folders, f),

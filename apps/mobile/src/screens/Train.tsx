@@ -16,10 +16,13 @@ import { TabTitle } from "../ui/TopBar";
 import { colors, radius, space } from "../ui/theme";
 import { useRoutineLimit } from "../core/useRoutineLimit";
 import { useCloud } from "../core/CloudProvider";
+import { confirmDeleteRoutine } from "../core/deleteRoutine";
 import { isPlanLimitMessage } from "@ascend/storage";
 
 interface TrainData {
   routines: Routine[];
+  /** Hidden from the list, but they still count toward the Free plan's limit (D108), so they can be deleted here. */
+  archived: Routine[];
   folders: RoutineFolder[];
   programs: Program[];
 }
@@ -27,8 +30,8 @@ interface TrainData {
 /** Cached and prefetched at start-up (tabs layout), so the tab opens filled. */
 export const TRAIN_DATA_KEY = "train";
 export const loadTrainData = async (r: Runtime): Promise<TrainData> => {
-  const [routines, folders, programs] = await Promise.all([r.app.routines.list(), r.app.routines.folders(), r.app.routines.programs()]);
-  return { routines, folders, programs };
+  const [all, folders, programs] = await Promise.all([r.app.routines.list({ includeArchived: true }), r.app.routines.folders(), r.app.routines.programs()]);
+  return { routines: all.filter((x) => !x.archived), archived: all.filter((x) => x.archived), folders, programs };
 };
 
 export default function Train() {
@@ -94,6 +97,7 @@ export default function Train() {
     </Row>
   );
 
+  const deleteRoutine = (r: Routine) => confirmDeleteRoutine(r, { rt, act, confirm });
   const rootRoutines = data?.routines.filter((r) => !r.folderId) ?? [];
   const hasRoutines = (data?.routines.length ?? 0) > 0;
 
@@ -224,6 +228,22 @@ export default function Train() {
 
       {hasRoutines ? <Button label={t("Create a program from routines")} onPress={() => setProgramSheet(true)} /> : null}
 
+      {data && data.archived.length > 0 ? (
+        <View style={{ gap: space.sm }}>
+          {groupHeader(t("Archived ({n})", { n: data.archived.length }), collapsed.archived !== false, () => setCollapsed((c) => ({ ...c, archived: c.archived === false })), t("Archived routines ({n})", { n: data.archived.length }))}
+          {collapsed.archived !== false
+            ? null
+            : data.archived.map((r) => (
+                <Row key={r.id} style={{ justifyContent: "space-between" }}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t("Routine {name}", { name: r.name })} onPress={() => router.push(`/routine-detail/${r.id}`)} style={{ flex: 1, minHeight: 40, justifyContent: "center" }}>
+                    <T numberOfLines={1} color={colors.muted}>{r.name}</T>
+                  </Pressable>
+                  <IconButton icon={<Icon name="trash" size={18} color={colors.faint} />} label={t("Delete routine {name}", { name: r.name })} onPress={() => void deleteRoutine(r)} />
+                </Row>
+              ))}
+        </View>
+      ) : null}
+
       <ActionSheet
         visible={!!menuFor}
         onClose={() => setMenuFor(null)}
@@ -242,6 +262,12 @@ export default function Train() {
                     const r = menuFor;
                     if (await confirm({ title: t('Archive "{name}"?', { name: r.name }), body: t("It disappears from the list. Past workouts are not affected."), confirmLabel: t("Archive"), danger: true })) await act(() => rt.app.routines.archive(r.id));
                   },
+                },
+                {
+                  label: t("Delete routine"),
+                  icon: <Icon name="trash" size={24} color={colors.danger} />,
+                  danger: true,
+                  onPress: () => void deleteRoutine(menuFor),
                 },
               ]
             : []

@@ -74,6 +74,11 @@ export async function createSqliteStorage(db: SqlDriver): Promise<Storage> {
       saveMetadata: (r) => db.run("INSERT OR REPLACE INTO routines (id, ord, archived, json) VALUES (?, ?, ?, ?)", [r.id, r.order, r.archived ? 1 : 0, JSON.stringify(r)]),
       getVersion: (id, v) => one<Routine>("SELECT json FROM routine_versions WHERE id = ? AND version = ?", [id, v]),
       listVersions: (id) => many<Routine>("SELECT json FROM routine_versions WHERE id = ? ORDER BY version", [id]),
+      remove: (id) =>
+        db.transaction(async () => {
+          await db.run("DELETE FROM routine_versions WHERE id = ?", [id]);
+          await db.run("DELETE FROM routines WHERE id = ?", [id]);
+        }),
       folders: {
         list: () => many<RoutineFolder>("SELECT json FROM folders ORDER BY ord, rowid"),
         save: (f) => db.run("INSERT OR REPLACE INTO folders (id, ord, json) VALUES (?, ?, ?)", [f.id, f.order, JSON.stringify(f)]),

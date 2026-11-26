@@ -25,6 +25,8 @@ export interface RoutineRepository {
   saveMetadata(routine: Routine): Promise<void>;
   getVersion(id: string, version: number): Promise<Routine | undefined>;
   listVersions(id: string): Promise<Routine[]>;
+  /** Deletes the routine and every version of it. Completed workouts keep their own copy (D5). */
+  remove(id: string): Promise<void>;
   folders: {
     list(): Promise<RoutineFolder[]>;
     save(folder: RoutineFolder): Promise<void>;

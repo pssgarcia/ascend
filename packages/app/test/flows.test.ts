@@ -272,6 +272,48 @@ describe("exercise and routine management", () => {
     expect(copy.name).toBe("B (copy)");
   });
 
+  it("delete a routine: versions go, workouts stay untouched, programs drop its slots, folders stay", async () => {
+    const { app, clock, storage } = setup();
+    const f = await app.routines.createFolder("Upper");
+    const push = await app.routines.create({ name: "Push", folderId: f.id, exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [{ type: "normal", target: { reps: 8, weightKg: 60 } }] }] });
+    const legs = await app.routines.create({ name: "Legs" });
+    const split = await app.routines.createProgram({ name: "Split", routineIds: [push.id, legs.id] });
+    const solo = await app.routines.createProgram({ name: "Push only", routineIds: [push.id] });
+    await app.session.start({ kind: "routine", routineId: push.id });
+    await doSet(app, clock, 0, 0, 60, 9);
+    clock.advance(900);
+    const { workout } = await app.session.finish();
+    const before = JSON.stringify(await storage.history.listWorkouts());
+
+    const { keys } = await app.routines.delete(push.id);
+    expect(keys).toEqual([`routine:${push.id}`, `routine_version:${push.id}:1`, `routine_version:${push.id}:2`]);
+    expect(await app.routines.get(push.id)).toBeUndefined();
+    expect(await app.routines.versions(push.id)).toEqual([]);
+    expect(JSON.stringify(await storage.history.listWorkouts())).toBe(before);
+    expect((await app.history.get(workout.id))!.routineRef?.id).toBe(push.id);
+    expect((await app.routines.programs()).map((p) => [p.id, p.slots.map((s) => s.routineId)])).toEqual([[split.id, [legs.id]]]);
+    expect(await storage.programs.get(solo.id)).toBeUndefined();
+    expect((await app.routines.folders()).map((x) => x.name)).toEqual(["Upper"]);
+    await expect(app.routines.delete(push.id)).rejects.toThrow(/not found/i);
+  });
+
+  it("refuses to delete the routine of the workout in progress, or one in its program", async () => {
+    const { app } = setup();
+    const push = await app.routines.create({ name: "Push", exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [{ type: "normal", target: { reps: 8 } }] }] });
+    const legs = await app.routines.create({ name: "Legs" });
+    const other = await app.routines.create({ name: "Other" });
+    const program = await app.routines.createProgram({ name: "Split", routineIds: [push.id, legs.id] });
+    await app.session.start({ kind: "routine", routineId: push.id, program: { programId: program.id, slotIndex: 0 } });
+    await expect(app.routines.delete(push.id)).rejects.toThrow(/workout in progress/);
+    await expect(app.routines.delete(legs.id)).rejects.toThrow(/workout in progress/);
+    expect(await app.routines.get(push.id)).toBeDefined();
+    expect((await app.routines.programs())[0]!.slots).toHaveLength(2);
+    await app.routines.delete(other.id);
+    await app.session.discard();
+    await app.routines.delete(push.id);
+    expect((await app.routines.list()).map((r) => r.name)).toEqual(["Legs"]);
+  });
+
   it("save a completed workout as a routine", async () => {
     const { app, clock } = setup();
     await app.session.start({ kind: "empty" });

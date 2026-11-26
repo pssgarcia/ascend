@@ -14,6 +14,7 @@ import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
 import { useRoutineLimit } from "../core/useRoutineLimit";
+import { confirmDeleteRoutine } from "../core/deleteRoutine";
 
 const DAY = 86_400_000;
 type Metric = "volume" | "reps" | "duration";
@@ -175,6 +176,14 @@ export default function RoutineDetail() {
               if (await confirm({ title: t('Archive "{name}"?', { name: routine.name }), body: t("It disappears from the list. Past workouts are not affected."), confirmLabel: t("Archive"), danger: true })) {
                 if (await act(() => rt.app.routines.archive(routine.id))) router.back();
               }
+            },
+          },
+          {
+            label: t("Delete routine"),
+            icon: <Icon name="trash" size={24} color={colors.danger} />,
+            danger: true,
+            onPress: async () => {
+              if (await confirmDeleteRoutine(routine, { rt, act, confirm })) router.back();
             },
           },
         ]}

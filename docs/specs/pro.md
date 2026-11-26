@@ -161,8 +161,8 @@ Critérios de aceite:
 ## 2.2 Rotinas ilimitadas (D108)
 
 **Free [em vigor]:** até 5 rotinas. Contam todas as rotinas não excluídas, arquivadas inclusive. Conta-se **rotinas**,
-nunca versões de uma rotina. Excluir uma rotina libera a vaga; arquivar não. **[alvo de lançamento: o app ainda não
-tem "Excluir rotina", issue #106]**
+nunca versões de uma rotina. Excluir uma rotina libera a vaga; arquivar não. As arquivadas ficam visíveis (recolhidas
+no fim da aba Treino) para poderem ser excluídas.
 
 Garantia no servidor **[em vigor]**:
 - O limite vale quando uma rotina passa a existir: criar uma nova ou restaurar uma excluída.

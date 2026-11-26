@@ -1124,6 +1124,13 @@ const pt: Record<string, string> = {
   "You have {kept} routines (archived ones count). Delete a routine to make room, or see Pro for unlimited routines.": "Você tem {kept} rotinas (as arquivadas contam). Exclua uma rotina para abrir espaço, ou conheça o Pro para ter rotinas ilimitadas.",
   "See plans": "Ver planos",
   "Not synced: Free plan limit": "Não sincronizada: limite do plano Free",
+  "Delete routine": "Excluir rotina",
+  "Delete routine {name}": "Excluir rotina {name}",
+  "The routine is deleted from this phone, from your account and from your programs. Past workouts from it are kept. This cannot be undone.":
+    "A rotina é excluída deste celular, da sua conta e dos seus programas. Os treinos já feitos com ela continuam no histórico. Não dá para desfazer.",
+  "Finish or discard the workout in progress before deleting this routine": "Termine ou descarte o treino em andamento antes de excluir esta rotina",
+  "Archived ({n})": "Arquivadas ({n})",
+  "Archived routines ({n})": "Rotinas arquivadas ({n})",
 };
 
 export default pt;
