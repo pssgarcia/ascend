@@ -17,6 +17,7 @@ import { Button, Chip, ListHeader, ListRow, NavHeader, Row, Screen, Sheet, T, Te
 import type { CsvRoutineCandidate, UserProfile } from "@ascend/domain";
 import { queueCloudDeletions, useCloud } from "../core/CloudProvider";
 import { useData } from "../core/AppProvider";
+import { useEntitlement } from "../core/EntitlementProvider";
 import { colors, space } from "../ui/theme";
 
 /** Name of each profile field in the import confirmation. */
@@ -53,6 +54,7 @@ export default function Settings() {
   const [conflicts, setConflicts] = useState<string[] | null>(null);
   const [csvResult, setCsvResult] = useState<{ created: string[]; replaced: string[]; kept: string[]; exercisesCreated: number } | null>(null);
   const cloud = useCloud();
+  const { entitlement } = useEntitlement();
   const { confirm, dialog } = useConfirm();
   const imported = useData((r) => r.app.history.importedCount());
   const install = useInstallApp();
@@ -193,6 +195,16 @@ export default function Settings() {
       <NavHeader title={t("Settings")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
 
       <AccountSection />
+      {cloud.userId ? (
+        <ListRow
+          icon={<Icon name="star" />}
+          label={t("Plan")}
+          onPress={() => router.push("/plan")}
+          chevron={chevron}
+          right={entitlement ? <T color={colors.accent}>{entitlement.plan === "pro" ? "Pro" : "Free"}</T> : undefined}
+          last
+        />
+      ) : null}
 
       <ListHeader title={t("Preferences")} />
       <ListRow icon={<Icon name="globe" />} label={t("Language")} hint={t("The coach also answers in this language.")}>

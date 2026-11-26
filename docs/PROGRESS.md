@@ -308,6 +308,13 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] `supabase/test/billing.test.ts` (18 tests, PGlite); supabase suite 152 passing; typecheck.
 - [x] 0015 run in the Supabase SQL editor (2026-11-26).
 
+## Plan in the app (2026-11-26, PR-03 #56)
+- [x] `src/core/entitlement.ts` (parse `my_entitlement()`, unknown reads as Free; per-account cache) and
+  `EntitlementProvider` (read on sign-in, foreground and after each sync). Display only; the server checks every limit.
+- [x] Plan screen (`/plan`, Settings → Plan): Free/Pro, renewal or end date, trial, grant, founding member, routines
+  and coach usage (30-day cap shown only when 20 or fewer are left), last saved plan when offline. pt-BR texts.
+- [x] `test/plan.test.tsx` (8 tests); full suite and typecheck green. Not yet seen on the phone.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone

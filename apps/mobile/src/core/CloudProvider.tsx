@@ -62,6 +62,8 @@ const kv = {
     store().set(key, value);
   },
 };
+/** Device key-value store shared by the account features (sync state, prompts, cached plan). */
+export const cloudKv: { get(key: string): string | null; set(key: string, value: string): void } = kv;
 function store(): ReturnType<typeof createKvStore> {
   if (kvStore) return kvStore;
   try {
