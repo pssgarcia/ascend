@@ -491,11 +491,9 @@ describe("coach loop", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Offline eval: answers shaped like the benchmark's (good ones and the failure modes seen there), run through the
 // whole server loop. A model or prompt change must keep every case at its expected outcome before Coach is enabled;
 // the live re-run (real provider, same cases) is manual and recorded in GitHub issue #54.
-// ---------------------------------------------------------------------------
 
 describe("offline eval of the benchmark scenarios", () => {
   const benchName = () => ctx.exercises.find((e) => e.exerciseId === BENCH)!.name;

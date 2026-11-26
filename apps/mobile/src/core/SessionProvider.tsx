@@ -200,7 +200,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [rt, exerciseIds, rev]);
 
-  // Clock tick while a workout or timer is active.
   const active = !!session || !!restTimer;
   useEffect(() => {
     if (!active) return;

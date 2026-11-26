@@ -5,10 +5,8 @@ import type { Clock, IdGenerator } from "./ports";
 import type { Actor, EpochMs, SetTarget } from "./types";
 import type { PRType } from "./analytics/records";
 
-// ---------------------------------------------------------------------------
 // AI recommendations are proposals about PLANS. They never reference or modify completed workouts
 // (SPEC AI1-AI4, DECISIONS D4). Applying one is a user action that creates new routine versions.
-// ---------------------------------------------------------------------------
 
 export type RecommendationKind = "new_routine" | "modify_routine" | "progression" | "deload" | "swap_exercise" | "note";
 export type Confidence = "low" | "medium" | "high";
@@ -84,10 +82,6 @@ interface Ctx {
   ids: IdGenerator;
 }
 
-// ---------------------------------------------------------------------------
-// Validation against facts
-// ---------------------------------------------------------------------------
-
 /** Evidence must point at things that exist in history; unresolved evidence invalidates a proposal. */
 export async function unresolvedEvidence(rec: Pick<Recommendation, "evidence">, history: HistoryReader): Promise<EvidenceRef[]> {
   const missing: EvidenceRef[] = [];
@@ -103,9 +97,7 @@ export async function unresolvedEvidence(rec: Pick<Recommendation, "evidence">, 
   return missing;
 }
 
-// ---------------------------------------------------------------------------
 // Applying (user action only)
-// ---------------------------------------------------------------------------
 
 export interface ApplyResult {
   recommendation: Recommendation;

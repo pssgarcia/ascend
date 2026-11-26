@@ -75,9 +75,7 @@ export function Icon({ name, size = 22, color = colors.text, strokeWidth = 2 }: 
   );
 }
 
-// ---------------------------------------------------------------------------
 // Brand (D78): the A of Ascend with a loaded bar for its crossbar. Same drawing as assets/brand/mark.svg.
-// ---------------------------------------------------------------------------
 
 /** The bare mark, on a 100-unit grid. */
 export function BrandMark({ size = 32, color = colors.accent }: { size?: number; color?: string }) {
@@ -99,10 +97,6 @@ export function AppIcon({ size = 72 }: { size?: number }) {
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Charts (no dependencies beyond react-native-svg)
-// ---------------------------------------------------------------------------
 
 export function LineChart({
   points,

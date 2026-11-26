@@ -3,11 +3,9 @@ import type { UserProfile } from "./profile";
 import { MAX_CLUSTER_BLOCK_REPS, MAX_CLUSTER_BLOCKS } from "./cluster";
 import { EQUIPMENT, EXERCISE_KINDS, MUSCLES, SET_TYPES } from "./types";
 
-// ---------------------------------------------------------------------------
 // Runtime shape of every stored document. The TypeScript interfaces only hold at compile time; anything that
 // arrives from outside (a backup file, the cloud) must pass through these before it is written. Unknown extra
 // keys are tolerated (a newer app may add fields); missing or mistyped known ones are not.
-// ---------------------------------------------------------------------------
 
 // The cloud tables derive typed columns from these fields (supabase/migrations/0004): a number outside the range of
 // its column makes Postgres refuse the whole upsert, so the limits here mirror those casts.
@@ -43,8 +41,6 @@ const exerciseSnapshot = z.object({
   primaryMuscle: muscle,
   secondaryMuscles: z.array(muscle),
 });
-
-// -- profile ----------------------------------------------------------------
 
 const profileShape = {
   displayName: text.optional(),
@@ -86,8 +82,6 @@ export function sanitizeProfilePatch(raw: unknown): { patch: Partial<UserProfile
   return { patch: patch as Partial<UserProfile>, rejected };
 }
 
-// -- catalog ----------------------------------------------------------------
-
 export const exerciseDefinitionSchema = z.object({
   id,
   name: text,
@@ -100,8 +94,6 @@ export const exerciseDefinitionSchema = z.object({
   isCustom: z.boolean(),
   archived: z.boolean(),
 });
-
-// -- history ----------------------------------------------------------------
 
 const completedSet = z.object({
   type: setType,
@@ -151,8 +143,6 @@ export const workoutRevisionSchema = z.object({
   after: completedWorkoutSchema,
 });
 
-// -- planning ---------------------------------------------------------------
-
 const prescribedSet = z.object({ type: setType, target: setTarget });
 
 const routineExercise = z.object({
@@ -189,8 +179,6 @@ export const programSchema = z.object({
   createdAt: epoch,
   updatedAt: epoch,
 });
-
-// -- coaching ---------------------------------------------------------------
 
 const newRoutineExercise = z.object({
   exerciseId: id,
@@ -240,8 +228,6 @@ export const recommendationSchema = z.object({
   feedback: text.optional(),
   appliedVersions: z.record(text, z.number()).optional(),
 });
-
-// -- diet -------------------------------------------------------------------
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 

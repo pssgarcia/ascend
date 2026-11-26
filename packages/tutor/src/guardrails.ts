@@ -2,9 +2,7 @@ import { unresolvedEvidence, type EvidenceRef, type HistoryReader, type NewRouti
 import type { TrainingContext } from "./contracts";
 import type { RecommendationDraft } from "./rules";
 
-// ---------------------------------------------------------------------------
 // Validation of engine drafts (rule-based recommendations, which own loads): numeric sanity, referential integrity, evidence resolution
-// ---------------------------------------------------------------------------
 
 export interface GuardrailIssue {
   code: string;

@@ -224,7 +224,6 @@ describe("Active workout", () => {
     expect(cellValue("cell-0-0-reps")).toBe("8");
     expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30");
 
-    // Typing a heavier weight on set 2 and completing it.
     await typeInto("cell-0-1-weight", "62.5");
     await waitFor(() => expect(cellValue("cell-0-1-weight")).toBe("62.5"));
     await fireEvent.press(screen.getByTestId("check-0-1"));
@@ -346,7 +345,6 @@ describe("Active workout", () => {
         await rt.app.session.updateValues(0, 0, { weightKg: 80, reps: 5 });
         await rt.app.session.complete(0, 0, true);
         await rt.app.session.finish({ acknowledgeLongWorkout: true });
-        // New workout.
         await rt.app.session.start({ kind: "empty" });
         await rt.app.session.addExercise(BENCH);
       },

@@ -133,10 +133,6 @@ export function parseCsvDate(s: string): number | undefined {
 
 const SET_TYPE: Record<string, SetType> = { normal: "normal", warmup: "warmup", "warm-up": "warmup", failure: "failure", dropset: "dropset", "drop set": "dropset", drop: "dropset" };
 
-// ---------------------------------------------------------------------------
-// Exercise matching
-// ---------------------------------------------------------------------------
-
 const norm = (s: string) =>
   s
     .toLowerCase()
@@ -228,10 +224,6 @@ export function inferCustomExercise(title: string, rows: readonly CsvSetRow[]): 
   const aliases = [title, names.en, names.pt].filter((x, i, all) => all.indexOf(x) === i && x !== names.en);
   return { name: names.en.slice(0, LIMITS.maxCustomExerciseName), namePt: names.pt, kind, equipment, primaryMuscle, aliases };
 }
-
-// ---------------------------------------------------------------------------
-// Planning
-// ---------------------------------------------------------------------------
 
 export interface CsvImportPlan {
   workouts: CompletedWorkout[];
@@ -359,10 +351,6 @@ export function planCsvImport(
   workouts.sort((a, b) => a.endedAt - b.endedAt);
   return { workouts, newExercises, matched, rowsSkipped, warnings };
 }
-
-// ---------------------------------------------------------------------------
-// Routines from a workout log
-// ---------------------------------------------------------------------------
 
 export interface CsvRoutineCandidate {
   title: string;

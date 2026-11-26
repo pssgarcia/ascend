@@ -35,10 +35,6 @@ export interface ParsedPlan {
   unread: string[];
 }
 
-// ---------------------------------------------------------------------------
-// Text helpers
-// ---------------------------------------------------------------------------
-
 const fold = (s: string) =>
   s
     .normalize("NFD")
@@ -408,10 +404,6 @@ export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
   return { routines: read.routines, ...(rest !== undefined ? { restSeconds: rest } : {}), unread };
 }
 
-// ---------------------------------------------------------------------------
-// Matching against the library
-// ---------------------------------------------------------------------------
-
 const STOP = new Set(["de", "da", "do", "das", "dos", "na", "no", "nas", "nos", "com", "em", "e", "a", "o", "the", "with", "on", "and", "para", "pra", "ao"]);
 
 /** Equipment words, folded and stemmed, mapped to one family. */
@@ -545,10 +537,6 @@ export function matchPlanExercise(
     .sort((a, b) => b.score - a.score || Number(b.exercise.isCustom) - Number(a.exercise.isCustom) || a.exercise.name.localeCompare(b.exercise.name))
     .slice(0, limit);
 }
-
-// ---------------------------------------------------------------------------
-// New exercises and routines
-// ---------------------------------------------------------------------------
 
 const has = (s: string, ...words: string[]) => words.some((w) => s.includes(w));
 /** Equipment written as a trailing noun, which the library puts in brackets ("Crucifixo (máquina)"). */

@@ -4,9 +4,7 @@ import type { Clock, IdGenerator } from "./ports";
 import type { RoutineSeed } from "./session";
 import { LIMITS, type EpochMs, type ExerciseSnapshot, type SetTarget, type SetType } from "./types";
 
-// ---------------------------------------------------------------------------
 // Model (SPEC R1-R7). Routines are versioned plans; they are never history.
-// ---------------------------------------------------------------------------
 
 export interface PrescribedSet {
   type: SetType;
@@ -70,10 +68,6 @@ interface PlanningCtx {
 
 const clone = <T>(v: T): T => structuredClone(v);
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 export function validateRoutine(r: Routine): void {
   if (!r.name.trim()) throw err.invalid("Routine name is required");
   if (r.name.length > LIMITS.maxTitle) throw err.invalid(`Routine name is limited to ${LIMITS.maxTitle} characters`);
@@ -92,10 +86,6 @@ export function validateRoutine(r: Routine): void {
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Routine lifecycle
-// ---------------------------------------------------------------------------
 
 export interface NewRoutineInput {
   name: string;
@@ -167,9 +157,7 @@ export function archiveRoutine(routine: Routine, ctx: PlanningCtx): Routine {
   return { ...clone(routine), archived: true, updatedAt: ctx.clock.now() };
 }
 
-// ---------------------------------------------------------------------------
 // Folders and ordering (SPEC R3)
-// ---------------------------------------------------------------------------
 
 export function createFolder(name: string, ctx: PlanningCtx, order = 0): RoutineFolder {
   const n = name.trim();
@@ -197,9 +185,7 @@ export function moveItem<T extends { order: number }>(items: readonly T[], from:
   return list.map((item, i) => ({ ...item, order: i }));
 }
 
-// ---------------------------------------------------------------------------
 // Programs (SPEC R6)
-// ---------------------------------------------------------------------------
 
 export function createProgram(input: { name: string; notes?: string; routineIds: string[]; labels?: string[] }, ctx: PlanningCtx): Program {
   const name = input.name.trim();
@@ -228,9 +214,7 @@ export function advanceProgram(program: Program, slotIndex: number, ctx: Plannin
   return { ...clone(program), nextIndex: (slotIndex + 1) % program.slots.length, updatedAt: ctx.clock.now() };
 }
 
-// ---------------------------------------------------------------------------
 // Start a session from a routine (SPEC S2, R4)
-// ---------------------------------------------------------------------------
 
 export function routineToSeed(
   routine: Routine,
@@ -252,9 +236,7 @@ export function routineToSeed(
   return { routine: { id: routine.id, version: routine.version, nameAtTime: routine.name }, programRef, exercises };
 }
 
-// ---------------------------------------------------------------------------
 // Finish write-back (SPEC R5)
-// ---------------------------------------------------------------------------
 
 /**
  * Refreshes routine targets from a finished workout without changing structure.

@@ -14,9 +14,7 @@ import {
   type SetValues,
 } from "./types";
 
-// ---------------------------------------------------------------------------
 // Model (SPEC S1-S16). All functions are pure: they never mutate their input.
-// ---------------------------------------------------------------------------
 
 export interface SessionSet {
   id: string;
@@ -119,9 +117,7 @@ function blankSet(ctx: SessionContext, type: SetType = "normal", target?: SetTar
   return { id: ctx.ids.next(), type, values: {}, completed: false, warning: false, target };
 }
 
-// ---------------------------------------------------------------------------
 // Start (S1, S2)
-// ---------------------------------------------------------------------------
 
 export function startEmptySession(ctx: SessionContext): ActiveSession {
   return {
@@ -165,10 +161,6 @@ export function startSessionFromRoutine(seed: RoutineSeed, ctx: SessionContext):
   };
 }
 
-// ---------------------------------------------------------------------------
-// Simple field edits
-// ---------------------------------------------------------------------------
-
 export const setTitle = (s: ActiveSession, title: string) =>
   edit(s, (d) => void (d.title = title.slice(0, LIMITS.maxTitle)));
 
@@ -189,9 +181,7 @@ export const setSetRpe = (s: ActiveSession, i: number, j: number, rpe: number | 
     setAt(d, i, j).rpe = rpe;
   });
 
-// ---------------------------------------------------------------------------
 // Exercises (S3, S4, S9)
-// ---------------------------------------------------------------------------
 
 export function addExercise(s: ActiveSession, snapshot: ExerciseSnapshot, ctx: SessionContext): ActiveSession {
   if (s.exercises.length >= LIMITS.maxExercises) throw err.limit("Exercises", LIMITS.maxExercises);
@@ -283,9 +273,7 @@ export function removeFromSuperset(s: ActiveSession, i: number): ActiveSession {
   });
 }
 
-// ---------------------------------------------------------------------------
 // Sets (S5, S6, S7)
-// ---------------------------------------------------------------------------
 
 export function addSet(s: ActiveSession, i: number, ctx: SessionContext, type: SetType = "normal"): ActiveSession {
   exerciseAt(s, i);
@@ -422,9 +410,7 @@ export function setLabels(sets: ReadonlyArray<{ type: SetType }>): string[] {
   });
 }
 
-// ---------------------------------------------------------------------------
 // Placeholders (S10) - derived, never stored
-// ---------------------------------------------------------------------------
 
 function occurrenceIndexOf(s: ActiveSession, i: number): number {
   const id = exerciseAt(s, i).exercise.exerciseId;
@@ -544,9 +530,7 @@ export const REQUIRED_FIELDS: Record<ExerciseKind, Array<keyof SetValues>> = {
   steps_duration: ["customMetric", "durationSeconds"],
 };
 
-// ---------------------------------------------------------------------------
 // Completing sets and the rest timer trigger (S8)
-// ---------------------------------------------------------------------------
 
 export interface CompleteResult {
   session: ActiveSession;
@@ -598,9 +582,7 @@ export function setCompleted(
   return { session, startRestTimerSeconds };
 }
 
-// ---------------------------------------------------------------------------
 // Time (S14)
-// ---------------------------------------------------------------------------
 
 export function pauseSession(s: ActiveSession, ctx: SessionContext): ActiveSession {
   if (s.timeEvents.at(-1)?.type === "pause") return s;
@@ -658,9 +640,7 @@ function clockDurationSeconds(s: ActiveSession, now: EpochMs): number {
   return Math.max(0, Math.floor((now - s.startedAt - paused) / 1000));
 }
 
-// ---------------------------------------------------------------------------
 // Draft serialization (S13)
-// ---------------------------------------------------------------------------
 
 export function serializeSession(s: ActiveSession): string {
   return JSON.stringify(s);

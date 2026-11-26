@@ -244,8 +244,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
 
   const transportDelay = (job: Job) => jitter(stepOf(TRANSPORT_STEPS_MS, job.failStep++), random);
 
-  // ---- submit -------------------------------------------------------------------------------------------------------
-
   async function submitStep(job: Job, intent: LocalGenerationIntent): Promise<number | "done"> {
     if (scheduler.now() - Date.parse(intent.createdAt) > SUBMISSION_WINDOW_MS) {
       return endLocally(intent, "submission_expired") ? "done" : transportDelay(job);
@@ -283,8 +281,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
         return jitter(stepOf(SUBMIT_STEPS_MS, job.submitStep++), random);
     }
   }
-
-  // ---- poll ---------------------------------------------------------------------------------------------------------
 
   async function pollStep(job: Job, intent: LocalGenerationIntent): Promise<number | "done"> {
     const res = await client.get(intent.generationId!);
@@ -326,7 +322,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
     if (view.status === "failed") {
       return failLocally(intent, { category: view.errorCategory ?? "api", message: view.error?.message, assistantMessageId: view.assistantMessageId }) ? "done" : transportDelay(job);
     }
-    // completed
     if (view.result) return deliver(job, intent, view, view.result);
     // No stored answer: acknowledged earlier (maybe we saved it and the ack answer was lost) or past the safety TTL.
     const chat = chats.get(intent.chatId);
@@ -336,8 +331,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
     }
     return endLocally(intent, "delivery_expired") ? "done" : transportDelay(job);
   }
-
-  // ---- deliver and acknowledge ----------------------------------------------------------------------------------------
 
   async function deliver(job: Job, intent: LocalGenerationIntent, view: GenerationView, answer: CoachAnswer): Promise<number | "done"> {
     if (!chats.get(intent.chatId) || chats.isTombstoned(intent.chatId)) {
@@ -402,8 +395,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
     return transportDelay(job);
   }
 
-  // ---- ends that are shown in the chat ------------------------------------------------------------------------------
-
   const failureId = (userMessageId: string) => `local-failure-${userMessageId}`;
 
   /** The server failed this attempt: show it, keep the intent so the user can retry exactly this attempt. */
@@ -433,8 +424,6 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
     emit(local, intent, error);
     return true;
   }
-
-  // ---- public ---------------------------------------------------------------------------------------------------------
 
   return {
     /** Starts once at runtime start (not per screen): hydrates every conversation's sends and begins working. */

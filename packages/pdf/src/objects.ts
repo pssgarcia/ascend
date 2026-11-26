@@ -305,10 +305,6 @@ export class Lexer {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Document: object table, resolution, stream decoding
-// ---------------------------------------------------------------------------
-
 export class PdfDocument {
   private offsets = new Map<number, number>();
   private cache = new Map<number, PdfValue>();
@@ -412,7 +408,6 @@ export class PdfDocument {
       const lx = this.lexer(this.bytes, off);
       value = lx.read();
       if (isDict(value)) {
-        // stream?
         const save = lx.pos;
         lx.pos = skipWs(this.bytes, lx.pos);
         if (lx.readWord() === "stream") {

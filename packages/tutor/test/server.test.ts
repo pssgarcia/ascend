@@ -441,9 +441,7 @@ describe("usage and quality metrics (one record per question)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Reply context (an answer to a coach question) and the legacy wire alias.
-// ---------------------------------------------------------------------------
 
 /** The answer shape installed clients validate: they require followUpQuestions and tolerate extra keys. */
 const legacyAnswerSchema = z.object({

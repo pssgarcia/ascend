@@ -151,7 +151,6 @@ export class SessionService {
     });
   }
 
-  // ---- typed commands used by the UI ----
   async addExercise(exerciseId: string) {
     const snap = await this.exercises.snapshot(exerciseId);
     return this.edit((s, c) => addExercise(s, snap, c));

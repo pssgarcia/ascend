@@ -16,10 +16,6 @@ export interface SemanticResult {
   flags: string[];
 }
 
-// ---------------------------------------------------------------------------
-// Text helpers
-// ---------------------------------------------------------------------------
-
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Every free-text field of the answer that reaches the user. */
@@ -69,10 +65,6 @@ export function kgMentions(text: string): number[] {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Ids and recorded numbers in the context
-// ---------------------------------------------------------------------------
-
 /** Ids the coach may cite: workouts, exercises, routines and routine rows of this context. */
 export function contextIds(ctx: TrainingContext): Set<string> {
   const ids = new Set<string>();
@@ -121,10 +113,6 @@ function exerciseWeights(ctx: TrainingContext, exerciseId: string, rows: EngineP
   for (const r of rows) if (r.exerciseId === exerciseId) collectNumbers([r.fromKg, r.toKg], out);
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// Checks
-// ---------------------------------------------------------------------------
 
 type Evidenced = { text: string; evidenceIds: string[] };
 
@@ -224,10 +212,6 @@ function softChecks(o: TutorOutput, ctx: TrainingContext, rows: EngineProgressio
   if (unknownDate) flags.push(`unknown_date:${unknownDate}`);
 }
 
-// ---------------------------------------------------------------------------
-// Swap
-// ---------------------------------------------------------------------------
-
 const SWAP_INTENT = /\b(troc\w*|troqu\w*|substitu\w*|swap\w*|replac\w*|alternativ\w*|variac\w*|variation\w*|em vez|no lugar|instead|sem (equipamento|halter\w*|barra|maquina|polia|banco)|nao tenho|n[aã]o tenho|don'?t have|indispon\w*|unavailable|trocar)\b/i;
 const PAIN = /\b(dor|dores|doi|doendo|doeu|machuc\w*|les(a|o)\w*|injur\w*|pain\w*|hurt\w*|incomod\w*|desconforto|discomfort|tendin\w*)\b/i;
 
@@ -263,10 +247,6 @@ export function swapIssues(swap: SwapProposalOutput, ctx: TrainingContext): stri
   const used = new Set<string>([...ctx.routines.flatMap((r) => r.exercises.map((e) => e.exerciseId)), ...ctx.exercises.map((e) => e.exerciseId)]);
   return checkSwapCompatibility({ current, proposed, availableEquipment: ctx.profile.availableEquipment, usedExerciseIds: used }).map((i) => i.code);
 }
-
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
 
 /**
  * Validates a parsed coach answer against the context it was produced from. `rows` is the engine output the answer

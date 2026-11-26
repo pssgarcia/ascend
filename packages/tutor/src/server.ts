@@ -52,9 +52,7 @@ export const TUTOR_FUNCTION_BUDGET_MS = 60_000;
 /** Kept free at the end of an invocation for shaping the response and closing the quota ticket. */
 export const DEADLINE_RESERVE_MS = 3_000;
 
-// ---------------------------------------------------------------------------
 // Provider errors: classified, with fixed public messages (an upstream message may carry provider internals)
-// ---------------------------------------------------------------------------
 
 /**
  * Maps an SDK error to a GatewayError without copying the provider's text. The upstream HTTP status is classified here,
@@ -97,10 +95,8 @@ function classifyOutputFailure(e: unknown): GatewayError | undefined {
   return undefined;
 }
 
-// ---------------------------------------------------------------------------
 // Per-call observation. The context travels with the async call (AsyncLocalStorage), so two requests interleaved on
 // one instance never see each other's observer, and nothing is stored globally.
-// ---------------------------------------------------------------------------
 
 interface CallContext {
   observer?: CoachObserver;
@@ -341,10 +337,8 @@ export class OpenAIGateway implements ModelGateway {
   }
 }
 
-// ---------------------------------------------------------------------------
 // HTTP-agnostic request handler used by the serverless function and the dev server.
 // It can only call the model. It has no access to user data beyond the request body.
-// ---------------------------------------------------------------------------
 
 /** Server settings. Only TUTOR_* name the model provider (no ANTHROPIC_API_KEY / OPENAI_API_KEY). */
 export interface TutorEnv {
