@@ -296,6 +296,11 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Implementation (PR-02 onward). Blocked for the real gateway only: CNPJ and gateway choice. Pending product
   decisions listed in the spec, section 5.
 
+## B2B2C shape (2026-11-26, D119)
+- [x] Model agreed and recorded: Organization, Professional, Client, Link, Managed routines/diet, Sponsored Pro
+  (`GLOSSARY.md`). Milestone "B2B2C: consultorias".
+- [ ] Interviews with 3–5 consultancies; no B2B code before the Pro launch.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
