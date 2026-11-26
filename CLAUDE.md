@@ -31,9 +31,15 @@ Regras inegociáveis do projeto:
 | `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.js`, bundle esbuild de `src/vercel-tutor.ts` via `npm run bundle:vercel-tutor` e commitado, D94; ou `src/dev-server.ts`). Só usuário logado: token do Supabase validado via `consume_coach_quota` (cota diária, migration 0006, D61) + rate limit por IP. |
 | `apps/mobile` | App Expo SDK 57 / RN 0.86 / React 19.2.3 / expo-router. |
 | `supabase/` | `migrations/` (rodar no SQL Editor antes do push), `checks/security.sql` e `checks/usage.sql` (consultas só de leitura para o dono), `test/` (RLS e regras das migrations em PGlite, D80). |
-| `docs/` | SPEC, DECISIONS (D1–D35), PROGRESS, ARCHITECTURE, UI-REFERENCE (observações de layout das capturas do usuário). |
+| `docs/` | `DECISIONS.md` (D1 em diante, append-only), `PRO-SPEC.md` (spec viva do Pro e do billing, em pt-BR), `SPEC.md` (spec de comportamento do rastreador), `ARCHITECTURE.md`, `CLOUD-SETUP.md` (setup do Supabase), `BACKLOG.md` (ideias ainda sem agenda), `UI-REFERENCE.md` (observações de layout das capturas do usuário). `GLOSSARY.md` fica na raiz. `docs/superpowers/` é rascunho local, fora do git (ver Documentação). |
 
-Coach (Contrato A, D95): o **motor determinístico** (`rules.ts`, domain `progression.ts`) é o único dono de carga, progressão, séries, repetições e deload. O coach de IA só analisa (volume, frequência, desequilíbrios, tendências), **explica** as recomendações do motor (`deterministicProgression` no contexto, recalculado no servidor) e pode propor **uma** troca de exercício (`swapProposal`) que o usuário confirma; o app revalida a troca (`validateSwap`: mesma rotina/linha, mesmo tipo, mesmo músculo principal, equipamento disponível) e `apply` recusa qualquer mudança que não seja troca vinda do coach. Provedor: `TUTOR_PROVIDER` (padrão `openrouter`), `TUTOR_API_KEY`, `TUTOR_BASE_URL`, `TUTOR_MODEL` (padrão `deepseek/deepseek-v4.1-flash`); toda chamada OpenRouter manda `provider { zdr: true, data_collection: "deny", require_parameters: true }`, `max_output_tokens` ≥ 8000, sem retries e sem modelo de fallback. Só o dono (`COACH_OWNER_IDS`, `packages/tutor/src/owner.ts`) usa o coach: o servidor verifica o token no Supabase Auth e responde 401/403 antes de gastar cota ou chamar o modelo; `FEATURES.coach` continua `false`. Saída estruturada com zod; sem `tool_choice` forçado, sem `temperature`/`thinking` manual.
+Coach (Contrato A, D95): o **motor determinístico** (`rules.ts`, domain `progression.ts`) é o único dono de carga, progressão, séries, repetições e deload. O coach de IA só analisa (volume, frequência, desequilíbrios, tendências), **explica** as recomendações do motor (`deterministicProgression` no contexto, recalculado no servidor) e pode propor **uma** troca de exercício (`swapProposal`) que o usuário confirma; o app revalida a troca (`validateSwap`: mesma rotina/linha, mesmo tipo, mesmo músculo principal, equipamento disponível) e `apply` recusa qualquer mudança que não seja troca vinda do coach. Provedor: `TUTOR_PROVIDER` (padrão `openrouter`), `TUTOR_API_KEY`, `TUTOR_BASE_URL`, `TUTOR_MODEL` (padrão `deepseek/deepseek-v4.1-flash-1017`, versão fixada); toda chamada OpenRouter manda `provider { zdr: true, data_collection: "deny", require_parameters: true }`, `max_output_tokens` 16000 por padrão no OpenRouter (mínimo 8000), sem retries e sem modelo de fallback. Só o dono (`COACH_OWNER_IDS`, `packages/tutor/src/owner.ts`) usa o coach: o servidor verifica o token no Supabase Auth e responde 401/403 antes de gastar cota ou chamar o modelo; `FEATURES.coach` continua `false`. Saída estruturada com zod; sem `tool_choice` forçado, sem `temperature`/`thinking` manual.
+
+### Documentação (onde cada coisa vive)
+- **Specs e planos de feature vivem em issues e PRs do GitHub**, não no repo. O repo guarda só: decisões (`docs/DECISIONS.md`), glossário (`GLOSSARY.md`), specs vivas (`docs/PRO-SPEC.md`) e testes.
+- Spec viva descreve as regras **atuais**: o PR que muda um comportamento atualiza a spec viva no mesmo PR.
+- `docs/superpowers/` (specs, planos e revisões gerados pelos skills superpowers) é área de rascunho local: está no `.gitignore` e não é commitada. O que valer guardar vira decisão em `docs/DECISIONS.md` ou texto da issue/PR.
+- Não há arquivo de progresso: o estado atual fica na seção 6 deste arquivo (curta, reescrita a cada vez, nunca acumulada); o histórico fica no git e nas issues/PRs.
 
 ## 3. App mobile (`apps/mobile`)
 
@@ -85,20 +91,20 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - `expo-notifications` lança erro só de ser importado no Expo Go (Android, SDK 53+): `WorkoutNotification.native.tsx` só carrega o módulo fora do Expo Go. Notificações só funcionam no APK/development build (D43). Código só-nativo que puxa módulos web pesados (ex.: `expo-sqlite/localStorage`) vai em arquivo `.native.ts`, não atrás de `Platform.OS` (o Metro dev web empacota assim mesmo).
 - Regra de prioridade do motor: "pronto para progredir" vence "estagnado" (D13).
 - Timer de descanso 1:31 (clamp) e deadlocks de `press` assíncrono no RNTL já tratados; ver testes.
+- Jest em worktree dentro de pasta oculta (`.claude/worktrees/...`): o glob do `testMatch` usa `dot: false` e já houve caso de "No tests found" por causa do `.claude` no caminho (em 2026-11-26, com o `testMatch` atual `<rootDir>/test/**`, os 44 testes foram encontrados). Se acontecer, rodar o mobile com uma config equivalente que troque `testMatch` por `testRegex` (as duas opções não podem coexistir, nem pela linha de comando). Com muitos workers em paralelo, as suítes de UI podem estourar o tempo: rodar com `-w 3` ou isolar a suíte antes de concluir que quebrou.
 
-## 6. Estado atual (ver docs/PROGRESS.md)
+## 6. Estado atual (reescrito a cada vez, nunca acumulado; 2026-11-26)
 
-Feito e verificado: domínio, storage, serviços, tutor (regras + guardrails + gateway com cliente falso), app Expo completo em pt-BR com abas Início/Treino/Coach/Perfil, tema claro/escuro, backup, testes de segurança (histórico byte-idêntico após sessões do coach), bundle Android Hermes, app rodando no celular do usuário via Expo Go.
-
-**Não verificado / pendente:**
-- Chamada real do coach via OpenRouter (precisa de `TUTOR_API_KEY` em `apps/api`); reexecutar o benchmark ao vivo com o prompt final antes de liberar (D95).
-- **Paridade visual com o Hevy**: o comportamento foi replicado a partir do código decompilado, mas a aparência nunca foi estudada. Pedir ao usuário capturas de tela das telas do **próprio** Hevy (Início, Treino, treino ativo, Perfil) para refinar layout; continuar sem copiar marca/ícones/imagens/fontes.
-- Revisão do usuário da nova UI no aparelho; validação em runtime dos comportamentos inferidos do Hevy.
-- Notificação de descanso em segundo plano, alerta de erro de digitação em limites (SPEC S7), autenticação real do servidor do coach, sync/contas, drag-and-drop de exercícios, calculadora de anilhas, gerador de aquecimento, mídia dos exercícios.
+- Em produção: rastreador completo (treino, rotinas, histórico, estatísticas, dieta, importação PDF/CSV, backup e sync no Supabase); PWA na Vercel e APK Android via EAS Update (publicação = push na `main`).
+- Coach de IA: só o dono (allowlist; `FEATURES.coach` = false), Contrato A. Endpoint síncrono `/api/tutor` e caixa de correio em segundo plano (0014, D121; ligada por `COACH_GENERATIONS=1`; gates de rollout na issue #101, estado em produção não verificado).
+- Ascend Pro (milestone "Ascend Pro: billing + novas features"): feitos PR-02 (schema, 0015), PR-03 (tela Plano) e PR-04 (#100: limite de 5 rotinas no banco, 0016, e flag `pro`, D120: o Pro, o limite e o teste só existem para quem está na flag; a migration a cria ligada só para o dono).
+- Próximos: PR-05 coach por plano (#58), PR-17 cache de prompt (#84), PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
+- Gates de lançamento abertos: benchmark ao vivo do coach (#54), requisitos legais/CNPJ (#53), decisões pendentes (#52).
+- Não verificado: revisão da UI pelo usuário no aparelho; paridade visual com o Hevy; teclado/safe area do coach no Android.
 
 ## 7. Como continuar
 
 1. Rodar `npm test && npm run typecheck`; subir Metro e conferir no celular.
 2. Refinar a UI quando houver capturas de referência do usuário.
 3. Validar o coach ao vivo com uma chave (e manter os testes de guardrail verdes).
-4. Registrar toda decisão nova em `docs/DECISIONS.md` (D18+) e todo avanço em `docs/PROGRESS.md`.
+4. Registrar toda decisão nova em `docs/DECISIONS.md` (próximo número livre; conferir PRs abertos que também acrescentam decisões) e atualizar a spec viva no mesmo PR que muda o comportamento.

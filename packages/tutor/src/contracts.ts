@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EQUIPMENT, EXERCISE_KINDS, MUSCLES } from "@ascend/domain";
 
 // ---------------------------------------------------------------------------
-// Coach Contract A (docs/superpowers/specs/2026-11-03-coach-contract-a-design.md).
+// Coach Contract A (D95 in docs/DECISIONS.md).
 //
 // The deterministic engine (rules.ts, domain progression.ts) alone owns load, progression, sets, reps and deload.
 // The AI coach analyzes the history, explains what the engine recommends and may propose ONE exercise swap that the

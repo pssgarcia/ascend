@@ -27,7 +27,7 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 
 /**
  * Default model on OpenRouter: the pinned DeepSeek V4.1 Flash build that the Contract A, concise-UX and conversational
- * benchmarks ran on (docs/superpowers/specs/2026-11-08-coach-reliability-verification-facts.md). An explicit TUTOR_MODEL
+ * benchmarks ran on (D122 in docs/DECISIONS.md). An explicit TUTOR_MODEL
  * still wins; the unversioned alias is not the default because it was not what was benchmarked.
  */
 export const DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1017";
@@ -712,7 +712,7 @@ export async function handleTutorRequest(
     const normalize = traceStage(observer, "normalize", {}, now);
     try {
       // Installed clients require followUpQuestions: derived here from the validated canonical question (never asked of the
-      // model) and removable once no supported client needs it (see docs/superpowers/specs/2026-11-08-coach-conversational-ux-design.md).
+      // model) and removable once no supported client needs it (see D97 in docs/DECISIONS.md).
       const wireOutput = { ...output, followUpQuestions: output.followUp ? [output.followUp.question] : [] };
       result = { status: 200, json: { output: wireOutput, flags, retried, model } };
       normalize.end();

@@ -32,7 +32,7 @@ import {
   type UserCheck,
 } from "./server";
 
-// Server-only. The mailbox executor (docs/superpowers/specs/2026-11-08-coach-background-generation-design.md): validate and
+// Server-only. The mailbox executor (D121 in docs/DECISIONS.md): validate and
 // authenticate, accept atomically (one quota ticket, one idempotency key), answer 202, and let the ACCEPTING invocation keep
 // running the model through an already-invoked promise the host registers with waitUntil BEFORE it sends the 202. The model
 // call never sees the client's AbortSignal: its only clock is this invocation's own deadline. GET, ACK and replayed POSTs
