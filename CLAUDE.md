@@ -27,19 +27,30 @@ Regras inegociáveis do projeto:
 | `packages/pdf` | Leitor de PDF em TypeScript puro (fflate para Flate): `extractPdfPages(bytes)` → linhas por página em ordem de leitura; `PdfError` (not_pdf/encrypted/no_text). Sem módulo nativo; roda no celular, web e testes (D36). |
 | `packages/storage` | Adaptadores dos ports: memory, IndexedDB (web), SQLite (`SqlDriver`), backup JSON, **sync** (merge em três vias com um remoto; D21). Uma suíte de contrato roda em todos. |
 | `packages/app` | Serviços (inclui `history.importCsv`, D25): Session (rascunho persistido, finish idempotente, write-back na rotina), History, Routine, Exercise, Profile, Recommendation. |
-| `packages/tutor` | Contexto, regras (dupla progressão, platô/deload, nota após pausa ≥28 dias), guardrails (evidência resolve, limites, catálogo/equipamento), prompt (`response_language`), gateways (`AnthropicGateway`, `RemoteGateway`, `ScriptedGateway`), `CoachService`. `@ascend/tutor/server` é o único lugar com o SDK Anthropic. Mensagens pt/en em `messages.ts`. |
+| `packages/tutor` | Contexto, regras (dupla progressão, platô/deload, nota após pausa ≥28 dias), guardrails (evidência resolve, limites, catálogo/equipamento), prompt (`response_language`), gateways (`AnthropicGateway`, OpenRouter/OpenAI via SDK `openai`, `RemoteCoach` no app, `ScriptedGateway` nos testes), `CoachService`. `@ascend/tutor/server` é o único lugar com SDKs de modelo. Mensagens pt/en em `messages.ts`. |
 | `apps/api` | Servidor que guarda a chave: `POST /api/tutor` (Vercel `api/tutor.js`, bundle esbuild de `src/vercel-tutor.ts` via `npm run bundle:vercel-tutor` e commitado, D94; ou `src/dev-server.ts`). Só usuário logado: token do Supabase validado via `consume_coach_quota` (cota diária, migration 0006, D61) + rate limit por IP. |
 | `apps/mobile` | App Expo SDK 57 / RN 0.86 / React 19.2.3 / expo-router. |
 | `supabase/` | `migrations/` (rodar no SQL Editor antes do push), `checks/security.sql` e `checks/usage.sql` (consultas só de leitura para o dono), `test/` (RLS e regras das migrations em PGlite, D80). |
-| `docs/` | `DECISIONS.md` (D1 em diante, append-only), `PRO-SPEC.md` (spec viva do Pro e do billing, em pt-BR), `SPEC.md` (spec de comportamento do rastreador), `ARCHITECTURE.md`, `CLOUD-SETUP.md` (setup do Supabase), `BACKLOG.md` (ideias ainda sem agenda), `UI-REFERENCE.md` (observações de layout das capturas do usuário). `GLOSSARY.md` fica na raiz. `docs/superpowers/` é rascunho local, fora do git (ver Documentação). |
+| `docs/` | `specs/` (specs vivas, uma por área: `tracker.md`, `progression.md`, `coach.md`, `diet.md`, `imports.md`, `sync.md` e `pro.md`, esta em pt-BR), `ARCHITECTURE.md` (como o sistema é construído), `DECISIONS.md` (D1 em diante, append-only), `CLOUD-SETUP.md` (runbook do Supabase), `BACKLOG.md` (ideias ainda sem agenda), `UI-REFERENCE.md` (observações de layout das capturas do usuário, evidência histórica). `GLOSSARY.md` fica na raiz. `docs/superpowers/` é rascunho local, fora do git (ver Documentação). |
 
-Coach (Contrato A, D95): o **motor determinístico** (`rules.ts`, domain `progression.ts`) é o único dono de carga, progressão, séries, repetições e deload. O coach de IA só analisa (volume, frequência, desequilíbrios, tendências), **explica** as recomendações do motor (`deterministicProgression` no contexto, recalculado no servidor) e pode propor **uma** troca de exercício (`swapProposal`) que o usuário confirma; o app revalida a troca (`validateSwap`: mesma rotina/linha, mesmo tipo, mesmo músculo principal, equipamento disponível) e `apply` recusa qualquer mudança que não seja troca vinda do coach. Provedor: `TUTOR_PROVIDER` (padrão `openrouter`), `TUTOR_API_KEY`, `TUTOR_BASE_URL`, `TUTOR_MODEL` (padrão `deepseek/deepseek-v4.1-flash-1017`, versão fixada); toda chamada OpenRouter manda `provider { zdr: true, data_collection: "deny", require_parameters: true }`, `max_output_tokens` 16000 por padrão no OpenRouter (mínimo 8000), sem retries e sem modelo de fallback. O coach é do Ascend Pro (D123, migration 0017): só usa quem tem a flag `pro` ligada **e** um plano com `features.coach`; senão o servidor responde 403 `plan_required` antes de contar a pergunta ou chamar o modelo. Os limites vêm de `plans.limits` (10/dia, 150 em 30 dias; `COACH_DAILY_LIMIT` só reduz) e o bônus do anual é usado depois deles, tudo em `coach_reserve` (mesmo caminho para `/api/tutor` e a caixa de correio). Respostas 200/429 trazem `left`, `left_30d`, `bonus_left` e `renews_at`. O app mostra o Coach quando `useEntitlement()` diz `proAvailable` e `features.coach`. Saída estruturada com zod; sem `tool_choice` forçado, sem `temperature`/`thinking` manual.
+Coach (Contrato A, D95, D123): o motor determinístico decide carga, séries, repetições e deload; a IA só analisa, explica o motor e pode propor **uma** troca de exercício que o usuário confirma. É do Ascend Pro (flag `pro` + plano com `features.coach`, cota do plano). Regras em `docs/specs/coach.md` e `docs/specs/pro.md` 2.1; servidor, provedor e erros em `docs/ARCHITECTURE.md` ("Coach server").
 
 ### Documentação (onde cada coisa vive)
-- **Specs e planos de feature vivem em issues e PRs do GitHub**, não no repo. O repo guarda só: decisões (`docs/DECISIONS.md`), glossário (`GLOSSARY.md`), specs vivas (`docs/PRO-SPEC.md`) e testes.
-- Spec viva descreve as regras **atuais**: o PR que muda um comportamento atualiza a spec viva no mesmo PR.
-- `docs/superpowers/` (specs, planos e revisões gerados pelos skills superpowers) é área de rascunho local: está no `.gitignore` e não é commitada. O que valer guardar vira decisão em `docs/DECISIONS.md` ou texto da issue/PR.
+- **Specs vivas** ficam em `docs/specs/`, um arquivo por área (`tracker.md`, `progression.md`, `coach.md`, `diet.md`, `imports.md`, `sync.md`, `pro.md`). Descrevem as regras **atuais** (o `pro.md` marca cada regra como "em vigor" ou "alvo de lançamento"), sem implementação. O PR que muda um comportamento atualiza a spec da área no mesmo PR.
+- **`docs/ARCHITECTURE.md`** é a doc viva de construção (pacotes, modelo de dados, sync, schema, servidor do coach, billing, app, entrega, propriedades de segurança). O PR que muda a estrutura a atualiza no mesmo PR.
+- **`docs/DECISIONS.md`**: o porquê, append-only. **`GLOSSARY.md`**: termos do domínio.
+- **`docs/CLOUD-SETUP.md`**: runbook do Supabase (migrations, painel, variáveis). **`docs/UI-REFERENCE.md`**: evidência histórica, não é atualizada.
+- Planos e desenhos de feature vivem em issues e PRs do GitHub, não no repo. `docs/superpowers/` (specs, planos e revisões gerados pelos skills superpowers) é rascunho local: está no `.gitignore` e não é commitada. O que valer guardar vira texto da issue/PR, decisão ou spec viva.
 - Não há arquivo de progresso: o estado atual fica na seção 6 deste arquivo (curta, reescrita a cada vez, nunca acumulada); o histórico fica no git e nas issues/PRs.
+
+### Fluxo de trabalho
+1. Tudo começa numa issue dentro de um milestone. O desenho é discutido na conversa e as conclusões vão para o texto da issue; rascunhos do superpowers ficam só locais.
+2. Uma branch e um PR por issue. Testes primeiro. Trabalho grande vai para sub-agente em worktree.
+3. O mesmo PR atualiza a doc viva que mudou: a spec da área em `docs/specs/`, `docs/ARCHITECTURE.md` se a estrutura mudou, `docs/DECISIONS.md` só para decisões difíceis de reverter, surpreendentes e com trade-off real, `GLOSSARY.md` se surgir termo novo, e a seção 6 deste arquivo reescrita.
+4. Banco: migration nova, nunca editar uma aplicada. O PR avisa e o usuário roda no SQL Editor antes do merge.
+5. Antes do PR: checklist de deslop, `npm run typecheck` e testes.
+6. O PR fecha a issue. CI + preview da Vercel; o usuário revisa e faz o merge, que publica.
+7. Funcionalidades do Pro ficam atrás da flag `pro` até o lançamento.
 
 ## 3. App mobile (`apps/mobile`)
 
@@ -61,7 +72,7 @@ Coach (Contrato A, D95): o **motor determinístico** (`rules.ts`, domain `progre
 
 ```bash
 npm install
-npm test                 # todos os workspaces (domain 179, pdf 5, storage 66, app 39, tutor 98, mobile 84, supabase 83)
+npm test                 # todos os workspaces
 npm run typecheck
 npm run dev              # Metro limpo (Expo Go + web em http://localhost:8081) + coach; derruba servidores Expo antigos do projeto (D79)
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)
@@ -96,9 +107,10 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 ## 6. Estado atual (reescrito a cada vez, nunca acumulado; 2026-11-26)
 
 - Em produção: rastreador completo (treino, rotinas, histórico, estatísticas, dieta, importação PDF/CSV, backup e sync no Supabase); PWA na Vercel e APK Android via EAS Update (publicação = push na `main`).
-- Coach de IA: Contrato A, liberado por plano (PR-05, 0017, D123; hoje só o dono, que tem a flag `pro` e o grant `owner`). Endpoint síncrono `/api/tutor` e caixa de correio em segundo plano (0014, D121; ligada por `COACH_GENERATIONS=1`; gates de rollout na issue #101, estado em produção não verificado).
-- Ascend Pro (milestone "Ascend Pro: billing + novas features"): feitos PR-02 (schema, 0015), PR-03 (tela Plano), PR-04 (#100: limite de 5 rotinas no banco, 0016, e flag `pro`, D120: o Pro, o limite e o teste só existem para quem está na flag; a migration a cria ligada só para o dono) e PR-05 (#58: coach por plano, cota do plano e bônus do anual, 0017; a 0017 precisa rodar no Supabase antes do merge).
-- Próximos: PR-17 cache de prompt (#84), PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
+- Coach de IA: Contrato A, liberado por plano (PR #104 mergeado: 0017, D123; hoje só o dono, que tem a flag `pro` e o grant `owner`). Endpoint síncrono `/api/tutor` e caixa de correio em segundo plano (0014, D121; ligada por `COACH_GENERATIONS=1`; gates de rollout na issue #101, estado em produção não verificado).
+- Ascend Pro (milestone "Ascend Pro: billing + novas features"): feitos o schema (0015), a tela Plano, o limite de 5 rotinas no banco com a flag `pro` (0016, D120) e o coach por plano (0017). Tudo só existe para quem está na flag (hoje, o dono).
+- Docs reorganizadas: specs vivas em `docs/specs/` (uma por área), `docs/ARCHITECTURE.md` reescrito.
+- Próximos: "Excluir rotina" (#106, bloqueia o lançamento do limite Free), PR-17 cache de prompt (#84), PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
 - Gates de lançamento abertos: benchmark ao vivo do coach (#54), requisitos legais/CNPJ (#53), decisões pendentes (#52).
 - Não verificado: revisão da UI pelo usuário no aparelho; paridade visual com o Hevy; teclado/safe area do coach no Android.
 

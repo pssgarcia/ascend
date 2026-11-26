@@ -1,4 +1,7 @@
-# Cloud accounts and sync (Supabase)
+# Cloud setup (Supabase) — runbook
+
+How the project owner sets up and maintains the Supabase project. What sync does is in `docs/specs/sync.md`; how it is
+built is in `docs/ARCHITECTURE.md` ("Storage and sync", "Cloud schema", "Billing").
 
 The app works fully offline. Signing in adds a copy of the user's data in Supabase so it comes back after a
 reinstall or on another phone (Android APK, iPhone web app, browser).
@@ -6,35 +9,51 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
 ## One-time setup (project owner)
 
 1. Create a free project at https://supabase.com (region: South America / São Paulo).
-2. **SQL Editor** → paste and run, in order, `supabase/migrations/0001_documents.sql`,
-   `0002_protect_history.sql`, `0004_entity_tables.sql`, `0005_profiles_email.sql` and `0006_coach_quota.sql` (0003 is the optional e-mail in step 7).
-   0006 is the AI coach's daily quota (D61): the coach server calls it with the user's token on every question.
-   0007 is the coach's usage metrics (D64, D66): question tickets (`consume_coach_quota` returns a ticket; `finish_coach_call`
-   records the question and gives it back when the answer failed), `coach_calls` and the views `coach_daily_stats`, `coach_guardrail_issues`,
-   `coach_suggestion_outcomes`, `coach_dismiss_notes`. Fill `coach_model_prices` (USD per million tokens) to see cost.
-   0008 records prompt-cache writes per question (D67) and adds `coach_model_prices.cache_write_usd_per_mtok`
-   (leave it empty when the provider does not charge extra for writes); run it before deploying the coach server.
-   0009 is the anonymous usage and error reports (D68): `app_ping` / `app_report_error` (callable without an account)
-   and the views `app_usage_summary`, `app_usage_daily`, `app_installs`, `app_error_groups`. Run it before the app
-   version that sends reports reaches users.
-   0010 is in-app feedback (D70): `app_submit_feedback` (callable without an account), the view `app_feedback_recent`
-   (mark `handled` in `app_feedback` once answered) and an e-mail per message with the Vault secrets of step 7.
-   Run it before the app version with the feedback form reaches users.
-   The data lives in one table per entity (D53): `profiles`, `custom_exercises`, `routine_folders`, `routines`,
-   `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
-   `diet_days`. Each has Row Level Security (each user reads/writes only their own rows); completed workouts and
-   their revisions cannot be deleted or tombstoned by clients (only CSV-imported ones, for "undo import").
-   `documents` was the old single table: 0004 copies it into the new tables and forwarded writes from app versions
-   that still used it; 0012 drops it (D81). A new project still runs 0001 and 0002 first, since 0004 reads from it.
-   0013 is the storage quota (D88): at most 20 000 documents and 50 MB per account (a write past it fails with
-   SQLSTATE 23514), counted in `user_storage` (owner only), and a size cap per table instead of one 256 KB cap for all.
-   Run it before the push to `main`; it counts what is already stored. Safe to run again.
-
-   **Existing project:** run `0004_entity_tables.sql` once **before** publishing the app version that uses the new
-   tables (a push to `main`), or every sync from that version fails. It is safe to run again.
+2. **SQL Editor** → run **every** file in `supabase/migrations/`, **in order** (0001, 0002, …). Each one is safe to
+   run again. A new migration is run **before** the PR that needs it is merged (a push to `main` publishes the app
+   and the coach server); applied migrations are never edited. Notes per migration:
+   - **0001, 0002**: the old single `documents` table and the history protection. A new project still runs them,
+     since 0004 reads from `documents`.
+   - **0003**: optional e-mail to the owner for every new account (step 7). Needs the Vault secrets first.
+   - **0004**: one table per entity (D53): `profiles`, `custom_exercises`, `routine_folders`, `routines`,
+     `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
+     `diet_days`. Each has Row Level Security (each user reads and writes only their own rows); completed workouts and
+     their revisions cannot be deleted or tombstoned by clients (only CSV-imported ones, for "undo import").
+   - **0005**: `profiles.email`, to tell accounts apart in the table editor (D60).
+   - **0006**: the coach's daily quota (D61): the coach server calls `consume_coach_quota` with the user's token.
+   - **0007**: coach usage metrics (D64, D66): question tickets (`finish_coach_call` gives a failed question back),
+     `coach_calls` and the views `coach_daily_stats`, `coach_guardrail_issues`, `coach_suggestion_outcomes`,
+     `coach_dismiss_notes`. Fill `coach_model_prices` (USD per million tokens) to see cost.
+   - **0008**: prompt-cache writes per question (D67) and `coach_model_prices.cache_write_usd_per_mtok` (leave it
+     empty when the provider does not charge extra for writes).
+   - **0009**: anonymous usage and error reports (D68): `app_ping` / `app_report_error` and the views
+     `app_usage_summary`, `app_usage_daily`, `app_installs`, `app_error_groups`.
+   - **0010**: in-app feedback (D70): `app_submit_feedback`, the view `app_feedback_recent` (mark `handled` in
+     `app_feedback` once answered) and an e-mail per message with the Vault secrets of step 7.
+   - **0011**: names on profiles and ceilings for the functions callable without an account, the coach quota clamp,
+     the new-account e-mail burst cap and a 256 KB cap per synced document (D71).
+   - **0012**: drops the old `documents` table (D81).
+   - **0013**: storage quota (D88): at most 20 000 documents and 50 MB per account (a write past it fails with
+     SQLSTATE 23514), counted in `user_storage` (owner only), with a size cap per table.
+   - **0014**: the coach mailbox (D121): `coach_generation_requests`, `coach_generations` and the service-role-only
+     `coach_gen_*` functions. The Vercel project then needs `SUPABASE_SERVICE_ROLE_KEY`, read **only** by
+     `api/tutor-generations.js`, and `COACH_GENERATIONS=1` to switch the mailbox on (`GET /api/tutor` reports it).
+     Housekeeping: schedule `select public.coach_gen_purge(200);` hourly (pg_cron or any scheduler running as the
+     database owner).
+   - **0015**: billing (D107): `plans`, `billing_customers`, `subscriptions`, `entitlement_grants`,
+     `coach_bonus_credits`, `billing_events`, `effective_entitlement`, `my_entitlement`, `start_trial`. It seeds the
+     Free and Pro plans and the owner's `owner` grant (Pro without a subscription). More grants (testers, courtesy) are
+     inserted by hand in `entitlement_grants`, with a reason and a note.
+   - **0016**: the `pro` flag (`app_flags`, D120) and the Free routine limit trigger (D108). The flag is seeded off for
+     everyone and on for the owner. **Launch command** (turns Pro on for everyone, no deploy):
+     `update public.app_flags set enabled = true where key = 'pro';`. To let one more person in before launch, add
+     their user id to `app_flags.user_ids`.
+   - **0017**: the coach by plan (D123): `coach_reserve` decides every coach question from the flag, the plan and the
+     bonus; the mailbox tables become readable by their own users. Run it before deploying a coach server that relies
+     on it.
 3. **Authentication → Sign In / Providers → Email**: keep Email enabled, set **Minimum password length** to 8 (the app
    asks new accounts for 8+, D71) and turn on **Confirm email** once step 4 is done. Without confirmation anyone can
-   create accounts with any address, and each account gets its own coach quota.
+   create accounts with any address.
 4. **Authentication → Emails → SMTP**: set up a custom sender first (the built-in one only delivers to the project's
    team and a few messages an hour). With Resend: host `smtp.resend.com`, port 465, user `resend`, password = a Resend
    API key, sender on a domain verified in Resend. Then turn on Confirm email; the app already shows "open the link we
@@ -58,8 +77,9 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    ```
 
    The anon key is meant to ship in clients; RLS is what protects the data. Never put the `service_role`
-   key in the app.
-6. Restart Metro (`npx expo start -c`). The app opens a sign-in screen on first launch ("Agora não" skips it); it is also under Settings → Conta and in a banner on Início.
+   key in the app; on the server it belongs only to the mailbox function (0014).
+6. Restart Metro with `npm run start:clear` (required after changing `.env`). The app opens a sign-in screen on first
+   launch ("Agora não" skips it); it is also under Settings → Conta and in a banner on Início.
 
 7. Optional: an e-mail to the owner for every new account (D40).
    - Create a free account at https://resend.com with the e-mail that should receive the notices, and an
@@ -81,20 +101,10 @@ Free-tier notes: the default e-mail sender is rate-limited (a few e-mails per ho
 configure a custom SMTP sender before inviting many people. Inactive free projects are paused after a week
 without traffic (data is kept; resume from the dashboard).
 
-## How sync works
+## Checks
 
-`packages/storage/src/sync.ts` (tested in `packages/storage/test/sync.test.ts`):
-
-- Every document (profile, custom exercise, folder, routine, routine version, program, completed workout,
-  workout revision, coach recommendation) is one row keyed `kind:id`.
-- Each device remembers the hash of every document at its last sync (per user). A sync pulls all rows,
-  applies remote changes the device did not also change, then pushes what differs.
-- Both sides changed the same document → this device wins, except completed workouts: they are append-only;
-  edits travel as revisions and are replayed only if they start from the local copy. A clash is counted
-  (`historyConflicts`) and both revisions stay in the cloud, so history is never silently rewritten.
-- Triggers: sign-in, app start, return to foreground, and 4 s after any local change. "Sincronizar agora" in
-  Settings forces one.
-- Not synced: the in-progress workout draft and device settings (theme, coach server).
+`supabase/checks/security.sql` and `supabase/checks/usage.sql` are read-only queries for the owner (RLS and grants,
+usage and cost). Run them in the SQL Editor after a migration or when something looks wrong.
 
 ## Moving from Expo Go to the installed app
 

@@ -379,7 +379,7 @@ export interface HandlerResult {
 }
 
 /**
- * What is left of the person's coach quota, sent with every answer and every 429 (docs/PRO-SPEC.md 2.1): today, in the last
+ * What is left of the person's coach quota, sent with every answer and every 429 (docs/specs/pro.md 2.1): today, in the last
  * 30 days, in the annual bonus, and when the daily quota renews (next midnight in Sao Paulo, ISO time).
  */
 export interface CoachQuota {
