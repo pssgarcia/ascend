@@ -190,7 +190,8 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
     if (localChanged && local && !removedDiet && doc.kind !== "workout" && doc.kind !== "revision") continue; // both changed: keep local, push below
     incoming.push(doc);
   }
-  report.applied = await applyIncoming(storage, incoming, before, report);
+  const deletedRoutines = [...remoteDocs.values()].filter((d) => d.kind === "routine" && d.deleted).map((d) => d.key.slice("routine:".length));
+  report.applied = await applyIncoming(storage, incoming, before, report, deletedRoutines);
 
   // 2) Push what differs from the remote copy.
   const after = localDocs(await exportBackup(storage, now));
@@ -241,6 +242,8 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
     if (after.has(key) || (doc && doc.deleted)) continue;
     outgoing.push({ key, kind: key.slice(0, key.indexOf(":")) as DocKind, data: null, deleted: true, updatedAt: now });
   }
+  // Tombstones first: a routine deleted here frees its place on the plan before a new one is sent (0016).
+  outgoing.sort((a, b) => Number(b.deleted) - Number(a.deleted));
   const rejected = new Map<string, string>();
   if (outgoing.length > 0) {
     const result = await remote.push(outgoing);
@@ -265,7 +268,13 @@ export async function syncStorage(storage: Storage, remote: SyncRemote, state: S
   };
 }
 
-async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<string, { kind: DocKind; data: unknown }>, report: SyncReport): Promise<number> {
+async function applyIncoming(
+  storage: Storage,
+  docs: SyncDoc[],
+  local: Map<string, { kind: DocKind; data: unknown }>,
+  report: SyncReport,
+  deletedRoutines: readonly string[],
+): Promise<number> {
   let applied = 0;
   const of = <T>(kind: DocKind) => docs.filter((d) => d.kind === kind && !d.deleted).map((d) => d.data as T);
 
@@ -304,6 +313,15 @@ async function applyIncoming(storage: Storage, docs: SyncDoc[], local: Map<strin
   }
   for (const r of currents.values()) {
     await storage.routines.saveMetadata(r);
+    applied += 1;
+  }
+  // A routine deleted on another device goes with all its versions, unless this device edited it meanwhile (then it is
+  // kept and pushed back). Versions arriving for a routine deleted in the cloud must not bring it back either.
+  for (const id of deletedRoutines) {
+    const tombstone = docs.some((d) => d.key === `routine:${id}`);
+    const revived = !local.has(`routine:${id}`) && versions.some((v) => v.id === id);
+    if (!tombstone && !revived) continue;
+    await storage.routines.remove(id);
     applied += 1;
   }
 

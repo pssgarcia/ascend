@@ -208,6 +208,19 @@ export function nextProgramSlot(program: Program): { slot: ProgramSlot; index: n
   return { slot: program.slots[index]!, index };
 }
 
+/**
+ * The program without the slots of a deleted routine, still suggesting the same next slot (or the one after it, when
+ * the next one is removed). `undefined` when no slot is left: the program goes too. Unchanged when it does not use it.
+ */
+export function removeRoutineFromProgram(program: Program, routineId: string, ctx: PlanningCtx): Program | undefined {
+  if (!program.slots.some((s) => s.routineId === routineId)) return program;
+  const slots = program.slots.filter((s) => s.routineId !== routineId);
+  if (slots.length === 0) return undefined;
+  const { index } = nextProgramSlot(program);
+  const next = program.slots.slice(index).concat(program.slots.slice(0, index)).find((s) => s.routineId !== routineId)!;
+  return { ...clone(program), slots: clone(slots), nextIndex: slots.indexOf(next), updatedAt: ctx.clock.now() };
+}
+
 /** After finishing a workout started from slot `slotIndex`, suggest the following slot. */
 export function advanceProgram(program: Program, slotIndex: number, ctx: PlanningCtx): Program {
   if (slotIndex < 0 || slotIndex >= program.slots.length) throw err.invalidIndex("slot");

@@ -80,6 +80,23 @@ export function storageContract(name: string, make: () => Promise<Storage>) {
       expect((await s.routines.get(r.id))!.order).toBe(5);
     });
 
+    it("routines: remove deletes the routine and every version, nothing else", async () => {
+      const a = createRoutine({ name: "A" }, { clock, ids });
+      await s.routines.saveVersion(a);
+      await s.routines.saveVersion(reviseRoutine(a, (d) => void (d.name = "A2"), { clock, ids }));
+      const b = createRoutine({ name: "B" }, { clock, ids });
+      await s.routines.saveVersion(b);
+      await s.history.append(makeWorkout("w1", 5_000, { routineRef: { id: a.id, version: 2, nameAtTime: "A2" } }));
+      await s.routines.remove(a.id);
+      expect(await s.routines.get(a.id)).toBeUndefined();
+      expect(await s.routines.getVersion(a.id, 1)).toBeUndefined();
+      expect(await s.routines.listVersions(a.id)).toEqual([]);
+      expect((await s.routines.list({ includeArchived: true })).map((r) => r.id)).toEqual([b.id]);
+      expect((await s.routines.listVersions(b.id)).map((v) => v.version)).toEqual([1]);
+      expect((await s.history.getWorkout("w1"))!.routineRef).toEqual({ id: a.id, version: 2, nameAtTime: "A2" });
+      await s.routines.remove("missing");
+    });
+
     it("folders and programs: CRUD", async () => {
       const f = createFolder("Upper", { clock, ids });
       await s.routines.folders.save(f);

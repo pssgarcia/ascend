@@ -23,9 +23,12 @@ import {
   err,
   moveItem,
   nextProgramSlot,
+  parseSession,
+  removeRoutineFromProgram,
   removeFolder,
   renameFolder,
   reviseRoutine,
+  type ActiveSession,
   type CompletedWorkout,
   type Program,
   type Routine,
@@ -100,6 +103,44 @@ export class RoutineService {
     const next = archiveRoutine(current, this.deps);
     await this.repo.saveMetadata(next);
     return next;
+  }
+
+  /**
+   * Deletes a routine with all its versions. Completed workouts keep their own copy of it (D5) and are not touched;
+   * programs drop its slots (a program left with none is deleted); its folder stays. Refused while the workout in
+   * progress started from it, or from a program that uses it (finishing it would update the routine or the program).
+   * Returns the sync keys removed, so the cloud copy can be removed too.
+   */
+  async delete(id: string): Promise<{ keys: string[] }> {
+    if (!(await this.repo.get(id))) throw err.notFound("Routine");
+    const session = await this.inProgress();
+    const programs = await this.deps.storage.programs.list();
+    if (session) {
+      const program = session.programRef && programs.find((p) => p.id === session.programRef!.programId);
+      if (session.routineRef?.id === id || program?.slots.some((s) => s.routineId === id)) {
+        throw err.invalid("Finish or discard the workout in progress before deleting this routine");
+      }
+    }
+    for (const p of programs) {
+      const next = removeRoutineFromProgram(p, id, this.deps);
+      if (next === p) continue;
+      if (next) await this.deps.storage.programs.save(next);
+      else await this.deps.storage.programs.remove(p.id);
+    }
+    const versions = await this.repo.listVersions(id);
+    await this.repo.remove(id);
+    return { keys: [`routine:${id}`, ...versions.map((v) => `routine_version:${id}:${v.version}`)] };
+  }
+
+  /** The workout in progress; a draft that cannot be read is no workout (the session service clears it). */
+  private async inProgress(): Promise<ActiveSession | undefined> {
+    const draft = await this.deps.storage.session.load();
+    if (draft === undefined) return undefined;
+    try {
+      return parseSession(draft);
+    } catch {
+      return undefined;
+    }
   }
 
   /** Workout titles found in a CSV workout log, newest first (candidates for routines). */

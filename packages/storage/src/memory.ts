@@ -47,6 +47,10 @@ export function createMemoryStorage(): Storage {
       getVersion: async (id, v) => copy(versions.get(`${id}@${v}`)),
       listVersions: async (id) =>
         [...versions.values()].filter((r) => r.id === id).sort((a, b) => a.version - b.version).map(copy),
+      remove: async (id) => {
+        routines.delete(id);
+        for (const [key, v] of versions) if (v.id === id) versions.delete(key);
+      },
       folders: {
         list: async () => [...folders.values()].sort((a, b) => a.order - b.order).map(copy),
         save: async (f) => void folders.set(f.id, copy(f)),

@@ -59,6 +59,30 @@ describe("Free routine limit", () => {
     expect(await tryRoutine(user, "r6")).toBeNull();
   });
 
+  it("frees the place within the same sync when the app sends the tombstone before the new routine", async () => {
+    const user = await newUser(db);
+    await withRoutines(user, 5);
+    await as(db, { user }, (tx) => upsertVersion(tx, "r1"));
+    // One upsert per table, tombstones first (syncStorage), as supabaseRemote sends them.
+    const code = await errorCode(() =>
+      as(db, { user }, async (tx) => {
+        await tx.query(
+          `insert into public.routines (id, data, deleted, updated_at) values ('r1', null, true, 2), ('r6', '{"name":"r6"}', false, 2)
+           on conflict (user_id, id) do update set data = excluded.data, deleted = excluded.deleted, updated_at = excluded.updated_at`,
+        );
+        await tx.query(
+          `insert into public.routine_versions (routine_id, version, data, deleted, updated_at) values ('r1', 1, null, true, 2)
+           on conflict (user_id, routine_id, version) do update set data = excluded.data, deleted = excluded.deleted, updated_at = excluded.updated_at`,
+        );
+      }),
+    );
+    expect(code).toBeNull();
+    const { rows } = await db.query<{ id: string; deleted: boolean }>("select id, deleted from public.routines where user_id = $1 order by id", [user]);
+    expect(rows.filter((r) => !r.deleted).map((r) => r.id)).toEqual(["r2", "r3", "r4", "r5", "r6"]);
+    const versions = await db.query<{ deleted: boolean }>("select deleted from public.routine_versions where user_id = $1", [user]);
+    expect(versions.rows).toEqual([{ deleted: true }]);
+  });
+
   it("refuses restoring a deleted routine when the plan is full", async () => {
     const user = await newUser(db);
     await withRoutines(user, 5);

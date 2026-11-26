@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BUILTIN_EXERCISES,
   advanceProgram,
+  removeRoutineFromProgram,
   archiveRoutine,
   createCustomExercise,
   createFolder,
@@ -199,6 +200,22 @@ describe("planning R1-R7", () => {
     expect(p3.nextIndex).toBe(0);
     expect(() => createProgram({ name: "x", routineIds: [] }, plan())).toThrow();
     expect(() => advanceProgram(p, 9, plan())).toThrow();
+  });
+
+  it("R6: deleting a routine removes its slots and keeps the next suggestion", () => {
+    const p = createProgram({ name: "PPL", routineIds: ["a", "b", "a", "c"] }, plan());
+    expect(removeRoutineFromProgram(p, "x", plan())).toBe(p);
+    const atB = { ...p, nextIndex: 1 };
+    const noA = removeRoutineFromProgram(atB, "a", plan())!;
+    expect(noA.slots.map((s) => s.routineId)).toEqual(["b", "c"]);
+    expect(nextProgramSlot(noA).slot.routineId).toBe("b");
+    // The next slot is the deleted routine: the one after it is suggested.
+    const atA = removeRoutineFromProgram({ ...p, nextIndex: 2 }, "a", plan())!;
+    expect(nextProgramSlot(atA).slot.routineId).toBe("c");
+    const wraps = removeRoutineFromProgram({ ...p, nextIndex: 3 }, "c", plan())!;
+    expect(nextProgramSlot(wraps).slot.label).toBe("Day 1");
+    expect(p.slots).toHaveLength(4);
+    expect(removeRoutineFromProgram(createProgram({ name: "One", routineIds: ["a", "a"] }, plan()), "a", plan())).toBeUndefined();
   });
 
   it("snapshots copy muscles so history is self-contained", () => {
