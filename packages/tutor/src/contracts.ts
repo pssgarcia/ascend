@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { EQUIPMENT, EXERCISE_KINDS, MUSCLES } from "@ascend/domain";
 
-// ---------------------------------------------------------------------------
 // Coach Contract A (D95 in docs/DECISIONS.md).
 //
 // The deterministic engine (rules.ts, domain progression.ts) alone owns load, progression, sets, reps and deload.
@@ -10,7 +9,6 @@ import { EQUIPMENT, EXERCISE_KINDS, MUSCLES } from "@ascend/domain";
 //
 // Optional fields are `nullable` (explicit null) because strict structured output (OpenAI / OpenRouter) needs every
 // key to be present.
-// ---------------------------------------------------------------------------
 
 /** A statement and the ids in the training context it relies on (workout, exercise, routine or routine-row ids). */
 export const EvidencedTextSchema = z.object({
@@ -142,9 +140,7 @@ export interface TokenUsage {
   reasoningTokens: number;
 }
 
-// ---------------------------------------------------------------------------
 // Training context (input to the model and to the rule engine). Plain JSON.
-// ---------------------------------------------------------------------------
 
 export type ProgressSignalKind = "insufficient_data" | "progressing" | "stalled" | "regressing";
 
