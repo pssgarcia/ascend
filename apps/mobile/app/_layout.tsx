@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "../src/core/AppProvider";
 import { CloudProvider } from "../src/core/CloudProvider";
+import { EntitlementProvider } from "../src/core/EntitlementProvider";
 import { useWide } from "../src/core/device";
 import { CrashOverlay, CrashScreen, installCrashReport, useReportRenderError } from "../src/core/crashReport";
 import { PickerProvider } from "../src/core/PickerProvider";
@@ -63,6 +64,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppProvider>
         <CloudProvider>
+        <EntitlementProvider>
         <SessionProvider>
           <PickerProvider>
             <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -86,6 +88,7 @@ export default function RootLayout() {
             </View>
           </PickerProvider>
         </SessionProvider>
+        </EntitlementProvider>
         </CloudProvider>
       </AppProvider>
     </SafeAreaProvider>
