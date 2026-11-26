@@ -17,7 +17,7 @@ This is an independent implementation. The behavior was informed by a static stu
 | `packages/tutor` | Coach: training-context builder, rule engine, guardrails, prompt, model gateway. Client-safe entry + `@ascend/tutor/server` (the only place the Anthropic SDK is used). |
 | `apps/mobile` | Expo / React Native app (Android, iOS, web preview). |
 | `apps/api` | Tiny server that holds the Anthropic API key and exposes `POST /api/tutor` (Vercel function or local dev server). |
-| `docs/` | Behavior spec, decisions, progress, architecture. |
+| `docs/` | Living specs (`docs/specs/`), architecture, decisions, Supabase runbook. |
 
 ## Run it
 

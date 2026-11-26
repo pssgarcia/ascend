@@ -1,0 +1,132 @@
+# Tracker: behavior rules
+
+**Living spec.** It states the rules the app follows **today**. A PR that changes one of these behaviors updates this
+file in the same PR. The reasons live in `docs/DECISIONS.md`; how it is built lives in `docs/ARCHITECTURE.md`.
+
+The IDs (C1, S8, A4…) are cited by tests and code comments: keep them, and add new rules under new IDs. Much of this
+behavior was first inferred from a static reading of another app and then re-specified independently (D7); nothing
+here is copied.
+
+Related specs: progression targets and hints in `progression.md`, diet in `diet.md`, imports and backup in
+`imports.md`, cloud sync in `sync.md`, the AI coach in `coach.md`, plans and limits in `pro.md`.
+
+## Catalog
+
+- C1 Exercise kinds: weight_reps, reps_only, bodyweight_reps, bodyweight_assisted_reps, duration, weight_duration,
+  distance_duration, short_distance_weight, floors_duration, steps_duration.
+- C2 20 muscle groups and 9 equipment categories; for charts, muscles fold into six simplified groups (core,
+  shoulders, arms, legs, back, chest).
+- C3 The built-in library is authored for this project, with generic exercise names in English and Portuguese and
+  common gym nicknames. Custom exercises can be created, edited and archived; their kind cannot change after creation.
+- C4 A custom exercise needs a name (at most 100 characters), equipment, a primary muscle and a kind. The floors and
+  steps kinds are not available for custom exercises. It may carry a Portuguese name as well; the app shows the name
+  that matches the UI language.
+- C5 Search ignores case and accents and trims basic plurals. It matches the name in either language and the
+  nicknames; exact word matches rank first, then prefix matches, then nickname matches, then partial matches. Filters:
+  muscle (primary muscle only) and equipment.
+
+## Session (active workout)
+
+- S1 At most one active workout. Starting a second one is refused; the app offers to resume or to discard and start.
+- S2 A workout starts empty or from a routine. A routine's sets become uncompleted sets whose targets are shown as
+  placeholders.
+- S3 Adding an exercise: rest is the rest last used for that exercise, else the profile default. If the exercise was
+  done before, its set structure (count and set types) is copied with empty values; otherwise one blank normal set.
+- S4 Replacing an exercise keeps its superset group, rest and set types and clears the values. Removing an exercise
+  takes it out of its superset first. Exercises can be reordered.
+- S5 Sets can be added and removed, and their type changed: normal, warm-up, drop set, failure, back-off, cluster.
+- S6 Numbering: warm-up and drop sets are not numbered; every other set is numbered 1..n by position. Failure (F),
+  back-off (B) and cluster (C) show their letter but still take a position.
+- S7 Editing a value clears the set's warning.
+- S8 Completing a set records the time and fills every required field left blank from its placeholder (S10; with a
+  rep range that is the rep goal of `progression.md` P2), or 0 when there is no placeholder. It starts the rest timer
+  unless the exercise rest is off or the next set is a drop set. Un-completing restores the "last completed" pointer
+  and starts no timer.
+- S9 Supersets: joining two exercises that have no group creates a new group; leaving a group of fewer than 3 members
+  dissolves it.
+- S10 Placeholders: the routine target first; else the most recent matching set in history (same exercise, set type,
+  position within that type and exercise occurrence); else the previous set of the same exercise; else empty. For a set
+  planned with a rep range, the reps placeholder is the rep goal (`progression.md` P2). Placeholders are never stored.
+- S11 Finishing drops uncompleted sets and the exercises left empty, and fails with `EmptyWorkout` when nothing is
+  left; a superset left with one member is dissolved. Before saving, the app asks for confirmation when sets are still
+  uncompleted, when the workout is shorter than 3 minutes, and when it is longer than 7 hours ("did you forget to
+  finish it?"). Above 5 hours, saving also requires confirming that the duration is correct. A workout shorter than 3
+  minutes is flagged as very short in the summary. Saving is idempotent by id, and the local write comes before any
+  network call.
+- S12 Discarding clears the draft and any timers.
+- S13 The draft is saved after every change (debounced, and at once when the app goes to the background). A corrupt
+  draft is discarded with a reported error instead of crashing.
+- S14 Time: a workout has a start and pause/resume events; the active duration excludes paused time. The user can
+  correct the duration (stored as an offset, so the real start and pauses stay intact) and move the start, never more
+  than 24 hours back; a corrected duration also moves the end time of the saved workout.
+- S15 Caps: at most 50 exercises and 150 sets per workout, title up to 100 characters, exercise notes up to 2000.
+  Excess input is refused or truncated per field.
+- S16 Editing a saved workout never starts timers, never shows live record badges and keeps the original completion
+  times. It goes through a user revision (H2).
+- S17 Cluster set: one set, one load and the total reps, optionally logged as blocks. Adding a block adds its reps to
+  the total and starts a 20-second rest (none when the exercise rest is off); the last block can be removed. Typing the
+  reps by hand, or changing the set type, drops the blocks. Completing a cluster set starts the exercise's normal rest.
+- S18 Forgotten workout: after 3 hours of active time without finishing, the app asks whether the workout was
+  forgotten. "Keep going" asks once more one hour later, then never again. "It was over" sets the duration to the time
+  of the last completed set plus two minutes. A paused workout does not advance toward the alert. On the installed
+  Android app the alert also comes as a notification; push notifications on other platforms will carry it later.
+
+## Rest timer
+
+- T1 The timer holds an absolute end time; remaining = max(0, end − now). +15 s and −15 s move the end (never before
+  now); skip cancels it. The rest length is chosen from Off and 5-second steps up to 5 minutes.
+- T2 On the installed Android app, a workout notification shows the workout's state and a rest-over alert fires at
+  the end of the rest, also with the app in the background.
+
+## History
+
+- H1 A completed workout is a value snapshot (exercise names and set values copied) with an optional reference to the
+  routine it came from: id, version and name at that time.
+- H2 Completed workouts are immutable through the domain API. The only way to change one is a user revision
+  (`reviseWorkout(actor = user)`), which keeps the before and after. Any other actor, the AI included, is refused.
+- H3 Saving the same workout id twice is a no-op.
+- H4 Deleting a workout is a user-only soft delete recorded as a revision. The one exception is undoing a CSV history
+  import (`imports.md` I5): the imported workouts are removed for good.
+
+## Analytics
+
+- A1 Estimated 1RM = weight / percentage of 1RM for the reps done, from a fixed table (1 rep = 100%, 10 reps = 75%,
+  30 reps or more = 50%; reps 0 gives 0). The table is in `packages/domain/src/analytics/oneRepMax.ts`; the estimator
+  can be swapped.
+- A2 Set volume = load × reps. Workout volume counts drop, failure, back-off and cluster sets, and warm-ups only when
+  the profile says so. Dumbbell volume can be doubled per profile (weight_reps with dumbbells only). Bodyweight kinds
+  add the profile bodyweight when known; assisted kinds subtract the assistance from it.
+- A3 Record types: heaviest weight, best reps, best set volume, best estimated 1RM, longest duration, longest distance,
+  most floors, most steps, each available only for the exercise kinds it fits. Warm-ups are excluded unless the profile
+  counts them. A cluster set never sets a 1RM, best-volume or best-reps record (its reps include rests) but can hold the
+  heaviest weight. Records are derived from history, never stored as truth.
+- A4 Live record badge during a workout: there must already be a stored best of that type (a first-ever lift is not a
+  record); the set must beat it by more than 0.0075; no other completed set of the workout may already beat it; only
+  the first qualifying set is flagged; never while editing a saved workout.
+- A5 Weekly streak: with a user-chosen first day of the week, the number of consecutive previous weeks with at least
+  one workout, plus 1 if the current week has one.
+- A6 Muscle distribution: the primary muscle counts 1 and each secondary 0.5; a full-body primary gives 1/6 to each
+  simplified group.
+- A7 Exercise progress chart: one point per workout, with the metric chosen by kind (weight, 1RM, volume, reps,
+  duration, distance).
+
+## Routines and programs
+
+- R1 A routine is an ordered list of exercises with prescribed sets (type; reps or a rep range; weight, distance,
+  duration, RPE) and per-exercise rest and notes. Every save is a new version; all versions are kept.
+- R2 Duplicating creates a new routine named "<name> (copy)".
+- R3 Folders can be created, renamed and deleted (deleting moves its routines to the root). Routines and folders can
+  be reordered.
+- R4 Starting a workout copies the routine's values. Later routine edits never change existing workouts, and the other
+  way round.
+- R5 When a workout started from a routine is finished and the profile's auto-update is on (default), the routine's
+  targets are refreshed from the workout as a new version, without changing its structure: weights, durations and
+  distances follow what was done; reps follow only where the target is a single number (rep ranges are kept). Nothing
+  happens if the routine was archived or edited since the workout started, or if nothing changed.
+- R6 A program is an ordered list of slots pointing to routines. Finishing a workout started from slot k advances the
+  program to the next slot (wrapping around).
+- R7 A routine has at most 50 exercises. How many routines a person may keep depends on the plan (`pro.md` 2.2).
+- R8 Routines are archived, which hides them and keeps their workouts intact. Deleting a routine frees a slot of the
+  plan's limit and archiving does not (`pro.md` 2.2); deleting a routine is not available yet (issue #106).
+- R9 An exercise in a routine can be replaced in the routine editor: sets and set types stay; targets stay only when
+  the new exercise is measured the same way (same kind), otherwise they are cleared.

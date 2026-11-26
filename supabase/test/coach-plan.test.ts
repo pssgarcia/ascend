@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { as, errorCode, migratedDb, newUser } from "./db";
 
-// The coach by plan (0017; docs/PRO-SPEC.md 2.1, D114, D116, D120): access needs the `pro` flag AND a plan with the coach;
+// The coach by plan (0017; docs/specs/pro.md 2.1, D114, D116, D120): access needs the `pro` flag AND a plan with the coach;
 // limits come from `plans.limits`; the annual bonus is used only after the normal quota and refunded on failure. The same
 // rules hold for the synchronous coach (consume_coach_quota / finish_coach_call) and the background mailbox (coach_gen_*).
 

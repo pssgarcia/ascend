@@ -9,7 +9,7 @@ import { errorText } from "../src/i18n/errors";
 import Settings from "../src/screens/Settings";
 import { renderScreen } from "./harness";
 
-// The coach by plan (PR-05, docs/PRO-SPEC.md 2.1): the app shows the coach only when Pro exists for the person and their
+// The coach by plan (PR-05, docs/specs/pro.md 2.1): the app shows the coach only when Pro exists for the person and their
 // plan has it. The server enforces the same rule (403 plan_required), so this only decides what the app shows.
 
 let mockPlan: Entitlement | undefined;

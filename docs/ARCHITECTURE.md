@@ -1,55 +1,259 @@
 # Architecture
 
+**Living construction doc.** It describes how Ascend is built **today**. A PR that changes the structure (a package,
+a dependency rule, the data model, the sync, the cloud schema, the coach server, billing, the app's structure or the
+delivery) updates this file in the same PR. Behavior rules live in `docs/specs/`; the reasons in `docs/DECISIONS.md`;
+setting up Supabase in `docs/CLOUD-SETUP.md`.
+
+## Packages and dependency rules
+
 ```
-apps/mobile (Expo)        screens, navigation, providers; talks only to @ascend/app and @ascend/tutor
+apps/mobile (Expo, iOS/Android/PWA)   screens, navigation, providers
+   |   uses @ascend/app, domain, storage, pdf and the app entry of @ascend/tutor
    |
-packages/app              use cases (SessionService, HistoryService, RoutineService, RecommendationService ...)
-   |        \
-packages/domain  <-  packages/storage     domain defines ports; storage implements them
-   ^
-packages/tutor            reads history through HistoryReader only; saves Recommendation records
+packages/app        use cases: Session, History, Routine, Exercise, Profile, Recommendation, Diet services
+packages/storage    adapters for the domain's ports (memory, IndexedDB, SQLite), backup, cloud sync
+packages/pdf        pure-TypeScript PDF text and layout reader (fflate for Flate), no native module
+packages/domain     pure rules and types, ports (repositories, clock, ids), zod schemas of stored documents
+packages/tutor      coach: context, engine rules, guardrails, client (app entry) and server (`@ascend/tutor/server`)
    |
-apps/api                  holds the API key; HTTP shell around @ascend/tutor/server
+apps/api            HTTP shells around @ascend/tutor/server: Vercel handlers and a local dev server
+api/*.js            committed esbuild bundles of the Vercel handlers (the ones Vercel deploys, D94)
+supabase/           migrations (schema, RLS, triggers, RPCs), read-only checks, PGlite tests
 ```
 
-Dependency rules (enforced by tests where possible):
+Rules (enforced by tests where possible):
 
-1. `domain` imports nothing from the other packages and has no I/O.
-2. `tutor` depends only on `domain`, the Anthropic SDK (server entry only) and zod. A test scans its source for any history/routine write capability and fails the build if one appears.
-3. The browser/app bundle never imports `@ascend/tutor/server`, so the SDK and API key stay server-side.
+1. `domain` imports nothing from the other packages and has no I/O; its only dependency is zod.
+2. `app` and `storage` depend only on `domain`. `pdf` depends on nothing of ours.
+3. `tutor` depends only on `domain`, zod and the model SDKs (Anthropic, OpenAI; the latter also talks to
+   OpenRouter); the SDKs are used only by `@ascend/tutor/server`. `packages/tutor/test/boundary.test.ts` fails if
+   the package gains a history or routine write capability, or if the app entry (`src/index.ts`) reaches the prompt,
+   the model gateways, the coach loop or an SDK.
+4. The app and the web bundle never import `@ascend/tutor/server`: `scripts/check-web-bundle.mjs` (run by
+   `build:web`) fails the Vercel build if prompt text reaches the bundle. Model keys and the Supabase service key live
+   only in the server's environment.
+5. `api/*.js` inline `@ascend/*`; after changing the tutor or the domain, rebuild them with
+   `npm run bundle:vercel-tutor` (`packages/tutor/test/vercelEntry.test.ts` checks they are current).
 
-## Data model (see docs/SPEC.md)
+## Data model
 
-- `ExerciseDefinition`: built-in library (authored for this project) + custom exercises.
-- `Routine`: versioned plan. Every save is a new version; all versions are kept. `RoutineExercise` / `PrescribedSet` hold targets (reps or range, weight, time, distance).
+Domain types live in `packages/domain/src` (rules in `docs/specs/tracker.md` and the other specs).
+
+- `ExerciseDefinition`: the built-in library (`library.ts`, authored for this project, English and Portuguese names
+  and nicknames) plus custom exercises.
+- `Routine`: a versioned plan; every save is a new version and all versions are kept. `RoutineExercise` /
+  `PrescribedSet` hold targets (reps or a range, weight, time, distance). `RoutineFolder` groups routines.
 - `Program`: ordered slots pointing to routines, with a next-slot pointer.
-- `ActiveSession`: the single in-progress workout, serialized after every command.
-- `CompletedWorkout`: immutable snapshot of what was done (values and exercise names copied), with an optional reference `{routineId, version, nameAtTime}`. The only way to change one is `reviseWorkout(actor = "user")`, which writes an auditable `WorkoutRevision` (before and after). Other actors are rejected, and stores re-check this.
-- Records, volume, streaks, charts: **derived** from history on demand, never stored as truth.
-- `Recommendation`: a proposal with rationale, assumptions, evidence references and typed changes against routines. Statuses: proposed, applied, rejected, superseded. Applying is a user action that checks the routine has not changed since, then creates new routine versions.
+- `ActiveSession`: the single workout in progress, serialized after every command. Sets carry `plannedIndex` (which
+  routine set they came from) so write-back and progression match sets by plan, not position.
+- `CompletedWorkout`: immutable snapshot (values and exercise names copied) with an optional
+  `{routineId, version, nameAtTime}`. The only way to change one is `reviseWorkout(actor = "user")`, which writes an
+  auditable `WorkoutRevision`; other actors are refused, and the stores check it again. Cluster sets keep their
+  `blocks`.
+- Records, volume, streaks and charts are **derived** from history on demand, never stored as truth.
+- `Recommendation`: a suggestion with rationale, evidence and typed changes against routines, from the rule engine
+  (progression, deload, note) or from the coach (a single `swap_exercise`). Statuses: proposed, accepted, applied,
+  rejected, superseded. Applying is a user action that checks the routine did not change since, then saves new routine
+  versions.
+- `UserProfile`: preferences, bodyweight, equipment, goals, language (stored data stays in English, D17).
+- `DietProtocol` / `DietDay`: the nutritionist's plan and the per-day adherence log.
+- Zod schemas for every stored document (`schemas.ts`) guard backup import and sync (D87, D89).
 
-## AI coach flow
+**Local only** (never synced): the workout draft; device settings (`clientSettings`: theme, coach URL, hidden tips);
+coach conversations (`coachChats.ts`, kv store, 30 chats × 200 messages); the pending coach sends of the mailbox
+coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dismissed hints.
 
-1. `CoachService.buildContext()` builds a bounded JSON snapshot (profile, routines with row ids, per-exercise recent sessions and records, adherence, valid exercise catalog filtered by the user's equipment).
-2. Rules (`ruleBasedRecommendations`) produce deterministic suggestions with no model.
-3. For questions, `RemoteGateway` posts the context to `apps/api`, which calls Claude with structured outputs and returns JSON. The response is re-validated with zod on the device.
-4. Every proposal passes guardrails: evidence must resolve to recorded workouts, referenced routines/rows/exercises must exist, numeric bounds (weight step, reps, rest, sets), equipment availability. One retry with the problems listed; anything still invalid is discarded and never shown as actionable.
-5. Valid proposals are stored as `proposed`. The user reviews the plain-language diff and reasoning, then applies or dismisses.
+## Storage and sync
 
-## Safety properties and where they are tested
+- **Ports and adapters.** The domain defines repository ports (`repositories.ts`); `packages/storage` implements
+  them in memory (tests), IndexedDB (web) and SQLite through a small `SqlDriver` (`expo-sqlite` on the phone,
+  `node:sqlite` in tests). One contract suite (`packages/storage/test/contract.ts`) runs against every adapter.
+  `Storage.owner` records which account the device's data belongs to (D92).
+- **Backup.** `exportBackup` / `importBackup` (`backup.ts`): one JSON file, every item validated, workouts never
+  overwritten, routines never rolled back (D87).
+- **Sync** (`packages/storage/src/sync.ts`, `syncStorage`; D21, D29, D89):
+  - Every document is one row keyed `kind:id`. Each device remembers the hash of every document at its last sync
+    (`SyncState.base`, per account). A sync pulls everything, applies remote changes the device did not also make,
+    then pushes what differs; when both sides changed a document, this device wins.
+  - Completed workouts are append-only: edits travel as revisions and are replayed only if they start from the local
+    copy. A workout edited on two devices is counted (`historyConflicts`) and its local hash kept in `held`, so it is
+    not pushed back and forth.
+  - Deletions are pushed only from an explicit per-device queue (`queueCloudDeletions`): a document merely missing
+    locally is restored, never deleted remotely. Locally deletable kinds: folders and programs; diet and imported
+    history go through the queue.
+  - A document that fails its schema is skipped in either direction. A document the database refuses because of its
+    content is retried row by row (`upsertWithFallback`, `cloudTables.ts`) and put in `quarantined` by hash until it
+    changes. The account quota (`storage quota exceeded`, 23514) fails the whole sync with a readable message. A plan
+    refusal (`routine limit exceeded` / `routine missing for version`, `isPlanLimitMessage`) is reported but not
+    quarantined, so it is offered again on every sync. Routines are pushed before their versions.
+- **When** (`apps/mobile/src/core/CloudProvider.tsx`): at sign-in and app start, on return to the foreground, 15 s
+  after the last local change (`DEBOUNCE_MS`) and on demand; never while a workout is in progress.
 
-| Property | Test |
+## Cloud schema (Supabase)
+
+- **One table per entity** (D53, `0004_entity_tables.sql`): `profiles`, `custom_exercises`, `routine_folders`,
+  `routines`, `routine_versions`, `programs`, `workouts`, `workout_revisions`, `recommendations`, `diet_protocols`,
+  `diet_days`. Each row keeps the whole aggregate in `data` jsonb plus `deleted`, `updated_at`, `schema_version`;
+  what is filtered or sorted on is a **generated** column, so the client sends only the document. No foreign keys
+  between synced tables. The client maps kind → table in `packages/storage/src/cloudTables.ts` (`CLOUD_TABLES`); a new
+  document kind needs a migration with its table and an entry there (TypeScript requires it).
+- **RLS on every table**: each user reads and writes only their own rows. Workouts and revisions cannot be deleted or
+  tombstoned by clients except CSV-imported ones (0002). Per-document size caps and a per-account quota of 20 000
+  documents / 50 MB (`user_storage`, 0013).
+- **Other tables:** coach quota, tickets and call metrics (0006–0008), anonymous usage and error reports (0009),
+  in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017).
+- Migrations are applied by hand in the SQL Editor, in order, before the code that needs them is merged; an applied
+  migration is never edited (`docs/DECISIONS.md`, "Migrations → decisions"). `supabase/test/` applies every migration
+  to PGlite and tests RLS and the rules in SQL (D80); `supabase/checks/` holds read-only queries for the owner.
+
+## Coach server
+
+The app never calls a model. It builds a bounded training context (`CoachService.buildContext`, `context.ts`) and
+sends it, with the question and the last turns, to the coach server. Behavior rules: `docs/specs/coach.md`.
+
+- **Endpoints** (Vercel functions, 60 s, `vercel.json`):
+  - `POST /api/tutor` (`api/tutor.js` ← `apps/api/src/vercel-tutor.ts`): synchronous; the answer is the response.
+    `GET /api/tutor` reports `configured` and `generations`.
+  - `/api/tutor/generations` (`api/tutor-generations.js` ← `vercel-tutor-generations.ts`, reached through a
+    `vercel.json` rewrite): the background **mailbox** (D121, 0014). `POST` accepts a send and answers 202; `GET /:id`
+    polls; `POST /:id/ack` clears a delivered answer; `POST /:id/retry` is the explicit manual retry. Only the
+    invocation that accepted a send runs the model, through a promise registered with `waitUntil` before the 202 and
+    never tied to the client's connection. Switched on per deployment by `COACH_GENERATIONS=1`.
+  - `apps/api/src/dev-server.ts`: the same handler for local runs (port 8787).
+- **Auth and quota.** The synchronous path calls `consume_coach_quota` with the user's own token: the RPC
+  authenticates the user and reserves the question in one call (no service key). The mailbox verifies the token with
+  Supabase Auth and then acts through service-role `coach_gen_*` functions that take the verified user id; the service
+  key is read only by the mailbox handler. Both paths reserve through `coach_reserve` (0017, D123; see Billing) and
+  close the ticket through `coach_gen_close_ticket`, which gives a failed question back. A per-IP rate limiter sits in
+  front (per instance).
+- **Model call** (`packages/tutor/src/server.ts`): `TUTOR_PROVIDER` (default `openrouter`; also `anthropic`,
+  `openai`), `TUTOR_API_KEY`, `TUTOR_BASE_URL`, `TUTOR_MODEL` (OpenRouter default `deepseek/deepseek-v4.1-flash-1017`,
+  the benchmarked version), `TUTOR_MAX_OUTPUT_TOKENS` (OpenRouter default 16 000, never below 8 000). Every
+  OpenRouter call sends `provider { zdr: true, data_collection: "deny", require_parameters: true }`. Structured output
+  with zod; SDK retries 0; no fallback model; no forced `tool_choice`, `temperature` or `thinking`.
+- **Checks** (`ask.ts`, `semantic.ts`, `guardrails.ts`): the server recomputes the engine's
+  `deterministicProgression` from the context, parses the answer with `TutorOutputSchema`, checks evidence ids
+  against the context, load conflicts with the engine and lab or body-measurement numbers; hard issues get one repair
+  attempt, then fail closed (`invalid_output`). A swap is dropped unless `validateSwap` passes. The app checks
+  returned evidence again against its own history before storing anything (`historyEvidence`, D61).
+- **Deadlines** (D122): one deadline per invocation, start + 60 s (or the platform's earlier one) − 3 s; each model
+  attempt gets min(55 s, what is left), the repair only what remains. A mailbox send past its lease
+  (`deadline_at`, start + 65 s) reads as `failed(generation_expired)`; late writes are fenced by `claim_token`.
+- **Error taxonomy** (D122, `classifyProviderError`): the upstream status is read before a fixed public text
+  replaces it. OpenRouter 402 → 503 `provider_billing`; 400 → 502 `provider_bad_request`; upstream 401/403 → 502
+  `provider_auth`; 429 → 429 `provider_rate_limited`; 5xx/408/404 → 502 `provider_unavailable`; ZDR/policy → 503
+  `provider_policy`; timeout → 504; malformed JSON → 502 `unparseable`; schema, bound or guardrail failure → 422
+  `invalid_output`; bug → 500 `internal`. The app's own 401/403 mean sign in / `plan_required`. The app maps the
+  codes it knows (`SERVER_ERRORS`, `gateway.ts`); unknown ones read as `api`.
+- **Responses and logs.** Every response carries `x-ascend-request-id` and `Cache-Control: no-store`; 200/202/403/429
+  carry `left`, `left_30d`, `bonus_left`, `renews_at`. Logs are one line per stage (`coach_stage`) and one
+  `coach_request_end`, through an allowlist serializer (`observability.ts`): never upstream text or personal data.
+  Each call is recorded in `coach_calls` (tokens, cost, guardrail codes; D64).
+- **App side** (`apps/mobile/src/core`): `RemoteCoach` (synchronous transport); `coachGenerationClient` and
+  `coachGenerationCoordinator` (mailbox transport). The coordinator starts with the runtime, not with the Coach
+  screen: it persists a send before submitting it, replays the same send until the server answers, polls with
+  backoff, writes the answer into its chat and only then acknowledges it. The transport is chosen from
+  `GET /api/tutor` before the first request.
+
+## Billing (Ascend Pro)
+
+Rules live in `docs/specs/pro.md`; decisions D105–D123. Nothing about billing is a sync document: these tables are
+not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
+
+**Database** (`0015_billing.sql`, `0016_routine_limit.sql`, `0017_coach_by_plan.sql`):
+- `plans` (code, limits jsonb, features jsonb, prices jsonb; no policies). `free`: routines 5, no coach. `pro`:
+  routines unlimited (null), `daily_coach` 10, `rolling_30d_coach` 150, `weekly_summary_retries` 1,
+  `annual_bonus_coach` 100; prices 1490 / 9990 cents.
+- `billing_customers`, `billing_events` (unique provider + event id): server only, no policies.
+- `subscriptions` (status pending | trialing | active | past_due | canceled | expired | refunded; interval; founder;
+  period end; cancel at period end): each person may read their own rows; no client writes.
+- `entitlement_grants` (reason owner | tester | comp | support | trial | org; expiry; revocation; one `trial` per
+  person by a partial unique index): read own rows only. The owner's grant is seeded by 0015.
+- `coach_bonus_credits` (granted, used, expiry): read own rows only.
+- `effective_entitlement(uid)` (internal): the best access-giving subscription (trialing, active, canceled until the
+  period ends), else a valid grant, else Free. The plan is derived, never stored (D107).
+- `my_entitlement()` (signed in): plan, status, source, period end, interval, founder, `trial_used`, features,
+  limits, usage (coach left today / in 30 days / bonus, routines kept) and `pro_available`.
+- `start_trial()` (signed in): a 7-day `trial` grant, once per account; refuses `already_pro`, `trial_used` and
+  `pro_unavailable`.
+- `app_flags` + internal `flag_on(key, user)` (0016, D120): the `pro` flag. Off for everyone but the seeded owner
+  until launch: `update public.app_flags set enabled = true where key = 'pro'` turns it on without a deploy. While it
+  is off for a person there is no routine limit, no trial, no coach, and `pro_available` is false.
+- **Routine limit** (D108): a `before insert or update` trigger on `routines`, only when a row becomes active (insert
+  or restore), only for the caller's own rows, only with `pro` on: per-user advisory lock, count of non-deleted
+  routines (archived ones count), refusal with SQLSTATE 23514 `routine limit exceeded (n of m)`. Edits, archiving and
+  deleting always pass. A trigger on `routine_versions` refuses a version whose routine is not on the server.
+- **Coach by plan** (0017, D123): `coach_reserve(user, p_limit)` (service role only) is the single decision point for
+  a question, called by `consume_coach_quota` (synchronous path) and `coach_gen_accept` / `coach_gen_retry` (mailbox):
+  `flag_on('pro')` and `features.coach`, else `plan_required` before anything is counted; `daily_coach` (Sao Paulo
+  day) and `rolling_30d_coach` from `plans.limits` under a per-user lock; then one unit of the soonest-expiring bonus
+  credit (`coach_tickets.bonus_credit_id`, no foreign key). A bonus question is not added to `coach_usage`.
+  `p_limit` / `COACH_DAILY_LIMIT` can only lower the daily limit. Failures are refunded to the bonus or to the day.
+  The mailbox tables' SELECT policies are `user_id = auth.uid()`.
+- Tests: `supabase/test/billing.test.ts`, `routine-limit.test.ts`, `coach-plan.test.ts` (PGlite).
+
+**App** (`apps/mobile/src/core`, `src/screens`):
+- `entitlement.ts`: `parseEntitlement` reads `my_entitlement()` defensively (anything unexpected reads as Free);
+  per-account cache in the cloud kv store, parsed again on load.
+- `EntitlementProvider` (inside `CloudProvider`): reads on sign-in, on return to the foreground and after each sync;
+  `useEntitlement()`. Display only: it never unlocks anything.
+- `useRoutineLimit().ensureRoom(n)`: the UX check before creating, duplicating or importing routines (Train,
+  RoutineDetail, WorkoutDetail, ImportPlan, Settings CSV import); a no-op while `pro_available` is false or the plan
+  has no limit; offers the Plan screen.
+- Train marks routines the last sync refused for the plan limit ("Not synced: Free plan limit").
+- `/plan` (`Plan.tsx`): plan, status and usage, read-only; reached from Settings only when `pro_available`.
+- `/coach` shows the Coach when `pro_available` and `features.coach`, otherwise `CoachSoon`.
+
+**Not built yet:** payment gateway behind `PaymentProvider` and webhooks (D110), checkout, the trial button, weekly
+summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase.
+
+## Mobile app (`apps/mobile`)
+
+- Expo SDK 57, React Native 0.86, React 19.2.3 (one copy, root `overrides`, D14), expo-router. One code base for
+  Android (APK), iOS and the web (PWA, `web.output: "single"`, service worker; D23, D39, D79).
+- **Routes** (`app/`) only re-export screens from `src/screens/`. Tabs (`app/(tabs)/`, headless `expo-router/ui`):
+  Home, Workout, Diet, with the in-progress bar and the coach button (`CoachFab`). Stacked: `workout` (full-screen
+  modal, singular), `coach`, `login`, `your-name`, `install-app` (modals), `profile`, `settings`, `plan`,
+  `statistics`, `exercises`, `exercise/[id]`, `history/[id]`, `routine/[id]`, `routine-detail/[id]`, `import-plan`,
+  `import-diet`, `feedback`. From 900 px wide on the web, a side navigation replaces the tabs (D77).
+- **Providers** (`app/_layout.tsx`, outer to inner): `AppProvider` (runtime from `runtime.ts`, profile, theme,
+  toast, exercise catalog in memory; remounts on language or theme change) → `CloudProvider` (Supabase session, device
+  binding, background sync) → `EntitlementProvider` → `SessionProvider` (active workout, draft persistence, rest
+  timer, notifications) → `PickerProvider` (exercise picker).
+- **Runtime** (`src/core/runtime.ts`): storage (SQLite on the phone, IndexedDB on the web), `@ascend/app` services,
+  `CoachService`, `RemoteCoach`, coach chats and the generation coordinator. Tests inject `runtimeFactory`.
+- **Platform files:** native-only code lives in `.native.ts(x)` files (`WorkoutNotification`, `restBeep`,
+  `sqliteDriver`, `kvStore`, `installLocalStorage`), web-only in `.web.tsx` (`WebAnalytics`, D69).
+- **Other modules:** `src/i18n` (gettext-style `t`, pt dictionary checked by a test), `src/ui` (theme D75, kit,
+  charts), `src/illustrations` (exercise figures drawn from code, D24), `telemetry.ts` (anonymous usage and errors,
+  D68), `feedback.ts` (D70), `crashReport.tsx` (D58).
+
+## Delivery
+
+- **Vercel** (Git integration): every push to `main` builds the coach bundles and the PWA (`vercel.json`:
+  `bundle:vercel-tutor` + `build:web`) and publishes them to production; PRs get preview deployments. No manual web
+  deploy.
+- **CI** (`.github/workflows/ci.yml`, D41): `npm test` and `npm run typecheck` on every push and PR. On a green push
+  to `main`, `.github/scripts/release-check.mjs` decides whether the change is JS-only and publishes an EAS Update to
+  the `production` channel, which installed APKs download at launch (D38); a native change is reported as needing a
+  new APK (EAS Build, D37).
+- **Database:** migrations run by hand before merging (see "Cloud schema").
+
+## Security properties and where they are tested
+
+| Property | Tests |
 |---|---|
-| The tutor never writes history | `packages/tutor/test/coach.test.ts` (history writes throw during a full coach session), `boundary.test.ts` |
+| The coach never writes history | `packages/tutor/test/coach.test.ts` (history writes throw during a full coach session), `boundary.test.ts` |
 | History changes only through user revisions, with an audit trail | `packages/domain/test/finish-history.test.ts`, storage contract suite |
-| AI output cannot express edits to workouts | `guardrails.test.ts` (schema rejects unknown operations) |
-| Stale or foreign proposals cannot be applied | `coaching.test.ts`, `coach.test.ts` |
+| Coach output cannot express routine edits other than one swap | `packages/tutor/test/contractA.test.ts` |
+| The coach never states a load other than the engine's | `contractA.test.ts`, `engineCoverage.test.ts` |
+| Stale or foreign proposals cannot be applied | `packages/domain/test/coaching.test.ts`, `swap.test.ts`, `coach.test.ts` |
+| Prompt injection in user text is data only | `coach.test.ts`, `sessionMatrix.test.ts` |
+| The prompt and SDKs never reach the app bundle | `boundary.test.ts`, `scripts/check-web-bundle.mjs` |
+| Logs carry no secrets, personal data or upstream text | `packages/tutor/test/entry.test.ts`, `observability.test.ts` |
 | Imports cannot overwrite existing workouts | `packages/storage/test/adapters.test.ts` |
-| Prompt injection in user text is data only | `coach.test.ts` |
-
-## Known limits
-
-- No accounts or sync. Data is per device; use Settings > Export backup to move it.
-- The coach server accepts signed-in users only (Supabase access token) with a per-user daily quota (D61); the per-IP limiter is per instance.
-- Rest-timer alerts are in-app only (no background notification yet).
-- Set-limit typo alerts from the original spec (S7) are not implemented.
+| Each account sees only its own rows; history cannot be deleted by clients | `supabase/test/rls.test.ts` |
+| The plan cannot be set by the app; limits hold under concurrency | `supabase/test/billing.test.ts`, `routine-limit.test.ts`, `coach-plan.test.ts` |
+| Mailbox: one model run per send, fenced late writes, own rows only | `supabase/test/coach-generations.test.ts`, `coach-generation-stack.test.ts`, `packages/tutor/test/generationApi.test.ts` |
+| One bad document cannot stop the sync; plan refusals are retried | `packages/storage/test/sync.test.ts`, `supabase/test/sync-fallback.test.ts` |

@@ -1,4 +1,4 @@
-// Core vocabulary shared across the domain. See docs/SPEC.md (C1, C2, S5).
+// Core vocabulary shared across the domain. See docs/specs/tracker.md (C1, C2, S5).
 
 export const EXERCISE_KINDS = [
   "weight_reps",
