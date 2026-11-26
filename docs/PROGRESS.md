@@ -296,6 +296,13 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [ ] Implementation (PR-02 onward). Blocked for the real gateway only: CNPJ and gateway choice. Pending product
   decisions listed in the spec, section 5.
 
+## Billing schema (2026-11-26, PR-02 #55)
+- [x] `supabase/migrations/0015_billing.sql`: `plans` (Free/Pro limits and prices), `billing_customers`, `subscriptions`,
+  `entitlement_grants` (one trial per account), `coach_bonus_credits`, `billing_events`; `effective_entitlement`
+  (internal), `my_entitlement()`, `start_trial()`; owner grant seeded. `checks/security.sql` covers the new tables.
+- [x] `supabase/test/billing.test.ts` (18 tests, PGlite); supabase suite 152 passing; typecheck.
+- [ ] Run 0015 in the Supabase SQL editor before merging to `main`.
+
 ## Not done / not verified
 - [~] Runs on the user phone through Expo Go (Metro dev server + `adb reverse 8081 8787`); the user has not reviewed the new UI yet
 - [~] Visual parity (D18): Home, Workout tab, Settings, in-progress bar, routine menu, routine page, active workout and Profile refined from screenshots (light and dark); routine editor and workout detail (with per-set record badges, `workoutSetRecords` in the domain) refined from a third batch; exercise detail and Coach still have the earlier layout; tab pill animated and softened after user feedback; not yet reviewed on the phone
