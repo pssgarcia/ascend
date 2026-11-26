@@ -14,7 +14,7 @@ own_tables(name) as (values ('profiles'), ('custom_exercises'), ('routine_folder
 owner_tables(name, readable) as (values ('coach_usage', true), ('coach_calls', true), ('coach_tickets', false),
   ('coach_model_prices', false), ('app_pings', false), ('app_errors', false), ('app_feedback', false),
   ('user_storage', false), ('plans', false), ('billing_customers', false), ('billing_events', false),
-  ('subscriptions', true), ('entitlement_grants', true), ('coach_bonus_credits', true)),
+  ('subscriptions', true), ('entitlement_grants', true), ('coach_bonus_credits', true), ('app_flags', false)),
 -- Functions anyone may call without signing in (0009-0011).
 anon_functions(name) as (values ('app_ping'), ('app_report_error'), ('app_submit_feedback')),
 public_tables as (
@@ -120,6 +120,8 @@ checks(area, object, status, detail) as (
        'per-account quota trigger (20 000 documents, 50 MB)'),
     ('0011 names', exists (select 1 from information_schema.columns where table_schema = 'public'
        and table_name = 'profiles' and column_name = 'display_name'), 'profiles.display_name'),
+    ('0016 routine limit', exists (select 1 from pg_trigger where tgname = 'enforce_routine_limit' and tgenabled <> 'D'),
+       'Free routine limit trigger + pro flag'),
     ('0015 billing', exists (select 1 from public_tables where name = 'subscriptions'), 'plans, subscriptions, grants'),
     ('0012 drop documents', not exists (select 1 from public_tables where name = 'documents'), 'legacy documents table gone')
   ) m(name, applied, detail)

@@ -199,7 +199,7 @@ export default function Settings() {
       <NavHeader title={t("Settings")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
 
       <AccountSection />
-      {cloud.userId ? (
+      {cloud.userId && entitlement?.proAvailable ? (
         <ListRow
           icon={<Icon name="star" />}
           label={t("Plan")}

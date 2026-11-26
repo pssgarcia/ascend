@@ -12,6 +12,8 @@ const UNIQUE_VIOLATION = "23505";
 let db: PGlite;
 beforeAll(async () => {
   db = await migratedDb();
+  // Pro launched for everyone in these tests; the flag itself is tested in routine-limit.test.ts.
+  await db.query("update public.app_flags set enabled = true where key = 'pro'");
 }, 60_000);
 
 type Entitlement = {

@@ -13,8 +13,10 @@ jest.mock("../src/core/EntitlementProvider", () => ({
   useEntitlement: () => ({ entitlement: mockPlan, loading: false, refresh: async () => {} }),
 }));
 
-const free = parseEntitlement({ plan: "free", limits: { routines: 5 } });
-const pro = parseEntitlement({ plan: "pro", limits: { routines: null } });
+const free = parseEntitlement({ pro_available: true, plan: "free", limits: { routines: 5 } });
+const pro = parseEntitlement({ pro_available: true, plan: "pro", limits: { routines: null } });
+// Before launch: Free with a limit on paper, but Pro does not exist for this person yet.
+const notLaunched = parseEntitlement({ pro_available: false, plan: "free", limits: { routines: 5 } });
 
 const seedRoutines = (n: number, archived = 0) => async (rt: Runtime) => {
   for (let i = 1; i <= n; i++) {
@@ -57,8 +59,8 @@ describe("routine limit", () => {
     expect(await runtime().app.routines.list({ includeArchived: true })).toHaveLength(5);
   });
 
-  it("Pro has no limit, and an unread plan lets the creation through", async () => {
-    for (const plan of [pro, undefined]) {
+  it("Pro has no limit; an unread plan, or Pro not launched, lets the creation through", async () => {
+    for (const plan of [pro, undefined, notLaunched]) {
       mockPlan = plan;
       await renderScreen(<Train />, { seed: seedRoutines(6) });
       fireEvent.press(await screen.findByText("New routine"));

@@ -22,7 +22,9 @@ export function useRoutineLimit() {
 
   /** True when `adding` more routines fit the plan; otherwise explains the limit, offers the plans and returns false. */
   const ensureRoom = async (adding = 1): Promise<boolean> => {
-    const limit = entitlement?.limits.routines;
+    // Before launch (the `pro` flag off) there are no plans and no limit (D120).
+    if (!entitlement?.proAvailable) return true;
+    const limit = entitlement.limits.routines;
     if (limit === null || limit === undefined || adding <= 0) return true;
     const kept = await keptRoutines((o) => rt.app.routines.list(o));
     if (kept + adding <= limit) return true;

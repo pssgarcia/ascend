@@ -9,6 +9,8 @@ const CHECK_VIOLATION = "23514";
 let db: PGlite;
 beforeAll(async () => {
   db = await migratedDb();
+  // Pro launched for everyone in these tests; the flag itself is tested in routine-limit.test.ts.
+  await db.query("update public.app_flags set enabled = true where key = 'pro'");
 }, 60_000);
 
 const upsertRoutine = (tx: Transaction, id: string, deleted = false, archived = false) =>
@@ -128,5 +130,49 @@ describe("routine versions", () => {
     expect(await errorCode(() => as(db, { user }, (tx) => upsertVersion(tx, "r1")))).toBeNull();
     // Sent again (same version), still accepted.
     expect(await errorCode(() => as(db, { user }, (tx) => upsertVersion(tx, "r1")))).toBeNull();
+  });
+});
+
+describe("the pro flag (D120)", () => {
+  const setFlag = (enabled: boolean, users: string[] = []) =>
+    db.query("update public.app_flags set enabled = $1, user_ids = $2::uuid[] where key = 'pro'", [enabled, users]);
+  const entitlement = async (user: string) =>
+    (await as(db, { user }, (tx) => tx.query<{ e: { pro_available: boolean } }>("select public.my_entitlement() as e"))).rows[0]!.e;
+
+  it("off: no routine limit, no trial, and the app is told Pro does not exist", async () => {
+    await setFlag(false);
+    try {
+      const user = await newUser(db);
+      await withRoutines(user, 7);
+      expect((await entitlement(user)).pro_available).toBe(false);
+      const trial = await errorCode(() => as(db, { user }, (tx) => tx.query("select public.start_trial()")));
+      expect(trial).toBe("P0001");
+    } finally {
+      await setFlag(true);
+    }
+  });
+
+  it("on for listed people only: the limit applies to them, not to everyone else", async () => {
+    const tester = await newUser(db);
+    const someone = await newUser(db);
+    await setFlag(false, [tester]);
+    try {
+      await withRoutines(tester, 5);
+      await withRoutines(someone, 6);
+      expect(await tryRoutine(tester, "r6")).toBe(CHECK_VIOLATION);
+      expect((await entitlement(tester)).pro_available).toBe(true);
+      expect((await entitlement(someone)).pro_available).toBe(false);
+    } finally {
+      await setFlag(true);
+    }
+  });
+
+  it("cannot be read or changed by the app", async () => {
+    const user = await newUser(db);
+    const read = await as(db, { user }, (tx) => tx.query("select * from public.app_flags"));
+    expect(read.rows).toHaveLength(0);
+    const write = await as(db, { user }, (tx) => tx.query("update public.app_flags set enabled = true"));
+    expect(write.affectedRows).toBe(0);
+    expect(await errorCode(() => as(db, { user }, (tx) => tx.query("select public.flag_on('pro', $1)", [user])))).toBe("42501");
   });
 });

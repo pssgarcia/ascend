@@ -324,6 +324,7 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 - [x] App: `useRoutineLimit` before New routine, Duplicate, Save as routine, PDF plan import and CSV import (explains the
   limit, "See plans" → `/plan`); refused routines marked "Not synced: Free plan limit" on the Workout tab.
 - [x] Tests: `supabase/test/routine-limit.test.ts` (10), storage sync (+1), push order (+1), `test/routine-limit.test.tsx` (5).
+- [x] `pro` flag (D120, `app_flags`): limit, trial and plan UI exist only for the owner until launch.
 - [ ] Run 0016 in the Supabase SQL editor before merging to `main`.
 
 ## Not done / not verified

@@ -2,7 +2,7 @@
 
 **Versão:** 2.1 (2026-11-26)
 **Status:** Escopo da v1 aprovado; implementação pendente
-**Decisões:** D105–D119 em `docs/DECISIONS.md`
+**Decisões:** D105–D120 em `docs/DECISIONS.md`
 **Objetivo:** monetizar o Ascend PWA sem piorar o plano Free, sem acoplar as regras de negócio ao gateway e sem perder o
 funcionamento offline durante o treino.
 
@@ -434,7 +434,8 @@ Cada PR: escopo pequeno, testes da mudança, migration rodada no Supabase antes 
 ## Fase 4 — Lançamento
 - **PR-14: E2E e segurança em sandbox:** checkout, renovação, cancelamento, inadimplência, webhook duplicado,
   inválido e fora de ordem, manipulação de plano pelo cliente, isolamento entre usuários, expiração.
-- **PR-15: Rollout:** secrets e webhooks de produção, plano Pro ativo, monitoramento (conversões, falhas de pagamento,
+- **PR-15: Rollout:** ligar a flag `pro` para todos (D120: até lá o Pro, o limite de rotinas e o teste só existem para
+  quem está em `app_flags.user_ids`), secrets e webhooks de produção, plano Pro ativo, monitoramento (conversões, falhas de pagamento,
   custo do coach em `coach_calls`), procedimento de rollback (desligar checkout sem tirar acesso de quem pagou).
 - **PR-18: Consulta de margem** em `supabase/checks/usage.sql` (D118), preenchendo `coach_model_prices`.
 
@@ -447,7 +448,8 @@ Gates de lançamento: benchmark ao vivo do coach (D95); cache de prompt (PR-17);
 1. Gateway e CNPJ (inclui a taxa do parcelamento em 12x).
 2. Tolerância para pagamento atrasado (`past_due`).
 3. Data de fim do período de fundador.
-4. Usuários existentes acima de 5 rotinas sem conta: só as 5 primeiras sobem, ou grant de transição?
+4. Usuários existentes acima de 5 rotinas: em 26/11/2026, 11 contas com exatamente 5 e 5 com mais de 5 (até 60), de 22
+   com rotinas. Só as 5 primeiras sobem (quem não tem conta), ou grant de transição no lançamento?
 
 Resolvidas nesta versão: fuso e renovação da cota (meia-noite de `America/Sao_Paulo`, já em produção); horário do
 resumo (sob demanda, semana segunda–domingo); período de teste (7 dias, D111); escopo nutricional e muscular (fora da v1); cota do coach (D114); preço, anual e
