@@ -1138,6 +1138,11 @@ const pt: Record<string, string> = {
   "Bonus: {n} questions": "Bônus: {n} perguntas",
   "Could not update. Showing the last plan saved on this device.": "Não foi possível atualizar. Mostrando o último plano salvo neste aparelho.",
   "Updated on {date}": "Atualizado em {date}",
+  // Routine limit (PR-04)
+  "Free plan: up to {n} routines": "Plano Free: até {n} rotinas",
+  "You have {kept} routines (archived ones count). Delete a routine to make room, or see Pro for unlimited routines.": "Você tem {kept} rotinas (as arquivadas contam). Exclua uma rotina para abrir espaço, ou conheça o Pro para ter rotinas ilimitadas.",
+  "See plans": "Ver planos",
+  "Not synced: Free plan limit": "Não sincronizada: limite do plano Free",
 };
 
 export default pt;

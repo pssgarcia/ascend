@@ -9,6 +9,8 @@ export type PlanCode = "free" | "pro";
 export type EntitlementStatus = "none" | "trialing" | "active" | "canceled" | "granted";
 
 export interface Entitlement {
+  /** Ascend Pro exists for this person (the `pro` flag, D120). False: the app shows nothing about plans or limits. */
+  proAvailable: boolean;
   plan: PlanCode;
   status: EntitlementStatus;
   /** Gateway of the subscription (`web_<gateway>`), or the grant reason (owner, tester, comp, support, trial, org). */
@@ -45,6 +47,7 @@ export function parseEntitlement(raw: unknown): Entitlement {
   const usage = obj(r.usage);
   const end = typeof r.current_period_end === "string" ? Date.parse(r.current_period_end) : NaN;
   return {
+    proAvailable: bool(r.pro_available),
     plan,
     status: STATUSES.includes(r.status as EntitlementStatus) ? (r.status as EntitlementStatus) : "none",
     source: typeof r.source === "string" ? r.source : null,
@@ -107,6 +110,7 @@ export function saveCachedEntitlement(kv: KvStore, userId: string, cached: Cache
 /** The cache stores the server's own shape, so one parser covers both. */
 function fromEntitlement(e: Entitlement): Record<string, unknown> {
   return {
+    pro_available: e.proAvailable,
     plan: e.plan,
     status: e.status,
     source: e.source,

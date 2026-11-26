@@ -12,6 +12,7 @@ import { ActionSheet, Button, CellInput, Card, IconButton, NavHeader, Row, Scree
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { DurationPicker } from "../ui/DurationPicker";
+import { useRoutineLimit } from "../core/useRoutineLimit";
 
 /** Width of the set column: fits "SÉRIE" in the header and the set labels below it. */
 const SET_COL = 48;
@@ -22,6 +23,7 @@ export default function WorkoutDetail() {
   const { rt, profile, toast, rev, bump } = useApp();
   const act = useAction();
   const { confirm, dialog } = useConfirm();
+  const limit = useRoutineLimit();
   const [workout, setWorkout] = useState<CompletedWorkout | null | undefined>(undefined);
   const [revisions, setRevisions] = useState<WorkoutRevision[]>([]);
   const [editing, setEditing] = useState<CompletedWorkout | null>(null);
@@ -270,6 +272,7 @@ export default function WorkoutDetail() {
             kind="primary"
             disabled={!routineName.trim()}
             onPress={async () => {
+              if (!(await limit.ensureRoom())) return;
               try {
                 await rt.app.routines.createFromWorkout(workout, routineName);
                 setSaveRoutine(false);
@@ -291,6 +294,7 @@ export default function WorkoutDetail() {
         onDone={(sec) => setEditing((cur) => (cur ? { ...cur, ...retimeWorkout(cur, sec) } : cur))}
       />
       {dialog}
+      {limit.dialog}
     </Screen>
   );
 }

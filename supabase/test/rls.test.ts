@@ -30,6 +30,12 @@ async function insertOwn(kind: (typeof CLOUD_KINDS)[number], user: string, data:
   const keys = t.toKeys(sampleId[kind] ?? `${kind}-1`);
   const cols = [...Object.keys(keys), "data", "deleted", "updated_at"];
   const vals = [...Object.values(keys), JSON.stringify(data), false, 1];
+  // A routine version needs its routine on the server (0016).
+  if (kind === "routine_version") {
+    await as(db, { user }, (tx) =>
+      tx.query("insert into public.routines (id, data, deleted, updated_at) values ($1, '{}', false, 1) on conflict do nothing", [keys.routine_id]),
+    );
+  }
   await as(db, { user }, (tx) =>
     tx.query(`insert into public.${t.table} (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")})`, vals),
   );

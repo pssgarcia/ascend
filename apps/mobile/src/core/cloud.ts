@@ -48,7 +48,10 @@ export function supabaseRemote(db: SupabaseClient): SyncRemote {
       const byKind = new Map<DocKind, SyncDoc[]>();
       for (const d of docs) byKind.set(d.kind, [...(byKind.get(d.kind) ?? []), d]);
       const rejected: { key: string; message: string }[] = [];
-      for (const [kind, list] of byKind) {
+      // In CLOUD_KINDS order: a routine reaches the server before its versions (0016 refuses orphan versions).
+      for (const kind of CLOUD_KINDS) {
+        const list = byKind.get(kind);
+        if (!list) continue;
         const { table } = CLOUD_TABLES[kind];
         // A chunk the database refuses is retried row by row, so one malformed document does not stop the others.
         const failed = await upsertWithFallback(list, CHUNK, async (chunk) => {

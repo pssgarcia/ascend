@@ -14,6 +14,9 @@ import { Icon } from "../ui/graphics";
 import { ActionSheet, Button, Card, Chip, EmptyState, IconButton, Row, Screen, Sheet, Spinner, SurfaceButton, T, TextField } from "../ui/kit";
 import { TabTitle } from "../ui/TopBar";
 import { colors, radius, space } from "../ui/theme";
+import { useRoutineLimit } from "../core/useRoutineLimit";
+import { useCloud } from "../core/CloudProvider";
+import { isPlanLimitMessage } from "@ascend/storage";
 
 interface TrainData {
   routines: Routine[];
@@ -34,6 +37,10 @@ export default function Train() {
   const act = useAction();
   const { session, recovered, discard, elapsedSeconds } = useSession();
   const { begin, confirm, dialog } = useStartWorkout();
+  const limit = useRoutineLimit();
+  const newRoutine = async () => {
+    if (await limit.ensureRoom()) router.push("/routine/new");
+  };
   // A computer's browser plans routines and reviews history but does not start workouts (D77).
   const canTrain = canTrainHere();
   const [menuFor, setMenuFor] = useState<Routine | null>(null);
@@ -49,6 +56,11 @@ export default function Train() {
 
   // No button role on the card: it holds its own buttons (options, start), and on the web a button role renders
   // a <button>, which cannot contain other buttons.
+  // Routines the cloud refused over the Free plan's limit (D108): kept and usable here, not in the account.
+  const { lastReport } = useCloud();
+  const overLimit = new Set(
+    (lastReport?.skipped ?? []).filter((x) => x.key.startsWith("routine:") && x.message && isPlanLimitMessage(x.message)).map((x) => x.key.slice("routine:".length)),
+  );
   const routineCard = (r: Routine) => (
     <Pressable
       key={r.id}
@@ -64,6 +76,7 @@ export default function Train() {
         <T color={colors.muted} numberOfLines={2}>
           {r.exercises.length === 0 ? t("No exercises") : r.exercises.map((e) => exName(e.exerciseId)).join(", ")}
         </T>
+        {overLimit.has(r.id) ? <T v="small" color={colors.warn}>{t("Not synced: Free plan limit")}</T> : null}
       </View>
       {canTrain ? <Button label={t("Start routine")} kind="secondary" icon={<Icon name="play" size={16} color={colors.accent} strokeWidth={2.5} />} onPress={() => void begin({ kind: "routine", routineId: r.id })} /> : null}
     </Pressable>
@@ -128,7 +141,7 @@ export default function Train() {
         </Row>
       </Row>
       <Row gap={space.md}>
-        <SurfaceButton label={t("New routine")} icon={<Icon name="clipboard" size={22} />} style={{ flex: 1 }} onPress={() => router.push("/routine/new")} />
+        <SurfaceButton label={t("New routine")} icon={<Icon name="clipboard" size={22} />} style={{ flex: 1 }} onPress={() => void newRoutine()} />
         <SurfaceButton label={t("Exercises")} icon={<Icon name="search" size={22} />} style={{ flex: 1 }} onPress={() => router.push("/exercises")} />
       </Row>
 
@@ -137,7 +150,7 @@ export default function Train() {
       {!hasRoutines && data ? (
         <EmptyState title={t("No routines yet")} body={t("Create a routine to plan your exercises, sets and rest times, then start it in one tap.")} action={
             <View style={{ gap: space.sm, alignSelf: "stretch" }}>
-              <Button label={t("Create a routine")} kind="primary" onPress={() => router.push("/routine/new")} />
+              <Button label={t("Create a routine")} kind="primary" onPress={() => void newRoutine()} />
               <Button label={t("Import from a PDF")} onPress={() => router.push("/import-plan")} />
             </View>
           }
@@ -218,7 +231,7 @@ export default function Train() {
         actions={
           menuFor
             ? [
-                { label: t("Duplicate routine"), icon: <Icon name="copy" size={24} />, onPress: () => void act(() => rt.app.routines.duplicate(menuFor.id)) },
+                { label: t("Duplicate routine"), icon: <Icon name="copy" size={24} />, onPress: async () => { if (await limit.ensureRoom()) void act(() => rt.app.routines.duplicate(menuFor.id)); } },
                 { label: t("Edit routine"), icon: <Icon name="edit" size={24} />, onPress: () => router.push(`/routine/${menuFor.id}`) },
                 { label: t("Move to folder"), icon: <Icon name="folder" size={24} />, onPress: () => setMoveFor(menuFor) },
                 {
@@ -246,6 +259,7 @@ export default function Train() {
       <FolderSheet visible={folderSheet} onClose={() => setFolderSheet(false)} />
       <ProgramSheet visible={programSheet} onClose={() => setProgramSheet(false)} routines={data?.routines ?? []} />
       {dialog}
+      {limit.dialog}
     </Screen>
   );
 }

@@ -39,6 +39,7 @@ jest.mock("@ascend/domain", () => {
 const USER = { id: "user-a", email: "a@example.com" };
 
 const free = {
+  pro_available: true,
   plan: "free",
   status: "none",
   source: null,

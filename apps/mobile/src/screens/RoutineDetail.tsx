@@ -13,6 +13,7 @@ import { ActionSheet, Button, Chip, EmptyState, IconButton, NavHeader, Row, Scre
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
+import { useRoutineLimit } from "../core/useRoutineLimit";
 
 const DAY = 86_400_000;
 type Metric = "volume" | "reps" | "duration";
@@ -24,6 +25,7 @@ export default function RoutineDetail() {
   const { rt, profile } = useApp();
   const act = useAction();
   const { begin, confirm, dialog } = useStartWorkout();
+  const limit = useRoutineLimit();
   const [metric, setMetric] = useState<Metric>("volume");
   const [menu, setMenu] = useState(false);
 
@@ -163,7 +165,7 @@ export default function RoutineDetail() {
         onClose={() => setMenu(false)}
         title={routine.name}
         actions={[
-          { label: t("Duplicate routine"), icon: <Icon name="copy" size={24} />, onPress: () => void act(() => rt.app.routines.duplicate(routine.id)) },
+          { label: t("Duplicate routine"), icon: <Icon name="copy" size={24} />, onPress: async () => { if (await limit.ensureRoom()) void act(() => rt.app.routines.duplicate(routine.id)); } },
           { label: t("Edit routine"), icon: <Icon name="edit" size={24} />, onPress: () => router.push(`/routine/${routine.id}`) },
           {
             label: t("Archive routine"),
@@ -178,6 +180,7 @@ export default function RoutineDetail() {
         ]}
       />
       {dialog}
+      {limit.dialog}
     </Screen>
   );
 }
