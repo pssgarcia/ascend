@@ -291,6 +291,8 @@ and dumbbell rules; weekly charts use their own week bucketing instead of the do
 ## Ascend Pro billing spec (2026-11-20, D105–D110)
 - [x] `docs/PRO-SPEC.md` v2.0: Pro v1 = coach, unlimited routines, weekly summary; account required; routine limit
   by database trigger; weekly summary on demand; derived entitlements with manual grants; provider interface + mock.
+- [x] Spec v2.1 (2026-11-26, D113–D118): coach quota 10/day + 150/30 days, price R$ 14,90/R$ 99,90, annual perks
+  (founder price, badge, 100 bonus questions), pricing card, cancellation policy, post-workout summary Free/Pro, cost controls.
 - [ ] Implementation (PR-02 onward). Blocked for the real gateway only: CNPJ and gateway choice. Pending product
   decisions listed in the spec, section 5.
 
