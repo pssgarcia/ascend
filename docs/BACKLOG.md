@@ -24,7 +24,7 @@ Personal data from the user's documents (names, registration numbers, PDFs) is n
 - Foundation for the phase-aware coach, the strength-loss alert and the check-in report.
 - Optional body measurements and progress photos (photos stay on device / user's own storage).
   Body measurements were requested by a user through in-app feedback (noted 2026-11-20); Free feature in the
-  Ascend Pro spec (`docs/PRO-SPEC.md`).
+  Ascend Pro spec (`docs/specs/pro.md`).
 
 ## Diet ("Dieta" tab)
 Goal: track **adherence to a professional's protocol**, not calorie counting. The nutritionist already did the math;
@@ -66,7 +66,7 @@ Shape of a typical protocol PDF (checked on the user's real file, 9 pages, not c
 - Pain/injury notes per exercise → extra guardrail constraint (coach avoids or proposes a substitute).
 - "Machine taken" quick swap during a workout (same muscle group + available equipment, from the catalog).
 - Weekly coach summary (what improved, what stalled, adherence, next week's focus).
-- Plate calculator and warm-up generator (Free when built, PRO-SPEC 1.1).
+- Plate calculator and warm-up generator (Free when built, docs/specs/pro.md 1.1).
 
 ## Second round (non-diet)
 Suggested priority: RIR per set → weekly volume per muscle vs target (suggested load and free questions are done).

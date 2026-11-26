@@ -23,7 +23,7 @@ export class GatewayError extends Error {
     /**
      * refusal / truncated / unparseable / invalid_output: the model answered, but not usably (fail closed).
      * api: other failure. unauthorized / forbidden: not signed in / not allowed to use the coach.
-     * plan_required: signed in, but the person's plan has no coach (Ascend Pro, docs/PRO-SPEC.md 2.1).
+     * plan_required: signed in, but the person's plan has no coach (Ascend Pro, docs/specs/pro.md 2.1).
      * rate_limited: daily quota or provider limit. provider_unavailable / timeout: the model provider was down or slow.
      * provider_policy: no provider endpoint satisfies the privacy policy (zero data retention); never relaxed.
      * provider_billing / provider_bad_request / provider_auth / provider_rate_limited: the model provider refused the call

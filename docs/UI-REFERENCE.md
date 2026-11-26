@@ -42,8 +42,8 @@ Source: screenshots of Edit Routine and Workout Detail. Not stored in the repo.
 - **Edit Routine**: header with "Cancel" (blue text) left, centered title, blue "Update" button right; routine name large with a round clear button and a hairline below; exercises as in the active workout (round thumbnail, blue name, vertical overflow, notes, blue rest-timer row); table SET / KG / REPS with the set label in a grey rounded square and wide bordered input boxes; full-width grey "+ Add Set".
 - **Workout Detail**: back arrow + centered "Workout Detail" + overflow; author/date line with time; title; stats Time / Volume / Sets / Records (medal); "Muscle Split": group name, thick blue bar and percentage per group; "Workout" header with "Edit Workout" link; per exercise: thumbnail + blue name, SET / WEIGHT & REPS header, rows with alternating full-width grey bands, record badge (medal + type) under the set that set it.
 
-## Our differences (intentional)
-- A fourth tab, **Coach**, for the AI tutor.
-- No social features (likes, comments, suggested athletes, followers, sharing), no subscription/paywall, no avatar or username (the profile has none).
-- No body diagram, Measures or Calendar yet; Profile dashboard has Statistics and Exercises only. "Delete routine" is "Archive routine" (routines are versioned, never hard-deleted).
-- Own icons (simple SVG strokes), system font, own copy in Portuguese.
+## Where Ascend differs on purpose
+
+These observations are historical evidence (dated above) and are not updated. The current, intentional differences
+are decisions: navigation and the floating coach button (D52), Ascend's own visual identity and font (D75, D78) and
+the paid plan (D105).
