@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import * as Crypto from "expo-crypto";
 import * as Updates from "expo-updates";
 import { Platform } from "react-native";
 import { createKvStore, type KvStore } from "./kvStore";
@@ -126,7 +127,7 @@ export function telemetry(): Telemetry {
     },
     platform: Platform.OS,
     version: appVersion(),
-    newId: () => globalThis.crypto.randomUUID(),
+    newId: () => Crypto.randomUUID(),
     today: localDay,
   });
   return instance;

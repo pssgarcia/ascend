@@ -77,3 +77,18 @@ describe("anonymous usage reports", () => {
     expect(s.calls).toHaveLength(1);
   });
 });
+
+describe("the app's reporter on a native build", () => {
+  it("creates the install id without the Web Crypto global, which Hermes does not have", () => {
+    const webCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true });
+    try {
+      jest.isolateModules(() => {
+        const { telemetry } = require("../src/core/telemetry") as typeof import("../src/core/telemetry");
+        expect(telemetry().origin().install_id).toMatch(/^[0-9a-f-]{36}$/);
+      });
+    } finally {
+      if (webCrypto) Object.defineProperty(globalThis, "crypto", webCrypto);
+    }
+  });
+});
