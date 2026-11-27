@@ -90,6 +90,8 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Remover `try/catch`, fallbacks e checks defensivos desnecessários em caminhos internos confiáveis (validação em fronteiras — rede, storage, entrada do usuário, modelo — fica).
 - Remover `as any` evitáveis, código de compatibilidade morto e edições fora do escopo do PR.
 - Comentários só ficam para: licença, docstrings de API pública, links de issue/spec (ou `Dnn`) que o código não expressa, comportamento não óbvio imposto por biblioteca/plataforma externa e diretivas de ferramenta (`eslint-disable`, `@ts-expect-error`, `prettier-ignore`).
+- Limpeza gradual de comentários antigos (não há varredura geral; o PR #105 fez só a passada conservadora): nos arquivos que o PR já altera, aplicar a regra acima também aos comentários existentes, não só às linhas novas. Isso vale como parte do escopo, mas num commit separado (`chore: remove redundant comments in <arquivo>`), só de comentários, para o diff funcional continuar legível. Docstring em símbolo não exportado é julgada como comentário comum. Não abrir arquivo só para limpar comentário.
+- Comentário que afirma regra de negócio ou ordem obrigatória ("nunca…", "só o dono…", "persistir antes de…") não é apagado na limpeza: se o PR já cobre a regra com teste ou tipo, o comentário pode sair; se não cobre, fica.
 - Depois: `npm run typecheck` e os testes dos workspaces afetados verdes.
 
 ## 5. Armadilhas já encontradas
