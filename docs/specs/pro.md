@@ -1,357 +1,362 @@
-# Ascend Pro — Especificação de produto e billing
+# Ascend Pro: product and billing spec
 
-**Spec viva.** Descreve as regras do Pro e do billing. O PR que muda um comportamento descrito aqui atualiza esta spec
-no mesmo PR.
-**Marcação:** cada regra é **[em vigor]** (o app ou o servidor já a aplica, atrás da flag `pro` enquanto o Pro não é
-lançado) ou **[alvo de lançamento]** (regra decidida, ainda não construída).
-**Decisões:** D105 em diante em `docs/DECISIONS.md` (o porquê de cada regra). Plano de implementação no milestone
-"Ascend Pro: billing + novas features"; decisões pendentes na issue #52. Como está construído: seção "Billing" de
-[`docs/ARCHITECTURE.md`](../ARCHITECTURE.md#billing-ascend-pro). O comportamento do coach (o que a IA pode fazer) está
-em [`coach.md`](coach.md); aqui fica só quem tem acesso e quanto.
-**Objetivo:** monetizar o Ascend PWA sem piorar o plano Free, sem acoplar as regras de negócio ao gateway e sem perder o
-funcionamento offline durante o treino.
+**Living spec.** It states the rules of Pro and billing. A PR that changes a behavior described here updates this spec
+in the same PR.
+**Marking:** each rule is **[in effect]** (the app or the server already enforces it, behind the `pro` flag while Pro is
+not launched) or **[launch target]** (decided, not built yet).
+**Decisions:** D105 onward in `docs/DECISIONS.md` (the why of each rule). Implementation plan in the milestone "Ascend
+Pro: billing + novas features"; pending decisions in issue #52. How it is built: the "Billing" section of
+[`docs/ARCHITECTURE.md`](../ARCHITECTURE.md#billing-ascend-pro). What the coach does (what the AI may do) is in
+[`coach.md`](coach.md); this spec only covers who has access and how much.
+**Goal:** monetize the Ascend PWA without making the Free plan worse, without tying business rules to the payment
+gateway and without losing offline use during a workout.
 
 ---
 
-# 1. Produto
+# 1. Product
 
-## 1.1 Planos
+## 1.1 Plans
 
 ### Ascend Free
-Tudo o que o app faz hoje, com uma restrição:
-- Registro de treinos, cargas e repetições; histórico completo.
-- Até **5 rotinas** (ver 2.2). **[em vigor]**
-- Progressão determinística (dupla progressão, "+1 rep", "Hora de subir"), detecção de estagnação e deload pelo motor de
-  regras (`progression.md`). Custam zero e continuam Free.
-- Estatísticas atuais (tela Estatísticas: 1RM, volume, recordes, distribuição muscular, sequência).
-- Dieta (adesão ao protocolo, `diet.md`).
-- Backup e sync.
-- **Resumo pós-treino básico** sem IA: recordes do dia e comparação com o último treino (ver 2.4).
-  **[alvo de lançamento]**
-- **Medidas corporais** (funcionalidade nova, pedida por usuário; spec própria, fora do billing — ver 1.5).
+Everything the app does today, with one restriction:
+- Logging workouts, loads and reps; full history.
+- Up to **5 routines** (see 2.2). **[in effect]**
+- Deterministic progression (double progression, "+1 rep", "Time to go up"), stagnation detection and deload by the
+  rules engine (`progression.md`). They cost nothing and stay Free.
+- Current statistics (Statistics screen: 1RM, volume, records, muscle distribution, streak).
+- Diet (protocol adherence, `diet.md`).
+- Backup and sync.
+- **Basic post-workout summary** without AI: the day's records and a comparison with the previous workout (see 2.4).
+  **[launch target]**
+- **Body measurements** (new feature, requested by a user; own spec, outside billing; see 1.5).
 
 ### Ascend Pro
-Tudo do Free, mais:
-1. **Coach de IA**: 10 perguntas por dia, no máximo 150 em 30 dias (2.1). **[em vigor]**
-2. **Rotinas ilimitadas.** **[em vigor]**
-3. **Resumo semanal inteligente.** **[alvo de lançamento]**
-4. **Resumo pós-treino completo** (2.4). **[alvo de lançamento]**
+Everything in Free, plus:
+1. **AI coach**: 10 questions a day, at most 150 in 30 days (2.1). **[in effect]**
+2. **Unlimited routines.** **[in effect]**
+3. **Smart weekly summary.** **[launch target]**
+4. **Full post-workout summary** (2.4). **[launch target]**
 
-O Free não tem cota de coach: a prova do coach é o período de teste (1.3). A v1 não ganha mais recursos Pro;
-ferramentas novas de treino (calculadora de anilhas, gerador de aquecimento) entram no Free quando forem feitas, e a
-importação de PDF com IA é decidida depois do lançamento, com dados de uso (D113).
+Free has no coach quota: the trial is how people try the coach (1.3). v1 gets no more Pro features; new training tools
+(plate calculator, warm-up generator) go to Free when built, and AI-assisted PDF import is decided after launch, with
+usage data (D113).
 
-## 1.2 Matriz de acesso
+## 1.2 Access matrix
 
-| Recurso | Free | Pro | Garantido no servidor | Situação |
+| Feature | Free | Pro | Enforced on the server | Status |
 |---|---:|---:|:---:|---|
-| Registro de treino, histórico, estatísticas atuais | Sim | Sim | — | em vigor |
-| Motor de progressão e estagnação (regras) | Sim | Sim | — | em vigor |
-| Rotinas (arquivadas contam) | 5 | Ilimitadas | Sim | em vigor |
-| Coach de IA | Não | 10/dia, 150 em 30 dias (+ bônus do anual) | Sim | em vigor |
-| Resumo semanal | Não | 1 por semana (+1 nova tentativa se falhar) | Sim | alvo de lançamento |
-| Resumo pós-treino | Básico | Completo | Não (cálculo local, sem custo) | alvo de lançamento |
-| Dieta, backup, sync, medidas corporais | Sim | Sim | — | em vigor (medidas: alvo) |
+| Workout logging, history, current statistics | Yes | Yes | — | in effect |
+| Progression and stagnation engine (rules) | Yes | Yes | — | in effect |
+| Routines (archived ones count) | 5 | Unlimited | Yes | in effect |
+| AI coach | No | 10/day, 150 in 30 days (+ annual bonus) | Yes | in effect |
+| Weekly summary | No | 1 per week (+1 retry if it fails) | Yes | launch target |
+| Post-workout summary | Basic | Full | No (computed locally, no cost) | launch target |
+| Diet, backup, sync, body measurements | Yes | Yes | — | in effect (measurements: target) |
 
-Regras gerais **[em vigor]**:
-- Todo recurso Pro é garantido no servidor. O app só mostra estados e convites; nenhum recurso Pro é liberado por
-  configuração local, parâmetro enviado pelo app ou plano guardado no aparelho.
-- Ninguém perde dados por causa do plano. Downgrade não apaga rotinas, conversas do coach nem resumos já gerados
-  (continuam legíveis).
-- As cotas do coach vêm do plano definido no servidor, nunca do app.
-- Exceção consciente: o resumo pós-treino completo é cálculo local sem custo; o app mostra a versão Pro pelo último
-  plano conhecido. Burlar isso não gera custo nem acessa dado de outra pessoa, então não há garantia no servidor (D113).
+General rules **[in effect]**:
+- Every Pro feature is enforced on the server. The app only shows states and invitations; no Pro feature is unlocked by
+  local settings, by a parameter the app sends or by a plan stored on the device.
+- Nobody loses data because of their plan. A downgrade does not delete routines, coach conversations or summaries
+  already generated (they stay readable).
+- Coach quotas come from the plan defined on the server, never from the app.
+- Deliberate exception: the full post-workout summary is a local computation with no cost; the app shows the Pro version
+  based on the last known plan. Bypassing it costs nothing and exposes no one else's data, so it is not enforced on the
+  server (D113).
 
-## 1.3 Período de teste (D111)
+## 1.3 Trial (D111)
 
-- 7 dias de Pro, **uma vez por conta** (também se a pessoa tocar várias vezes ao mesmo tempo), sem pedir cartão nem
-  Pix, com a **cota cheia do Pro** (10/dia, D114). **[em vigor no servidor; o app ainda não oferece o botão: alvo de
-  lançamento]**
-- Começa quando a pessoa toca em "Testar o Pro por 7 dias" (num dos pontos de entrada de 1.6 ou na tela Plano), não no
-  cadastro: quem já usa o app também ganha o teste, e ele começa quando a pessoa está interessada.
-  **[alvo de lançamento]**
-- Quem já tem Pro não inicia teste. **[em vigor]**
-- O resumo semanal precisa aparecer no teste: como é sob demanda (2.3), quem treinou na semana anterior vê o resumo no
-  primeiro dia; quem é novo pega pelo menos uma segunda-feira dentro dos 7 dias. A tela do resumo mostra a semana em
-  andamento ("seu resumo fica pronto na segunda") para quem ainda não tem semana completa. **[alvo de lançamento]**
-- Fim do teste = downgrade normal: nada é apagado; rotinas criadas no teste continuam, mas não dá para criar novas acima
-  de 5. **[em vigor]** Aviso no app 2 dias antes e no último dia (notificação quando existir; ver milestone
-  Notifications). **[alvo de lançamento]**
-- Assinar durante o teste encerra o teste (a assinatura passa a valer). **[alvo de lançamento]**
-- No último dia e ao terminar, o app abre o card de preços (3.9) com o anual selecionado e mostra o que a pessoa usou
-  no teste (perguntas ao coach, resumos gerados) (D117). **[alvo de lançamento]**
+- 7 days of Pro, **once per account** (also when the person taps several times at once), without asking for a card or
+  Pix, with the **full Pro quota** (10/day, D114). **[in effect on the server; the app does not offer the button yet:
+  launch target]**
+- It starts when the person taps "Try Pro for 7 days" (at one of the entry points in 1.6 or on the Plan screen), not at
+  sign-up: people who already use the app get the trial too, and it starts when they are interested.
+  **[launch target]**
+- Someone who already has Pro cannot start a trial. **[in effect]**
+- The weekly summary must show up during the trial: since it is on demand (2.3), someone who trained the previous week
+  sees the summary on day one; a new user gets at least one Monday within the 7 days. The summary screen shows the
+  week in progress ("your summary is ready on Monday") to someone without a full week yet. **[launch target]**
+- End of trial = normal downgrade: nothing is deleted; routines created during the trial stay, but no new ones can be
+  created above 5. **[in effect]** In-app notice 2 days before and on the last day (a notification once they exist; see
+  the Notifications milestone). **[launch target]**
+- Subscribing during the trial ends the trial (the subscription takes over). **[launch target]**
+- On the last day and when it ends, the app opens the pricing card (3.9) with the annual plan selected and shows what
+  the person used during the trial (coach questions, summaries generated) (D117). **[launch target]**
 
-## 1.4 Conta obrigatória (D106) **[alvo de lançamento]**
+## 1.4 Required account (D106) **[launch target]**
 
-Ao lançar o billing, o app passa a exigir conta. O modo "usar sem conta" (dados só no aparelho) é removido.
+When billing launches, the app requires an account. The "use without an account" mode (data only on the device) is
+removed.
 
-- O app **continua local-first**: com a conta logada, o treino funciona sem sinal na academia e sincroniza depois. "Sem
-  offline" aqui significa sem uso anônimo, não sem funcionamento offline.
-- Quem já usa sem conta: no primeiro login, os dados locais sobem pelo sync existente (`sync.md`). Nada é apagado. As
-  rotinas acima do limite Free sobem também (ver 2.2, "contas antigas").
-- Consequência: todo limite passa pelo servidor, porque todo dado passa pelo sync.
+- The app **stays local-first**: with the account signed in, workouts work without signal at the gym and sync later.
+  "No offline" here means no anonymous use, not no offline operation.
+- People already using it without an account: on first sign-in, local data goes up through the existing sync
+  (`sync.md`). Nothing is deleted. Routines above the Free limit go up too (see 2.2, "older accounts").
+- Consequence: every limit goes through the server, because all data goes through sync.
 
-## 1.5 Fora da v1
+## 1.5 Out of v1
 
-- Dashboard avançado, volume muscular avançado, comparação entre períodos: as análises já existem e rodam no aparelho;
-  tirar do Free contraria a regra de não piorar o Free. Revisitar com dados de uso.
-- Análise nutricional avançada: o módulo de dieta registra **adesão**, não calorias consumidas; macros existentes são
-  metas. Não há dado real para "média de calorias consumidas".
-- Comentário do coach no resumo pós-treino (2.4).
-- Medidas corporais: funcionalidade Free nova, com spec própria (backlog "Bodyweight + trend").
-- Compras na App Store / Play Store (fase das lojas; ver 3.7).
-- B2B2C para consultorias (D119): vem depois do lançamento do Pro. O billing só precisa não fechar a porta: o Pro
-  patrocinado é mais uma origem de acesso (3.2), e a consultoria é mais um pagador. Termos em `GLOSSARY.md`.
+- Advanced dashboard, advanced muscle volume, period comparison: these analyses already exist and run on the device;
+  taking them out of Free breaks the rule of not making Free worse. Revisit with usage data.
+- Advanced nutrition analysis: the diet module records **adherence**, not calories eaten; existing macros are targets.
+  There is no real data for "average calories eaten".
+- Coach comment on the post-workout summary (2.4).
+- Body measurements: a new Free feature, with its own spec (backlog "Bodyweight + trend").
+- App Store / Play Store purchases (store phase; see 3.7).
+- B2B2C for coaching businesses (D119): comes after the Pro launch. Billing only has to keep the door open: sponsored
+  Pro is one more access source (3.2), and the coaching business is one more payer. Terms in `GLOSSARY.md`.
 
-## 1.6 Pontos de entrada do Pro
+## 1.6 Pro entry points
 
-Onde o Pro aparece para a pessoa. **Tudo isto só aparece enquanto o Pro estiver disponível para ela** (liberação
-gradual controlada no servidor, D120); enquanto não estiver, o app não mostra plano, limite, teste nem convite.
-**[em vigor]**
+Where Pro shows up for the person. **All of this appears only while Pro is available to them** (gradual rollout
+controlled on the server, D120); until then, the app shows no plan, limit, trial or invitation. **[in effect]**
 
-Contextuais (aparecem quando a pessoa encontra um limite ou um recurso Pro):
-- Ao tentar criar a 6ª rotina (criar, duplicar ou importar): explica o limite e leva à tela Plano. **[em vigor]**
-- Ao tocar no Coach sendo Free: apresentação do Coach e "Testar o Pro por 7 dias". **[alvo de lançamento]**
-- No resumo pós-treino: a parte Pro aparece bloqueada, com convite para o teste (2.4). **[alvo de lançamento]**
-- No resumo semanal: prévia bloqueada para quem é Free. **[alvo de lançamento]**
-- No último dia do teste e quando ele termina: card de preços (1.3, 3.9). **[alvo de lançamento]**
+Contextual (shown when the person hits a limit or a Pro feature):
+- When trying to create the 6th routine (create, duplicate or import): explains the limit and leads to the Plan
+  screen. **[in effect]**
+- When a Free user taps the Coach: an introduction to the Coach and "Try Pro for 7 days". **[launch target]**
+- In the post-workout summary: the Pro part appears locked, with an invitation to the trial (2.4). **[launch target]**
+- In the weekly summary: a locked preview for Free users. **[launch target]**
+- On the last day of the trial and when it ends: pricing card (1.3, 3.9). **[launch target]**
 
-Fixos e discretos:
-- Uma linha "Plano" em Configurações, com o plano atual, que abre a tela Plano (plano, situação, uso de rotinas e do
-  coach). **[em vigor]**
-- Um card no topo do Perfil: para quem é Free, convite com o teste; para quem é Pro, "Seu plano: Pro".
-  **[alvo de lançamento]**
-- Um botão "Pro" na aba Treino. O comportamento para quem já é Pro ou está no teste ainda será proposto antes do
-  trabalho de checkout, seguindo a regra abaixo. **[alvo de lançamento]**
+Fixed and discreet:
+- A "Plan" row in Settings, with the current plan, opening the Plan screen (plan, status, routine and coach usage).
+  **[in effect]**
+- A card at the top of Profile: for Free users, an invitation with the trial; for Pro users, "Your plan: Pro".
+  **[launch target]**
+- A "Pro" button on the Train tab. The behavior for people who already have Pro or are on the trial will be proposed
+  before the checkout work, following the rule below. **[launch target]**
 
-Regras:
-- Quem já paga nunca vê convite para pagar.
-- Sem botão "Upgrade" no cabeçalho de cada aba e sem banners fixos.
+Rules:
+- Someone who already pays never sees an invitation to pay.
+- No "Upgrade" button in every tab header and no permanent banners.
 
 ---
 
-# 2. Funcionalidades Pro
+# 2. Pro features
 
-## 2.1 Coach de IA
+## 2.1 AI coach
 
-O que o coach pode fazer, como responde e o que acontece quando uma resposta falha está em [`coach.md`](coach.md).
-Aqui ficam o acesso e as cotas.
+What the coach can do, how it answers and what happens when an answer fails is in [`coach.md`](coach.md). This section
+covers access and quotas.
 
-- **Acesso [em vigor]:** só quem tem Pro (assinatura, teste ou acesso concedido) usa o coach; para quem é Free o
-  servidor recusa antes de qualquer chamada ao modelo e o app não abre o coach. O convite (1.6) é alvo de lançamento.
-- **Limites (D114) [em vigor]:** 10 perguntas por dia e no máximo 150 em 30 dias corridos. A cota diária é contada por
-  pessoa e renova à meia-noite de São Paulo. Cada pergunta é contada uma vez; quando a resposta falha, a pergunta é
-  devolvida. O teto de 30 dias só aparece no app quando faltam cerca de 20. A cota vem do plano; o app não a define.
-- **Bônus do anual (D116):** 100 perguntas por período anual, usadas só quando a cota do dia ou dos 30 dias acaba; uma
-  resposta que falha devolve a pergunta ao bônus quando foi dele. **[em vigor]** Concedidas na compra e em cada
-  renovação do anual; o saldo vence no fim do período, sem acumular; reembolso dentro dos 7 dias remove o bônus.
-  Exclusivo do anual. **[alvo de lançamento]**
-- **Dono e testadores [em vigor]:** têm Pro por acesso concedido (3.2), não por exceção no código.
-- **O que o app mostra:** na tela Plano, o que resta no dia, nos 30 dias (perto do teto) e no bônus. **[em vigor]** A
-  cada resposta e quando a cota acaba, o que resta e quando a cota renova. **[alvo de lançamento]**
+- **Access [in effect]:** only people with Pro (subscription, trial or granted access) use the coach; for Free users
+  the server refuses before any model call and the app does not open the coach. The invitation (1.6) is a launch
+  target.
+- **Limits (D114) [in effect]:** 10 questions a day and at most 150 in 30 rolling days. The daily quota is counted per
+  person and renews at midnight São Paulo time. Each question is counted once; when the answer fails, the question is
+  given back. The 30-day cap only shows in the app when about 20 are left. The quota comes from the plan; the app does
+  not set it.
+- **Annual bonus (D116):** 100 questions per annual period, used only when the daily or 30-day quota runs out; an
+  answer that fails gives the question back to the bonus when the bonus paid for it. **[in effect]** Granted at
+  purchase and at each annual renewal; the balance expires at the end of the period and does not accumulate; a refund
+  within 7 days removes the bonus. Annual plan only. **[launch target]**
+- **Owner and testers [in effect]:** have Pro through granted access (3.2), not through an exception in the code.
+- **What the app shows:** on the Plan screen, what is left for the day, for the 30 days (near the cap) and in the
+  bonus. **[in effect]** With each answer and when the quota runs out, what is left and when the quota renews.
+  **[launch target]**
 
-Critérios de aceite:
-- Free: recusado antes de qualquer chamada ao modelo.
-- Pro dentro da cota: resposta normal, com o que resta.
-- Pro sem cota do dia ou dos 30 dias e sem bônus: recusado, com o horário de renovação.
-- Pro anual sem cota e com bônus: resposta normal, consumindo o bônus.
-- N perguntas simultâneas com cota k < N: exatamente k passam.
-- Falha do provedor: a pergunta é devolvida.
+Acceptance criteria:
+- Free: refused before any model call.
+- Pro within quota: normal answer, with what is left.
+- Pro out of daily or 30-day quota and without bonus: refused, with the renewal time.
+- Annual Pro out of quota with bonus: normal answer, using the bonus.
+- N simultaneous questions with quota k < N: exactly k go through.
+- Provider failure: the question is given back.
 
-## 2.2 Rotinas ilimitadas (D108)
+## 2.2 Unlimited routines (D108)
 
-**Free [em vigor]:** até 5 rotinas. Contam todas as rotinas não excluídas, arquivadas inclusive. Conta-se **rotinas**,
-nunca versões de uma rotina. Excluir uma rotina libera a vaga; arquivar não. As arquivadas ficam visíveis (recolhidas
-no fim da aba Treino) para poderem ser excluídas.
+**Free [in effect]:** up to 5 routines. All non-deleted routines count, archived ones included. **Routines** are
+counted, never versions of a routine. Deleting a routine frees the slot; archiving does not. Archived routines stay
+visible (collapsed at the end of the Train tab) so they can be deleted.
 
-Garantia no servidor **[em vigor]**:
-- O limite vale quando uma rotina passa a existir: criar uma nova ou restaurar uma excluída.
-- Editar, arquivar ou excluir uma rotina existente sempre passa.
-- Duas criações ao mesmo tempo não furam o limite.
-- Uma rotina recusada não deixa versões soltas no servidor.
+Server enforcement **[in effect]**:
+- The limit applies when a routine comes into existence: creating a new one or restoring a deleted one.
+- Editing, archiving or deleting an existing routine always goes through.
+- Two simultaneous creations do not break the limit.
+- A refused routine leaves no stray versions on the server.
 
-No app **[em vigor]**:
-- O app mostra o aviso (1.6) ao tentar criar a 6ª rotina. Isso é só experiência; a garantia é do servidor.
-- Se o sync recusar uma rotina pelo limite (plano desatualizado no aparelho ou criação offline), a rotina fica no
-  aparelho marcada "não sincronizada — limite do plano Free", continua utilizável ali e é oferecida de novo a cada
-  sync. Essa recusa é distinta de "armazenamento cheio". Oferecer upgrade ou excluir outra rotina nesse momento é
-  **[alvo de lançamento]**.
+In the app **[in effect]**:
+- The app shows the notice (1.6) when trying to create the 6th routine. This is only UX; the guarantee is the
+  server's.
+- If sync refuses a routine because of the limit (outdated plan on the device or offline creation), the routine stays
+  on the device marked "not synced — Free plan limit", stays usable there and is offered again on every sync. This
+  refusal is distinct from "storage full". Offering an upgrade or deleting another routine at that moment is a
+  **[launch target]**.
 
-Contas antigas: quem já tem mais de 5 rotinas no servidor mantém todas; só não cria novas até ficar abaixo de 5 ou
-assinar. **[em vigor]** Dados locais de quem nunca teve conta: no primeiro login, as 5 primeiras rotinas (por data de
-criação) sobem; as demais ficam locais e marcadas, como acima. **[alvo de lançamento]**
+Older accounts: someone who already has more than 5 routines on the server keeps all of them; they just cannot create
+new ones until they are below 5 or subscribe. **[in effect]** Local data of someone who never had an account: on first
+sign-in, the first 5 routines (by creation date) go up; the rest stay local and marked, as above. **[launch target]**
 
-Downgrade: nenhuma rotina é removida. **[em vigor]**
+Downgrade: no routine is removed. **[in effect]**
 
-Critérios de aceite:
-- Free com 5 rotinas: a 6ª é recusada, inclusive por escrita direta no servidor, sem passar pelo app.
-- Free com 5, uma arquivada: a 6ª é recusada. Excluir uma: a 6ª passa.
-- Restaurar uma excluída com 5 ativas: recusado.
-- Pro: 6+ passam.
-- Duas criações concorrentes com 4 rotinas: uma passa, a outra é recusada.
-- Quem já tinha 7 rotinas: edita e exclui normalmente; não cria.
+Acceptance criteria:
+- Free with 5 routines: the 6th is refused, including by a direct write to the server, without going through the app.
+- Free with 5, one archived: the 6th is refused. Delete one: the 6th goes through.
+- Restoring a deleted one with 5 active: refused.
+- Pro: 6+ go through.
+- Two concurrent creations with 4 routines: one goes through, the other is refused.
+- Someone who already had 7 routines: edits and deletes normally; cannot create.
 
-## 2.3 Resumo semanal inteligente (D109) **[alvo de lançamento]**
+## 2.3 Smart weekly summary (D109) **[launch target]**
 
-**Gerado sob demanda**, não por agendamento.
+**Generated on demand**, not on a schedule.
 
-Fluxo:
-1. A pessoa com Pro abre o resumo. A semana coberta é a última semana completa, segunda a domingo, no horário de São
-   Paulo.
-2. O app sincroniza antes de pedir (o resumo usa só dados que estão na nuvem).
-3. O servidor confere o plano e reserva a geração daquela semana para a pessoa, uma vez só.
-4. Os indicadores são calculados de forma determinística, a partir dos treinos da semana e das 4 anteriores: treinos,
-   consistência, séries, volume, recordes, sinais do motor.
-5. A IA interpreta os indicadores (pontos fortes, atenção, foco da próxima semana), com as mesmas regras do Contrato A
-   (`coach.md`): não decide carga nem séries.
-6. O resultado é validado e guardado. Aberturas seguintes mostram o que foi guardado.
+Flow:
+1. A Pro user opens the summary. The week covered is the last full week, Monday to Sunday, São Paulo time.
+2. The app syncs before asking (the summary uses only data that is in the cloud).
+3. The server checks the plan and reserves that week's generation for the person, once.
+4. The indicators are computed deterministically from the week's workouts and the 4 before it: workouts, consistency,
+   sets, volume, records, engine signals.
+5. The AI interprets the indicators (strengths, points of attention, focus for next week), under the same rules as
+   Contract A (`coach.md`): it does not decide load or sets.
+6. The result is validated and stored. Later openings show what was stored.
 
-Regras:
-- Uma geração por pessoa por semana e no máximo uma nova tentativa, só se a primeira falhou (D114). O limite é contra
-  abuso, não por custo.
-- Orçamento próprio: não consome a cota diária do coach.
-- Se a IA falhar, os indicadores numéricos são guardados e exibidos mesmo assim, com aviso; a interpretação pode ser
-  tentada de novo depois.
-- Semanas sem treino: resumo só com indicadores, sem chamada ao modelo.
-- Resumos de semanas passadas continuam legíveis após downgrade.
-- Para quem é Free: prévia bloqueada (1.6).
+Rules:
+- One generation per person per week and at most one retry, only if the first one failed (D114). The limit is against
+  abuse, not about cost.
+- Its own budget: it does not use the coach's daily quota.
+- If the AI fails, the numeric indicators are stored and shown anyway, with a notice; the interpretation can be retried
+  later.
+- Weeks without workouts: a summary with indicators only, without a model call.
+- Summaries of past weeks stay readable after a downgrade.
+- For Free users: locked preview (1.6).
 
-O que a pessoa sente por ser sob demanda: a primeira abertura da semana espera alguns segundos e não há notificação
-"seu resumo chegou". Um envio agendado pode ser somado depois, quando houver push nativo, sem mudar estas regras.
+What the person feels from it being on demand: the first opening of the week waits a few seconds and there is no "your
+summary is here" notification. A scheduled delivery can be added later, once there are native push notifications,
+without changing these rules.
 
-Critérios de aceite:
-- Free: recusado.
-- Duas aberturas simultâneas: uma geração.
-- Falha do modelo: indicadores disponíveis; nova tentativa possível.
-- Indicadores batem com os treinos registrados.
+Acceptance criteria:
+- Free: refused.
+- Two simultaneous openings: one generation.
+- Model failure: indicators available; retry possible.
+- Indicators match the logged workouts.
 
-## 2.4 Resumo pós-treino (D112, dividido em D113) **[alvo de lançamento]**
+## 2.4 Post-workout summary (D112, split in D113) **[launch target]**
 
-A tela de fim de treino passa a mostrar, **sem IA**:
+The end-of-workout screen shows, **without AI**:
 
-**Free (básico):**
-- Duração, séries concluídas e volume.
-- Recordes batidos no treino.
-- Por exercício, comparação com o último treino da mesma rotina: +carga, +reps, igual ou abaixo (mesma regra do motor:
-  uma rep a mais com a mesma carga é progressão, `progression.md` P2).
+**Free (basic):**
+- Duration, completed sets and volume.
+- Records set in the workout.
+- Per exercise, a comparison with the previous workout of the same routine: +load, +reps, same or below (same rule as
+  the engine: one more rep at the same load is progression, `progression.md` P2).
 
-**Pro (completo), além do básico:**
-- Tendência de cada exercício nas últimas sessões (sobe, estável, cai), com os sinais do motor (`progression.md`).
-- Volume por grupo muscular do treino.
-- Quanto o treino contribuiu para a semana (séries e volume da semana até aqui), ligando ao resumo semanal.
-- Depois da v1: comentário do coach sobre o treino, sob demanda (botão), consumindo a cota; nunca automático.
+**Pro (full), on top of basic:**
+- The trend of each exercise over recent sessions (up, flat, down), with the engine signals (`progression.md`).
+- Volume per muscle group for the workout.
+- How much the workout added to the week (sets and volume for the week so far), linking to the weekly summary.
+- After v1: a coach comment on the workout, on demand (button), using the quota; never automatic.
 
-A meta da próxima sessão ("+1 rep" / "Hora de subir", `progression.md`) já aparece durante o treino no Free e continua
-lá.
+The target for the next session ("+1 rep" / "Time to go up", `progression.md`) already shows during the workout in
+Free and stays there.
 
-Regras: calculado no aparelho, funciona offline, custo zero. Treino sem treino anterior comparável mostra só os números
-do dia. Para quem é Free, a parte Pro aparece como prévia bloqueada com convite para o teste (1.6). Vira a base do
-"compartilhar treino como imagem" (milestone Social).
+Rules: computed on the device, works offline, zero cost. A workout with no comparable previous workout shows only the
+day's numbers. For Free users, the Pro part appears as a locked preview with an invitation to the trial (1.6). It
+becomes the base for "share workout as an image" (Social milestone).
 
 ---
 
 # 3. Billing
 
-## 3.1 Princípio **[em vigor]**
+## 3.1 Principle **[in effect]**
 
-O app conhece só o **plano efetivo** da pessoa. O gateway processa pagamentos; o servidor confirma o estado de cada
-assinatura com o gateway, guarda esse estado e aplica os limites; o app apresenta. As regras de negócio não dependem de
-qual gateway é usado.
+The app knows only the person's **effective plan**. The gateway processes payments; the server confirms the state of
+each subscription with the gateway, stores that state and enforces the limits; the app presents. The business rules do
+not depend on which gateway is used.
 
-## 3.2 Origem do acesso (D107) **[em vigor]**
+## 3.2 Access source (D107) **[in effect]**
 
-- O plano de uma pessoa nunca é gravado à parte: é sempre **derivado** de duas origens, e vale o melhor plano entre
-  elas. Sem nenhuma, a pessoa é Free. Uma fonte de verdade, sem divergência.
-  - **Assinaturas** que dão acesso agora (3.4).
-  - **Acessos concedidos** sem assinatura, válidos e não revogados: dono, testador, cortesia, suporte, período de teste
-    (1.3) e, depois, Pro patrocinado por uma consultoria (D119). Podem ter prazo ou não.
-- Os limites e recursos de cada plano (rotinas, cotas do coach, novas tentativas do resumo, bônus do anual) são
-  definidos no servidor, por plano.
-- Cada assinatura registra o intervalo (mensal ou anual), o preço cobrado e se é de fundador (D115).
-- Dados de cobrança não são documentos do sync: não vão para o aparelho como treino ou rotina.
+- A person's plan is never stored separately: it is always **derived** from two sources, and the best plan between
+  them wins. With neither, the person is Free. One source of truth, no divergence.
+  - **Subscriptions** that grant access now (3.4).
+  - **Granted access** without a subscription, valid and not revoked: owner, tester, courtesy, support, trial (1.3) and,
+    later, Pro sponsored by a coaching business (D119). It may or may not have an end date.
+- The limits and features of each plan (routines, coach quotas, summary retries, annual bonus) are defined on the
+  server, per plan.
+- Each subscription records the interval (monthly or annual), the price charged and whether it is a founder
+  subscription (D115).
+- Billing data is not a sync document: it does not go to the device the way workouts or routines do.
 
-## 3.3 O que o app mostra **[em vigor]**
+## 3.3 What the app shows **[in effect]**
 
-O app pede ao servidor o plano da pessoa: plano, situação, origem, fim do período ou do teste, se a renovação foi
-cancelada, intervalo, se é fundador, se o teste já foi usado, recursos, limites e uso (perguntas restantes no dia, nos
-30 dias e no bônus; rotinas em uso).
+The app asks the server for the person's plan: plan, status, source, end of the period or trial, whether renewal was
+cancelled, interval, whether it is a founder, whether the trial was already used, features, limits and usage (questions
+left for the day, the 30 days and the bonus; routines in use).
 
-O app guarda a última resposta para exibir offline; ela nunca libera nada no servidor. Qualquer resposta inesperada é
-lida como Free, nunca como mais acesso.
+The app keeps the last response to show offline; it never unlocks anything on the server. Any unexpected response is
+read as Free, never as more access.
 
-## 3.4 Ciclo de vida
+## 3.4 Lifecycle
 
-Estados: pendente, em teste, ativa, pagamento atrasado, cancelada, expirada, reembolsada.
+States: pending, trialing, active, past due, cancelled, expired, refunded.
 
-Dá acesso Pro **[em vigor]**:
-- Em teste e ativa.
-- Cancelada enquanto o período pago continua (cancelou, mas já pagou até a data).
-- Pagamento atrasado dentro da tolerância configurada (decisão pendente; até ser decidida, sem tolerância).
+Grants Pro access **[in effect]**:
+- Trialing and active.
+- Cancelled while the paid period lasts (cancelled, but already paid up to the date).
+- Past due within the configured grace period (pending decision; until it is decided, no grace period).
 
-Não dá acesso: pendente, expirada, reembolsada, cancelada após o fim do período. **[em vigor]**
+Does not grant access: pending, expired, refunded, cancelled after the end of the period. **[in effect]**
 
-Reembolso por direito de arrependimento (CDC, 7 dias): reembolso total, o acesso acaba na hora e o bônus do anual é
-removido. Depois dos 7 dias (D117), cancelar desliga a renovação; o acesso continua até o fim do período pago, sem
-reembolso proporcional (vale para mensal e anual). Os termos de uso precisam dizer isso claramente (3.8).
-**[alvo de lançamento]**
+Refund under the right of withdrawal (CDC, 7 days): full refund, access ends immediately and the annual bonus is
+removed. After the 7 days (D117), cancelling turns renewal off; access lasts until the end of the paid period, with no
+pro-rata refund (for monthly and annual alike). The terms of use must say this clearly (3.8). **[launch target]**
 
-## 3.5 Notificações de pagamento e consistência **[alvo de lançamento]**
+## 3.5 Payment notifications and consistency **[launch target]**
 
-- Toda notificação do gateway tem a autenticidade verificada antes de qualquer coisa; se for inválida, nada é gravado.
-- Cada notificação é registrada uma vez; uma repetida não é processada de novo.
-- **A ordem das notificações não é confiável:** a cada notificação, o servidor busca o estado atual da assinatura no
-  gateway e grava esse estado. Notificações repetidas ou fora de ordem convergem para o mesmo resultado.
-- Uma reconciliação diária relê do gateway as assinaturas alteradas recentemente, para cobrir notificações perdidas.
-- As notificações não vêm com o login de ninguém; a credencial de servidor que o billing usa para gravar não serve para
-  nenhuma outra parte do app.
+- Every gateway notification has its authenticity checked before anything else; if it is invalid, nothing is written.
+- Each notification is recorded once; a repeated one is not processed again.
+- **Notification order is not reliable:** on each notification, the server fetches the subscription's current state
+  from the gateway and stores that state. Repeated or out-of-order notifications converge to the same result.
+- A daily reconciliation rereads recently changed subscriptions from the gateway, to cover lost notifications.
+- Notifications carry no one's sign-in; the server credential billing uses to write serves no other part of the app.
 
-## 3.6 Segurança
+## 3.6 Security
 
-- Só o servidor grava assinaturas, clientes do gateway, notificações de pagamento, acessos concedidos e resumos
-  semanais. Cada pessoa lê só os próprios dados de cobrança e não escreve em nenhum deles. **[em vigor]**
-- O app nunca define o próprio plano nem o próprio limite. **[em vigor]**
-- Credenciais do gateway só no servidor. **[alvo de lançamento]**
-- Trilha de auditoria: toda notificação de pagamento fica registrada e todo acesso concedido diz quem o concedeu.
-  **[em vigor no banco; notificações: alvo de lançamento]**
-- Isolamento entre pessoas e tentativas de manipular o plano pelo app são testados. **[em vigor]**
+- Only the server writes subscriptions, gateway customers, payment notifications, granted access and weekly summaries.
+  Each person reads only their own billing data and writes none of it. **[in effect]**
+- The app never sets its own plan or its own limit. **[in effect]**
+- Gateway credentials only on the server. **[launch target]**
+- Audit trail: every payment notification is recorded and every granted access says who granted it.
+  **[in effect in the database; notifications: launch target]**
+- Isolation between people and attempts to manipulate the plan from the app are tested. **[in effect]**
 
-## 3.7 Gateway e lojas (D110) **[alvo de lançamento]**
+## 3.7 Gateway and stores (D110) **[launch target]**
 
-- O billing fala com o gateway por uma interface própria; trocar de gateway ou somar uma loja não muda estas regras.
-  Desenvolvimento e testes usam um gateway simulado.
-- Gateway real: brasileiro, com **cartão recorrente e Pix Automático** (mensal) e, no anual, **Pix à vista ou cartão
-  em até 12x sem juros** (D115; cai para 6x se a taxa de parcelamento do gateway for alta; a taxa entra no critério
-  de escolha). Candidatos: AbacatePay, Asaas, Pagar.me, Mercado Pago. A escolha depende do CNPJ.
-- Lojas: o modelo aceita App Store e Play Store como origens de assinatura, mas não há validação de compras nesta fase.
-  Antes de publicar nas lojas, conferir as regras vigentes (Apple 3.1.3(b), decisões do CADE, Play Billing).
+- Billing talks to the gateway through its own interface; switching gateways or adding a store does not change these
+  rules. Development and tests use a simulated gateway.
+- Real gateway: Brazilian, with **recurring card and Pix Automático** (monthly) and, for annual, **upfront Pix or card
+  in up to 12 interest-free installments** (D115; drops to 6 if the gateway's installment fee is high; the fee is part
+  of the selection criteria). Candidates: AbacatePay, Asaas, Pagar.me, Mercado Pago. The choice depends on the CNPJ.
+- Stores: the model accepts App Store and Play Store as subscription sources, but purchases are not validated in this
+  phase. Before publishing to the stores, check the rules in force (Apple 3.1.3(b), CADE decisions, Play Billing).
 
-## 3.8 Requisitos legais (antes da cobrança real) **[alvo de lançamento]**
+## 3.8 Legal requirements (before real charging) **[launch target]**
 
-- CNPJ e emissão de NFS-e.
-- Termos de uso e política de privacidade (LGPD: dados de saúde são sensíveis).
-- Direito de arrependimento de 7 dias (CDC) e cancelamento tão simples quanto assinar.
-- Exclusão de conta disponível no app.
-- Política de cancelamento e reembolso (3.4) e regras do preço de fundador e do bônus nos termos.
+- CNPJ and NFS-e issuance.
+- Terms of use and privacy policy (LGPD: health data is sensitive).
+- 7-day right of withdrawal (CDC) and cancelling as simple as subscribing.
+- Account deletion available in the app.
+- Cancellation and refund policy (3.4) and the founder price and bonus rules in the terms.
 
-## 3.9 Preço, anual e card de preços (D115–D117)
+## 3.9 Price, annual plan and pricing card (D115–D117)
 
-| | Mensal | Anual |
+| | Monthly | Annual |
 |---|---|---|
-| Preço | R$ 14,90/mês | R$ 99,90/ano (R$ 8,33/mês, ~44% de desconto) |
-| Pagamento | Cartão recorrente ou Pix Automático | Pix à vista ou cartão em até 12x sem juros |
-| Preço de fundador | — | Assinou no período de lançamento: renova a R$ 99,90 enquanto não cancelar |
-| Selo "Membro fundador" | — | Sim (mesma regra do preço de fundador) |
-| Bônus de perguntas | — | 100 por ano (2.1) |
+| Price | R$ 14,90/month | R$ 99,90/year (R$ 8,33/month, ~44% off) |
+| Payment | Recurring card or Pix Automático | Upfront Pix or card in up to 12 interest-free installments |
+| Founder price | — | Subscribed during the launch period: renews at R$ 99,90 while not cancelled |
+| "Founding member" badge | — | Yes (same rule as the founder price) |
+| Question bonus | — | 100 per year (2.1) |
 
-Os preços estão no plano do servidor **[em vigor]**; a cobrança é **[alvo de lançamento]**. Preço é ponto de partida,
-revisto depois de medir o custo real por usuário Pro. O fim do período de fundador é definido no lançamento e precisa
-ser real (data publicada).
+Prices are in the server's plan **[in effect]**; charging is a **[launch target]**. The price is a starting point,
+revisited after measuring the real cost per Pro user. The end of the founder period is set at launch and must be real
+(a published date).
 
-Card de preços **[alvo de lançamento]**:
-- Anual **já selecionado**, etiqueta "Melhor custo-benefício", preço como "R$ 8,33/mês" com "R$ 99,90 por ano"
-  embaixo, "Economize 44%" e os benefícios (fundador, selo, +100 perguntas de presente).
-- Mensal ao lado, sem destaque.
-- Sem contagem regressiva nem urgência falsa.
+Pricing card **[launch target]**:
+- Annual **preselected**, labeled "Best value", price shown as "R$ 8,33/month" with "R$ 99,90 per year" below,
+  "Save 44%" and the benefits (founder, badge, +100 bonus questions).
+- Monthly next to it, not highlighted.
+- No countdown and no false urgency.
 
-Controle de margem (D118): acompanhar o custo de IA por usuário Pro no mês e no total, comparado à receita líquida.
-Meta: custo de IA abaixo de 25% da receita líquida; acima disso, revisar as cotas dos planos.
+Margin control (D118): track the AI cost per Pro user per month and in total, against net revenue. Target: AI cost below
+25% of net revenue; above that, revise the plans' quotas.
