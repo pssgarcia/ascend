@@ -9,6 +9,8 @@
   },
   "devDependencies": {
     "@ascend/storage": "*",
-    "@electric-sql/pglite": "^0.5.12"
+    "@electric-sql/pglite": "^0.5.12",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1"
   }
 }

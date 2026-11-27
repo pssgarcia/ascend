@@ -9,9 +9,10 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
 ## One-time setup (project owner)
 
 1. Create a free project at https://supabase.com (region: South America / São Paulo).
-2. **SQL Editor** → run **every** file in `supabase/migrations/`, **in order** (0001, 0002, …). Each one is safe to
-   run again. A new migration is run **before** the PR that needs it is merged (a push to `main` publishes the app
-   and the coach server); applied migrations are never edited. Notes per migration:
+2. **SQL Editor** → run the files in `supabase/migrations/` **in order** up to **0018** (0001, 0002, …). Each one is
+   safe to run again. 0018 creates the migration history (`private.schema_migrations`) and records 0001–0018 as
+   applied; from then on CI applies every new migration on the push to `main` (step 2a). Applied migrations are never
+   edited. Notes per migration:
    - **0001, 0002**: the old single `documents` table and the history protection. A new project still runs them,
      since 0004 reads from `documents`.
    - **0003**: optional e-mail to the owner for every new account (step 7). Needs the Vault secrets first.
@@ -51,6 +52,15 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    - **0017**: the coach by plan (D123): `coach_reserve` decides every coach question from the flag, the plan and the
      bonus; the mailbox tables become readable by their own users. Run it before deploying a coach server that relies
      on it.
+2a. **Migrations from CI (#122, D126).** GitHub → Settings → Environments → `production` → secrets:
+   - `SUPABASE_DB_URL`: Supabase → Connect → **Session pooler** connection string (GitHub runners have no IPv6, so
+     not the direct connection), user `postgres.<project-ref>`, with the database password.
+   - `SUPABASE_DB_CA` (recommended): Supabase → Database settings → SSL → download the certificate and paste its
+     PEM text. Without it the connection is encrypted but the server certificate is not verified.
+   The `migrate` job then runs on every push to `main` and the EAS Update waits for it. To see what ran:
+   `select * from private.schema_migrations order by version;`. If a migration fails, its transaction is rolled
+   back, the job goes red and nothing after it runs: fix it in a new PR (the failed file was never recorded, so it
+   can still be edited).
 3. **Authentication → Sign In / Providers → Email**: keep Email enabled, set **Minimum password length** to 8 (the app
    asks new accounts for 8+, D71) and turn on **Confirm email** once step 4 is done. Without confirmation anyone can
    create accounts with any address.
