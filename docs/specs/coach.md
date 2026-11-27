@@ -50,3 +50,11 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   or "not allowed".
 - AI16 Privacy: training data goes only to a provider that keeps no data and does not train on it; when no such
   provider is available, the question fails. The context sent leaves out programs, exact timestamps and long notes.
+
+## Changing the model or the prompt
+
+- AI17 A new coach model, or a prompt change that reaches the model, is enabled only after the live benchmark of
+  GitHub issue #54 passes for it: strict Contract A parse, a complete volume/frequency answer, the engine's loads
+  explained with no competing load, natural pt-BR, no invented evidence, and the privacy policy on every request
+  (repair included). Provider failures (429, 5xx, timeout, no ZDR endpoint) are reported apart and are not quality
+  failures. The offline eval in `packages/tutor/test/contractA.test.ts` must also keep passing.

@@ -3,7 +3,7 @@ import { TutorModelOutputSchema, TutorOutputSchema, buildTrainingContext, determ
 import { REPAIR_MAX_ELAPSED_MS } from "../src/ask";
 import { answerTexts, kgMentions, swapSolicited, validateCoachOutput } from "../src/semantic";
 import { ScriptedGateway, runCoach } from "../src/server";
-import { Clock, coachOutput, runSessions, setup, sets, world, type World } from "./fixtures";
+import { Clock, ROW, benchmarkPerson, coachOutput, runSessions, setup, sets, world } from "./fixtures";
 
 // Contract A, offline: schema, the engine's recommendations in the context, the server-side semantic validator and
 // the coach loop, on a synthetic person modelled on the benchmark fixture (criteria and results in GitHub issue #54):
@@ -11,12 +11,10 @@ import { Clock, coachOutput, runSessions, setup, sets, world, type World } from 
 
 const BENCH = "lib:barbell-bench-press";
 const OHP = "lib:overhead-press-barbell";
-const ROW = "lib:barbell-row";
 const FLY = "lib:dumbbell-fly";
 const LATERAL = "lib:lateral-raise-dumbbell";
 const DB_OHP = "lib:overhead-press-dumbbell";
 
-let w: World;
 let ctx: TrainingContext;
 let routineId: string;
 let rows: { bench: string; ohp: string; row: string };
@@ -26,23 +24,7 @@ const range = { min: 8, max: 10 };
 const work = (kg: number, n = 3) => Array.from({ length: n }, () => ({ type: "normal" as const, target: { repRange: range, weightKg: kg } }));
 
 beforeAll(async () => {
-  w = world();
-  await setup(w, { language: "pt" });
-  const routine = await w.app.routines.create({
-    name: "Push/Pull",
-    exercises: [
-      { exerciseId: BENCH, restSeconds: 120, notes: "", sets: work(100) },
-      { exerciseId: OHP, restSeconds: 120, notes: "", sets: work(50) },
-      { exerciseId: ROW, restSeconds: 120, notes: "", sets: work(80) },
-    ],
-  });
-  routineId = routine.id;
-  rows = { bench: routine.exercises[0]!.id, ohp: routine.exercises[1]!.id, row: routine.exercises[2]!.id };
-  workoutIds = await runSessions(w, routine.id, [
-    { [BENCH]: sets(100, 9, 9, 9), [OHP]: sets(50, 8, 8, 7), [ROW]: sets(80, 9, 9, 8) },
-    { [BENCH]: sets(100, 10, 10, 10), [OHP]: sets(50, 8, 8, 7), [ROW]: sets(80, 9, 9, 8) },
-  ]);
-  ctx = await w.coach().buildContext();
+  ({ ctx, routineId, rows, workoutIds } = await benchmarkPerson());
 });
 
 const engine = () => ctx.deterministicProgression.recommendations;
@@ -493,7 +475,7 @@ describe("coach loop", () => {
 
 // Offline eval: answers shaped like the benchmark's (good ones and the failure modes seen there), run through the
 // whole server loop. A model or prompt change must keep every case at its expected outcome before Coach is enabled;
-// the live re-run (real provider, same cases) is manual and recorded in GitHub issue #54.
+// the live re-run (real provider, same person: eval/live.ts, `npm run eval:live`) is recorded in GitHub issue #54.
 
 describe("offline eval of the benchmark scenarios", () => {
   const benchName = () => ctx.exercises.find((e) => e.exerciseId === BENCH)!.name;

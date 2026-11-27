@@ -74,6 +74,7 @@ npm install
 npm test                 # todos os workspaces
 npm run typecheck
 npm run smoke:api        # carrega os bundles commitados api/*.js em Node puro (CI, #112)
+npm run eval:live --workspace packages/tutor -- --runs 2   # benchmark ao vivo do coach (#54); gasta crédito do OpenRouter, fora do npm test
 npm run lint             # ESLint no monorepo (eslint.config.js); CI falha com qualquer aviso
 npm run dev              # Metro limpo (Expo Go + web em http://localhost:8081) + coach; derruba servidores Expo antigos do projeto (D79)
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)
@@ -117,7 +118,7 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Milestone "CI: gate de verificação": o CI roda lint (#111), testes, typecheck e o smoke dos bundles da API (#112) em todo PR; o push na `main` não testa de novo, só publica o EAS Update. A `main` está protegida (#110): o check `test` do CI precisa passar, com a branch em dia com a `main`, antes de qualquer merge; push direto é barrado, inclusive para o admin.
 - Cache de prompt do coach (#84, D125): em produção só 0,5% do input vinha do cache no prompt `.4` (o OpenRouter espalhava as perguntas entre ~55 provedores). O gateway agora manda `session_id` = hash do contexto; teste ao vivo: seguimento com 98% em cache. Falta medir em produção após o merge (consulta "Coach prompt cache" em `supabase/checks/usage.sql`).
 - Próximos: PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
-- Gates de lançamento abertos: benchmark ao vivo do coach (#54), requisitos legais/CNPJ (#53), decisões pendentes (#52).
+- Gates de lançamento abertos: requisitos legais/CNPJ (#53), decisões pendentes (#52). O benchmark ao vivo do coach (#54) passou em 2026-11-27 (resultado na issue); refazer com o agente `coach-eval-runner` ao mudar modelo ou prompt.
 - Não verificado: revisão da UI pelo usuário no aparelho; paridade visual com o Hevy; teclado/safe area do coach no Android.
 
 ## 7. Como continuar

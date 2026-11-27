@@ -156,6 +156,14 @@ sends it, with the question and the last turns, to the coach server. Behavior ru
   carry `left`, `left_30d`, `bonus_left`, `renews_at`. Logs are one line per stage (`coach_stage`) and one
   `coach_request_end`, through an allowlist serializer (`observability.ts`): never upstream text or personal data.
   Each call is recorded in `coach_calls` (tokens, cost, guardrail codes; D64).
+- **Live eval** (`packages/tutor/eval/`, issue #54, AI17): `npm run eval:live --workspace packages/tutor -- [--model
+  id]... [--runs 2] [--out dir] [--env-file path]` asks the benchmark scenarios (`eval/checks.ts` `SCENARIOS`) of the
+  synthetic person in `test/fixtures.ts` (`benchmarkPerson`, shared with the offline eval) through the real
+  `OpenAIGateway` and `runCoach`, repair included. A wrapper around the SDK's fetch records each request's
+  `provider` policy and each response's provider, tokens and cost; the checks of criteria 1, 2, 3, 5 and 6 are pure
+  functions tested offline (`test/liveEval.test.ts`). It writes `report.json` and `report.md` (every answer's text,
+  for criterion 4) and exits non-zero on a failed or inconclusive criterion. It spends OpenRouter credit, so it is
+  never part of `npm test`; the `coach-eval-runner` agent (`.claude/agents/`) runs it and drafts the #54 comment.
 - **App side** (`apps/mobile/src/core`): `RemoteCoach` (synchronous transport); `coachGenerationClient` and
   `coachGenerationCoordinator` (mailbox transport). The coordinator starts with the runtime, not with the Coach
   screen: it persists a send before submitting it, replays the same send until the server answers, polls with
