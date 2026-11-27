@@ -235,11 +235,11 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   `bundle:vercel-tutor` + `build:web`) and publishes them to production; PRs get preview deployments. No manual web
   deploy.
 - **CI** (`.github/workflows/ci.yml`, D41): `npm run lint` (ESLint, `eslint.config.js`, no warnings allowed), `npm test`,
-  `npm run typecheck` and `npm run smoke:api` on every push and PR. `smoke:api` (`scripts/smoke-vercel-bundle.mjs`)
+  `npm run typecheck` and `npm run smoke:api` on every PR and manual run, not again on the push to `main` (the branch
+  rules below already made the merged code the tested code). `smoke:api` (`scripts/smoke-vercel-bundle.mjs`)
   imports the committed `api/*.js` bundles in plain Node with the coach and Supabase settings removed and makes requests
   that reach neither a model nor the network, so a bundle that fails to load (`ERR_REQUIRE_ESM`, a broken import) fails
-  CI before Vercel deploys it. On a green push
-  to `main`, `.github/scripts/release-check.mjs` decides whether the change is JS-only and publishes an EAS Update to
+  CI before Vercel deploys it. On a push to `main`, `.github/scripts/release-check.mjs` decides whether the change is JS-only and publishes an EAS Update to
   the `production` channel, which installed APKs download at launch (D38); a native change is reported as needing a
   new APK (EAS Build, D37).
 - **Branch rules** (repository ruleset `main`, on the default branch, no bypass, admins included): the CI `test`

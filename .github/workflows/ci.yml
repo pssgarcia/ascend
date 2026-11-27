@@ -1,7 +1,9 @@
 name: CI
 
-# Lint, tests, typecheck and the coach bundle smoke test on every push and pull request. On main, a green run ships the app's JS to
-# installed APKs with EAS Update, unless the push carries a native change (D41).
+# Lint, tests, typecheck and the coach bundle smoke test on every pull request (and manual run). A push to main only
+# publishes: the main ruleset lets in nothing but a PR whose `test` passed while up to date with main (#110), so the
+# merged code is what was tested. It ships the app's JS to installed APKs with EAS Update, unless the push carries a
+# native change (D41).
 on:
   push:
     branches: [main]
@@ -19,6 +21,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +37,6 @@ jobs:
         run: npm run smoke:api
 
   update:
-    needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     concurrency:
