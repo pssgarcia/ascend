@@ -103,8 +103,11 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   documents / 50 MB (`user_storage`, 0013).
 - **Other tables:** coach quota, tickets and call metrics (0006–0008), anonymous usage and error reports (0009),
   in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017).
-- Migrations are applied by hand in the SQL Editor, in order, before the code that needs them is merged; an applied
-  migration is never edited (`docs/DECISIONS.md`, "Migrations → decisions"). `supabase/test/` applies every migration
+- Migrations are applied by CI on the push to `main` (`supabase/migrate`, D126): every file not recorded in
+  `private.schema_migrations` runs in order, one transaction each, with its SHA-256 recorded; a recorded checksum that
+  no longer matches its file stops the deploy, and `.github/scripts/pr-guards.mjs` rejects a PR that edits, deletes or
+  renames a migration already on `main` or leaves a gap in the numbering. Vercel deploys the same push in parallel, so a
+  migration must work with the code still live (add first, remove later). `supabase/test/` applies every migration
   to PGlite and tests RLS and the rules in SQL (D80); `supabase/checks/` holds read-only queries for the owner.
 
 ## Coach server
@@ -248,7 +251,11 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
 - **Branch rules** (repository ruleset `main`, on the default branch, no bypass, admins included): the CI `test`
   check must pass on a commit that is up to date with `main` before it lands, so every change goes through a PR;
   force pushes and deleting `main` are blocked. No review is required: the owner merges.
-- **Database:** migrations run by hand before merging (see "Cloud schema").
+- **Database:** the `migrate` job applies pending migrations (secret `SUPABASE_DB_URL`, optional `SUPABASE_DB_CA`,
+  GitHub environment `production`) and the EAS Update job waits for it (see "Cloud schema").
+- **PR guards** (`.github/scripts/pr-guards.mjs`, in the `test` job): migrations on `main` are immutable, and a PR
+  that changes behaviour code (`src/` of packages and apps, migrations) updates `docs/specs/` or carries the commit
+  trailer `Spec-Change: none (<reason>)`.
 
 ## Security properties and where they are tested
 

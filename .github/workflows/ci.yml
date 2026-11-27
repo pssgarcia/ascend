@@ -1,9 +1,9 @@
 name: CI
 
-# Lint, tests, typecheck and the coach bundle smoke test on every pull request (and manual run). A push to main only
-# publishes: the main ruleset lets in nothing but a PR whose `test` passed while up to date with main (#110), so the
-# merged code is what was tested. It ships the app's JS to installed APKs with EAS Update, unless the push carries a
-# native change (D41).
+# Lint, tests, typecheck, the PR guards and the coach bundle smoke test on every pull request (and manual run). A push
+# to main only publishes: the main ruleset lets in nothing but a PR whose `test` passed while up to date with main
+# (#110), so the merged code is what was tested. It applies the new database migrations (#122, D126), then ships the
+# app's JS to installed APKs with EAS Update, unless the push carries a native change (D41).
 on:
   push:
     branches: [main]
@@ -25,6 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: PR guards (migrations on main are immutable, behaviour changes update a spec; #122)
+        if: github.event_name == 'pull_request'
+        run: node .github/scripts/pr-guards.mjs "origin/${{ github.base_ref }}" HEAD
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -36,7 +41,28 @@ jobs:
       - name: Boot the committed coach bundles (#112)
         run: npm run smoke:api
 
+  migrate:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: supabase-migrations
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Apply pending migrations to Supabase
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_CA: ${{ secrets.SUPABASE_DB_CA }}
+        run: npx tsx supabase/migrate/cli.ts
+
   update:
+    needs: migrate
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     concurrency:
