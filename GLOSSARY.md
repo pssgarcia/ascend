@@ -20,6 +20,11 @@ _Avoid_: premium, plus
 Seven days of **Pro**, once per person, started by the person and asking for no payment.
 _Avoid_: free trial period, demo
 
+**Account gate**:
+The full-screen stop at app open for someone signed out: it explains the account, then signs in or creates one. Never
+shown during a workout.
+_Avoid_: login wall, paywall
+
 **Grant**:
 **Pro** access given without a subscription, for a stated reason (owner, tester, courtesy, **Trial**, **Sponsored Pro**).
 _Avoid_: comp, override, manual entitlement

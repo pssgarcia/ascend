@@ -1,11 +1,12 @@
 # Accounts and sync: behavior rules
 
 **Living spec.** It states the rules the app follows **today**. A PR that changes one of these behaviors updates this
-file in the same PR. The reasons live in `docs/DECISIONS.md` (D21, D27, D29, D31, D53, D55, D88, D89, D92, D108);
+file in the same PR. The reasons live in `docs/DECISIONS.md` (D21, D27, D29, D31, D53, D55, D88, D89, D92, D108, D127);
 how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
 
-- Y1 The app is local-first: everything works without an account and without signal. Signing in (e-mail and
-  password) keeps a copy of the person's data in the cloud, so it comes back after a reinstall or on another device.
+- Y1 The app requires an account (D127) and is local-first: once signed in, everything works without signal. The
+  account (e-mail and password) keeps a copy of the person's data in the cloud, so it comes back after a reinstall or
+  on another device.
 - Y2 Synced: profile, custom exercises, routine folders, routines and their versions, programs, completed workouts and
   their revisions, coach suggestions, diet protocols and diet days. Not synced: the workout in progress, device
   settings (theme, coach server address, hidden tips), coach conversations and the cached plan.
@@ -29,9 +30,17 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
 - Y9 A routine refused because of the plan's routine limit stays on the device, usable, and is marked "Not synced:
   Free plan limit"; it is offered again on every sync, so it goes up after an upgrade or once there is room
   (`pro.md` 2.2).
-- Y10 A device belongs to one account. An empty device is bound to the account that signs in. A device with data of
-  another account, or with data from no account, does not sync until the person chooses to add that data to the
-  account or erase it.
-- Y11 Signing out asks whether to keep the data on the device or remove it (remove is preselected on the web, keep on
-  the phone). Removing first syncs and waits; if that sync fails, the person is warned that the latest changes are not
-  backed up. Coach conversations always leave with the account. The account's other devices stay signed in.
+- Y10 A device belongs to one account. A device nobody owns (empty, or with data from no account) is bound to the
+  account that signs in, and its data goes up automatically, merged with what the account already has (Y4); nothing is
+  deleted. A device with another account's data does not sync until the person chooses to erase it and use this
+  account (or signs out).
+- Y11 Signing out always removes the account's data from the device: it first syncs and waits; if that sync fails,
+  the person is warned that the latest changes are not backed up and can cancel or sign out anyway. Another account's
+  data on the device (Y10) is not this account's and stays. Coach conversations always leave with the account. The
+  account's other devices stay signed in.
+- Y12 Account gate: someone signed out is stopped at app open by a full-screen gate that explains the account (kept if
+  the phone changes or is lost, phone and computer, the base for the coach) before the sign-in / create-account form.
+  It never appears during a workout: with one in progress it waits until the workout is finished or discarded. It is
+  checked again on every return to the app. Without a connection: a device with no data shows "connect to create your
+  account"; a device that already has data stays usable and is gated on the next open with a connection; a signed-in
+  person is never gated.
