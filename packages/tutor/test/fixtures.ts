@@ -1,11 +1,12 @@
 import { createAppServices, type AppServices } from "@ascend/app";
 import type { IdGenerator, Storage } from "@ascend/domain";
 import { createMemoryStorage } from "@ascend/storage";
-import { CoachService, type PlanReader, type TutorOutput } from "../src";
+import { CoachService, type PlanReader, type TrainingContext, type TutorOutput } from "../src";
 import { InProcessCoach, type ModelGateway } from "../src/server";
 
 export const BENCH = "lib:barbell-bench-press";
 export const OHP = "lib:overhead-press-barbell";
+export const ROW = "lib:barbell-row";
 export const SQUAT = "lib:back-squat";
 export const CURL = "lib:dumbbell-curl";
 export const DAY = 86_400_000;
@@ -100,6 +101,39 @@ export async function runSessions(w: World, routineId: string, sessions: Array<R
 }
 
 export const sets = (kg: number, ...reps: number[]): SetPlan => reps.map((r) => [kg, r]);
+
+export interface BenchmarkPerson {
+  w: World;
+  ctx: TrainingContext;
+  routineId: string;
+  rows: { bench: string; ohp: string; row: string };
+  workoutIds: string[];
+}
+
+/**
+ * The synthetic person of the Contract A benchmark (GitHub issue #54), shared by the offline eval (contractA.test.ts) and
+ * the live one (eval/live.ts): two Push/Pull sessions, so the engine raises bench 100 -> 102.5 and holds overhead press
+ * at 50 and barbell row at 80.
+ */
+export async function benchmarkPerson(): Promise<BenchmarkPerson> {
+  const w = world();
+  await setup(w, { language: "pt" });
+  const work = (kg: number) => Array.from({ length: 3 }, () => ({ type: "normal" as const, target: { repRange: { min: 8, max: 10 }, weightKg: kg } }));
+  const routine = await w.app.routines.create({
+    name: "Push/Pull",
+    exercises: [
+      { exerciseId: BENCH, restSeconds: 120, notes: "", sets: work(100) },
+      { exerciseId: OHP, restSeconds: 120, notes: "", sets: work(50) },
+      { exerciseId: ROW, restSeconds: 120, notes: "", sets: work(80) },
+    ],
+  });
+  const rows = { bench: routine.exercises[0]!.id, ohp: routine.exercises[1]!.id, row: routine.exercises[2]!.id };
+  const workoutIds = await runSessions(w, routine.id, [
+    { [BENCH]: sets(100, 9, 9, 9), [OHP]: sets(50, 8, 8, 7), [ROW]: sets(80, 9, 9, 8) },
+    { [BENCH]: sets(100, 10, 10, 10), [OHP]: sets(50, 8, 8, 7), [ROW]: sets(80, 9, 9, 8) },
+  ]);
+  return { w, ctx: await w.coach().buildContext(), routineId: routine.id, rows, workoutIds };
+}
 
 /** Hash of everything recorded: workouts (including deleted) and their revisions. */
 export async function historySnapshot(storage: Storage): Promise<string> {
