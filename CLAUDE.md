@@ -8,17 +8,15 @@ Duas entregas, uma sobre a outra:
 - **A. Rastreador de treino** funcional, inspirado no comportamento do app Hevy (Android), implementado de forma independente.
 - **B. AI Fitness Tutor** em cima do rastreador: lê o histórico real e **propõe** mudanças em rotinas; o usuário aceita/recusa.
 
-Origem: engenharia reversa **estática** do APK do Hevy (REA + JADX + decompilador Hermes). Os achados são **hipóteses estáticas, não validadas em runtime**. Notas e evidências ficam **fora** deste repo: `C:\dev\docs\reverse-engineering\hevy\` (README, architecture, workout-lifecycle, exercise-library, routines-and-programs, history-and-progression, persistence-and-sync, evidence-ledger, independent-domain-model, `artifacts/`).
-
 Regras inegociáveis do projeto:
 1. **Clean-room**: nenhum código, dado, imagem, fonte, nome ou marca do Hevy. Biblioteca de exercícios escrita do zero. Só estrutura/comportamento inspirados (abas, claro/escuro); a identidade visual é própria (D75).
 2. **O tutor nunca altera treinos concluídos.** Histórico é imutável; só o usuário revisa (`reviseWorkout(actor='user')` → `WorkoutRevision`, trilha auditável). O tutor só recebe leitura (`HistoryReader`) e só propõe `Recommendation` com mudanças tipadas em **rotinas**; `applyRecommendation` é apenas do usuário e cria nova versão da rotina.
 3. Evidência separada de decisão de projeto (docs/DECISIONS.md é append-only).
-4. Chave da Anthropic **nunca** vai no app; só em `apps/api`.
+4. Chave do provedor de modelo (`TUTOR_API_KEY`: OpenRouter por padrão, ou Anthropic) **nunca** vai no app; só em `apps/api`.
 5. **Premissa de treino: progressão a cada treino.** O usuário sempre tenta superar o treino anterior. Dupla progressão = bateu o topo da faixa de repetições em todas as séries de trabalho **no último treino** → sobe uma carga (D49). Nunca exigir duas ou mais sessões. **Uma rep a mais também é progressão** (D50): abaixo do topo da faixa, a meta de cada série é 1 rep a mais que no último treino com a mesma carga; ao chegar no topo, sugere subir a carga; com carga nova, a meta volta ao mínimo da faixa. Regras, dicas no treino e o coach de IA partem dessa premissa.
-6. Não copiar/rebuildar/executar o APK. Não capturar a tela inteira do celular do usuário (já houve um deslize de privacidade: screenshot via adb capturou a tela toda; foi apagada sem ser vista).
+6. Não capturar a tela inteira do celular do usuário (já houve um deslize de privacidade: screenshot via adb capturou a tela toda; foi apagada sem ser vista).
 
-## 2. Layout do monorepo (`C:\dev\ai-fitness-tutor`, npm workspaces, TypeScript)
+## 2. Layout do monorepo (npm workspaces, TypeScript)
 
 | Caminho | Papel |
 |---|---|

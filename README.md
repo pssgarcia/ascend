@@ -5,7 +5,7 @@ A local-first workout tracker with an AI coach that reads your real training dat
 - **Tracker**: exercise library, routines and programs (versioned), workouts with set logging and rest timers, history, personal records, charts and streaks. Everything is stored on the device.
 - **Coach**: suggestions grounded in your logged training. Fixed rules (double progression, plateau detection) work offline. An optional AI coach (Claude) builds or adapts routines. The coach can only propose changes to routines; you accept or dismiss each one; accepted changes become new routine versions; **completed workouts are never edited by the coach** (enforced by types, module boundaries and tests).
 
-This is an independent implementation. The behavior was informed by a static study of a commercial workout app (notes live outside this repo in `C:\dev\docs\reverse-engineering\hevy`); no source code, data, assets or branding from it are used.
+This is an independent implementation: no source code, data, assets or branding from any other workout app are used.
 
 ## Layout
 
