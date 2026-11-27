@@ -9,7 +9,7 @@ import { dietTodayKey, loadDietToday } from "../../src/screens/Diet";
 import { loadProfileData, PROFILE_DATA_KEY } from "../../src/screens/Profile";
 import { loadTrainData, TRAIN_DATA_KEY } from "../../src/screens/Train";
 import { useWide } from "../../src/core/device";
-import { loginPromptDismissed, namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
+import { namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
 import { t } from "../../src/i18n";
 import { ActiveWorkoutBar } from "../../src/ui/ActiveWorkoutBar";
 import { Icon, type IconName } from "../../src/ui/graphics";
@@ -54,20 +54,6 @@ const TabButton = React.forwardRef<View, { label: string; icon: IconName; isFocu
     </Pressable>
   );
 });
-
-/** Opens the sign-in screen once per app start while signed out, until the user picks "Not now". */
-function LoginPrompt() {
-  const router = useRouter();
-  const cloud = useCloud();
-  const shown = React.useRef(false);
-  React.useEffect(() => {
-    if (shown.current || !cloud.configured || !cloud.ready || cloud.email || loginPromptDismissed()) return;
-    shown.current = true;
-    const id = setTimeout(() => router.push("/login"), 300);
-    return () => clearTimeout(id);
-  }, [cloud.configured, cloud.ready, cloud.email, router]);
-  return null;
-}
 
 /**
  * Asks signed-in people without a name what to call them (D71), once, after the first sync of the session (a name
@@ -119,7 +105,6 @@ export default function TabsLayout() {
         <TabSlot style={{ flex: 1 }} />
         {wide ? null : <CoachFab />}
       </View>
-      <LoginPrompt />
       <NamePrompt />
       <Prefetch />
       <ActiveWorkoutBar />

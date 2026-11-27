@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
-import { useCloud } from "../core/CloudProvider";
 import { canTrainHere, useContentColumn } from "../core/device";
 import { dismissInstallHint, installHintDismissed, useInstallApp } from "../core/installApp";
 import { t, tn } from "../i18n";
@@ -17,7 +16,6 @@ import { WorkoutPost } from "../ui/WorkoutPost";
 export default function Home() {
   const router = useRouter();
   const { profile } = useApp();
-  const cloud = useCloud();
   const { data, loading } = useData(async (rt) => {
     const list = await rt.app.history.list();
     return { list, records: workoutRecordCounts(list, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }) };
@@ -26,8 +24,8 @@ export default function Home() {
   const column = useContentColumn();
   const install = useInstallApp();
   const [hintDismissed, setHintDismissed] = useState(installHintDismissed);
-  // Web only (the APK is already installed); it waits for the sign-in card to go so only one shows at a time.
-  const showInstall = Platform.OS === "web" && !install.installed && !hintDismissed && !(cloud.configured && cloud.ready && !cloud.email);
+  // Web only: the APK is already installed.
+  const showInstall = Platform.OS === "web" && !install.installed && !hintDismissed;
 
   const open = useCallback((id: string) => router.push(`/history/${id}`), [router]);
   const renderItem = useCallback(
@@ -40,16 +38,6 @@ export default function Home() {
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm }}>
         <TabTitle title={t("Home")} />
       </View>
-      {cloud.configured && cloud.ready && !cloud.email ? (
-        <Pressable onPress={() => router.push("/login")} accessibilityRole="button" style={({ pressed }) => ({ marginHorizontal: space.lg, marginBottom: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: pressed ? colors.surface2 : colors.accentSoft, flexDirection: "row", alignItems: "center", gap: space.md })}>
-          <Icon name="user" size={22} color={colors.accent} />
-          <View style={{ flex: 1 }}>
-            <T style={{ fontWeight: "600" }}>{t("Save your workouts to the cloud")}</T>
-            <T v="small" color={colors.muted}>{t("Sign in so nothing is lost if you change phones.")}</T>
-          </View>
-          <Icon name="chevronRight" size={18} color={colors.accent} />
-        </Pressable>
-      ) : null}
       {showInstall ? (
         <View style={{ marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: colors.accentSoft, flexDirection: "row", alignItems: "center" }}>
           <Pressable onPress={() => router.push("/install-app")} accessibilityRole="button" testID="install-hint" style={({ pressed }) => ({ flex: 1, padding: space.md, borderRadius: radius.lg, opacity: pressed ? 0.7 : 1, flexDirection: "row", alignItems: "center", gap: space.md })}>

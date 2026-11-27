@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { SyncDoc, SyncRemote } from "@ascend/storage";
 import React from "react";
-import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider, useApp } from "../src/core/AppProvider";
 import { CloudProvider, useCloud } from "../src/core/CloudProvider";
@@ -116,46 +115,43 @@ describe("device owner", () => {
     expect(await rtRef.storage.owner.get()).toBe(A.id);
   });
 
-  it("a second account after a failed first sync is foreign and none of the first account's documents are pushed", async () => {
-    await mount();
-    await signInAs(A);
-    await waitFor(() => expect(cloudRef.status).toBe("idle"));
-    await rtRef.app.routines.create({ name: "A's routine" });
-    mockRemote.push.mockReset().mockRejectedValue(new Error("rejected"));
-    await act(async () => cloudRef.syncNow());
-    expect(cloudRef.status).toBe("error");
-    mockRemote.push.mockClear();
-    mockRemote.pull.mockClear();
-
-    await act(async () => cloudRef.signOut());
+  it("a device holding another account's data is foreign: nothing of it is pushed and nothing is pulled", async () => {
+    await mount(seedWorkout);
+    await rtRef.storage.owner.set(A.id);
     await signInAs(B);
     await waitFor(() => expect(cloudRef.status).toBe("foreign"));
     expect(mockRemote.push).not.toHaveBeenCalled();
     expect(mockRemote.pull).not.toHaveBeenCalled();
+    expect((await rtRef.app.routines.list()).length).toBe(1);
   });
 
-  it("asks before taking local data that belongs to no account, and syncs it only after the user agrees", async () => {
-    await mount(seedWorkout);
+  it("the first sign-in on a device with data from no account adds it to the account and merges it with the cloud", async () => {
+    const cloud = new Map<string, SyncDoc>();
+    mockRemote.pull.mockImplementation(async () => [...cloud.values()]);
+    mockRemote.push.mockImplementation(async (docs: SyncDoc[]) => {
+      for (const d of docs) cloud.set(d.key, d);
+      return { rejected: [] };
+    });
+    await mount();
     await signInAs(A);
-    await waitFor(() => expect(cloudRef.status).toBe("unclaimed"));
-    expect(mockRemote.pull).not.toHaveBeenCalled();
-    expect(mockRemote.push).not.toHaveBeenCalled();
-    expect(await rtRef.storage.owner.get()).toBeUndefined();
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    await rtRef.app.routines.createFolder("From the cloud");
+    await act(async () => void (await cloudRef.syncNow()));
+    await act(async () => void (await cloudRef.signOut()));
+    expect(await rtRef.app.routines.folders()).toEqual([]);
 
-    await fireEvent.press(await screen.findByText("Add this phone's data to a@example.com"));
+    // Used without an account, then signed in: no question, nothing deleted on either side.
+    const local = await rtRef.app.routines.create({ name: "Made on this phone" });
+    await rtRef.app.profile.save({ displayName: "Ana", bodyweightKg: 70 });
+    mockRemote.push.mockClear();
+    await signInAs(A);
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     expect(await rtRef.storage.owner.get()).toBe(A.id);
-    expect(pushedKeys().length).toBeGreaterThan(0);
-  });
-
-  it("a device holding only someone's profile is not given to the next account, and nothing is pushed", async () => {
-    await mount(async (rt) => {
-      await rt.app.profile.save({ displayName: "Ana", bodyweightKg: 70, constraints: ["knee"] });
-    });
-    await signInAs(B);
-    await waitFor(() => expect(cloudRef.status).toBe("unclaimed"));
-    expect(mockRemote.push).not.toHaveBeenCalled();
-    expect(await rtRef.storage.owner.get()).toBeUndefined();
+    expect(pushedKeys()).toContain(`routine:${local.id}`);
+    expect(mockRemote.push.mock.calls.flatMap((c) => c[0] as SyncDoc[]).filter((d) => d.deleted)).toEqual([]);
+    expect((await rtRef.app.routines.folders()).map((f) => f.name)).toEqual(["From the cloud"]);
+    expect((await rtRef.app.routines.list()).map((r) => r.name)).toEqual(["Made on this phone"]);
+    expect((await rtRef.storage.profile.get())?.displayName).toBe("Ana");
   });
 
   it("an emptied device bound again to an account starts from a clean sync state and deletes nothing in the cloud", async () => {
@@ -172,8 +168,6 @@ describe("device owner", () => {
     await act(async () => cloudRef.syncNow());
     expect(pushedKeys().some((k) => k.startsWith("folder:"))).toBe(true);
     await act(async () => cloudRef.signOut());
-    // Erased while A was away (another account took the device over).
-    await rtRef.storage.wipe();
     mockRemote.push.mockClear();
 
     await signInAs(A);
@@ -221,7 +215,6 @@ describe("device owner", () => {
     });
     await waitFor(() => expect(appRef.profile.displayName).toBe("Alice"));
     await act(async () => void (await cloudRef.syncNow()));
-    await act(async () => void (await cloudRef.signOut()));
     await signInAs(B);
     await waitFor(() => expect(cloudRef.status).toBe("foreign"));
     mockAuth.updateUser.mockClear();
@@ -264,15 +257,14 @@ describe("sign out", () => {
     expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 
-  it("removing the data empties the device and clears the owner and sync state", async () => {
+  it("empties the device and clears the owner and sync state", async () => {
     await mount(seedWorkout);
     await rtRef.storage.owner.set(A.id);
     await rtRef.app.profile.save({ displayName: "Ana" });
     await signInAs(A);
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     await fireEvent.press(await screen.findByText("Sign out"));
-    await fireEvent.press(await screen.findByTestId("signout-remove"));
-    await fireEvent.press(screen.getByTestId("signout-confirm"));
+    await fireEvent.press(await screen.findByTestId("signout-confirm"));
     await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: "local" }));
     await waitFor(async () => expect(await rtRef.storage.profile.get()).toBeUndefined());
     expect(await rtRef.storage.history.listWorkouts({ includeDeleted: true })).toEqual([]);
@@ -283,13 +275,13 @@ describe("sign out", () => {
     expect(mockKv.get(`sync-state:${A.id}`) || null).toBeNull();
   });
 
-  it("removing the data also ends the workout in progress on screen", async () => {
+  it("also ends the workout in progress on screen", async () => {
     await mount();
     await signInAs(A);
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     await act(async () => void (await sessionRef.start({ kind: "empty" })));
     expect(sessionRef.session).toBeDefined();
-    await act(async () => cloudRef.signOut({ removeData: true }));
+    await act(async () => cloudRef.signOut());
     await waitFor(() => expect(sessionRef.session).toBeUndefined());
   });
 
@@ -300,7 +292,6 @@ describe("sign out", () => {
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     mockAuth.signOut.mockResolvedValue({ error: { message: "network down" } });
     await openSheet();
-    await fireEvent.press(screen.getByTestId("signout-remove"));
     await fireEvent.press(screen.getByTestId("signout-confirm"));
     expect(await screen.findByText("Could not sign out: network down")).toBeTruthy();
     expect(screen.getByTestId("signout-confirm")).toBeTruthy();
@@ -320,33 +311,24 @@ describe("sign out", () => {
       mockAuth.user = undefined;
       return { error: { message: "Failed to fetch" } };
     });
-    await act(async () => void expect(await cloudRef.signOut({ removeData: true })).toBe("signed_out"));
+    await act(async () => void expect(await cloudRef.signOut()).toBe("signed_out"));
     expect(cloudRef.email).toBeUndefined();
     expect(await rtRef.app.routines.list({ includeArchived: true })).toEqual([]);
     expect(await rtRef.storage.owner.get()).toBeUndefined();
     expect(rtRef.chats.list()).toEqual([]);
   });
 
-  it.each([
-    ["foreign", async (rt: Runtime) => rt.storage.owner.set(A.id)],
-    ["unclaimed", async () => {}],
-  ] as const)("on a %s device only keeping the data is offered, even on the web", async (state, setOwner) => {
-    jest.replaceProperty(Platform, "OS", "web");
-    try {
-      await mount(seedWorkout);
-      await setOwner(rtRef);
-      await signInAs(B);
-      await waitFor(() => expect(cloudRef.status).toBe(state));
-      await openSheet();
-      expect(screen.queryByTestId("signout-remove")).toBeNull();
-      expect(screen.queryByText(/backed up/)).toBeNull();
-      expect(screen.getByTestId("signout-keep").props.accessibilityState.selected).toBe(true);
-      await fireEvent.press(screen.getByTestId("signout-confirm"));
-      await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalled());
-      expect((await rtRef.app.routines.list()).length).toBe(1);
-    } finally {
-      jest.restoreAllMocks();
-    }
+  it("on a foreign device signs out without erasing the other account's data", async () => {
+    await mount(seedWorkout);
+    await rtRef.storage.owner.set(A.id);
+    await signInAs(B);
+    await waitFor(() => expect(cloudRef.status).toBe("foreign"));
+    await openSheet();
+    expect(screen.getByText("The data on this device belongs to another account and stays here.")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("signout-confirm"));
+    await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalled());
+    expect((await rtRef.app.routines.list()).length).toBe(1);
+    expect(await rtRef.storage.owner.get()).toBe(A.id);
   });
 
   it("backs up a change not synced yet before removing the data", async () => {
@@ -355,84 +337,32 @@ describe("sign out", () => {
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     const routine = await rtRef.app.routines.create({ name: "Edited just now" });
     mockRemote.push.mockClear();
-    await act(async () => void expect(await cloudRef.signOut({ removeData: true })).toBe("signed_out"));
+    await act(async () => void expect(await cloudRef.signOut()).toBe("signed_out"));
     expect(pushedKeys()).toContain(`routine:${routine.id}`);
     expect(await rtRef.app.routines.list()).toEqual([]);
   });
 
-  it("a failed last sync erases nothing until the user chooses to remove anyway", async () => {
+  it("a failed last sync erases nothing until the user signs out anyway, and can be cancelled", async () => {
     await mount();
     await signInAs(A);
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     await rtRef.app.routines.create({ name: "Offline edit" });
     mockRemote.pull.mockRejectedValue(new Error("offline"));
     await openSheet();
-    await fireEvent.press(screen.getByTestId("signout-remove"));
     await fireEvent.press(screen.getByTestId("signout-confirm"));
     expect(await screen.findByTestId("signout-unsynced")).toBeTruthy();
     expect(mockAuth.signOut).not.toHaveBeenCalled();
     expect((await rtRef.app.routines.list()).length).toBe(1);
-    expect(screen.getByTestId("signout-keep").props.accessibilityState.selected).toBe(true);
+    expect(cloudRef.email).toBe(A.email);
 
-    await fireEvent.press(screen.getByTestId("signout-remove"));
-    expect(screen.getByTestId("signout-confirm")).toHaveTextContent("Remove anyway");
+    await fireEvent.press(screen.getByText("Cancel"));
+    expect(mockAuth.signOut).not.toHaveBeenCalled();
+    await openSheet();
+    await fireEvent.press(screen.getByTestId("signout-confirm"));
+    expect(await screen.findByTestId("signout-unsynced")).toBeTruthy();
+    expect(screen.getByTestId("signout-confirm")).toHaveTextContent("Sign out anyway");
     await fireEvent.press(screen.getByTestId("signout-confirm"));
     await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: "local" }));
     await waitFor(async () => expect(await rtRef.app.routines.list()).toEqual([]));
-  });
-
-  it("keeping the data leaves it and the owner in place", async () => {
-    await mount(seedWorkout);
-    await rtRef.storage.owner.set(A.id);
-    await signInAs(A);
-    await waitFor(() => expect(cloudRef.status).toBe("idle"));
-    await fireEvent.press(await screen.findByText("Sign out"));
-    await fireEvent.press(await screen.findByTestId("signout-keep"));
-    await fireEvent.press(screen.getByTestId("signout-confirm"));
-    await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalled());
-    expect((await rtRef.app.routines.list()).length).toBe(1);
-    expect(await rtRef.storage.owner.get()).toBe(A.id);
-  });
-
-  it("pre-selects keeping the data on a phone", async () => {
-    await mount();
-    await signInAs(A);
-    await waitFor(() => expect(cloudRef.status).toBe("idle"));
-    await openSheet();
-    expect(screen.getByTestId("signout-keep").props.accessibilityState.selected).toBe(true);
-  });
-
-  it("pre-selects removing the data on the web for every sign-out, even after someone chose to keep it", async () => {
-    jest.replaceProperty(Platform, "OS", "web");
-    try {
-      await mount();
-      await signInAs(A);
-      await waitFor(() => expect(cloudRef.status).toBe("idle"));
-      await openSheet();
-      await fireEvent.press(screen.getByTestId("signout-keep"));
-      await fireEvent.press(screen.getByTestId("signout-confirm"));
-      await waitFor(() => expect(cloudRef.email).toBeUndefined());
-      await signInAs(B);
-      await waitFor(() => expect(cloudRef.status).toBe("foreign"));
-      await act(async () => cloudRef.adoptDevice());
-      await waitFor(() => expect(cloudRef.status).toBe("idle"));
-      await openSheet();
-      expect(screen.getByTestId("signout-remove").props.accessibilityState.selected).toBe(true);
-    } finally {
-      jest.restoreAllMocks();
-    }
-  });
-
-  it("pre-selects removing the data on the web, where computers are shared", async () => {
-    jest.replaceProperty(Platform, "OS", "web");
-    try {
-      await mount();
-      await signInAs(A);
-      await waitFor(() => expect(cloudRef.status).toBe("idle"));
-      await openSheet();
-      expect(screen.getByTestId("signout-remove").props.accessibilityState.selected).toBe(true);
-    } finally {
-      jest.restoreAllMocks();
-    }
   });
 });

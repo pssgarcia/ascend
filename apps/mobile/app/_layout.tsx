@@ -14,6 +14,7 @@ import { SessionProvider } from "../src/core/SessionProvider";
 import { telemetry } from "../src/core/telemetry";
 import { WebAnalytics } from "../src/core/WebAnalytics";
 import { WorkoutNotification } from "../src/core/WorkoutNotification";
+import { AccountGate } from "../src/screens/AccountGate";
 import { StackWorkoutBar } from "../src/ui/ActiveWorkoutBar";
 import { SideNav } from "../src/ui/SideNav";
 import { colors } from "../src/ui/theme";
@@ -81,6 +82,7 @@ export default function RootLayout() {
                 </Stack>
                 <StackWorkoutBar />
               </Shell>
+              <AccountGate />
               <WorkoutNotification />
               <CrashOverlay />
               <ScreenTracker />
