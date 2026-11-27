@@ -1,7 +1,7 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
 import { TutorModelOutputSchema, type TutorOutput } from "../src";
-import { createCoachObserver, handleTutorRequest, OpenAIGateway, renderUserTurn, SYSTEM_PROMPT, type CoachObserver, type TutorEnv } from "../src/server";
+import { cacheSessionKey, createCoachObserver, handleTutorRequest, OpenAIGateway, renderUserTurn, SYSTEM_PROMPT, type CoachObserver, type TutorEnv } from "../src/server";
 import { QUOTA, BENCH, coachOutput, world } from "./fixtures";
 
 // The real OpenAI SDK parser and the real server handler, with ONLY the HTTP transport mocked: what the production path does
@@ -240,9 +240,11 @@ describe("structured-output failures are output failures, never a generic 500 (r
       expect(c.body).toMatchObject({ model: "deepseek/deepseek-v4.1-flash-1017", max_output_tokens: 16000, provider: { zdr: true, data_collection: "deny", require_parameters: true } });
       expect(c.body).not.toHaveProperty("models");
       // Tracing metadata (request id, attempt, deadline) never enters the provider request.
-      expect(Object.keys(c.body).sort()).toEqual(["input", "instructions", "max_output_tokens", "model", "provider", "text"]);
+      expect(Object.keys(c.body).sort()).toEqual(["input", "instructions", "max_output_tokens", "model", "provider", "session_id", "text"]);
       expect(JSON.stringify(c.body)).not.toMatch(new RegExp(REQUEST_ID));
     }
+    // The repair goes where the first attempt's prefix is cached.
+    expect(new Set(h.calls.map((c) => c.body.session_id)).size).toBe(1);
   });
 
   it("the outgoing request body equals buildParams on the real schema (no schema mirror), with strict structured output", async () => {
@@ -256,6 +258,7 @@ describe("structured-output failures are output failures, never a generic 500 (r
       input: renderUserTurn(context, "help me"),
       text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
       provider: { zdr: true, data_collection: "deny", require_parameters: true },
+      session_id: cacheSessionKey(context),
     });
     expect(params.text.format.strict).toBe(true);
     // The requested model and the one that answered are recorded separately.

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { ModelInfo } from "@ascend/domain";
@@ -223,6 +224,16 @@ export class AnthropicGateway implements ModelGateway {
 
 export const DEFAULT_OPENAI_MODEL = "gpt-5.5";
 
+/**
+ * Routing key for the provider's prompt cache (#84): a digest of the cacheable prefix (prompt version and training
+ * context), so every question about the same data lands where that prefix is already cached. Without it OpenRouter
+ * spreads the questions of a conversation across upstream providers and the cache never hits. It names no account.
+ */
+export function cacheSessionKey(context: TrainingContext): string {
+  const prefix = renderUserTurnParts(context, "").context;
+  return `coach-${createHash("sha256").update(`${PROMPT_VERSION}\n${prefix}`).digest("hex").slice(0, 32)}`;
+}
+
 export interface OpenAIGatewayOptions {
   apiKey?: string;
   model?: string;
@@ -277,6 +288,7 @@ export class OpenAIGateway implements ModelGateway {
 
   /** The request body, exposed for tests: what leaves for the provider. */
   buildParams(req: TutorRequest) {
+    const key = cacheSessionKey(req.context);
     return {
       model: this.model,
       max_output_tokens: this.maxOutputTokens,
@@ -284,7 +296,8 @@ export class OpenAIGateway implements ModelGateway {
       input: renderUserTurn(req.context, req.request, req.priorIssues, req.history, req.replyContext),
       text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
       // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
-      ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY } } : {}),
+      ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY }, session_id: key } : {}),
+      ...(this.provider === "openai" ? { prompt_cache_key: key } : {}),
     };
   }
 

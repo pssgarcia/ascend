@@ -2,6 +2,7 @@
 
 // packages/tutor/src/server.ts
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash as createHash2 } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import OpenAI from "openai";
@@ -2738,6 +2739,11 @@ var AnthropicGateway = class {
   }
 };
 var DEFAULT_OPENAI_MODEL = "gpt-5.5";
+function cacheSessionKey(context) {
+  const prefix = renderUserTurnParts(context, "").context;
+  return `coach-${createHash2("sha256").update(`${PROMPT_VERSION}
+${prefix}`).digest("hex").slice(0, 32)}`;
+}
 var OpenAIGateway = class {
   info;
   client;
@@ -2768,6 +2774,7 @@ var OpenAIGateway = class {
   }
   /** The request body, exposed for tests: what leaves for the provider. */
   buildParams(req) {
+    const key2 = cacheSessionKey(req.context);
     return {
       model: this.model,
       max_output_tokens: this.maxOutputTokens,
@@ -2775,7 +2782,8 @@ var OpenAIGateway = class {
       input: renderUserTurn(req.context, req.request, req.priorIssues, req.history, req.replyContext),
       text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
       // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
-      ...this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY } } : {}
+      ...this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY }, session_id: key2 } : {},
+      ...this.provider === "openai" ? { prompt_cache_key: key2 } : {}
     };
   }
   async generate(req, execution) {

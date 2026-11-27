@@ -253,8 +253,10 @@ describe("OpenAIGateway", () => {
     expect(String(a.input)).toMatch(/<training_context>[\s\S]*previous_attempt_problems[\s\S]*bad weight/);
     expect((a.text as { format: { type: string; strict: boolean } }).format).toMatchObject({ type: "json_schema", strict: true });
     expect(a.max_output_tokens).toBeGreaterThanOrEqual(MIN_OUTPUT_TOKENS);
-    // Plain OpenAI gets no OpenRouter routing preferences.
+    // Plain OpenAI gets no OpenRouter routing preferences; its native cache routing key takes the session's place.
     expect(a).not.toHaveProperty("provider");
+    expect(a).not.toHaveProperty("session_id");
+    expect(a.prompt_cache_key).toMatch(/^coach-[0-9a-f]{32}$/);
   });
 
   it("surfaces refusals, truncation, unparseable output and API errors as GatewayError", async () => {
@@ -303,6 +305,23 @@ describe("OpenRouter (DeepSeek V4.1 Flash) via the OpenAI-compatible gateway", (
       for (const fallback of ["models", "route", "transforms"]) expect(a).not.toHaveProperty(fallback);
     }
     expect(Object.isFrozen(OPENROUTER_PROVIDER_POLICY)).toBe(true);
+  });
+
+  it("keeps the questions of one context on one upstream provider with a session_id derived from the cacheable prefix (#84)", async () => {
+    const { client, calls } = fakeOpenAI(completed());
+    const gw = new OpenAIGateway({ provider: "openrouter", client });
+    const context = await ctx();
+    await gw.generate({ request: "how is my bench?", context });
+    await gw.generate({ request: "and my squat?", context, history: [{ role: "user", text: "how is my bench?" }, { role: "coach", text: "Up 2.5 kg." }] });
+    await gw.generate({ request: "and my squat?", context, priorIssues: ["fix it"] });
+    await gw.generate({ request: "how is my bench?", context: { ...context, windowWeeks: context.windowWeeks + 1 } });
+    const keys = calls.map((a) => a.session_id);
+    expect(keys[0]).toMatch(/^coach-[0-9a-f]{32}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).toBe(keys[0]);
+    expect(keys[3]).not.toBe(keys[0]);
+    expect(JSON.stringify(keys)).not.toMatch(/bench|squat/);
+    for (const a of calls) expect(a).not.toHaveProperty("prompt_cache_key");
   });
 
   it("the output budget never goes below 8000 (reasoning models truncate under it) and is capped", () => {
