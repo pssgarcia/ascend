@@ -1,6 +1,6 @@
 # CLAUDE.md — Ascend (Hevy-inspired tracker + AI Fitness Tutor)
 
-Contexto completo para continuar o projeto sem a conversa original. Idioma de trabalho com o usuário: **português (pt-BR)**. Código, nomes e commits em inglês.
+Contexto completo para continuar o projeto sem a conversa original. Idioma de trabalho com o usuário: **português (pt-BR)**. Código, nomes, commits, PRs e docs do repo (specs, `ARCHITECTURE.md`, `DECISIONS.md`, `GLOSSARY.md`) em inglês; a conversa comigo segue em pt-BR.
 
 ## 1. O que é e por quê
 
