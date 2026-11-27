@@ -69,7 +69,8 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
 - **Ports and adapters.** The domain defines repository ports (`repositories.ts`); `packages/storage` implements
   them in memory (tests), IndexedDB (web) and SQLite through a small `SqlDriver` (`expo-sqlite` on the phone,
   `node:sqlite` in tests). One contract suite (`packages/storage/test/contract.ts`) runs against every adapter.
-  `Storage.owner` records which account the device's data belongs to (D92).
+  `Storage.owner` records which account the device's data belongs to (D92). A device nobody owns is bound to the
+  account that signs in, data included (D127); sign-out wipes the storage (owner included) after a last sync.
 - **Backup.** `exportBackup` / `importBackup` (`backup.ts`): one JSON file, every item validated, workouts never
   overwritten, routines never rolled back (D87).
 - **Sync** (`packages/storage/src/sync.ts`, `syncStorage`; D21, D29, D89):
@@ -89,6 +90,10 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
     quarantined, so it is offered again on every sync. Routines are pushed before their versions.
 - **When** (`apps/mobile/src/core/CloudProvider.tsx`): at sign-in and app start, on return to the foreground, 15 s
   after the last local change (`DEBOUNCE_MS`) and on demand; never while a workout is in progress.
+- **Account gate** (D127): `useAccountGate` (`src/core/accountGate.ts`) decides from the session, the workout in
+  progress, `hasLocalData` (any stored document or a filled-in profile) and `cloudReachable` (`cloud.ts`, any HTTP
+  answer from the project's `/auth/v1/health`); `src/screens/AccountGate.tsx` draws it over the whole app from the
+  root layout: the login form (`LoginForm`) in create-account mode, or the "connect" message offline.
 
 ## Cloud schema (Supabase)
 

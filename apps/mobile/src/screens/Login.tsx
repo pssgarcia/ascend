@@ -3,14 +3,14 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
-import { dismissLoginPrompt, useCloud } from "../core/CloudProvider";
+import { useCloud } from "../core/CloudProvider";
 import { t } from "../i18n";
 import { isEmail, suggestEmail } from "../lib/email";
 import { AppIcon } from "../ui/graphics";
 import { Button, Screen, Segmented, T, TextField } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
-type Mode = "signin" | "signup";
+export type LoginMode = "signin" | "signup";
 
 /** New accounts need 8+ characters; sign-in still accepts the 6 that older accounts were created with (D71). */
 export const NEW_PASSWORD_MIN = 8;
@@ -29,12 +29,25 @@ function friendly(message: string): string {
   return message;
 }
 
-/** Sign in or create an account. Shown once on first launch (dismissible) and from Settings. */
+/** Sign in or create an account, from Settings (the route) or the account gate. */
 export default function Login() {
   const router = useRouter();
+  const close = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
+  return (
+    <Screen>
+      <LoginForm initialMode="signin" onDone={close} onBack={close} />
+    </Screen>
+  );
+}
+
+/** The form itself; `onDone` runs once signed in, `onBack` (when given) leaves without signing in. */
+export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginMode; onDone: () => void; onBack?: () => void }) {
   const { toast } = useApp();
   const cloud = useCloud();
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<LoginMode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,12 +62,6 @@ export default function Login() {
   const passwordMin = mode === "signup" ? NEW_PASSWORD_MIN : OLD_PASSWORD_MIN;
   const passwordOk = password.length >= passwordMin && password.length <= 72;
   const canSubmit = emailOk && passwordOk && (mode === "signin" || (password === confirm && nameOk)) && !busy;
-
-  const later = () => {
-    dismissLoginPrompt();
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
-  };
 
   const submit = async () => {
     setBusy(true);
@@ -71,10 +78,8 @@ export default function Login() {
           return;
         }
       }
-      dismissLoginPrompt();
       toast(t("Signed in. Your workouts are being saved to the cloud."));
-      if (router.canGoBack()) router.back();
-      else router.replace("/");
+      onDone();
     } catch (e) {
       setError(friendly(e instanceof Error ? e.message : String(e)));
     } finally {
@@ -83,14 +88,14 @@ export default function Login() {
   };
 
   return (
-    <Screen>
+    <>
       <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.xl, paddingBottom: space.md }}>
         <AppIcon size={72} />
         <T v="title" style={{ textAlign: "center", fontSize: 28 }}>{mode === "signin" ? t("Welcome back") : t("Create your account")}</T>
         <T color={colors.muted} style={{ textAlign: "center" }}>{t("Your workouts are saved to your account and come back if you reinstall the app or change phones.")}</T>
       </View>
 
-      <Segmented<Mode>
+      <Segmented<LoginMode>
         options={[
           { value: "signin", label: t("Sign in") },
           { value: "signup", label: t("Create account") },
@@ -136,8 +141,7 @@ export default function Login() {
       {notice ? <T color={colors.success}>{notice}</T> : null}
 
       <Button label={busy ? t("Please wait…") : mode === "signin" ? t("Sign in") : t("Create account")} kind="primary" disabled={!canSubmit} onPress={submit} testID="login-submit" />
-      <Button label={t("Not now")} kind="ghost" onPress={later} testID="login-later" />
-      <T v="small" color={colors.faint} style={{ textAlign: "center" }}>{t("You can use the app without an account. Your data then stays only on this phone.")}</T>
-    </Screen>
+      {onBack ? <Button label={t("Back")} kind="ghost" onPress={onBack} testID="login-back" /> : null}
+    </>
   );
 }

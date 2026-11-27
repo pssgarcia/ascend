@@ -45,9 +45,12 @@ describe("Login screen", () => {
     expect(screen.queryByTestId("login-email-suggestion")).toBeNull();
   });
 
-  it("can be skipped", async () => {
+  it("offers no way to use the app without an account; Back only closes the screen", async () => {
     await renderScreen(<Login />);
-    await fireEvent.press(await screen.findByTestId("login-later"));
+    await screen.findByTestId("login-submit");
+    expect(screen.queryByText("Not now")).toBeNull();
+    expect(screen.queryByText(/without an account/)).toBeNull();
+    await fireEvent.press(screen.getByTestId("login-back"));
     expect(mockRouter.back.mock.calls.length + mockRouter.replace.mock.calls.length).toBeGreaterThan(0);
   });
 });

@@ -21,6 +21,21 @@ export function supabase(): SupabaseClient {
   return client;
 }
 
+/** Whether the cloud project answers at all (any HTTP status): signing in or creating an account needs it. */
+export async function cloudReachable(timeoutMs = 5000): Promise<boolean> {
+  if (!cloudConfigured()) return false;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  try {
+    await fetch(`${URL}/auth/v1/health`, { headers: { apikey: ANON_KEY }, signal: abort.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const PAGE = 1000;
 const CHUNK = 500;
 

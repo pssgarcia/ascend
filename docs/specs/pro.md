@@ -82,15 +82,15 @@ General rules **[in effect]**:
 - On the last day and when it ends, the app opens the pricing card (3.9) with the annual plan selected and shows what
   the person used during the trial (coach questions, summaries generated) (D117). **[launch target]**
 
-## 1.4 Required account (D106) **[launch target]**
+## 1.4 Required account (D106, D127) **[in effect]**
 
-When billing launches, the app requires an account. The "use without an account" mode (data only on the device) is
-removed.
+The app requires an account, ahead of the billing launch (D127). The "use without an account" mode (data only on the
+device) is removed. The gate itself (straight to the create-account form) is in `sync.md` (Y12); it never mentions payment.
 
 - The app **stays local-first**: with the account signed in, workouts work without signal at the gym and sync later.
   "No offline" here means no anonymous use, not no offline operation.
-- People already using it without an account: on first sign-in, local data goes up through the existing sync
-  (`sync.md`). Nothing is deleted. Routines above the Free limit go up too (see 2.2, "older accounts").
+- People already using it without an account are stopped by the gate at the next open (never mid-workout); on first
+  sign-in, local data goes up automatically through the existing sync (`sync.md` Y10). Nothing is deleted. Routines above the Free limit go up too (see 2.2, "older accounts").
 - Consequence: every limit goes through the server, because all data goes through sync.
 
 ## 1.5 Out of v1
