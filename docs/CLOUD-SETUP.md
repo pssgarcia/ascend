@@ -55,7 +55,7 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
 2a. **Migrations from CI (#122, D126).** GitHub → Settings → Environments → `production` → secrets:
    - `SUPABASE_DB_URL`: Supabase → Connect → **Session pooler** connection string (GitHub runners have no IPv6, so
      not the direct connection), user `postgres.<project-ref>`, with the database password.
-   - `SUPABASE_DB_CA` (recommended): Supabase → Database settings → SSL → download the certificate and paste its
+   - `SUPABASE_DB_CA` (recommended): Supabase → Project Settings → Database → SSL Configuration → Download certificate; paste its
      PEM text. Without it the connection is encrypted but the server certificate is not verified.
    The `migrate` job then runs on every push to `main` and the EAS Update waits for it. To see what ran:
    `select * from private.schema_migrations order by version;`. If a migration fails, its transaction is rolled

@@ -10,6 +10,10 @@ if (!url) throw new Error("SUPABASE_DB_URL is not set");
 
 // node-postgres lets sslmode in the URL override the ssl option, so the URL's TLS parameters are dropped here.
 const connectionString = new URL(url);
+if (/^db\.[a-z0-9]+\.supabase\.co$/.test(connectionString.hostname)) {
+  // The direct connection resolves to IPv6 only, and GitHub runners have no IPv6 (ENETUNREACH).
+  throw new Error("SUPABASE_DB_URL is the direct connection (db.<ref>.supabase.co): use the Session pooler string (Supabase → Connect → Session pooler, host *.pooler.supabase.com, user postgres.<ref>)");
+}
 for (const p of ["sslmode", "sslrootcert", "sslcert", "sslkey"]) connectionString.searchParams.delete(p);
 const ca = process.env.SUPABASE_DB_CA;
 if (!ca) console.log("::warning title=Migrations::SUPABASE_DB_CA not set: TLS is encrypted but the server certificate is not verified");
