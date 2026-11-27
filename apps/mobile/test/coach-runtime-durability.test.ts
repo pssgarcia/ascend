@@ -1,6 +1,5 @@
 import { createClientSettings } from "../src/core/clientSettings";
 // The web implementation, loaded by file (jest-expo resolves the bare name to the native store).
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createKvStore } = require("../src/core/kvStore.ts") as typeof import("../src/core/kvStore");
 import { createRuntime } from "../src/core/runtime";
 import type { KvStore } from "../src/core/kvStore";

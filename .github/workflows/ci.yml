@@ -1,6 +1,6 @@
 name: CI
 
-# Tests, typecheck and the coach bundle smoke test on every push and pull request. On main, a green run ships the app's JS to
+# Lint, tests, typecheck and the coach bundle smoke test on every push and pull request. On main, a green run ships the app's JS to
 # installed APKs with EAS Update, unless the push carries a native change (D41).
 on:
   push:
@@ -27,6 +27,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm run typecheck
       - name: Boot the committed coach bundles (#112)

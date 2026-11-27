@@ -215,6 +215,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (st === "active") setNow(Date.now());
     });
     return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- subscribe while a session exists, not on every session change.
   }, [!!session]);
 
   const restExpired = !!restTimer && isExpired(restTimer, now);
@@ -227,7 +228,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         playRestBeep();
       }
     }
-    // `now` is the render in which the timer expired; it is deliberately not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` is the render in which the timer expired; it is deliberately not a dependency.
   }, [restTimer, restExpired]);
 
   const run = useCallback<SessionContextValue["run"]>(

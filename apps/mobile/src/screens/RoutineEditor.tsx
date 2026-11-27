@@ -1,17 +1,17 @@
-import { SET_TYPES, formatClock, setLabels, toSnapshot, type ExerciseDefinition, type ExerciseKind, type PrescribedSet, type Routine, type RoutineExercise, type SetTarget, type SetType } from "@ascend/domain";
+import { SET_TYPES, setLabels, type ExerciseDefinition, type ExerciseKind, type Routine, type RoutineExercise, type SetTarget } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { usePicker } from "../core/PickerProvider";
-import { fmtDate, fmtNum, t } from "../i18n";
+import { fmtDate, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { defName } from "../lib/names";
 import { FIELDS_BY_KIND, fieldLabel, formatRest, parseLocalNumber, targetText, type FieldKey } from "../lib/format";
-import { fromDisplayDistance, fromDisplayWeight, parseClock, roundTo, toDisplayDistance } from "@ascend/domain";
+import { fromDisplayDistance, fromDisplayWeight, parseClock } from "@ascend/domain";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
-import { ActionSheet, Button, CellInput, Card, Chip, IconButton, Row, Screen, Sheet, Spinner, T, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
+import { ActionSheet, Button, CellInput, Card, IconButton, Row, Screen, Sheet, Spinner, T, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 

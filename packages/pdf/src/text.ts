@@ -270,6 +270,7 @@ const clean = (s: string) =>
   s
     .replace(/ﬁ/g, "fi")
     .replace(/ﬂ/g, "fl")
+    // eslint-disable-next-line no-control-regex -- PDF text can carry control characters; they become spaces.
     .replace(/[\u0000-\u0008\u000B-\u001F  -​]/g, " ")
     .replace(/\s+/g, " ")
     .trim()

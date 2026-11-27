@@ -6,7 +6,7 @@ import { EXERCISE_IMAGES } from "../assets/exerciseImages";
 import { ExerciseFigure } from "../illustrations/ExerciseFigure";
 import { figureFor } from "../illustrations/figures";
 import { Initials } from "./kit";
-import { colors, currentScheme, thumbRadius } from "./theme";
+import { currentScheme, thumbRadius } from "./theme";
 
 /** One hue per simplified muscle group, so lists can be scanned by colour. */
 export const GROUP_COLOR: Record<SimplifiedGroup | "other", string> = {

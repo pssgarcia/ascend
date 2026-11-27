@@ -26,7 +26,7 @@ export function DurationPicker({
     if (!visible) return;
     setHours(String(Math.floor(seconds / 3600)));
     setMinutes(String(Math.floor((seconds % 3600) / 60)));
-    // Prefill only when the sheet opens: the running clock must not overwrite what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- prefill only when the sheet opens: the running clock must not overwrite what is being typed.
   }, [visible]);
 
   const h = hours.trim() === "" ? 0 : Number(hours);

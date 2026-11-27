@@ -1,4 +1,4 @@
-import { formatClock, setLabels, workoutVolume, type CompletedWorkout, type ExerciseDefinition } from "@ascend/domain";
+import { setLabels, workoutVolume, type CompletedWorkout, type ExerciseDefinition } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";

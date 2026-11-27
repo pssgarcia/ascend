@@ -90,6 +90,7 @@ export function AppProvider({
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the runtime is built once per storage mode, not per render.
   }, [forceMemory]);
 
   // Background coach sends belong to the app, not to a screen: the coordinator starts with the runtime, pauses in the

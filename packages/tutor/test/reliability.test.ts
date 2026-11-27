@@ -7,7 +7,6 @@ import { QUOTA, BENCH, coachOutput, world } from "./fixtures";
 // The real OpenAI SDK parser and the real server handler, with ONLY the HTTP transport mocked: what the production path does
 // with each upstream status and each kind of broken model output. Synthetic data only; never a paid call.
 
-const OWNER = "d41da888-43c0-481c-ad30-9eacd9388724";
 const env: TutorEnv = { TUTOR_API_KEY: "synthetic-secret-key", SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "anon" };
 const REQUEST_ID = "6f1c0b3e-8a52-4d1e-9d63-2f4a7c9e1b10";
 
