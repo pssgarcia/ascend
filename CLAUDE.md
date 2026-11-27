@@ -47,7 +47,7 @@ Coach (Contrato A, D95, D123): o motor determinístico decide carga, séries, re
 3. O mesmo PR atualiza a doc viva que mudou: a spec da área em `docs/specs/`, `docs/ARCHITECTURE.md` se a estrutura mudou, `docs/DECISIONS.md` só para decisões difíceis de reverter, surpreendentes e com trade-off real, `GLOSSARY.md` se surgir termo novo, e a seção 6 deste arquivo reescrita.
 4. Banco: migration nova, nunca editar uma aplicada. O PR avisa e o usuário roda no SQL Editor antes do merge.
 5. Antes do PR: checklist de deslop, `npm run lint`, `npm run typecheck` e testes.
-6. O PR fecha a issue. CI + preview da Vercel; o usuário revisa e faz o merge, que publica.
+6. O PR fecha a issue. CI + preview da Vercel; o usuário revisa e faz o merge, que publica. A `main` só aceita commit com o check `test` verde e em dia com ela (ruleset, #110): nada de push direto.
 7. Funcionalidades do Pro ficam atrás da flag `pro` até o lançamento.
 
 ## 3. App mobile (`apps/mobile`)
@@ -112,7 +112,7 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Coach de IA: Contrato A, liberado por plano (PR #104 mergeado: 0017, D123; hoje só o dono, que tem a flag `pro` e o grant `owner`). Endpoint síncrono `/api/tutor` e caixa de correio em segundo plano (0014, D121; ligada por `COACH_GENERATIONS=1`; gates de rollout na issue #101, estado em produção não verificado).
 - Ascend Pro (milestone "Ascend Pro: billing + novas features"): feitos o schema (0015), a tela Plano, o limite de 5 rotinas no banco com a flag `pro` (0016, D120), o coach por plano (0017) e "Excluir rotina" (#106, libera a vaga). Tudo só existe para quem está na flag (hoje, o dono).
 - Docs reorganizadas: specs vivas em `docs/specs/` (uma por área), `docs/ARCHITECTURE.md` reescrito.
-- Milestone "CI: gate de verificação" em andamento: lint no CI (#111); smoke da API (#112, PR #117) e proteção da `main` (#110) em paralelo.
+- Milestone "CI: gate de verificação": lint no CI (#111, este PR) e smoke dos bundles da API (#112, PR #117). A `main` está protegida (#110): o check `test` do CI precisa passar, com a branch em dia com a `main`, antes de qualquer merge; push direto é barrado, inclusive para o admin.
 - Próximos: PR-17 cache de prompt (#84), PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
 - Gates de lançamento abertos: benchmark ao vivo do coach (#54), requisitos legais/CNPJ (#53), decisões pendentes (#52).
 - Não verificado: revisão da UI pelo usuário no aparelho; paridade visual com o Hevy; teclado/safe area do coach no Android.

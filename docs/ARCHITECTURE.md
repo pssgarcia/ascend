@@ -242,6 +242,9 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   to `main`, `.github/scripts/release-check.mjs` decides whether the change is JS-only and publishes an EAS Update to
   the `production` channel, which installed APKs download at launch (D38); a native change is reported as needing a
   new APK (EAS Build, D37).
+- **Branch rules** (repository ruleset `main`, on the default branch, no bypass, admins included): the CI `test`
+  check must pass on a commit that is up to date with `main` before it lands, so every change goes through a PR;
+  force pushes and deleting `main` are blocked. No review is required: the owner merges.
 - **Database:** migrations run by hand before merging (see "Cloud schema").
 
 ## Security properties and where they are tested
