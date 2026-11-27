@@ -6,7 +6,6 @@ import { QUOTA, coachOutput, world } from "./fixtures";
 // Existing, new and reply conversations through the real client contract (RemoteCoach) and the real server validation
 // (handleTutorRequest), joined by an in-process transport. Only the model is scripted.
 
-const OWNER = "d41da888-43c0-481c-ad30-9eacd9388724";
 const env: TutorEnv = { TUTOR_API_KEY: "k", SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "anon" };
 
 const closed = { question: "Qual e seu objetivo?", kind: "closed" as const, options: ["Ganhar massa", "Perder gordura"] };

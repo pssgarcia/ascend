@@ -97,6 +97,7 @@ export default function Coach() {
   const openId = useRef<string | null>(null);
   const [storeRev, setStoreRev] = useState(0);
   useEffect(() => rt.chats.subscribe(() => setStoreRev((v) => v + 1)), [rt]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- storeRev re-reads the chat store when it changes.
   const chat = useMemo(() => (openChatId ? (rt.chats.get(openChatId) ?? null) : null), [rt, openChatId, storeRev]);
   const [draft, setDraft] = useState("");
   /** The coach question the next message answers (set by Reply, shown as a quote in the composer). Never carried to another conversation. */
@@ -104,6 +105,7 @@ export default function Coach() {
   /** Conversations waiting for an answer through the synchronous endpoint (the screen waits for those itself). */
   const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   /** Conversations whose answer is being produced in the background: the coordinator owns those, whatever screen is open. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- storeRev re-reads the coordinator when the store changes.
   const working = useMemo(() => rt.coordinator.workingChatIds(), [rt, storeRev]);
   const busy = (id: string) => waiting.has(id) || working.has(id);
   const pending = !!chat && busy(chat.id);
@@ -111,6 +113,7 @@ export default function Coach() {
   const [rejectedLogin, setRejectedLogin] = useState(false);
   const [sheet, setSheet] = useState<"help" | "chats" | "about" | null>(null);
   const [dismissing, setDismissing] = useState<Recommendation | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- storeRev re-reads the chat store when it changes.
   const chats = useMemo(() => rt.chats.list(), [rt, storeRev]);
   // Leaving the screen while an answer is on its way, and coming back: the conversation is still there, still waiting or answered.
   useEffect(() => {
@@ -163,6 +166,7 @@ export default function Coach() {
     scroll.current?.scrollToEnd({ animated: true });
   };
   // What of each reply's analysis is drawn (old chats included); computed once per open conversation, never written back.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const views = useMemo(() => new Map(messages.flatMap((m) => (m.analysis ? [[m.id, normalizeAnalysis(m.analysis, m.text)] as const] : []))), [chat]);
 
   const showChat = (c: CoachChat | null) => {

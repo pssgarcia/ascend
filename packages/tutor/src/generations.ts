@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { runCoach, type CoachRun } from "./ask";
-import { CoachAnswerSchema, type TrainingContext } from "./contracts";
+import { CoachAnswerSchema } from "./contracts";
 import { GatewayError, type CoachQuestion } from "./gateway";
 import {
   GENERATION_SCHEMA_VERSION,

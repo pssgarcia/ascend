@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PROMPT_VERSION, SYSTEM_PROMPT } from "../src/prompt";
-import { stripRepeatedQuestion, validateCoachOutput } from "../src/semantic";
+import { stripRepeatedQuestion } from "../src/semantic";
 
 const Q = "Qual é o seu objetivo principal?";
 

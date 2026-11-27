@@ -1,4 +1,4 @@
-import { Lexer, type PdfBudget, PdfName, PdfOp, PdfString, isStream, nameOf, type PdfDict, type PdfDocument, type PdfValue } from "./objects";
+import { Lexer, type PdfBudget, PdfName, PdfOp, PdfString, isStream, nameOf, type PdfDocument, type PdfValue } from "./objects";
 
 // Turns the bytes of a shown string into Unicode text and glyph widths.
 

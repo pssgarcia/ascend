@@ -59,7 +59,7 @@ export async function migratedDb(): Promise<PGlite> {
     try {
       await db.exec(sql);
     } catch (e) {
-      throw new Error(`${file}: ${(e as Error).message}`);
+      throw new Error(`${file}: ${(e as Error).message}`, { cause: e });
     }
   }
   return db;

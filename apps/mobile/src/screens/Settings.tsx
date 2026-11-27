@@ -46,7 +46,7 @@ const profileFieldLabel = (field: keyof UserProfile): string => {
 
 export default function Settings() {
   const router = useRouter();
-  const { rt, profile, settings, toast, bump, scheme, setTheme } = useApp();
+  const { rt, profile, settings, toast, bump, setTheme } = useApp();
   const themeChoice = settings.get().theme;
   const act = useAction();
   const [restOpen, setRestOpen] = useState(false);

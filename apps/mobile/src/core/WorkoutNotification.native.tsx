@@ -101,7 +101,7 @@ export function WorkoutNotification() {
         trigger: { channelId: ONGOING_CHANNEL },
       }).catch(() => undefined);
     })();
-    // `key` carries the notice text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` carries the notice text.
   }, [key]);
 
   // Rest-over alert, scheduled for the end of the rest so it fires even with the screen off.

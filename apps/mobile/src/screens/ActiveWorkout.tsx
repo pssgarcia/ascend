@@ -13,7 +13,6 @@ import {
   type ExerciseKind,
   type SessionExercise,
   type SessionSet,
-  type SetType,
   type SetValues,
 } from "@ascend/domain";
 import type { FinishReport } from "@ascend/app";
@@ -29,7 +28,7 @@ import { exerciseName } from "../lib/names";
 import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatWeightUnit, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
 import { Icon, ProgressBar } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
-import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, Chip, IconButton, Row, Screen, Sheet, T, TextField, commitActiveCell, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
+import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, IconButton, Row, Screen, Sheet, T, TextField, commitActiveCell, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
@@ -38,9 +37,9 @@ import { WorkoutTimeSheet } from "../ui/WorkoutTimeSheet";
 
 export default function ActiveWorkout() {
   const router = useRouter();
-  const { rt, profile, toast } = useApp();
+  const { profile, toast } = useApp();
   const pick = usePicker();
-  const { session, ready, elapsedSeconds, restTimer, restRemaining, restExpired, run, complete, discard, finish, addRest, subtractRest, skipRest, togglePause, paused, forgottenDue, forgottenNextSeconds, snoozeForgotten } = useSession();
+  const { session, ready, elapsedSeconds, restTimer, restRemaining, restExpired, run, discard, finish, addRest, subtractRest, skipRest, togglePause, paused, forgottenDue, forgottenNextSeconds, snoozeForgotten } = useSession();
   const { confirm, dialog } = useConfirm();
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [typeFor, setTypeFor] = useState<{ i: number; j: number } | null>(null);
@@ -301,7 +300,7 @@ function swapOrder(n: number, a: number, b: number): number[] {
   return order;
 }
 
-function ExerciseCard({ session, ex, index, onMenu, onSetType, onRest }: { session: ActiveSession; ex: SessionExercise; index: number; onMenu: () => void; onSetType: (j: number) => void; onRest: () => void }) {
+function ExerciseCard({ ex, index, onMenu, onSetType, onRest }: { session: ActiveSession; ex: SessionExercise; index: number; onMenu: () => void; onSetType: (j: number) => void; onRest: () => void }) {
   const router = useRouter();
   const { profile } = useApp();
   const { run } = useSession();
