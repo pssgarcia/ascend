@@ -234,7 +234,10 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
 - **Vercel** (Git integration): every push to `main` builds the coach bundles and the PWA (`vercel.json`:
   `bundle:vercel-tutor` + `build:web`) and publishes them to production; PRs get preview deployments. No manual web
   deploy.
-- **CI** (`.github/workflows/ci.yml`, D41): `npm test` and `npm run typecheck` on every push and PR. On a green push
+- **CI** (`.github/workflows/ci.yml`, D41): `npm test`, `npm run typecheck` and `npm run smoke:api` on every push
+  and PR. `smoke:api` (`scripts/smoke-vercel-bundle.mjs`) imports the committed `api/*.js` bundles in plain Node with
+  the coach and Supabase settings removed and makes requests that reach neither a model nor the network, so a bundle
+  that fails to load (`ERR_REQUIRE_ESM`, a broken import) fails CI before Vercel deploys it. On a green push
   to `main`, `.github/scripts/release-check.mjs` decides whether the change is JS-only and publishes an EAS Update to
   the `production` channel, which installed APKs download at launch (D38); a native change is reported as needing a
   new APK (EAS Build, D37).
