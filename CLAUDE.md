@@ -46,7 +46,7 @@ Coach (Contrato A, D95, D123): o motor determinístico decide carga, séries, re
 2. Uma branch e um PR por issue. Testes primeiro. Trabalho grande vai para sub-agente em worktree.
 3. O mesmo PR atualiza a doc viva que mudou: a spec da área em `docs/specs/`, `docs/ARCHITECTURE.md` se a estrutura mudou, `docs/DECISIONS.md` só para decisões difíceis de reverter, surpreendentes e com trade-off real, `GLOSSARY.md` se surgir termo novo, e a seção 6 deste arquivo reescrita.
 4. Banco: migration nova, nunca editar uma aplicada. O PR avisa e o usuário roda no SQL Editor antes do merge.
-5. Antes do PR: checklist de deslop, `npm run typecheck` e testes.
+5. Antes do PR: checklist de deslop, `npm run lint`, `npm run typecheck` e testes.
 6. O PR fecha a issue. CI + preview da Vercel; o usuário revisa e faz o merge, que publica.
 7. Funcionalidades do Pro ficam atrás da flag `pro` até o lançamento.
 
@@ -73,6 +73,7 @@ npm install
 npm test                 # todos os workspaces
 npm run typecheck
 npm run smoke:api        # carrega os bundles commitados api/*.js em Node puro (CI, #112)
+npm run lint             # ESLint no monorepo (eslint.config.js); CI falha com qualquer aviso
 npm run dev              # Metro limpo (Expo Go + web em http://localhost:8081) + coach; derruba servidores Expo antigos do projeto (D79)
 npm start                # Metro de apps/mobile (npm run start:clear = com -c, obrigatório após mudar .env)
 # nunca rode "npx expo start" na raiz: o Expo cai em expo/AppEntry e falha com "Unable to resolve ../../App"
@@ -93,7 +94,7 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Comentários só ficam para: licença, docstrings de API pública, links de issue/spec (ou `Dnn`) que o código não expressa, comportamento não óbvio imposto por biblioteca/plataforma externa e diretivas de ferramenta (`eslint-disable`, `@ts-expect-error`, `prettier-ignore`).
 - Limpeza gradual de comentários antigos (não há varredura geral; o PR #105 fez só a passada conservadora): nos arquivos que o PR já altera, aplicar a regra acima também aos comentários existentes, não só às linhas novas. Isso vale como parte do escopo, mas num commit separado (`chore: remove redundant comments in <arquivo>`), só de comentários, para o diff funcional continuar legível. Docstring em símbolo não exportado é julgada como comentário comum. Não abrir arquivo só para limpar comentário.
 - Comentário que afirma regra de negócio ou ordem obrigatória ("nunca…", "só o dono…", "persistir antes de…") não é apagado na limpeza: se o PR já cobre a regra com teste ou tipo, o comentário pode sair; se não cobre, fica.
-- Depois: `npm run typecheck` e os testes dos workspaces afetados verdes.
+- Depois: `npm run lint`, `npm run typecheck` e os testes dos workspaces afetados verdes.
 
 ## 5. Armadilhas já encontradas
 
@@ -111,7 +112,7 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Coach de IA: Contrato A, liberado por plano (PR #104 mergeado: 0017, D123; hoje só o dono, que tem a flag `pro` e o grant `owner`). Endpoint síncrono `/api/tutor` e caixa de correio em segundo plano (0014, D121; ligada por `COACH_GENERATIONS=1`; gates de rollout na issue #101, estado em produção não verificado).
 - Ascend Pro (milestone "Ascend Pro: billing + novas features"): feitos o schema (0015), a tela Plano, o limite de 5 rotinas no banco com a flag `pro` (0016, D120), o coach por plano (0017) e "Excluir rotina" (#106, libera a vaga). Tudo só existe para quem está na flag (hoje, o dono).
 - Docs reorganizadas: specs vivas em `docs/specs/` (uma por área), `docs/ARCHITECTURE.md` reescrito.
-- Milestone "CI: gate de verificação" em andamento: smoke dos bundles da API no CI (#112); faltam lint (#111) e proteção da `main` (#110).
+- Milestone "CI: gate de verificação" em andamento: lint no CI (#111); smoke da API (#112, PR #117) e proteção da `main` (#110) em paralelo.
 - Próximos: PR-17 cache de prompt (#84), PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
 - Gates de lançamento abertos: benchmark ao vivo do coach (#54), requisitos legais/CNPJ (#53), decisões pendentes (#52).
 - Não verificado: revisão da UI pelo usuário no aparelho; paridade visual com o Hevy; teclado/safe area do coach no Android.
