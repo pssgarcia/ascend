@@ -106,14 +106,15 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Timer de descanso 1:31 (clamp) e deadlocks de `press` assíncrono no RNTL já tratados; ver testes.
 - Jest em worktree dentro de pasta oculta (`.claude/worktrees/...`): o glob do `testMatch` usa `dot: false` e já houve caso de "No tests found" por causa do `.claude` no caminho (em 2026-11-26, com o `testMatch` atual `<rootDir>/test/**`, os 44 testes foram encontrados). Se acontecer, rodar o mobile com uma config equivalente que troque `testMatch` por `testRegex` (as duas opções não podem coexistir, nem pela linha de comando). Com muitos workers em paralelo, as suítes de UI podem estourar o tempo: rodar com `-w 3` ou isolar a suíte antes de concluir que quebrou.
 
-## 6. Estado atual (reescrito a cada vez, nunca acumulado; 2026-11-26)
+## 6. Estado atual (reescrito a cada vez, nunca acumulado; 2026-11-27)
 
 - Em produção: rastreador completo (treino, rotinas, histórico, estatísticas, dieta, importação PDF/CSV, backup e sync no Supabase); PWA na Vercel e APK Android via EAS Update (publicação = push na `main`).
 - Coach de IA: Contrato A, liberado por plano (PR #104 mergeado: 0017, D123; hoje só o dono, que tem a flag `pro` e o grant `owner`). Endpoint síncrono `/api/tutor` e caixa de correio em segundo plano (0014, D121; ligada por `COACH_GENERATIONS=1`; gates de rollout na issue #101, estado em produção não verificado).
 - Ascend Pro (milestone "Ascend Pro: billing + novas features"): feitos o schema (0015), a tela Plano, o limite de 5 rotinas no banco com a flag `pro` (0016, D120), o coach por plano (0017) e "Excluir rotina" (#106, libera a vaga). Tudo só existe para quem está na flag (hoje, o dono).
 - Docs reorganizadas: specs vivas em `docs/specs/` (uma por área), `docs/ARCHITECTURE.md` reescrito.
 - Milestone "CI: gate de verificação" concluída: o CI roda lint (#111), testes, typecheck e o smoke dos bundles da API (#112) em todo PR; o push na `main` não testa de novo, só publica o EAS Update. A `main` está protegida (#110): o check `test` do CI precisa passar, com a branch em dia com a `main`, antes de qualquer merge; push direto é barrado, inclusive para o admin.
-- Próximos: PR-17 cache de prompt (#84), PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
+- Cache de prompt do coach (#84, D125): em produção só 0,5% do input vinha do cache no prompt `.4` (o OpenRouter espalhava as perguntas entre ~55 provedores). O gateway agora manda `session_id` = hash do contexto; teste ao vivo: seguimento com 98% em cache. Falta medir em produção após o merge (consulta "Coach prompt cache" em `supabase/checks/usage.sql`).
+- Próximos: PR-06 conta obrigatória (#59), depois checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
 - Gates de lançamento abertos: benchmark ao vivo do coach (#54), requisitos legais/CNPJ (#53), decisões pendentes (#52).
 - Não verificado: revisão da UI pelo usuário no aparelho; paridade visual com o Hevy; teclado/safe area do coach no Android.
 

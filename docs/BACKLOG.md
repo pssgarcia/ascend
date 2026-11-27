@@ -118,6 +118,8 @@ sessions + last 12 workouts ≈ 10–15k input tokens, 3–8k output incl. think
 - Rule-based recommendations (double progression, plateau, deload, layoff note) cost nothing: keep them free.
 - Try effort `medium` (measure quality first); weekly summary through the Batch API (50% off, async);
   route simple questions to Sonnet/Haiku.
+- Record the upstream provider OpenRouter picked (`endpoint_provider`, today only in the Vercel trace) in
+  `coach_calls`, to see cache hit rate per provider; needs a migration that changes `finish_coach_call` (D125).
 
 ### Business model (draft)
 - **Free**: full tracker, offline, rule-based coach, backup/sync.

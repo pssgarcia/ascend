@@ -130,7 +130,10 @@ sends it, with the question and the last turns, to the coach server. Behavior ru
 - **Model call** (`packages/tutor/src/server.ts`): `TUTOR_PROVIDER` (default `openrouter`; also `anthropic`,
   `openai`), `TUTOR_API_KEY`, `TUTOR_BASE_URL`, `TUTOR_MODEL` (OpenRouter default `deepseek/deepseek-v4.1-flash-1017`,
   the benchmarked version), `TUTOR_MAX_OUTPUT_TOKENS` (OpenRouter default 16 000, never below 8 000). Every
-  OpenRouter call sends `provider { zdr: true, data_collection: "deny", require_parameters: true }`. Structured output
+  OpenRouter call sends `provider { zdr: true, data_collection: "deny", require_parameters: true }` and a
+  `session_id` (`prompt_cache_key` on plain OpenAI) that is a digest of the prompt version and the training context
+  (`cacheSessionKey`, D125): questions about the same data stay on the upstream provider that already caches that
+  prefix. It names no account. Structured output
   with zod; SDK retries 0; no fallback model; no forced `tool_choice`, `temperature` or `thinking`.
 - **Checks** (`ask.ts`, `semantic.ts`, `guardrails.ts`): the server recomputes the engine's
   `deterministicProgression` from the context, parses the answer with `TutorOutputSchema`, checks evidence ids

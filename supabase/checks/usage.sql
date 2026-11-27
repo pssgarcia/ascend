@@ -63,6 +63,13 @@ order by ord;
 -- Coach per day and model
 -- select * from public.coach_daily_stats order by day desc limit 30;
 
+-- Coach prompt cache: share of input tokens read from the provider's cache, per day and prompt version (#84, D125)
+-- select (created_at at time zone 'America/Sao_Paulo')::date as day, prompt_version, count(*) as calls,
+--   round(100.0 * sum(cached_input_tokens) / nullif(sum(input_tokens), 0), 1) as cached_pct,
+--   count(*) filter (where history_turns > 0) as follow_ups,
+--   count(*) filter (where history_turns > 0 and cached_input_tokens > 0) as follow_ups_cached
+-- from public.coach_calls where status = 'ok' group by 1, 2 order by 1 desc, 2 limit 30;
+
 -- Most frequent errors
 -- select message, screen, occurrences, installs, fatal, versions, last_seen from public.app_error_groups order by last_seen desc limit 20;
 
