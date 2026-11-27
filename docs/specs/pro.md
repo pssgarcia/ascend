@@ -85,7 +85,7 @@ General rules **[in effect]**:
 ## 1.4 Required account (D106, D127) **[in effect]**
 
 The app requires an account, ahead of the billing launch (D127). The "use without an account" mode (data only on the
-device) is removed. The gate itself is in `sync.md` (Y12); it never mentions payment.
+device) is removed. The gate itself (straight to the create-account form) is in `sync.md` (Y12); it never mentions payment.
 
 - The app **stays local-first**: with the account signed in, workouts work without signal at the gym and sync later.
   "No offline" here means no anonymous use, not no offline operation.

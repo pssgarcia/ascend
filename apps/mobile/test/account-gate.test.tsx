@@ -92,21 +92,18 @@ beforeEach(() => {
 });
 
 describe("account gate", () => {
-  it("stops someone signed out at app open and explains the account before the form", async () => {
+  it("stops someone signed out at app open, straight on the create-account form", async () => {
     await mount(withData);
-    expect(await screen.findByText("Keep your workouts in your account")).toBeTruthy();
-    expect(screen.getByText("Ascend now works with an account. The workouts on this device stay here and go into your account.")).toBeTruthy();
-    expect(screen.getByText("Kept if you change or lose your phone")).toBeTruthy();
+    expect(await screen.findByTestId("login-name")).toBeTruthy();
+    expect(screen.getByTestId("login-confirm")).toBeTruthy();
+    expect(screen.queryByTestId("login-back")).toBeNull();
     expect(screen.queryByText(/pay|plan|Pro\b|price/i)).toBeNull();
-    await fireEvent.press(screen.getByTestId("gate-signup"));
-    expect(screen.getByTestId("login-name")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("login-back"));
-    expect(screen.getByText("Keep your workouts in your account")).toBeTruthy();
   });
 
   it("goes away once the person signs in", async () => {
     await mount(withData);
-    await fireEvent.press(await screen.findByTestId("gate-signin"));
+    await screen.findByTestId("login-name");
+    await fireEvent.press(screen.getByText("Sign in"));
     await fireEvent.changeText(screen.getByTestId("login-email"), "me@example.com");
     await fireEvent.changeText(screen.getByTestId("login-password"), "secret1");
     await fireEvent.press(screen.getByTestId("login-submit"));
@@ -120,7 +117,7 @@ describe("account gate", () => {
     expect(sessionRef.session).toBeDefined();
     expect(screen.queryByTestId("account-gate")).toBeNull();
     await act(async () => sessionRef.discard());
-    expect(await screen.findByText("Keep your workouts in your account")).toBeTruthy();
+    expect(await screen.findByTestId("login-name")).toBeTruthy();
   });
 
   it("lets someone with data on the device keep using it without a connection", async () => {
@@ -134,10 +131,10 @@ describe("account gate", () => {
     mockAuth.online = false;
     await mount();
     expect(await screen.findByText("Connect to the internet to create your account")).toBeTruthy();
-    expect(screen.queryByTestId("gate-signup")).toBeNull();
+    expect(screen.queryByTestId("login-name")).toBeNull();
     mockAuth.online = true;
     await fireEvent.press(screen.getByTestId("gate-retry"));
-    expect(await screen.findByText("Ascend works with an account. Create yours to start.")).toBeTruthy();
+    expect(await screen.findByTestId("login-name")).toBeTruthy();
   });
 
   it("never stops someone signed in, even without a connection", async () => {
@@ -156,6 +153,6 @@ describe("account gate", () => {
     expect(screen.queryByTestId("account-gate")).toBeNull();
     await act(async () => void (await cloudRef.signOut()));
     mockAuth.user = undefined;
-    expect(await screen.findByText("Ascend works with an account. Create yours to start.")).toBeTruthy();
+    expect(await screen.findByTestId("login-name")).toBeTruthy();
   });
 });

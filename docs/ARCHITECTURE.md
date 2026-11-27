@@ -93,7 +93,7 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
 - **Account gate** (D127): `useAccountGate` (`src/core/accountGate.ts`) decides from the session, the workout in
   progress, `hasLocalData` (any stored document or a filled-in profile) and `cloudReachable` (`cloud.ts`, any HTTP
   answer from the project's `/auth/v1/health`); `src/screens/AccountGate.tsx` draws it over the whole app from the
-  root layout and reuses the login form (`LoginForm`).
+  root layout: the login form (`LoginForm`) in create-account mode, or the "connect" message offline.
 
 ## Cloud schema (Supabase)
 

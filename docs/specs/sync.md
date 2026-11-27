@@ -38,9 +38,8 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   the person is warned that the latest changes are not backed up and can cancel or sign out anyway. Another account's
   data on the device (Y10) is not this account's and stays. Coach conversations always leave with the account. The
   account's other devices stay signed in.
-- Y12 Account gate: someone signed out is stopped at app open by a full-screen gate that explains the account (kept if
-  the phone changes or is lost, phone and computer, the base for the coach) before the sign-in / create-account form.
-  It never appears during a workout: with one in progress it waits until the workout is finished or discarded. It is
+- Y12 Account gate: someone signed out is stopped at app open by a full-screen gate that opens straight on the
+  create-account form (with the switch to sign in); it never mentions payment. It never appears during a workout: with one in progress it waits until the workout is finished or discarded. It is
   checked again on every return to the app. Without a connection: a device with no data shows "connect to create your
   account"; a device that already has data stays usable and is gated on the next open with a connection; a signed-in
   person is never gated.

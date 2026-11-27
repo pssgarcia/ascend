@@ -21,7 +21,7 @@ Seven days of **Pro**, once per person, started by the person and asking for no 
 _Avoid_: free trial period, demo
 
 **Account gate**:
-The full-screen stop at app open for someone signed out: it explains the account, then signs in or creates one. Never
+The full-screen stop at app open for someone signed out: the create-account form, with the switch to sign in. Never
 shown during a workout.
 _Avoid_: login wall, paywall
 

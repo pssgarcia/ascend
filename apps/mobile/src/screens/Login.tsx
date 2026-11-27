@@ -43,8 +43,8 @@ export default function Login() {
   );
 }
 
-/** The form itself; `onDone` runs once signed in, `onBack` leaves without signing in. */
-export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginMode; onDone: () => void; onBack: () => void }) {
+/** The form itself; `onDone` runs once signed in, `onBack` (when given) leaves without signing in. */
+export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginMode; onDone: () => void; onBack?: () => void }) {
   const { toast } = useApp();
   const cloud = useCloud();
   const [mode, setMode] = useState<LoginMode>(initialMode);
@@ -141,7 +141,7 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
       {notice ? <T color={colors.success}>{notice}</T> : null}
 
       <Button label={busy ? t("Please wait…") : mode === "signin" ? t("Sign in") : t("Create account")} kind="primary" disabled={!canSubmit} onPress={submit} testID="login-submit" />
-      <Button label={t("Back")} kind="ghost" onPress={onBack} testID="login-back" />
+      {onBack ? <Button label={t("Back")} kind="ghost" onPress={onBack} testID="login-back" /> : null}
     </>
   );
 }

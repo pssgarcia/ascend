@@ -16,7 +16,7 @@ export type AccountGateState = "open" | "checking" | "sign_in" | "offline";
  * (the gate waits until it is finished or discarded). Without a connection, a device that already holds data stays
  * usable until an open with a connection; a signed-in person is never stopped.
  */
-export function useAccountGate(): { state: AccountGateState; hasData: boolean; retry: () => void } {
+export function useAccountGate(): { state: AccountGateState; retry: () => void } {
   const cloud = useCloud();
   const { rt } = useApp();
   const workout = useSession();
@@ -54,5 +54,5 @@ export function useAccountGate(): { state: AccountGateState; hasData: boolean; r
     else if (online) state = "sign_in";
     else state = hasData ? "open" : "offline";
   }
-  return { state, hasData: !!hasData, retry };
+  return { state, retry };
 }
