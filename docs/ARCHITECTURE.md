@@ -235,7 +235,7 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   Home, Workout, Diet, with the in-progress bar and the coach button (`CoachFab`). Stacked: `workout` (full-screen
   modal, singular), `coach`, `login`, `your-name`, `install-app` (modals), `profile`, `settings`, `plan`,
   `statistics`, `exercises`, `exercise/[id]`, `history/[id]`, `routine/[id]`, `routine-detail/[id]`, `import-plan`,
-  `import-diet`, `feedback`. From 900 px wide on the web, a side navigation replaces the tabs (D77).
+  `import-diet`, `feedback`, `credits`. From 900 px wide on the web, a side navigation replaces the tabs (D77).
 - **Providers** (`app/_layout.tsx`, outer to inner): `AppProvider` (runtime from `runtime.ts`, profile, theme,
   toast, exercise catalog in memory; remounts on language or theme change) → `CloudProvider` (Supabase session, device
   binding, background sync) → `EntitlementProvider` → `SessionProvider` (active workout, draft persistence, rest
@@ -243,10 +243,19 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
 - **Runtime** (`src/core/runtime.ts`): storage (SQLite on the phone, IndexedDB on the web), `@ascend/app` services,
   `CoachService`, `RemoteCoach`, coach chats and the generation coordinator. Tests inject `runtimeFactory`.
 - **Platform files:** native-only code lives in `.native.ts(x)` files (`WorkoutNotification`, `restBeep`,
-  `sqliteDriver`, `kvStore`, `installLocalStorage`), web-only in `.web.tsx` (`WebAnalytics`, D69).
+  `sqliteDriver`, `kvStore`, `installLocalStorage`, `exerciseMediaStore`), web-only in `.web.tsx` (`WebAnalytics`, D69).
 - **Other modules:** `src/i18n` (gettext-style `t`, pt dictionary checked by a test), `src/ui` (theme D75, kit,
-  charts), `src/illustrations` (exercise figures drawn from code, D24), `telemetry.ts` (anonymous usage and errors,
-  D68), `feedback.ts` (D70), `crashReport.tsx` (D58).
+  charts), `src/illustrations` (exercise figures drawn from code, D24, and RepDB images, below), `telemetry.ts`
+  (anonymous usage and errors, D68), `feedback.ts` (D70), `crashReport.tsx` (D58).
+- **Exercise images** (D128): `src/illustrations/repdbIds.ts` maps built-in slugs to RepDB ids; the WebP pose files
+  (`<id>-start.webp`, `<id>-peak.webp`) sit in `public/exercise-media/`, so the web export serves them from our
+  origin (`vercel.json` keeps that path out of the SPA rewrite, so a missing file is a 404, not `index.html`).
+  `exerciseMedia.ts` resolves an exercise to its files and loads them through an `ExerciseMediaStore`: on the web the
+  URL itself (the service worker caches `/exercise-media/` cache-first); on the phone `exerciseMediaStore.native.ts`
+  downloads from `ASCEND_PUBLIC_BASE_URL` into `Paths.document/exercise-media` (through a `.part` file, renamed on
+  success). `ExercisePhoto.tsx` renders the thumbnail still and the crossfade loop, falling back to the drawn figure.
+  The tabs' `Prefetch` downloads both poses of the exercises in active routines. Tests replace the store
+  (`setExerciseMediaStore`; `test/setup.ts` defaults to an empty, offline one).
 
 ## Delivery
 

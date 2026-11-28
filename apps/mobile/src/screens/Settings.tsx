@@ -270,6 +270,9 @@ export default function Settings() {
       <ListHeader title={t("Privacy")} />
       <ListRow icon={<Icon name="info" />} label={t("Anonymous usage and error reports")} hint={t("To keep the app working well, it counts the days it is opened and sends the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail.")} last />
 
+      <ListHeader title={t("About")} />
+      <ListRow icon={<Icon name="info" />} label={t("Credits")} onPress={() => router.push("/credits")} chevron={chevron} last />
+
       <ListHeader title={t("Your data")} />
       <ListRow icon={<Icon name="share" />} label={t("Export backup")} onPress={doExport} chevron={chevron} />
       <ListRow icon={<Icon name="download" />} label={t("Import backup")} onPress={doImport} chevron={chevron} />

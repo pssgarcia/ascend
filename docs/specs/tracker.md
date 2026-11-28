@@ -24,6 +24,15 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
 - C5 Search ignores case and accents and trims basic plurals. It matches the name in either language and the
   nicknames; exact word matches rank first, then prefix matches, then nickname matches, then partial matches. Filters:
   muscle (primary muscle only) and equipment.
+- C6 Exercise pictures (D24, D128). A built-in exercise mapped to a RepDB image shows its start pose in list
+  thumbnails and, on the exercise page, its start and peak poses crossfading in a loop with a short hold at each end.
+  Every other exercise shows the drawn figure (a still frame in thumbnails, animated on the exercise page), and so
+  does a mapped one whose image is not on the device yet while offline or fails to load.
+- C7 Exercise images are downloaded on first view and kept on the device (phone: until the app is uninstalled or its
+  data cleared; web: in the browser's offline cache). Once the routines are loaded, both poses of every exercise in
+  the user's active routines are downloaded in the background, so a workout shows them offline.
+- C8 Settings has a Credits screen with the link "Exercise data by RepDB (repdb.co)", which the image licence
+  requires. The credit appears nowhere else.
 
 ## Session (active workout)
 

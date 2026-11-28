@@ -11,6 +11,7 @@ import { Icon, LineChart } from "../ui/graphics";
 import { Button, Card, Chip, EmptyState, Header, Row, Screen, Section, Sheet, Spinner, T, TextField, useConfirm } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseFigure } from "../illustrations/ExerciseFigure";
+import { ExerciseLoop } from "../illustrations/ExercisePhoto";
 import { figureFor } from "../illustrations/figures";
 
 const metricLabel = (m: ProgressMetric): string => ({ weight: t("Heaviest"), one_rm: t("Est. 1RM"), volume: t("Volume"), reps: t("Best reps"), duration: t("Longest time"), distance: t("Distance") })[m];
@@ -98,7 +99,16 @@ export default function ExerciseDetail() {
       <Header title={defName(def)} subtitle={`${L.muscle(def.primaryMuscle)}${def.secondaryMuscles.length ? ` · ${def.secondaryMuscles.map(L.muscle).join(", ")}` : ""}`} left={<Back />} />
       {figureFor(def.id) ? (
         <View style={{ alignSelf: "center", borderRadius: radius.lg, overflow: "hidden" }} accessible accessibilityLabel={t("How to do {name}", { name: defName(def) })}>
-          <ExerciseFigure spec={figureFor(def.id)!} muscle={def.primaryMuscle} secondary={def.secondaryMuscles} size={Math.min(360, width - 2 * space.lg)} />
+          <ExerciseLoop
+            exerciseId={def.id}
+            size={Math.min(360, width - 2 * space.lg)}
+            radius={radius.lg}
+            fallback={
+              <View testID="exercise-figure">
+                <ExerciseFigure spec={figureFor(def.id)!} muscle={def.primaryMuscle} secondary={def.secondaryMuscles} size={Math.min(360, width - 2 * space.lg)} />
+              </View>
+            }
+          />
         </View>
       ) : null}
       <Row style={{ flexWrap: "wrap" }}>

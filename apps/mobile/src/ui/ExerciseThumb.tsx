@@ -1,9 +1,10 @@
 import { simplifiedGroup, type Equipment, type Muscle, type SimplifiedGroup } from "@ascend/domain";
 import React from "react";
-import { Image, View, type ImageSourcePropType } from "react-native";
+import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { EXERCISE_IMAGES } from "../assets/exerciseImages";
 import { ExerciseFigure } from "../illustrations/ExerciseFigure";
+import { ExerciseStill } from "../illustrations/ExercisePhoto";
+import { exercisePoses } from "../illustrations/exerciseMedia";
 import { figureFor } from "../illustrations/figures";
 import { Initials } from "./kit";
 import { currentScheme, thumbRadius } from "./theme";
@@ -41,26 +42,19 @@ export interface ThumbExercise {
 }
 
 /**
- * Square exercise thumbnail with rounded corners. Uses a bundled photo when the exercise has one; otherwise a drawing of its
- * equipment on its muscle-group colour; custom exercises without data fall back to initials.
+ * Square exercise thumbnail with rounded corners: the start pose of its RepDB image when it has one (D128), else
+ * the drawn figure; custom exercises fall back to an equipment drawing on the muscle-group colour, or initials.
  */
 function ExerciseThumbView({ exercise, size = 44 }: { exercise: ThumbExercise; size?: number }) {
-  const photo: ImageSourcePropType | undefined = EXERCISE_IMAGES[exercise.exerciseId];
-  if (photo) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: thumbRadius(size), overflow: "hidden", backgroundColor: "#FFFFFF" }}>
-        <Image source={photo} style={{ width: size, height: size }} resizeMode="contain" accessibilityIgnoresInvertColors />
-      </View>
-    );
-  }
   const figure = figureFor(exercise.exerciseId);
-  if (figure && exercise.primaryMuscle) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: thumbRadius(size), overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+  const drawn =
+    figure && exercise.primaryMuscle ? (
+      <View testID="exercise-figure" style={{ width: size, height: size, borderRadius: thumbRadius(size), overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
         <ExerciseFigure spec={figure} muscle={exercise.primaryMuscle} size={size} animate={false} crop={6} />
       </View>
-    );
-  }
+    ) : null;
+  if (drawn && exercisePoses(exercise.exerciseId)) return <ExerciseStill exerciseId={exercise.exerciseId} size={size} radius={thumbRadius(size)} fallback={drawn} />;
+  if (drawn) return drawn;
   const custom = exercise.isCustom ?? !exercise.exerciseId.startsWith("lib:");
   if (custom || !exercise.equipment || !exercise.primaryMuscle) return <Initials text={exercise.name} size={size} />;
   const hue = GROUP_COLOR[simplifiedGroup(exercise.primaryMuscle) ?? "other"];
