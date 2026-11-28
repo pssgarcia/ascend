@@ -19,5 +19,7 @@ jest.mock("expo-router", () => {
   };
 });
 jest.mock("expo-file-system", () => ({ File: class {}, Paths: { cache: "" } }));
+// Exercise images (#132): nothing on the device and no network unless a test installs its own store.
+jest.mock("../src/illustrations/exerciseMediaStore", () => ({ createExerciseMediaStore: () => ({ peek: () => undefined, fetch: async () => undefined }) }));
 jest.mock("expo-sharing", () => ({ isAvailableAsync: async () => false, shareAsync: async () => undefined }));
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: async () => ({ canceled: true }) }));

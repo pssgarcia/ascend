@@ -10,6 +10,7 @@ import { loadProfileData, PROFILE_DATA_KEY } from "../../src/screens/Profile";
 import { loadTrainData, TRAIN_DATA_KEY } from "../../src/screens/Train";
 import { useWide } from "../../src/core/device";
 import { namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
+import { prefetchExerciseMedia } from "../../src/illustrations/exerciseMedia";
 import { t } from "../../src/i18n";
 import { ActiveWorkoutBar } from "../../src/ui/ActiveWorkoutBar";
 import { Icon, type IconName } from "../../src/ui/graphics";
@@ -76,10 +77,10 @@ function NamePrompt() {
 
 /**
  * Loads the other tabs' data (and the profile page and the picker's recent exercises) once the first screen is up, so
- * they open already filled instead of showing a spinner.
+ * they open already filled instead of showing a spinner; then downloads the exercise images of the user's routines.
  */
 function Prefetch() {
-  const { rt, profile } = useApp();
+  const { rt, profile, rev } = useApp();
   React.useEffect(() => {
     const id = setTimeout(() => {
       prefetchData(rt, TRAIN_DATA_KEY, loadTrainData);
@@ -91,6 +92,16 @@ function Prefetch() {
     // Once per runtime: the screens keep their data fresh themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rt]);
+  React.useEffect(() => {
+    // Exercise images of the user's routines, so a workout in a gym without signal still shows them (#132).
+    const id = setTimeout(() => {
+      void rt.app.routines
+        .list()
+        .then((routines) => prefetchExerciseMedia(routines.filter((r) => !r.archived).flatMap((r) => r.exercises.map((e) => e.exerciseId))))
+        .catch(() => undefined);
+    }, 2000);
+    return () => clearTimeout(id);
+  }, [rt, rev]);
   return null;
 }
 
