@@ -43,3 +43,9 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   checked again on every return to the app. Without a connection: a device with no data shows "connect to create your
   account"; a device that already has data stays usable and is gated on the next open with a connection; a signed-in
   person is never gated.
+- Y13 Forgotten password (#126): the sign-in form offers "Forgot your password?", which e-mails a link to choose a new
+  password. The answer is the same whether or not the address has an account ("if it has an account, we sent a link"),
+  so the form never reveals who uses the app; one link a minute per address. The link opens the PWA (also when asked
+  from the phone app) on a screen that signs the person in and asks for the new password (8+ characters, typed twice);
+  the account gate never covers that screen. An expired or already used link says so and offers a new one. The
+  link's token is removed from the address bar as soon as it is read.

@@ -68,6 +68,12 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    team and a few messages an hour). With Resend: host `smtp.resend.com`, port 465, user `resend`, password = a Resend
    API key, sender on a domain verified in Resend. Then turn on Confirm email; the app already shows "open the link we
    sent you". Set **URL Configuration → Site URL** to the PWA address so the link opens somewhere useful.
+   Under **URL Configuration → Redirect URLs**, add the password reset page (#126):
+   `https://ascend-one-amber.vercel.app/reset-password`, `http://localhost:8081/reset-password` and, for previews,
+   the previews' own pattern (`https://ascend-*-<vercel-team>.vercel.app/reset-password`; never a bare
+   `*.vercel.app`, which would send recovery tokens to anyone's Vercel app). A link whose `redirectTo` is
+   not listed falls back to the Site URL, where nothing reads it. The **Reset Password** e-mail template keeps the
+   default `{{ .ConfirmationURL }}`; translate its text to Portuguese if wanted.
 4b. **Authentication → Attack Protection**: turn on bot protection (Turnstile or hCaptcha) for sign-ups once the app
    sends the captcha token (not yet), and keep the default rate limits.
 4c. **Project Settings → Billing / Usage** (or Observability): set an alert on database size, so a fast-growing project

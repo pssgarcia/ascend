@@ -1,3 +1,4 @@
+import { usePathname } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { useAccountGate } from "../core/accountGate";
@@ -7,10 +8,14 @@ import { AppIcon } from "../ui/graphics";
 import { Button, Screen, Spinner, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
-/** Full-screen account gate over the whole app (D127): straight to the sign-up form; `useAccountGate` decides when. */
+/**
+ * Full-screen account gate over the whole app (D127): straight to the sign-up form; `useAccountGate` decides when.
+ * The password reset link's screen is never covered: the person arrives there signed out (#126).
+ */
 export function AccountGate() {
   const gate = useAccountGate();
-  if (gate.state === "open") return null;
+  const pathname = usePathname();
+  if (gate.state === "open" || pathname === "/reset-password") return null;
   return (
     <View style={StyleSheet.absoluteFill} testID="account-gate">
       <Screen>

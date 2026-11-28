@@ -93,7 +93,13 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
 - **Account gate** (D127): `useAccountGate` (`src/core/accountGate.ts`) decides from the session, the workout in
   progress, `hasLocalData` (any stored document or a filled-in profile) and `cloudReachable` (`cloud.ts`, any HTTP
   answer from the project's `/auth/v1/health`); `src/screens/AccountGate.tsx` draws it over the whole app from the
-  root layout: the login form (`LoginForm`) in create-account mode, or the "connect" message offline.
+  root layout: the login form (`LoginForm`) in create-account mode, or the "connect" message offline. It never covers
+  `/reset-password`.
+- **Password recovery** (#126): `ForgotPasswordForm` (`src/screens/Login.tsx`) calls `resetPasswordForEmail` with
+  `redirectTo` = `<open PWA origin>/reset-password` (the phone app uses `ASCEND_PUBLIC_BASE_URL`). The client keeps the
+  default implicit flow with `detectSessionInUrl: false`, so `src/screens/ResetPassword.tsx` reads the link itself
+  (`takeRecoveryLink`, `src/lib/recoveryLink.ts`: tokens from the `#…&type=recovery` fragment, or `error_code`),
+  strips it from the address bar, opens the session with `setSession` and saves the password with `updateUser`.
 
 ## Cloud schema (Supabase)
 

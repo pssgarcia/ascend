@@ -11,10 +11,13 @@ jest.mock("react-native-safe-area-context", () => require("react-native-safe-are
 jest.mock("expo-router", () => {
   const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
   const params: { current: Record<string, string> } = { current: {} };
+  const pathname = { current: "/" };
   return {
     __router: router,
     __params: params,
+    __pathname: pathname,
     useRouter: () => router,
+    usePathname: () => pathname.current,
     useLocalSearchParams: () => params.current,
   };
 });
