@@ -198,6 +198,72 @@ describe("Forgotten workout prompt", () => {
     });
   });
 
+  it("Edit and finish (#109): fixes the duration from the alert and saves without the long-workout confirmation", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-edit", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByTestId("time-duration"));
+    await fireEvent.changeText(await screen.findByTestId("time-a"), "5");
+    await fireEvent.changeText(screen.getByTestId("time-b"), "30");
+    await fireEvent.press(screen.getByTestId("time-save"));
+    // Back on the sheet with the new duration, which now finishes instead of pausing.
+    expect(await screen.findByText("5h 30min")).toBeTruthy();
+    expect(screen.queryByTestId("time-pause")).toBeNull();
+    await fireEvent.press(screen.getByTestId("time-finish"));
+    expect(await screen.findByText("Workout saved")).toBeTruthy();
+    expect(screen.queryByText("Workout over 5 hours")).toBeNull();
+    const w = (await runtime().app.history.list())[0]!;
+    expect(w.durationSeconds).toBeGreaterThanOrEqual(5.5 * 3600);
+    expect(w.durationSeconds).toBeLessThan(5.5 * 3600 + 30);
+  });
+
+  it("closing Edit and finish without finishing brings the alert back", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 3 * H + 60_000;
+    await fireEvent.press(await screen.findByTestId("forgotten-edit", {}, { timeout: 3000 }));
+    await fireEvent.press(await screen.findByLabelText("Close"));
+    expect(await screen.findByTestId("forgotten-keep", {}, { timeout: 3000 })).toBeTruthy();
+    expect((await runtime().app.session.current()).session).toBeDefined();
+  });
+
+  it("asks once above 5 hours, even above 7 hours, and saves as is", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 8 * H;
+    await waitFor(() => expect(screen.getByTestId("elapsed").props.children).toMatch(/^8:0/), { timeout: 3000 });
+    await fireEvent.press(screen.getByTestId("finish"));
+    expect(await screen.findByText("Workout over 5 hours")).toBeTruthy();
+    expect(screen.getByText(/This workout lasted 8h 0min/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("long-save"));
+    expect(await screen.findByText("Workout saved")).toBeTruthy();
+    expect(screen.queryByText("Very long workout")).toBeNull();
+    expect((await runtime().app.history.list())[0]!.durationSeconds).toBeGreaterThanOrEqual(8 * 3600 - 5);
+  });
+
+  it("Adjust duration at the 5 hour confirmation opens the time sheet, which then finishes", async () => {
+    const c = clock();
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await doneSets();
+    c.offset = 6 * H;
+    await waitFor(() => expect(screen.getByTestId("elapsed").props.children).toMatch(/^6:0/), { timeout: 3000 });
+    await fireEvent.press(screen.getByTestId("finish"));
+    await fireEvent.press(await screen.findByTestId("long-adjust"));
+    await fireEvent.press(await screen.findByTestId("time-duration"));
+    await fireEvent.changeText(await screen.findByTestId("time-a"), "1");
+    await fireEvent.changeText(screen.getByTestId("time-b"), "15");
+    await fireEvent.press(screen.getByTestId("time-save"));
+    await fireEvent.press(await screen.findByTestId("time-finish"));
+    expect(await screen.findByText("Workout saved")).toBeTruthy();
+    const w = (await runtime().app.history.list())[0]!;
+    expect(w.durationSeconds).toBeGreaterThanOrEqual(75 * 60);
+    expect(w.durationSeconds).toBeLessThan(75 * 60 + 30);
+  });
+
   it("discards only after confirming", async () => {
     const c = clock();
     await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });

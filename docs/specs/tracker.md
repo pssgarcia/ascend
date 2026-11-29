@@ -58,10 +58,10 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   planned with a rep range, the reps placeholder is the rep goal (`progression.md` P2). Placeholders are never stored.
 - S11 Finishing drops uncompleted sets and the exercises left empty, and fails with `EmptyWorkout` when nothing is
   left; a superset left with one member is dissolved. Before saving, the app asks for confirmation when sets are still
-  uncompleted, when the workout is shorter than 3 minutes, and when it is longer than 7 hours ("did you forget to
-  finish it?"). Above 5 hours, saving also requires confirming that the duration is correct. A workout shorter than 3
-  minutes is flagged as very short in the summary. Saving is idempotent by id, and the local write comes before any
-  network call.
+  uncompleted and when the workout is shorter than 3 minutes. Above 5 hours it asks once (#109), showing the
+  duration: "Save as is" or "Adjust duration", which opens the duration and start time ("Edit and finish", S18). A
+  duration the person has just set is not questioned again. A workout shorter than 3 minutes is flagged as very short
+  in the summary. Saving is idempotent by id, and the local write comes before any network call.
 - S12 Discarding clears the draft and any timers.
 - S13 The draft is saved after every change (debounced, and at once when the app goes to the background). A corrupt
   draft is discarded with a reported error instead of crashing.
@@ -77,8 +77,10 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   reps by hand, or changing the set type, drops the blocks. Completing a cluster set starts the exercise's normal rest.
 - S18 Forgotten workout: after 3 hours of active time without finishing, the app asks whether the workout was
   forgotten. "Keep going" asks once more one hour later, then never again. "It was over" sets the duration to the time
-  of the last completed set plus two minutes. A paused workout does not advance toward the alert. On the installed
-  Android app the alert also comes as a notification; push notifications on other platforms will carry it later.
+  of the last completed set plus two minutes. "Edit and finish" opens the duration and start time; after the person
+  sets them, "Finish workout" saves without the long-workout question (#109). Closing it without finishing brings the
+  alert back. A paused workout does not advance toward the alert. On the installed Android app the alert also comes as
+  a notification; push notifications on other platforms will carry it later.
 
 ## Rest timer
 

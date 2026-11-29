@@ -11,7 +11,8 @@ const DAY = 86_400_000;
 
 /**
  * Sheet opened from the workout's duration: shows the duration and the start time (each can be edited) and pauses
- * or resumes the workout timer.
+ * or resumes the workout timer. With `onFinish` ("Edit and finish", #109) an edit comes back to the sheet and the
+ * button finishes the workout instead of pausing it.
  */
 export function WorkoutTimeSheet({
   visible,
@@ -22,6 +23,7 @@ export function WorkoutTimeSheet({
   onDuration,
   onStart,
   onTogglePause,
+  onFinish,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -31,6 +33,7 @@ export function WorkoutTimeSheet({
   onDuration: (seconds: number) => void;
   onStart: (at: number) => void;
   onTogglePause: () => void;
+  onFinish?: () => void;
 }) {
   const [mode, setMode] = useState<Mode>("menu");
   const [a, setA] = useState("");
@@ -62,29 +65,34 @@ export function WorkoutTimeSheet({
   const save = () => {
     if (mode === "duration") onDuration(x * 3600 + y * 60);
     else onStart(startAt);
-    onClose();
+    if (onFinish) setMode("menu");
+    else onClose();
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("Workout duration")}>
+    <Sheet visible={visible} onClose={onClose} title={onFinish ? t("Edit and finish") : t("Workout duration")}>
       {mode === "menu" ? (
         <>
           <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
             <TimeRow label={t("Duration")} value={formatDuration(elapsedSeconds)} onPress={editDuration} testID="time-duration" />
             <TimeRow label={t("Start time")} value={`${fmtDate(startedAt, { day: "numeric", month: "short", year: "numeric" })}, ${fmtTime(startedAt)}`} onPress={editStart} testID="time-start" />
           </View>
-          <Pressable
-            onPress={() => {
-              onTogglePause();
-              onClose();
-            }}
-            accessibilityRole="button"
-            testID="time-pause"
-            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, minHeight: 48, borderRadius: 12, backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 })}
-          >
-            <Icon name={paused ? "play" : "pause"} size={18} color={colors.accentInk} strokeWidth={2.5} />
-            <T v="h3" color={colors.accentInk}>{paused ? t("Resume workout timer") : t("Pause workout timer")}</T>
-          </Pressable>
+          {onFinish ? (
+            <Button label={t("Finish workout")} kind="primary" onPress={onFinish} testID="time-finish" />
+          ) : (
+            <Pressable
+              onPress={() => {
+                onTogglePause();
+                onClose();
+              }}
+              accessibilityRole="button"
+              testID="time-pause"
+              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, minHeight: 48, borderRadius: 12, backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 })}
+            >
+              <Icon name={paused ? "play" : "pause"} size={18} color={colors.accentInk} strokeWidth={2.5} />
+              <T v="h3" color={colors.accentInk}>{paused ? t("Resume workout timer") : t("Pause workout timer")}</T>
+            </Pressable>
+          )}
         </>
       ) : (
         <>
