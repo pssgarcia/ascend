@@ -94,7 +94,7 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   progress, `hasLocalData` (any stored document or a filled-in profile) and `cloudReachable` (`cloud.ts`, any HTTP
   answer from the project's `/auth/v1/health`); `src/screens/AccountGate.tsx` draws it over the whole app from the
   root layout: the login form (`LoginForm`) in create-account mode, or the "connect" message offline. It never covers
-  `/reset-password`.
+  `/reset-password` or `/delete-account`.
 - **Password recovery** (#126): `ForgotPasswordForm` (`src/screens/Login.tsx`) calls `resetPasswordForEmail` with
   `redirectTo` = `<open PWA origin>/reset-password` (the phone app uses `ASCEND_PUBLIC_BASE_URL`). The client keeps the
   default implicit flow with `detectSessionInUrl: false`, so `src/screens/ResetPassword.tsx` reads the link itself
@@ -104,6 +104,14 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   the history entry: expo-router keeps the URL a screen was opened with on its route (`route.path`) and writes it back
   on every navigation, so `history.replaceState` and `setParams` do not stick. The reloaded page is signed in and
   saves the password with `updateUser`.
+- **Account deletion** (#127, D129): `src/screens/DeleteAccount.tsx` (route `/delete-account`, also the Play Store's
+  web link) calls `CloudProvider.deleteAccount`: `rpc("delete_my_account")` (0019), then the same local leave as a
+  sign-out (`leave`: local `signOut`, chats cleared, storage wiped when the device is the account's), with no last
+  sync. The function is `security definer`, deletes `auth.uid()` from `auth.users` and relies on the
+  `on delete cascade` of every account-keyed table; `app_feedback` (`set null`, keeps the e-mail in `contact`) and
+  `app_flags.user_ids` are cleared first in the same transaction. A new table keyed by the account needs
+  `on delete cascade` (or a line in that function): `supabase/test/delete-account.test.ts` scans every public table
+  for the deleted id.
 - **Auth e-mails** (#135): Supabase renders them as Go templates with `.Data` = the account's `user_metadata`.
   `CloudProvider` sends `language` with `signUp` and keeps it equal to `profile.language` afterwards (after this
   account's sync, like the name). `supabase/auth-emails/templates.ts` builds each body and subject as
@@ -123,7 +131,8 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   tombstoned by clients except CSV-imported ones (0002). Per-document size caps and a per-account quota of 20 000
   documents / 50 MB (`user_storage`, 0013).
 - **Other tables:** coach quota, tickets and call metrics (0006–0008), anonymous usage and error reports (0009),
-  in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017).
+  in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017), account deletion
+  (`delete_my_account`, 0019).
 - Migrations are applied by CI on the push to `main` (`supabase/migrate`, D126): every file not recorded in
   `private.schema_migrations` runs in order, one transaction each, with its SHA-256 recorded; a recorded checksum that
   no longer matches its file stops the deploy, and `.github/scripts/pr-guards.mjs` rejects a PR that edits, deletes or
@@ -311,4 +320,5 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
 | Each account sees only its own rows; history cannot be deleted by clients | `supabase/test/rls.test.ts` |
 | The plan cannot be set by the app; limits hold under concurrency | `supabase/test/billing.test.ts`, `routine-limit.test.ts`, `coach-plan.test.ts` |
 | Mailbox: one model run per send, fenced late writes, own rows only | `supabase/test/coach-generations.test.ts`, `coach-generation-stack.test.ts`, `packages/tutor/test/generationApi.test.ts` |
+| Deleting an account leaves no row with its id and touches no one else | `supabase/test/delete-account.test.ts`, `apps/mobile/test/delete-account.test.tsx` |
 | One bad document cannot stop the sync; plan refusals are retried | `packages/storage/test/sync.test.ts`, `supabase/test/sync-fallback.test.ts` |

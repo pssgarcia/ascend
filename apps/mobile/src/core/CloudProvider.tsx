@@ -41,6 +41,11 @@ interface CloudValue {
    * Another account's data (status "foreign") is not this account's to erase and stays.
    */
   signOut(options?: SignOutOptions): Promise<"signed_out" | "not_backed_up">;
+  /**
+   * Deletes the account and everything it keeps in the cloud for good (#127, migration 0019), then leaves this device
+   * as a sign-out does, without the last sync: the account's data here is erased, another account's stays.
+   */
+  deleteAccount(): Promise<void>;
   /** E-mails a link to set a new password (#126). Succeeds the same whether or not the address has an account. */
   requestPasswordReset(email: string): Promise<void>;
   /** Signs in with the session a reset link brought, so the new password can be set. */
@@ -296,6 +301,35 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(id);
   }, [rev, session, syncNow, rt]);
 
+  // Drops the session on this device and, when the data on it is the account's, erases it (D127).
+  const leave = useCallback(
+    async (userId: string | undefined, removeData: boolean) => {
+      signingOut.current = true;
+      try {
+        // This device only: the person's other phones and browsers stay signed in.
+        const { error } = await supabase().auth.signOut({ scope: "local" });
+        // supabase-js drops the local session even when the /logout request fails: then the sign-out did happen.
+        if (error && (await supabase().auth.getSession()).data.session) throw new Error(error.message);
+        // Coach chats are not synced and may hold health details: they leave with the account, never pass to the next one.
+        rt.chats.clear();
+        if (removeData) {
+          // A sync still running would write the cloud copy back after the wipe.
+          await inflight.current;
+          await rt.storage.wipe();
+          kv.set(DELETIONS_KEY, "[]");
+          kv.set(OWNER_KEY, "");
+          if (userId) kv.set(stateKey(userId), "");
+          rt.app.history.invalidate();
+          bump();
+        }
+        setSession(null);
+      } finally {
+        signingOut.current = false;
+      }
+    },
+    [rt, bump],
+  );
+
   const value = useMemo<CloudValue>(
     () => ({
       configured,
@@ -339,29 +373,21 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         const removeData = !owner || owner === userId;
         // Removal waits for the latest changes to reach the account, unless the user chose to lose them.
         if (removeData && !options?.discardUnsynced && !(await syncNow())) return "not_backed_up";
+        await leave(userId, removeData);
+        return "signed_out";
+      },
+      async deleteAccount() {
+        const userId = session?.user.id;
+        if (!userId) return;
+        const owner = await deviceOwner(rt.storage);
         signingOut.current = true;
         try {
-          // This device only: the person's other phones and browsers stay signed in.
-          const { error } = await supabase().auth.signOut({ scope: "local" });
-          // supabase-js drops the local session even when the /logout request fails: then the sign-out did happen.
-          if (error && (await supabase().auth.getSession()).data.session) throw new Error(error.message);
-          // Coach chats are not synced and may hold health details: they leave with the account, never pass to the next one.
-          rt.chats.clear();
-          if (removeData) {
-            // A sync still running would write the cloud copy back after the wipe.
-            await inflight.current;
-            await rt.storage.wipe();
-            kv.set(DELETIONS_KEY, "[]");
-            kv.set(OWNER_KEY, "");
-            if (userId) kv.set(stateKey(userId), "");
-            rt.app.history.invalidate();
-            bump();
-          }
-          setSession(null);
-          return "signed_out";
+          const { error } = await supabase().rpc("delete_my_account");
+          if (error) throw new Error(error.message);
         } finally {
           signingOut.current = false;
         }
+        await leave(userId, !owner || owner === userId);
       },
       async requestPasswordReset(email) {
         const origin = Platform.OS === "web" ? globalThis.location?.origin : undefined;
@@ -395,7 +421,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         await syncNow();
       },
     }),
-    [configured, ready, session, accountName, status, lastSyncAt, lastError, lastReport, syncNow, rt, bump, profile.language],
+    [configured, ready, session, accountName, status, lastSyncAt, lastError, lastReport, syncNow, leave, rt, bump, profile.language],
   );
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>;
 }
@@ -407,6 +433,7 @@ const OFF: CloudValue = {
   signIn: async () => {},
   signUp: async () => "signed_in",
   signOut: async () => "signed_out",
+  deleteAccount: async () => {},
   requestPasswordReset: async () => {},
   openRecoverySession: async () => {},
   setPassword: async () => {},
