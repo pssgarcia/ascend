@@ -79,6 +79,22 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    overwrites it): change `templates.ts` and push with a personal access token (Account → Access Tokens):
    `SUPABASE_ACCESS_TOKEN=sbp_... SUPABASE_PROJECT_REF=<ref> npx tsx supabase/auth-emails/cli.ts`. It sends only the
    fields that changed. `npx tsx supabase/auth-emails/cli.ts --preview <dir>` writes each e-mail as HTML to look at.
+4e. **Continue with Google** (#128):
+   1. Google Cloud Console (https://console.cloud.google.com) → new project "Ascend" → **APIs & Services → OAuth
+      consent screen** (Google Auth Platform): app name "Ascend", support e-mail, audience **External**, scopes only
+      `openid`, `email`, `profile` (no verification needed for these). While the status is **Testing** only the test
+      users you list can sign in (up to 100); **Publish app** to open it to everyone.
+   2. **Clients → Create client → Web application**. Authorized JavaScript origins: the PWA address
+      (`https://ascend-one-amber.vercel.app`) and `http://localhost:8081`. Authorized redirect URI: the project's
+      callback, `https://<ref>.supabase.co/auth/v1/callback` (Supabase shows it on the Google provider page). Copy the
+      client ID and secret.
+   3. Supabase → **Authentication → Sign In / Providers → Google**: enable, paste the client ID and secret, save.
+   4. **URL Configuration → Redirect URLs**: add where the app comes back: `https://ascend-one-amber.vercel.app/auth-callback`,
+      `http://localhost:8081/auth-callback`, the previews' pattern (`https://ascend-*-<vercel-team>.vercel.app/auth-callback`),
+      the installed app `ascend://auth-callback` and, for Expo Go, `exp://**`. A `redirectTo` not listed falls back
+      to the Site URL and the app never receives the session.
+   A Google sign-in with the address of an existing confirmed e-mail account enters that same account (Supabase links
+   the identities automatically).
 4b. **Authentication → Attack Protection**: turn on bot protection (Turnstile or hCaptcha) for sign-ups once the app
    sends the captcha token (not yet), and keep the default rate limits.
 4c. **Project Settings → Billing / Usage** (or Observability): set an alert on database size, so a fast-growing project

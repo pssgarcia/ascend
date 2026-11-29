@@ -94,7 +94,7 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   progress, `hasLocalData` (any stored document or a filled-in profile) and `cloudReachable` (`cloud.ts`, any HTTP
   answer from the project's `/auth/v1/health`); `src/screens/AccountGate.tsx` draws it over the whole app from the
   root layout: the login form (`LoginForm`) in create-account mode, or the "connect" message offline. It never covers
-  `/reset-password` or `/delete-account`.
+  `/reset-password`, `/delete-account` or `/auth-callback`.
 - **Password recovery** (#126): `ForgotPasswordForm` (`src/screens/Login.tsx`) calls `resetPasswordForEmail` with
   `redirectTo` = `<open PWA origin>/reset-password` (the phone app uses `ASCEND_PUBLIC_BASE_URL`). The client keeps the
   default implicit flow with `detectSessionInUrl: false`, so `src/screens/ResetPassword.tsx` reads the link itself
@@ -104,6 +104,14 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   the history entry: expo-router keeps the URL a screen was opened with on its route (`route.path`) and writes it back
   on every navigation, so `history.replaceState` and `setParams` do not stick. The reloaded page is signed in and
   saves the password with `updateUser`.
+- **Google sign-in** (#128): `CloudProvider.signInWithGoogle` calls `signInWithOAuth({ provider: "google" })` with
+  `redirectTo` = `<origin>/auth-callback` on the web (supabase-js navigates there) or `Linking.createURL("auth-callback")`
+  in the app (`ascend://…`, `exp://…/--/…` in Expo Go) with `skipBrowserRedirect`, then `Linking.openURL`: the system
+  browser, no new native module, so it ships by EAS Update. The client keeps the implicit flow, so
+  `src/screens/AuthCallback.tsx` reads the tokens from the fragment of `Linking.useLinkingURL()`
+  (`parseOAuthReturn`, `src/lib/oauthLink.ts`), calls `openSession` (`setSession`, shared with the password reset)
+  and leaves with `location.replace("/")` on the web so the token leaves the URL. Provider and allowed redirect URLs:
+  `docs/CLOUD-SETUP.md` step 4e.
 - **Account deletion** (#127, D129): `src/screens/DeleteAccount.tsx` (route `/delete-account`, also the Play Store's
   web link) calls `CloudProvider.deleteAccount`: `rpc("delete_my_account")` (0019), then the same local leave as a
   sign-out (`leave`: local `signOut`, chats cleared, storage wiped when the device is the account's), with no last

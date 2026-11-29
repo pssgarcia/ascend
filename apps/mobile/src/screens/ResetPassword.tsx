@@ -27,7 +27,7 @@ export default function ResetPassword() {
   const [error, setError] = useState<string>();
   const [link] = useState(readRecoveryLink);
   const opened = useRef(false);
-  const { ready, email, openRecoverySession } = cloud;
+  const { ready, email, openSession } = cloud;
 
   // Once: opening the session changes the account, which would run this again. The session is stored before the
   // reload that takes its token out of the address bar; the reloaded page finds it signed in.
@@ -38,7 +38,7 @@ export default function ResetPassword() {
       if (!reloadWithoutRecoveryLink(next)) setStage(next);
     };
     if (link.kind === "session") {
-      openRecoverySession(link.accessToken, link.refreshToken).then(
+      openSession(link.accessToken, link.refreshToken).then(
         () => settle("choose"),
         () => settle("expired"),
       );
@@ -47,7 +47,7 @@ export default function ResetPassword() {
     } else {
       settle("expired");
     }
-  }, [ready, email, link, openRecoverySession]);
+  }, [ready, email, link, openSession]);
 
   const passwordOk = password.length >= NEW_PASSWORD_MIN && password.length <= 72;
   const canSubmit = passwordOk && password === confirm && !busy;

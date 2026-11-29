@@ -1,9 +1,11 @@
 import { defaultProfile, normalizeDisplayName, type Storage, type UserProfile } from "@ascend/domain";
 import { emptySyncState, syncStorage, type SyncReport, type SyncState } from "@ascend/storage";
 import type { Session } from "@supabase/supabase-js";
+import * as Linking from "expo-linking";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { t } from "../i18n";
+import { OAUTH_CALLBACK_PATH } from "../lib/oauthLink";
 import { passwordResetRedirect } from "../lib/recoveryLink";
 import { useApp } from "./AppProvider";
 import { cloudConfigured, supabase, supabaseRemote } from "./cloud";
@@ -48,8 +50,13 @@ interface CloudValue {
   deleteAccount(): Promise<void>;
   /** E-mails a link to set a new password (#126). Succeeds the same whether or not the address has an account. */
   requestPasswordReset(email: string): Promise<void>;
-  /** Signs in with the session a reset link brought, so the new password can be set. */
-  openRecoverySession(accessToken: string, refreshToken: string): Promise<void>;
+  /**
+   * Leaves for Google's sign-in (#128); the person comes back on `/auth-callback`, which opens the session. On the web
+   * the page itself navigates away; in the app the system browser opens and a deep link brings the session back.
+   */
+  signInWithGoogle(): Promise<void>;
+  /** Signs in with the session a link brought: a password reset link (#126) or the return from Google (#128). */
+  openSession(accessToken: string, refreshToken: string): Promise<void>;
   setPassword(password: string): Promise<void>;
   /** True when every local change reached the account. */
   syncNow(): Promise<boolean>;
@@ -394,7 +401,18 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), { redirectTo: passwordResetRedirect(origin, ASCEND_PUBLIC_BASE_URL) });
         if (error) throw new Error(error.message);
       },
-      async openRecoverySession(accessToken, refreshToken) {
+      async signInWithGoogle() {
+        const web = Platform.OS === "web";
+        const redirectTo = web ? `${globalThis.location?.origin}/${OAUTH_CALLBACK_PATH}` : Linking.createURL(OAUTH_CALLBACK_PATH);
+        const { data, error } = await supabase().auth.signInWithOAuth({
+          provider: "google",
+          // Always the account chooser: on a shared browser the last Google account is not necessarily this person's.
+          options: { redirectTo, skipBrowserRedirect: !web, queryParams: { prompt: "select_account" } },
+        });
+        if (error) throw new Error(error.message);
+        if (!web && data.url) await Linking.openURL(data.url);
+      },
+      async openSession(accessToken, refreshToken) {
         const { error } = await supabase().auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
         if (error) throw new Error(error.message);
       },
@@ -435,7 +453,8 @@ const OFF: CloudValue = {
   signOut: async () => "signed_out",
   deleteAccount: async () => {},
   requestPasswordReset: async () => {},
-  openRecoverySession: async () => {},
+  signInWithGoogle: async () => {},
+  openSession: async () => {},
   setPassword: async () => {},
   syncNow: async () => false,
   adoptDevice: async () => {},
