@@ -49,6 +49,11 @@ order by ord;
 -- New accounts per week
 -- select date_trunc('week', created_at at time zone 'America/Sao_Paulo')::date as week, count(*) from auth.users group by 1 order by 1 desc;
 
+-- New accounts per week and sign-up source ("landing" = created from the landing's button, #145; empty = elsewhere)
+-- select date_trunc('week', created_at at time zone 'America/Sao_Paulo')::date as week,
+--   coalesce(raw_user_meta_data->>'signup_source', '') as source, count(*)
+-- from auth.users group by 1, 2 order by 1 desc, 2;
+
 -- Per account: workouts, last workout, routines, diet, coach questions (no names: e-mail only, handle as personal data)
 -- select u.email, u.created_at::date as since,
 --   (select count(*) from public.workouts w where w.user_id = u.id and not w.deleted and w.data is not null) as workouts,

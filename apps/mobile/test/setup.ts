@@ -19,6 +19,7 @@ jest.mock("expo-router", () => {
     useRouter: () => router,
     usePathname: () => pathname.current,
     useLocalSearchParams: () => params.current,
+    useGlobalSearchParams: () => params.current,
   };
 });
 jest.mock("expo-file-system", () => ({ File: class {}, Paths: { cache: "" } }));
