@@ -104,6 +104,12 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   the history entry: expo-router keeps the URL a screen was opened with on its route (`route.path`) and writes it back
   on every navigation, so `history.replaceState` and `setParams` do not stick. The reloaded page is signed in and
   saves the password with `updateUser`.
+- **Auth e-mails** (#135): Supabase renders them as Go templates with `.Data` = the account's `user_metadata`.
+  `CloudProvider` sends `language` with `signUp` and keeps it equal to `profile.language` afterwards (after this
+  account's sync, like the name). `supabase/auth-emails/templates.ts` builds each body and subject as
+  `{{ if and .Data.language (eq .Data.language "en") }}English{{ else }}Portuguese{{ end }}` (`and` stops before `eq`
+  when an older account has no language); `supabase/auth-emails/cli.ts` pushes them through the Management API
+  (`PATCH /v1/projects/{ref}/config/auth`, `mailer_subjects_*` / `mailer_templates_*_content`).
 
 ## Cloud schema (Supabase)
 

@@ -261,6 +261,14 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     }
   }, [session, status, lastSyncAt, profile.displayName, accountName, rt, bump]);
 
+  // The auth e-mails (reset password, confirm sign-up…) are Supabase templates that pick their language from the
+  // account's metadata (#135): it follows the profile's language, after this account's sync like the name above.
+  const accountLanguage = session?.user.user_metadata?.language as string | undefined;
+  useEffect(() => {
+    if (!session || status !== "idle" || !lastSyncAt || profile.language === accountLanguage) return;
+    void supabase().auth.updateUser({ data: { language: profile.language } }).catch(() => {});
+  }, [session, status, lastSyncAt, profile.language, accountLanguage]);
+
   useEffect(() => {
     if (status === "foreign") toast(t("This phone has another account's data. Open Settings → Account to choose what to do."), "error");
   }, [status, toast]);
@@ -305,7 +313,9 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       },
       async signUp(email, password, name) {
         const fullName = normalizeDisplayName(name);
-        const { data, error } = await supabase().auth.signUp({ email: email.trim(), password, options: fullName ? { data: { full_name: fullName } } : undefined });
+        // The language goes with the account from the start: the confirmation e-mail is written in it (#135).
+        const metadata = { language: profile.language, ...(fullName ? { full_name: fullName } : {}) };
+        const { data, error } = await supabase().auth.signUp({ email: email.trim(), password, options: { data: metadata } });
         if (error) throw new Error(error.message);
         // The name lives in the profile too, so it shows before the first sync; only on a device that is this account's
         // (elsewhere, or before the e-mail is confirmed, the first sync brings it from the account).
@@ -385,7 +395,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         await syncNow();
       },
     }),
-    [configured, ready, session, accountName, status, lastSyncAt, lastError, lastReport, syncNow, rt, bump],
+    [configured, ready, session, accountName, status, lastSyncAt, lastError, lastReport, syncNow, rt, bump, profile.language],
   );
   return <CloudContext.Provider value={value}>{children}</CloudContext.Provider>;
 }

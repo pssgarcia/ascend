@@ -49,3 +49,7 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   from the phone app) on a screen that signs the person in and asks for the new password (8+ characters, typed twice);
   the account gate never covers that screen. An expired or already used link says so and offers a new one. The
   link's token is removed from the address bar as soon as it is read.
+- Y14 The account e-mails (confirm sign-up, reset password, change e-mail and the other auth e-mails) are written in
+  the language the person uses in Ascend: English when the profile is in English, Portuguese (Brazil) otherwise,
+  including accounts that have not opened the app since this rule (#135). The language goes with the account at
+  sign-up and follows every later change in the app.

@@ -210,10 +210,11 @@ describe("device owner", () => {
     await signInAs(A);
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
     await act(async () => {
-      await rtRef.app.profile.save({ displayName: "Alice" });
+      await rtRef.app.profile.save({ displayName: "Alice", language: "pt" });
       appRef.bump();
     });
     await waitFor(() => expect(appRef.profile.displayName).toBe("Alice"));
+    expect(appRef.profile.language).toBe("pt");
     await act(async () => void (await cloudRef.syncNow()));
     await signInAs(B);
     await waitFor(() => expect(cloudRef.status).toBe("foreign"));
@@ -237,7 +238,10 @@ describe("device owner", () => {
       await adopted;
     });
     await waitFor(() => expect(cloudRef.status).toBe("idle"));
-    expect(mockAuth.updateUser).not.toHaveBeenCalled();
+    // Only the emptied device's own default language may reach B (#135), never Alice's name or language.
+    const sent = mockAuth.updateUser.mock.calls.map((c) => (c[0] as { data: Record<string, unknown> }).data);
+    expect(sent.some((d) => "full_name" in d)).toBe(false);
+    expect(sent.map((d) => d.language)).not.toContain("pt");
     const pushedProfiles = mockRemote.push.mock.calls.flatMap((c) => c[0] as SyncDoc[]).filter((d) => d.key.startsWith("profile"));
     expect(JSON.stringify(pushedProfiles)).not.toContain("Alice");
   });
@@ -364,5 +368,45 @@ describe("sign out", () => {
     await fireEvent.press(screen.getByTestId("signout-confirm"));
     await waitFor(() => expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: "local" }));
     await waitFor(async () => expect(await rtRef.app.routines.list()).toEqual([]));
+  });
+});
+
+describe("account language for the auth e-mails (#135)", () => {
+  const languageWrites = () => mockAuth.updateUser.mock.calls.map((c) => (c[0] as { data: { language?: string } }).data.language).filter(Boolean);
+
+  it("sends the profile's language with the sign-up, so the confirmation e-mail is in it", async () => {
+    await mount();
+    await act(async () => void (await cloudRef.signUp(A.email, "secret12", "Ana")));
+    expect(mockAuth.signUp).toHaveBeenCalledWith(expect.objectContaining({ options: { data: { language: "en", full_name: "Ana" } } }));
+  });
+
+  it("keeps the account's language equal to the profile's, after this account's sync", async () => {
+    await mount();
+    await signInAs(A);
+    await waitFor(() => expect(languageWrites()).toEqual(["en"]));
+
+    mockAuth.updateUser.mockClear();
+    await act(async () => {
+      await rtRef.app.profile.save({ language: "pt" });
+      appRef.bump();
+    });
+    await waitFor(() => expect(languageWrites()).toContain("pt"));
+  });
+
+  it("writes nothing while the account already has the profile's language", async () => {
+    await mount();
+    const withLanguage = { ...A, user_metadata: { language: "en" } };
+    mockAuth.user = withLanguage;
+    await act(async () => mockAuth.listener?.("SIGNED_IN", { user: withLanguage }));
+    await waitFor(() => expect(cloudRef.status).toBe("idle"));
+    expect(languageWrites()).toEqual([]);
+  });
+
+  it("sends no language from a device that holds another account's data", async () => {
+    mockKv.set("local-data-owner", A.id);
+    await mount();
+    await signInAs(B);
+    await waitFor(() => expect(cloudRef.status).toBe("foreign"));
+    expect(languageWrites()).toEqual([]);
   });
 });
