@@ -6,7 +6,7 @@ import { useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { t } from "../i18n";
 import { isEmail, suggestEmail } from "../lib/email";
-import { AppIcon } from "../ui/graphics";
+import { AppIcon, GoogleMark } from "../ui/graphics";
 import { Button, Screen, Segmented, T, TextField } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
@@ -115,6 +115,26 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
         <T v="title" style={{ textAlign: "center", fontSize: 28 }}>{mode === "signin" ? t("Welcome back") : t("Create your account")}</T>
         <T color={colors.muted} style={{ textAlign: "center" }}>{t("Your workouts are saved to your account and come back if you reinstall the app or change phones.")}</T>
       </View>
+
+      <Button
+        label={t("Continue with Google")}
+        kind="surface"
+        icon={<GoogleMark size={20} />}
+        disabled={busy}
+        onPress={async () => {
+          setBusy(true);
+          setError(undefined);
+          try {
+            await cloud.signInWithGoogle();
+          } catch (e) {
+            setError(friendly(e instanceof Error ? e.message : String(e)));
+          } finally {
+            setBusy(false);
+          }
+        }}
+        testID="login-google"
+      />
+      <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("or with e-mail")}</T>
 
       <Segmented<LoginMode>
         options={[

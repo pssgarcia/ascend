@@ -1149,6 +1149,10 @@ const pt: Record<string, string> = {
   "To leave only this phone and keep the account, sign out instead.": "Para sair só deste celular e manter a conta, use Sair.",
   "Type {word} to confirm": "Digite {word} para confirmar",
   "Delete account for good": "Excluir conta para sempre",
+  "Continue with Google": "Continuar com Google",
+  "or with e-mail": "ou com e-mail",
+  "Signing you in…": "Entrando…",
+  "Could not sign in with Google: {error}": "Não foi possível entrar com o Google: {error}",
 };
 
 export default pt;

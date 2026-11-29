@@ -8,11 +8,12 @@ import { AppIcon } from "../ui/graphics";
 import { Button, Screen, Spinner, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
-const UNGATED = new Set(["/reset-password", "/delete-account"]);
+const UNGATED = new Set(["/reset-password", "/delete-account", "/auth-callback"]);
 
 /**
  * Full-screen account gate over the whole app (D127): straight to the sign-up form; `useAccountGate` decides when.
- * Never covers the screens a signed-out person reaches by a link: the password reset (#126) and account deletion (#127).
+ * Never covers the screens a signed-out person reaches by a link: the password reset (#126), account deletion (#127)
+ * and the return from Google's sign-in (#128).
  */
 export function AccountGate() {
   const gate = useAccountGate();

@@ -64,3 +64,10 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   devices lose their session when it next renews; their local copy stays there until they sign out.
   [launch target] With paid billing live (PR-09), the screen warns that an active store or card subscription must be
   cancelled where it was bought.
+- Y16 Continue with Google (#128): the sign-in / create-account form (account gate, Login, the deletion page) starts
+  with "Continue with Google", above the e-mail form. It always shows Google's account chooser. On the web the page
+  goes to Google and comes back to `/auth-callback`; in the app the system browser opens and the app comes back by a
+  deep link. The callback signs in and goes home; the account gate never covers it, and on the web the token leaves
+  the address bar. Cancelled or refused: the callback says so and offers to go back to sign in. A Google address that
+  already has a confirmed e-mail account enters that account (same data), it does not create another. A new account
+  takes its name from Google (D71). Sign in with Apple is #139 (needed only for the App Store).
