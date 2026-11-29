@@ -312,6 +312,9 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   that changes behaviour code (`src/` of packages and apps, migrations) updates `docs/specs/` or carries the commit
   trailer `Spec-Change: none (<reason>)`.
 
+- **Public marketing site:** specified in `docs/specs/landing.md` and is not built yet. It is planned as a
+  separate static project and Vercel project, not as part of this PWA rewrite.
+
 ## Security properties and where they are tested
 
 | Property | Tests |
