@@ -39,7 +39,11 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   data on the device (Y10) is not this account's and stays. Coach conversations always leave with the account. The
   account's other devices stay signed in.
 - Y12 Account gate: someone signed out is stopped at app open by a full-screen gate that opens straight on the
-  create-account form (with the switch to sign in); it never mentions payment. It never appears during a workout: with one in progress it waits until the workout is finished or discarded. It is
+  create-account form (with the switch to sign in); it never mentions payment. Two addresses open it on a chosen
+  form, for the landing's buttons (#145): `/login` on sign in and `/signup` on create account; after signing in there,
+  the app opens at its root, and someone already signed in who opens either address goes straight to the app. An
+  account created with `?from=landing` keeps `landing` as its sign-up source in the account metadata (`landing.md`
+  L22); signing in records nothing, and sign-up with Google records no source. It never appears during a workout: with one in progress it waits until the workout is finished or discarded. It is
   checked again on every return to the app. Without a connection: a device with no data shows "connect to create your
   account"; a device that already has data stays usable and is gated on the next open with a connection; a signed-in
   person is never gated.

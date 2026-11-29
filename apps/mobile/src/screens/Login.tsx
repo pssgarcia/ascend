@@ -1,9 +1,9 @@
 import { DISPLAY_NAME_MAX, normalizeDisplayName } from "@ascend/domain";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
-import { useCloud } from "../core/CloudProvider";
+import { type SignupSource, useCloud } from "../core/CloudProvider";
 import { t } from "../i18n";
 import { isEmail, suggestEmail } from "../lib/email";
 import { AppIcon, GoogleMark } from "../ui/graphics";
@@ -35,6 +35,14 @@ export function friendly(message: string): string {
 /** Sign in or create an account, from Settings (the route) or the account gate. */
 export default function Login() {
   const router = useRouter();
+  const cloud = useCloud();
+  // Someone already signed in who opens the /login address goes to the app; signing in here closes the modal instead.
+  const signedInOnArrival = useRef<boolean>(undefined);
+  if (cloud.ready && signedInOnArrival.current === undefined) signedInOnArrival.current = !!cloud.email;
+  const leave = signedInOnArrival.current === true;
+  useEffect(() => {
+    if (leave) router.replace("/");
+  }, [leave, router]);
   const close = () => {
     if (router.canGoBack()) router.back();
     else router.replace("/");
@@ -47,7 +55,7 @@ export default function Login() {
 }
 
 /** The form itself; `onDone` runs once signed in, `onBack` (when given) leaves without signing in. */
-export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginMode; onDone: () => void; onBack?: () => void }) {
+export function LoginForm({ initialMode, onDone, onBack, source }: { initialMode: LoginMode; onDone: () => void; onBack?: () => void; source?: SignupSource }) {
   const { toast } = useApp();
   const cloud = useCloud();
   const [mode, setMode] = useState<LoginMode>(initialMode);
@@ -75,7 +83,7 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
       if (mode === "signin") {
         await cloud.signIn(email, password);
       } else {
-        const result = await cloud.signUp(email, password, name);
+        const result = await cloud.signUp(email, password, name, source);
         if (result === "confirm_email") {
           setNotice(t("Account created. Open the link we sent to {email}, then come back and sign in.", { email: email.trim() }));
           setMode("signin");

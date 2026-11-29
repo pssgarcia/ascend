@@ -15,6 +15,10 @@ import { telemetry } from "./telemetry";
 
 /** "foreign": the data on this phone belongs to another account; nothing syncs until the user chooses. */
 export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "foreign";
+export type SignupSource = "landing";
+
+/** The `from` query parameter of a sign-up address, when it names a known source. */
+export const signupSourceFrom = (from: unknown): SignupSource | undefined => (from === "landing" ? "landing" : undefined);
 
 export interface SignOutOptions {
   /** Erase even when the last sync fails: the user accepted losing the changes that are not in the account. */
@@ -35,8 +39,11 @@ interface CloudValue {
   /** True once the stored session (if any) has been read, so "signed out" is not a loading flash. */
   ready: boolean;
   signIn(email: string, password: string): Promise<void>;
-  /** "confirm_email" when the project requires e-mail confirmation before the first sign-in. */
-  signUp(email: string, password: string, name: string): Promise<"signed_in" | "confirm_email">;
+  /**
+   * "confirm_email" when the project requires e-mail confirmation before the first sign-in. `source` is kept in the
+   * account metadata as `signup_source`, to count sign-ups that came from the landing (`landing.md` L22).
+   */
+  signUp(email: string, password: string, name: string, source?: SignupSource): Promise<"signed_in" | "confirm_email">;
   /**
    * Signs out this device only (other devices stay signed in) and erases the account's data from it (D127), once a
    * last sync has backed it up. When that sync fails nothing is erased and nobody is signed out: "not_backed_up".
@@ -352,10 +359,10 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
         const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw new Error(error.message);
       },
-      async signUp(email, password, name) {
+      async signUp(email, password, name, source) {
         const fullName = normalizeDisplayName(name);
         // The language goes with the account from the start: the confirmation e-mail is written in it (#135).
-        const metadata = { language: profile.language, ...(fullName ? { full_name: fullName } : {}) };
+        const metadata = { language: profile.language, ...(fullName ? { full_name: fullName } : {}), ...(source ? { signup_source: source } : {}) };
         const { data, error } = await supabase().auth.signUp({ email: email.trim(), password, options: { data: metadata } });
         if (error) throw new Error(error.message);
         // The name lives in the profile too, so it shows before the first sync; only on a device that is this account's
