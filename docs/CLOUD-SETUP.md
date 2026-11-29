@@ -72,8 +72,13 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    `https://ascend-one-amber.vercel.app/reset-password`, `http://localhost:8081/reset-password` and, for previews,
    the previews' own pattern (`https://ascend-*-<vercel-team>.vercel.app/reset-password`; never a bare
    `*.vercel.app`, which would send recovery tokens to anyone's Vercel app). A link whose `redirectTo` is
-   not listed falls back to the Site URL, where nothing reads it. The **Reset Password** e-mail template keeps the
-   default `{{ .ConfirmationURL }}`; translate its text to Portuguese if wanted.
+   not listed falls back to the Site URL, where nothing reads it.
+4a. **Auth e-mail templates** (#135): the six auth e-mails (confirm sign-up, reset password, magic link, change
+   e-mail, invite, reauthentication) and their subjects live in `supabase/auth-emails/templates.ts`, in Portuguese
+   and English chosen by the account's `user_metadata.language`. Do not edit them in the dashboard (the next push
+   overwrites it): change `templates.ts` and push with a personal access token (Account → Access Tokens):
+   `SUPABASE_ACCESS_TOKEN=sbp_... SUPABASE_PROJECT_REF=<ref> npx tsx supabase/auth-emails/cli.ts`. It sends only the
+   fields that changed. `npx tsx supabase/auth-emails/cli.ts --preview <dir>` writes each e-mail as HTML to look at.
 4b. **Authentication → Attack Protection**: turn on bot protection (Turnstile or hCaptcha) for sign-ups once the app
    sends the captcha token (not yet), and keep the default rate limits.
 4c. **Project Settings → Billing / Usage** (or Observability): set an alert on database size, so a fast-growing project
