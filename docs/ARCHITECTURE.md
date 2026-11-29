@@ -312,6 +312,10 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   that changes behaviour code (`src/` of packages and apps, migrations) updates `docs/specs/` or carries the commit
   trailer `Spec-Change: none (<reason>)`.
 
+- **Landing (planned, D131):** `apps/landing`, a static Astro site deployed as a second Vercel project on the
+  domain root, with `www` redirecting to it; the PWA moves to `app.<domain>`, and `*.vercel.app` keeps serving it
+  without a redirect (installed apps and IndexedDB are per origin). Not built yet; rules in `docs/specs/landing.md`.
+
 ## Security properties and where they are tested
 
 | Property | Tests |
