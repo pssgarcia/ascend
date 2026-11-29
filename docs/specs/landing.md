@@ -31,7 +31,7 @@ Milestone: "Landing page" (#7).
 - L7 The page states only facts already true in the app, and quotes the app's exact pt-BR strings when it names an
   on-screen hint:
   - every workout tries to beat the last one; one session is enough to earn a step (`progression.md`);
-  - all working sets at the top of the range → "Hora de subir: {peso}"; below the top, "Meta de hoje: 1 rep a mais que
+  - all working sets at the top of the range → "Hora de subir: {weight}"; below the top, "Meta de hoje: 1 rep a mais que
     no último treino."; a set that beat last time shows "+{n} rep(s) em relação ao último treino" (`progression.md`);
   - stall detection and deload suggestions, and an easier return after a long break, applied or dismissed by the
     person; these rules work offline, without AI (`progression.md`, `coach.md`);
@@ -48,13 +48,15 @@ Milestone: "Landing page" (#7).
   exists); an APK download; RepDB exercise art; diet advice, calorie or medical claims; buzzwords ("revolucione",
   "potencialize", "turbine", "all-in-one", "o futuro do fitness") in place of a concrete behavior.
 - L9 The account is free and the page says so plainly: "Grátis. Só precisa de um e-mail." under the hero button, and
-  the FAQ answers "Quanto custa?" with "O Ascend é gratuito." Never "por enquanto" and never "plano gratuito".
+  the FAQ answers "Quanto custa?" with "O Ascend é gratuito." Never "por enquanto" and never "plano gratuito". The day
+  any paid offer is sold, this rule and every "grátis" on the page are rewritten in the same PR (what stays free, what
+  is paid), so the page never promises more than the product gives.
 
 ## AI Coach section
 
 - L10 The Coach has its own section, after "how it works", marked "Em breve", with no date, no form and no plan
   named. It says: it reads the person's real history; it explains why the next load is that one; it can suggest
-  swapping one exercise (pain or missing equipment), which the person confirms. It closes with the rule that the
+  swapping one exercise when the person asks, or mentions pain or missing equipment, and the person confirms it. It closes with the rule that the
   method decides the load, not the AI (`coach.md`, D95). It never says the Coach is available today or that it
   decides loads.
 
@@ -101,8 +103,9 @@ Milestone: "Landing page" (#7).
 - L21 Web analytics on the landing (page views) plus two events, `cta_signup_click` and `cta_signin_click`, each with
   the button's place (header, hero, final band). No personal data in events, no advertising pixels, no session
   replay, no decorative cookie banner. `/privacidade` describes it.
-- L22 The landing measures up to the button click; account creation and first workout are counted by the app. The
-  `from=landing` parameter joins the two.
+- L22 The landing measures up to the button click; account creation and first workout are counted by the app. An
+  account created from `/signup?from=landing` records `landing` as its sign-up source in the account metadata
+  (#145), so sign-ups from the landing can be counted next to the clicks. Sign-ins are not tagged.
 
 ## Quality bar
 
