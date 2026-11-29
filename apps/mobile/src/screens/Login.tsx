@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { type SignupSource, useCloud } from "../core/CloudProvider";
+import { useGateCovering } from "../core/gateCover";
 import { t } from "../i18n";
 import { isEmail, suggestEmail } from "../lib/email";
 import { AppIcon, GoogleMark } from "../ui/graphics";
@@ -36,6 +37,7 @@ export function friendly(message: string): string {
 export default function Login() {
   const router = useRouter();
   const cloud = useCloud();
+  const covered = useGateCovering();
   // Someone already signed in who opens the /login address goes to the app; signing in here closes the modal instead.
   const signedInOnArrival = useRef<boolean>(undefined);
   if (cloud.ready && signedInOnArrival.current === undefined) signedInOnArrival.current = !!cloud.email;
@@ -47,6 +49,7 @@ export default function Login() {
     if (router.canGoBack()) router.back();
     else router.replace("/");
   };
+  if (covered) return null;
   return (
     <Screen>
       <LoginForm initialMode="signin" onDone={close} onBack={close} />

@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAccountGate } from "../core/accountGate";
 import { signupSourceFrom } from "../core/CloudProvider";
+import { setGateCovering } from "../core/gateCover";
 import { t } from "../i18n";
 import { LoginForm, type LoginMode } from "./Login";
 import { AppIcon } from "../ui/graphics";
@@ -31,6 +32,10 @@ export function AccountGate() {
   useEffect(() => {
     if (opensElsewhere) router.replace("/signup");
   }, [opensElsewhere, router]);
+  useEffect(() => {
+    setGateCovering(covering);
+    return () => setGateCovering(false);
+  }, [covering]);
   if (!covering) return null;
   return (
     <View style={StyleSheet.absoluteFill} testID="account-gate">
