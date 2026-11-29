@@ -17,8 +17,11 @@ export const NEW_PASSWORD_MIN = 8;
 const OLD_PASSWORD_MIN = 6;
 
 /** Supabase auth messages are English; show the common ones in the user's language. */
-function friendly(message: string): string {
+export function friendly(message: string): string {
   const m = message.toLowerCase();
+  if (m.includes("for security purposes")) return t("Wait a minute before asking for another link.");
+  if (m.includes("different from the old password")) return t("Choose a password different from the old one.");
+  if (m.includes("session missing") || m.includes("session_not_found")) return t("This link has expired. Ask for a new one.");
   if (m.includes("invalid login credentials")) return t("Wrong e-mail or password.");
   if (m.includes("already registered") || m.includes("already been registered")) return t("This e-mail already has an account. Use Sign in.");
   if (m.includes("email not confirmed")) return t("Confirm your e-mail first: open the link we sent you, then sign in.");
@@ -55,6 +58,7 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const [forgot, setForgot] = useState(false);
 
   const emailOk = isEmail(email);
   const suggestion = mode === "signup" && emailOk ? suggestEmail(email) : undefined;
@@ -86,6 +90,23 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
       setBusy(false);
     }
   };
+
+  if (forgot) {
+    return (
+      <>
+        <ForgotPasswordForm initialEmail={email} />
+        <Button
+          label={t("Back to sign in")}
+          kind="ghost"
+          onPress={() => {
+            setForgot(false);
+            setError(undefined);
+          }}
+          testID="forgot-back"
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -124,6 +145,11 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
         error={mode === "signup" && password && password.length < NEW_PASSWORD_MIN ? t("Use a password with at least {n} characters.", { n: NEW_PASSWORD_MIN }) : undefined}
         testID="login-password"
       />
+      {mode === "signin" ? (
+        <T v="small" color={colors.accent} onPress={() => setForgot(true)} accessibilityRole="button" testID="login-forgot">
+          {t("Forgot your password?")}
+        </T>
+      ) : null}
       {mode === "signup" ? (
         <TextField
           label={t("Repeat the password")}
@@ -142,6 +168,53 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
 
       <Button label={busy ? t("Please wait…") : mode === "signin" ? t("Sign in") : t("Create account")} kind="primary" disabled={!canSubmit} onPress={submit} testID="login-submit" />
       {onBack ? <Button label={t("Back")} kind="ghost" onPress={onBack} testID="login-back" /> : null}
+    </>
+  );
+}
+
+/**
+ * "Forgot your password?" (#126): e-mails a link to set a new one. The answer never says whether the address has an
+ * account, so the form cannot be used to find out who uses the app.
+ */
+export function ForgotPasswordForm({ initialEmail = "" }: { initialEmail?: string }) {
+  const cloud = useCloud();
+  const [email, setEmail] = useState(initialEmail);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [sentTo, setSentTo] = useState<string>();
+
+  const send = async () => {
+    setBusy(true);
+    setError(undefined);
+    setSentTo(undefined);
+    try {
+      await cloud.requestPasswordReset(email);
+      setSentTo(email.trim());
+    } catch (e) {
+      setError(friendly(e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.xl, paddingBottom: space.md }}>
+        <AppIcon size={72} />
+        <T v="title" style={{ textAlign: "center", fontSize: 28 }}>{t("Reset your password")}</T>
+        <T color={colors.muted} style={{ textAlign: "center" }}>{t("Type your account's e-mail and we'll send a link to choose a new password.")}</T>
+      </View>
+      <TextField label={t("E-mail")} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="emailAddress"
+        maxLength={254}
+        testID="forgot-email"
+      />
+      {error ? <T color={colors.danger}>{error}</T> : null}
+      {sentTo ? (
+        <T color={colors.success} testID="forgot-sent">
+          {t("If {email} has an account, we sent it a link to choose a new password. Check the inbox and the spam folder.", { email: sentTo })}
+        </T>
+      ) : null}
+      <Button label={busy ? t("Please wait…") : t("Send link")} kind="primary" disabled={!isEmail(email) || busy} onPress={send} testID="forgot-submit" />
     </>
   );
 }

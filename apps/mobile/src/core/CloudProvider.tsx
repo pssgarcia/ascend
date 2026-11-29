@@ -2,11 +2,13 @@ import { defaultProfile, normalizeDisplayName, type Storage, type UserProfile } 
 import { emptySyncState, syncStorage, type SyncReport, type SyncState } from "@ascend/storage";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { t } from "../i18n";
+import { passwordResetRedirect } from "../lib/recoveryLink";
 import { useApp } from "./AppProvider";
 import { cloudConfigured, supabase, supabaseRemote } from "./cloud";
 import { createKvStore } from "./kvStore";
+import { ASCEND_PUBLIC_BASE_URL } from "./publicBaseUrl";
 import { telemetry } from "./telemetry";
 
 /** "foreign": the data on this phone belongs to another account; nothing syncs until the user chooses. */
@@ -39,6 +41,11 @@ interface CloudValue {
    * Another account's data (status "foreign") is not this account's to erase and stays.
    */
   signOut(options?: SignOutOptions): Promise<"signed_out" | "not_backed_up">;
+  /** E-mails a link to set a new password (#126). Succeeds the same whether or not the address has an account. */
+  requestPasswordReset(email: string): Promise<void>;
+  /** Signs in with the session a reset link brought, so the new password can be set. */
+  openRecoverySession(accessToken: string, refreshToken: string): Promise<void>;
+  setPassword(password: string): Promise<void>;
   /** True when every local change reached the account. */
   syncNow(): Promise<boolean>;
   /** Erases this phone's data and makes the signed-in account its owner (then downloads that account's data). */
@@ -346,6 +353,19 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
           signingOut.current = false;
         }
       },
+      async requestPasswordReset(email) {
+        const origin = Platform.OS === "web" ? globalThis.location?.origin : undefined;
+        const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), { redirectTo: passwordResetRedirect(origin, ASCEND_PUBLIC_BASE_URL) });
+        if (error) throw new Error(error.message);
+      },
+      async openRecoverySession(accessToken, refreshToken) {
+        const { error } = await supabase().auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (error) throw new Error(error.message);
+      },
+      async setPassword(password) {
+        const { error } = await supabase().auth.updateUser({ password });
+        if (error) throw new Error(error.message);
+      },
       syncNow,
       async adoptDevice() {
         const userId = session?.user.id;
@@ -377,6 +397,9 @@ const OFF: CloudValue = {
   signIn: async () => {},
   signUp: async () => "signed_in",
   signOut: async () => "signed_out",
+  requestPasswordReset: async () => {},
+  openRecoverySession: async () => {},
+  setPassword: async () => {},
   syncNow: async () => false,
   adoptDevice: async () => {},
 };
