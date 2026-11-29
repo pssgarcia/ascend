@@ -1,7 +1,7 @@
 # Accounts and sync: behavior rules
 
 **Living spec.** It states the rules the app follows **today**. A PR that changes one of these behaviors updates this
-file in the same PR. The reasons live in `docs/DECISIONS.md` (D21, D27, D29, D31, D53, D55, D88, D89, D92, D108, D127);
+file in the same PR. The reasons live in `docs/DECISIONS.md` (D21, D27, D29, D31, D53, D55, D88, D89, D92, D108, D127, D129);
 how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
 
 - Y1 The app requires an account (D127) and is local-first: once signed in, everything works without signal. The
@@ -53,3 +53,14 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   the language the person uses in Ascend: English when the profile is in English, Portuguese (Brazil) otherwise,
   including accounts that have not opened the app since this rule (#135). The language goes with the account at
   sign-up and follows every later change in the app.
+- Y15 Deleting the account (#127): Settings → Account → "Delete account", or the web address `/delete-account` (the
+  link the Play Store lists, for someone who already uninstalled the app; signed out, it asks to sign in first and the
+  account gate never covers it). The person types the confirmation word (DELETE / EXCLUIR). The account and everything
+  the cloud keeps for it go at once and for good: synced data, storage counter, coach usage and conversations in the
+  mailbox, plan and billing rows, feedback messages (they carry the e-mail) and the person's place in feature flags.
+  Anonymous usage and error reports (by install, never by account) stay. Then this device leaves the account as on a
+  sign-out without the last sync (Y11): the account's data here is erased, coach conversations too; another account's
+  data stays. If the server refuses or there is no connection, nothing is deleted anywhere. The account's other
+  devices lose their session when it next renews; their local copy stays there until they sign out.
+  [launch target] With paid billing live (PR-09), the screen warns that an active store or card subscription must be
+  cancelled where it was bought.

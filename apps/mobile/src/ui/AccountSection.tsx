@@ -8,7 +8,7 @@ import { Icon } from "./graphics";
 import { Button, ListHeader, ListRow, Row, Sheet, T, useConfirm } from "./kit";
 import { colors } from "./theme";
 
-/** Settings block for the cloud account: sync status, name, sign out. */
+/** Settings block for the cloud account: sync status, name, sign out, delete the account. */
 export function AccountSection() {
   const cloud = useCloud();
   const { profile, toast } = useApp();
@@ -64,7 +64,8 @@ export function AccountSection() {
             />
           ) : null}
           <ListRow icon={<Icon name="history" />} label={t("Sync now")} onPress={() => void cloud.syncNow()} chevron={chevron} />
-          <ListRow icon={<Icon name="x" color={colors.danger} />} label={t("Sign out")} onPress={() => setSigningOut(true)} chevron={chevron} last />
+          <ListRow icon={<Icon name="x" color={colors.danger} />} label={t("Sign out")} onPress={() => setSigningOut(true)} chevron={chevron} />
+          <ListRow icon={<Icon name="trash" color={colors.danger} />} label={t("Delete account")} onPress={() => router.push("/delete-account")} chevron={chevron} last />
         </>
       ) : (
         <ListRow

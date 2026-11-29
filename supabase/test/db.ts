@@ -49,11 +49,11 @@ create schema storage;
 create table storage.buckets (id text primary key, public boolean not null default false);
 `;
 
-/** A fresh database with every migration applied, in order. */
-export async function migratedDb(): Promise<PGlite> {
+/** A fresh database with every migration applied, in order (or only those up to version `through`, e.g. "0018"). */
+export async function migratedDb(through?: string): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(SUPABASE_STANDIN);
-  for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
+  for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql") && (!through || f.slice(0, 4) <= through)).sort()) {
     // pg_net is a real extension on Supabase; here the `net` schema above stands in for it.
     const sql = readFileSync(join(migrationsDir, file), "utf8").replace(/create extension if not exists pg_net[^;]*;/gi, "");
     try {

@@ -8,14 +8,16 @@ import { AppIcon } from "../ui/graphics";
 import { Button, Screen, Spinner, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
+const UNGATED = new Set(["/reset-password", "/delete-account"]);
+
 /**
  * Full-screen account gate over the whole app (D127): straight to the sign-up form; `useAccountGate` decides when.
- * The password reset link's screen is never covered: the person arrives there signed out (#126).
+ * Never covers the screens a signed-out person reaches by a link: the password reset (#126) and account deletion (#127).
  */
 export function AccountGate() {
   const gate = useAccountGate();
   const pathname = usePathname();
-  if (gate.state === "open" || pathname === "/reset-password") return null;
+  if (gate.state === "open" || UNGATED.has(pathname)) return null;
   return (
     <View style={StyleSheet.absoluteFill} testID="account-gate">
       <Screen>

@@ -1139,6 +1139,16 @@ const pt: Record<string, string> = {
   "Finish or discard the workout in progress before deleting this routine": "Termine ou descarte o treino em andamento antes de excluir esta rotina",
   "Archived ({n})": "Arquivadas ({n})",
   "Archived routines ({n})": "Rotinas arquivadas ({n})",
+  "Delete account": "Excluir conta",
+  "DELETE": "EXCLUIR",
+  "Your account was deleted": "Sua conta foi excluída",
+  "Your workouts, routines, diet and profile were removed from the cloud and from this device.": "Seus treinos, rotinas, dieta e perfil foram apagados da nuvem e deste aparelho.",
+  "Sign in to the account you want to delete.": "Entre na conta que você quer excluir.",
+  "Delete your account?": "Excluir sua conta?",
+  "Your workouts, routines, diet, profile and coach usage are deleted from the cloud for good, and this device's copy is erased. Nobody can bring them back, not even support.": "Seus treinos, rotinas, dieta, perfil e uso do coach são apagados da nuvem para sempre, e a cópia deste aparelho também. Ninguém consegue recuperá-los, nem o suporte.",
+  "To leave only this phone and keep the account, sign out instead.": "Para sair só deste celular e manter a conta, use Sair.",
+  "Type {word} to confirm": "Digite {word} para confirmar",
+  "Delete account for good": "Excluir conta para sempre",
 };
 
 export default pt;
