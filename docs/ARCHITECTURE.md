@@ -98,8 +98,12 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
 - **Password recovery** (#126): `ForgotPasswordForm` (`src/screens/Login.tsx`) calls `resetPasswordForEmail` with
   `redirectTo` = `<open PWA origin>/reset-password` (the phone app uses `ASCEND_PUBLIC_BASE_URL`). The client keeps the
   default implicit flow with `detectSessionInUrl: false`, so `src/screens/ResetPassword.tsx` reads the link itself
-  (`takeRecoveryLink`, `src/lib/recoveryLink.ts`: tokens from the `#…&type=recovery` fragment, or `error_code`),
-  strips it from the address bar, opens the session with `setSession` and saves the password with `updateUser`.
+  (`readRecoveryLink`, `src/lib/recoveryLink.ts`: tokens from the `#…&type=recovery` fragment, or `error_code`) and
+  opens the session with `setSession`, which stores it. Then `reloadWithoutRecoveryLink` reloads the page with
+  `location.replace` (to `/reset-password`, or `?expired=1` for a bad link), so the token leaves the address bar and
+  the history entry: expo-router keeps the URL a screen was opened with on its route (`route.path`) and writes it back
+  on every navigation, so `history.replaceState` and `setParams` do not stick. The reloaded page is signed in and
+  saves the password with `updateUser`.
 
 ## Cloud schema (Supabase)
 

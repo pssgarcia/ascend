@@ -13,22 +13,39 @@ export function passwordResetRedirect(origin: string | undefined, publicBaseUrl:
   return `${origin ?? publicBaseUrl}/reset-password`;
 }
 
+/** Query the page reloads with after an expired link, so the screen still says so (see `reloadWithoutRecoveryLink`). */
+const EXPIRED_QUERY = "expired=1";
+
+type WebLocation = { search: string; hash: string; pathname: string; replace(url: string): void };
+const webLocation = (): WebLocation | undefined => {
+  const location = (globalThis as { location?: WebLocation }).location;
+  return location && typeof location.hash === "string" ? location : undefined;
+};
+
+/** The link this page was opened with (web only). */
+export function readRecoveryLink(): RecoveryLink {
+  const location = webLocation();
+  return location ? parseRecoveryLink(location.search, location.hash) : { kind: "none" };
+}
+
 /**
- * The link this page was opened with (web only), then removed from the address bar: the fragment holds a session
- * token that must not stay in the history or be copied along with the URL.
+ * Reloads the page without the link (web only), so its session token leaves the address bar and the history entry.
+ * A reload, because expo-router keeps the URL a screen was opened with on its route and writes it back on every
+ * navigation: neither `history.replaceState` nor `setParams` sticks. Returns false when there is nothing to remove.
  */
-export function takeRecoveryLink(): RecoveryLink {
-  const location = (globalThis as { location?: { search: string; hash: string; pathname: string } }).location;
-  if (!location || typeof location.hash !== "string") return { kind: "none" };
-  const link = parseRecoveryLink(location.search, location.hash);
-  if (location.hash || location.search) (globalThis as { history?: History }).history?.replaceState(null, "", location.pathname);
-  return link;
+export function reloadWithoutRecoveryLink(outcome: "choose" | "expired"): boolean {
+  const location = webLocation();
+  if (!location) return false;
+  const query = new URLSearchParams(location.search.replace(/^\?/, ""));
+  if (!location.hash && !query.has("error") && !query.has("error_code")) return false;
+  location.replace(outcome === "expired" ? `${location.pathname}?${EXPIRED_QUERY}` : location.pathname);
+  return true;
 }
 
 export function parseRecoveryLink(search: string, hash: string): RecoveryLink {
   const fragment = new URLSearchParams(hash.replace(/^#/, ""));
   const query = new URLSearchParams(search.replace(/^\?/, ""));
-  if (fragment.has("error") || fragment.has("error_code") || query.has("error") || query.has("error_code")) return { kind: "expired" };
+  if (fragment.has("error") || fragment.has("error_code") || query.has("error") || query.has("error_code") || query.has("expired")) return { kind: "expired" };
   const accessToken = fragment.get("access_token");
   const refreshToken = fragment.get("refresh_token");
   if (accessToken && refreshToken && fragment.get("type") === "recovery") return { kind: "session", accessToken, refreshToken };

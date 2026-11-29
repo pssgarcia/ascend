@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { t } from "../i18n";
-import { takeRecoveryLink } from "../lib/recoveryLink";
+import { readRecoveryLink, reloadWithoutRecoveryLink } from "../lib/recoveryLink";
 import { AppIcon } from "../ui/graphics";
 import { Button, Screen, Spinner, T, TextField } from "../ui/kit";
 import { colors, space } from "../ui/theme";
@@ -25,25 +25,27 @@ export default function ResetPassword() {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [link] = useState(takeRecoveryLink);
+  const [link] = useState(readRecoveryLink);
   const opened = useRef(false);
   const { ready, email, openRecoverySession } = cloud;
 
-  // Once: opening the session changes the account, which would run this again.
+  // Once: opening the session changes the account, which would run this again. The session is stored before the
+  // reload that takes its token out of the address bar; the reloaded page finds it signed in.
   useEffect(() => {
     if (!ready || opened.current) return;
     opened.current = true;
-    const current = link;
-    if (current.kind === "session") {
-      openRecoverySession(current.accessToken, current.refreshToken).then(
-        () => setStage("choose"),
-        () => setStage("expired"),
+    const settle = (next: Exclude<Stage, "opening">) => {
+      if (!reloadWithoutRecoveryLink(next)) setStage(next);
+    };
+    if (link.kind === "session") {
+      openRecoverySession(link.accessToken, link.refreshToken).then(
+        () => settle("choose"),
+        () => settle("expired"),
       );
-    } else if (current.kind === "none" && email) {
-      // Reloaded after the link was used: the recovery session is already stored.
+    } else if (link.kind === "none" && email) {
       setStage("choose");
     } else {
-      setStage("expired");
+      settle("expired");
     }
   }, [ready, email, link, openRecoverySession]);
 

@@ -51,7 +51,8 @@ jest.mock("../src/core/cloud", () => ({
 const mockLink: { current: RecoveryLink } = { current: { kind: "none" } };
 jest.mock("../src/lib/recoveryLink", () => ({
   ...jest.requireActual("../src/lib/recoveryLink"),
-  takeRecoveryLink: () => mockLink.current,
+  readRecoveryLink: () => mockLink.current,
+  reloadWithoutRecoveryLink: () => false,
 }));
 const mockKv = new Map<string, string>();
 jest.mock("../src/core/kvStore", () => ({ createKvStore: () => ({ get: (k: string) => mockKv.get(k) ?? null, set: (k: string, v: string) => void mockKv.set(k, v) }) }));
