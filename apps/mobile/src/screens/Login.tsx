@@ -54,11 +54,19 @@ export default function Login() {
   );
 }
 
-/** The form itself; `onDone` runs once signed in, `onBack` (when given) leaves without signing in. */
-export function LoginForm({ initialMode, onDone, onBack, source }: { initialMode: LoginMode; onDone: () => void; onBack?: () => void; source?: SignupSource }) {
+/**
+ * The form itself; `onDone` runs once signed in, `onBack` (when given) leaves without signing in. A new `initialMode`
+ * switches the form without losing what was typed; `onModeChange` reports the person's own switches.
+ */
+export function LoginForm({ initialMode, onDone, onBack, source, onModeChange }: { initialMode: LoginMode; onDone: () => void; onBack?: () => void; source?: SignupSource; onModeChange?: (mode: LoginMode) => void }) {
   const { toast } = useApp();
   const cloud = useCloud();
-  const [mode, setMode] = useState<LoginMode>(initialMode);
+  const [mode, setOwnMode] = useState<LoginMode>(initialMode);
+  useEffect(() => setOwnMode(initialMode), [initialMode]);
+  const setMode = (next: LoginMode) => {
+    setOwnMode(next);
+    onModeChange?.(next);
+  };
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

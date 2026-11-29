@@ -1,10 +1,10 @@
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
-import React from "react";
+import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAccountGate } from "../core/accountGate";
 import { signupSourceFrom } from "../core/CloudProvider";
 import { t } from "../i18n";
-import { LoginForm } from "./Login";
+import { LoginForm, type LoginMode } from "./Login";
 import { AppIcon } from "../ui/graphics";
 import { Button, Screen, Spinner, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
@@ -24,7 +24,14 @@ export function AccountGate() {
   const pathname = usePathname();
   const router = useRouter();
   const { from } = useGlobalSearchParams<{ from?: string }>();
-  if (gate.state === "open" || UNGATED.has(pathname)) return null;
+  const covering = gate.state !== "open" && !UNGATED.has(pathname);
+  const address = (mode: LoginMode) => `${mode === "signin" ? "/login" : "/signup"}${from ? `?from=${encodeURIComponent(from)}` : ""}`;
+  // The URL names the form on screen, so a browser shows /signup or /login while the gate covers the app.
+  const opensElsewhere = covering && gate.state === "sign_in" && !GATE_ADDRESSES.has(pathname);
+  useEffect(() => {
+    if (opensElsewhere) router.replace("/signup");
+  }, [opensElsewhere, router]);
+  if (!covering) return null;
   return (
     <View style={StyleSheet.absoluteFill} testID="account-gate">
       <Screen>
@@ -41,9 +48,9 @@ export function AccountGate() {
           </>
         ) : (
           <LoginForm
-            key={pathname === "/login" ? "signin" : "signup"}
             initialMode={pathname === "/login" ? "signin" : "signup"}
             source={signupSourceFrom(from)}
+            onModeChange={(mode) => router.replace(address(mode))}
             onDone={() => GATE_ADDRESSES.has(pathname) && router.replace("/")}
           />
         )}

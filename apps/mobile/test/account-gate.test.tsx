@@ -132,6 +132,33 @@ describe("account gate addresses (#145)", () => {
     expect(screen.getByText("Create your account")).toBeTruthy();
   });
 
+  it("shows the form's address in the URL: /signup when the gate opens elsewhere", async () => {
+    mockPathname.current = "/";
+    await mount(withData);
+    await screen.findByTestId("login-name");
+    expect(mockRouter.replace).toHaveBeenCalledWith("/signup");
+  });
+
+  it("leaves the URL alone when the gate already opened on its address", async () => {
+    mockPathname.current = "/signup";
+    await mount(withData);
+    await screen.findByTestId("login-name");
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("switches the URL with the form, keeping what was typed and the landing parameter", async () => {
+    mockPathname.current = "/signup";
+    mockParams.current = { from: "landing" };
+    await mount(withData);
+    await fireEvent.changeText(await screen.findByTestId("login-email"), "me@example.com");
+    await fireEvent.press(screen.getByText("Sign in"));
+    expect(mockRouter.replace).toHaveBeenLastCalledWith("/login?from=landing");
+    mockPathname.current = "/login";
+    await fireEvent.press(screen.getByText("Create account"));
+    expect(mockRouter.replace).toHaveBeenLastCalledWith("/signup?from=landing");
+    expect(screen.getByTestId("login-email").props.value).toBe("me@example.com");
+  });
+
   it("leaves /login for the app once signed in", async () => {
     mockPathname.current = "/login";
     mockParams.current = { from: "landing" };
