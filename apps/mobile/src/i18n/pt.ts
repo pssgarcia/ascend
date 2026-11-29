@@ -1153,6 +1153,7 @@ const pt: Record<string, string> = {
   "or with e-mail": "ou com e-mail",
   "Signing you in…": "Entrando…",
   "Could not sign in with Google: {error}": "Não foi possível entrar com o Google: {error}",
+  "Real progress, workout after workout.": "Progresso real, treino após treino.",
 };
 
 export default pt;
