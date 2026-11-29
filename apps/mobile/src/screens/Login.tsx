@@ -113,7 +113,7 @@ export function LoginForm({ initialMode, onDone, onBack }: { initialMode: LoginM
       <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.xl, paddingBottom: space.md }}>
         <AppIcon size={72} />
         <T v="title" style={{ textAlign: "center", fontSize: 28 }}>{mode === "signin" ? t("Welcome back") : t("Create your account")}</T>
-        <T color={colors.muted} style={{ textAlign: "center" }}>{t("Your workouts are saved to your account and come back if you reinstall the app or change phones.")}</T>
+        <T color={colors.muted} style={{ textAlign: "center" }}>{t("Real progress, workout after workout.")}</T>
       </View>
 
       <Segmented<LoginMode>
