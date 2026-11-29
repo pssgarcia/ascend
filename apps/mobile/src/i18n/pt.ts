@@ -248,11 +248,7 @@ const pt: Record<string, string> = {
   "This workout has been going for over {h} hours. Did you forget to finish it?": "Este treino já dura mais de {h} horas. Você esqueceu de finalizar?",
   "Finish now": "Finalizar agora",
   "Keep going": "Continuar treinando",
-  "Very long workout": "Treino muito longo",
-  "This workout is longer than 7 hours. Did you forget to finish it? Save it anyway?": "Este treino tem mais de 7 horas. Você esqueceu de finalizar? Salvar mesmo assim?",
   "Workout over 5 hours": "Treino com mais de 5 horas",
-  "Confirm that this duration is correct.": "Confirme que essa duração está correta.",
-  "Yes, save": "Sim, salvar",
   "That routine is no longer available, so an empty workout was started.": "Essa rotina não está mais disponível, então um treino vazio foi iniciado.",
   "Already saved": "Já salvo",
   "Workout saved": "Treino salvo",
@@ -1154,6 +1150,11 @@ const pt: Record<string, string> = {
   "Signing you in…": "Entrando…",
   "Could not sign in with Google: {error}": "Não foi possível entrar com o Google: {error}",
   "Real progress, workout after workout.": "Progresso real, treino após treino.",
+  "Edit and finish": "Editar e finalizar",
+  "Finish workout": "Finalizar treino",
+  "This workout lasted {duration}. Is that right?": "Este treino durou {duration}. Está certo?",
+  "Save as is": "Salvar assim",
+  "Adjust duration": "Ajustar duração",
 };
 
 export default pt;

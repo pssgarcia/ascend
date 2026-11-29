@@ -4,10 +4,9 @@ import type { CompletedExercise, CompletedWorkout } from "./history";
 import { activeDurationSeconds, type ActiveSession, type SessionContext } from "./session";
 
 export const MIN_REASONABLE_SECONDS = 3 * 60;
-export const LONG_WORKOUT_ALERT_SECONDS = 420 * 60;
 export const LONG_WORKOUT_CONFIRM_SECONDS = 5 * 60 * 60;
 
-export type FinishWarning = "too_short" | "too_long";
+export type FinishWarning = "too_short";
 
 export interface FinishResult {
   workout: CompletedWorkout;
@@ -57,7 +56,6 @@ export function finishSession(
 
   const warnings: FinishWarning[] = [];
   if (durationSeconds < MIN_REASONABLE_SECONDS) warnings.push("too_short");
-  if (durationSeconds > LONG_WORKOUT_ALERT_SECONDS) warnings.push("too_long");
 
   return {
     warnings,

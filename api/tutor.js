@@ -1010,7 +1010,6 @@ var MAX_DURATION_SECONDS = 24 * 60 * 60;
 
 // packages/domain/src/finish.ts
 var MIN_REASONABLE_SECONDS = 3 * 60;
-var LONG_WORKOUT_ALERT_SECONDS = 420 * 60;
 var LONG_WORKOUT_CONFIRM_SECONDS = 5 * 60 * 60;
 
 // packages/domain/src/forgottenWorkout.ts

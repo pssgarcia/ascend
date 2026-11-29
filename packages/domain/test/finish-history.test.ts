@@ -146,7 +146,7 @@ describe("S11 finishing", () => {
     expect(() => finishSession(empty, ctx)).toThrowError(/no completed sets/);
   });
 
-  it("warns for workouts under 3 minutes and over 420 minutes; confirms above 5 hours", () => {
+  it("warns for workouts under 3 minutes; confirms once above 5 hours, however long", () => {
     const short = sessionWithWork(new FakeClock(), 60);
     expect(finishSession(short.s, short.ctx).warnings).toEqual(["too_short"]);
 
@@ -155,7 +155,8 @@ describe("S11 finishing", () => {
     expect(finishSession(long.s, long.ctx, { acknowledgeLongWorkout: true }).warnings).toEqual([]);
 
     const veryLong = sessionWithWork(new FakeClock(), 8 * 3600);
-    expect(finishSession(veryLong.s, veryLong.ctx, { acknowledgeLongWorkout: true }).warnings).toEqual(["too_long"]);
+    expect(() => finishSession(veryLong.s, veryLong.ctx)).toThrowError(/longer than 5 hours/);
+    expect(finishSession(veryLong.s, veryLong.ctx, { acknowledgeLongWorkout: true }).warnings).toEqual([]);
   });
 
   it("dissolves supersets left with one member after dropping exercises", () => {
