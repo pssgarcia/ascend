@@ -159,6 +159,23 @@ describe("account gate addresses (#145)", () => {
     expect(screen.getByTestId("login-email").props.value).toBe("me@example.com");
   });
 
+  it("draws a single form at /login and /signup: the route's own form hides under the gate", async () => {
+    mockPathname.current = "/login";
+    await mount(withData, <><Login /><Signup /></>);
+    await screen.findByText("Welcome back");
+    expect(screen.getAllByTestId("login-submit")).toHaveLength(1);
+    expect(screen.getAllByTestId("login-email")).toHaveLength(1);
+  });
+
+  it("shows the /login form itself when the gate stays open (data on the device, no connection)", async () => {
+    mockAuth.online = false;
+    mockPathname.current = "/login";
+    await mount(withData, <Login />);
+    await settle();
+    expect(screen.queryByTestId("account-gate")).toBeNull();
+    expect(screen.getAllByTestId("login-submit")).toHaveLength(1);
+  });
+
   it("leaves /login for the app once signed in", async () => {
     mockPathname.current = "/login";
     mockParams.current = { from: "landing" };
