@@ -86,6 +86,7 @@ npm run dev                                 # servidor do coach
 - Verificação do bundle: `npx expo export --platform android --output-dir <tmp>` (o aviso "Unable to deserialize cache" do Metro é benigno).
 - **Publicação = push na `main`**, tudo junto: a Vercel (integração Git) publica o PWA em produção sozinha, e o CI (D41) publica o EAS Update que o APK instalado baixa. Mudança nativa exige APK novo (o CI avisa). Não existe passo manual de deploy web.
 - Testes de UI (jest-expo + @testing-library/react-native v14): `test/harness.tsx` → `renderScreen(ui, { seed, language })` usa `runtimeFactory`, renderiza em **inglês** por padrão. Rode com `--forceExit`.
+- **Conferir na tela com Playwright (regra):** toda mudança que aparece na tela (rotas, telas, layout, navegação) é conferida pelo Claude num navegador de verdade com Playwright (build web local ou preview da Vercel) antes de dizer que está pronta ou pedir merge; os testes do Jest simulam o router e não bastam (o PR #155 passou no Jest e o usuário achou problema em produção). Contexto limpo (deslogado) e, quando fizer sentido, logado e largura de computador; olhar as capturas; dizer no PR o que foi conferido. Playwright fica fora do repo (scratchpad: `npm i playwright` + `npx playwright install chromium`).
 
 ### Checklist pré-PR (deslop)
 
