@@ -4,10 +4,11 @@ import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import React, { useState } from "react";
-import { Platform, Pressable, Switch, View } from "react-native";
+import { Linking, Platform, Pressable, Switch, View } from "react-native";
 import { errorMessage, useAction, useApp } from "../core/AppProvider";
 import { readPickedText } from "../core/files";
 import { useInstallApp } from "../core/installApp";
+import { LEGAL_PAGES } from "../core/legalPages";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
@@ -194,6 +195,7 @@ export default function Settings() {
     }
   };
 
+  const legal = LEGAL_PAGES;
   return (
     <Screen padded={false} style={{ backgroundColor: colors.groupBg }}>
       <NavHeader title={t("Settings")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
@@ -268,7 +270,13 @@ export default function Settings() {
       <ListRow icon={<Icon name="compose" />} label={t("Send feedback")} hint={t("Suggestions, problems or criticism. Every message is read.")} onPress={() => router.push("/feedback")} chevron={chevron} last />
 
       <ListHeader title={t("Privacy")} />
-      <ListRow icon={<Icon name="info" />} label={t("Anonymous usage and error reports")} hint={t("To keep the app working well, it counts the days it is opened and sends the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail.")} last />
+      <ListRow icon={<Icon name="info" />} label={t("Anonymous usage and error reports")} hint={t("To keep the app working well, it counts the days it is opened and sends the errors it hits, with a random id for this device. Never your workouts, diet, name or e-mail.")} last={!legal} />
+      {legal ? (
+        <>
+          <ListRow icon={<Icon name="link" />} label={t("Privacy policy")} onPress={() => void Linking.openURL(legal.privacy)} chevron={chevron} />
+          <ListRow icon={<Icon name="link" />} label={t("Terms of use")} onPress={() => void Linking.openURL(legal.terms)} chevron={chevron} last />
+        </>
+      ) : null}
 
       <ListHeader title={t("About")} />
       <ListRow icon={<Icon name="info" />} label={t("Credits")} onPress={() => router.push("/credits")} chevron={chevron} last />
