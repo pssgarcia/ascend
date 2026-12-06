@@ -1,0 +1,47 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import * as copy from "../src/content/landing";
+import { SHOT_ALT, type Shot } from "../src/content/landing";
+
+const allText = JSON.stringify(copy);
+const appStrings = readFileSync(resolve(__dirname, "../../mobile/src/i18n/pt.ts"), "utf8");
+
+describe("landing copy (landing.md L7–L9, L13)", () => {
+  it("never names a paid offer, a trial, a price, stores or social proof (L8, L9)", () => {
+    expect(allText).not.toMatch(/\bPro\b|assinatura|preço|R\$|trial|teste grátis|plano gratuito|plano pago|por enquanto/i);
+    expect(allText).not.toMatch(/App Store|Google Play|Play Store|APK|avaliaç|depoimento|usuários/i);
+    expect(allText).not.toMatch(/revolucione|potencialize|turbine|all-in-one|futuro do fitness/i);
+    expect(allText).not.toMatch(/kcal|caloria/i);
+  });
+
+  it("says the account is free in the hero and in the FAQ, in the agreed words (L9)", () => {
+    expect(copy.hero.free).toBe("Grátis. Só precisa de um e-mail.");
+    expect(copy.faq.items.find((i) => i.q === "Quanto custa?")?.a).toMatch(/^O Ascend é gratuito\./);
+  });
+
+  it("quotes the app's own on-screen strings (L7)", () => {
+    for (const quote of [
+      "Meta de hoje: 1 rep a mais que no último treino.",
+      "Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal.",
+      "Hora de subir: {weight}",
+      "+{n} rep em relação ao último treino",
+    ])
+      expect(appStrings).toContain(quote);
+    expect(allText).toContain("Meta de hoje: 1 rep a mais que no último treino.");
+    expect(allText).toContain("+1 rep em relação ao último treino");
+    expect(allText).toContain("Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal.");
+  });
+
+  it("covers the FAQ topics of L13", () => {
+    const qs = copy.faq.items.map((i) => i.q).join(" | ");
+    for (const topic of [/sem sinal/, /próxima carga/, /custa/, /PDF/, /dieta/, /computador/, /iPhone ou Android/, /excluo/]) expect(qs).toMatch(topic);
+  });
+
+  it("has a light and a dark screenshot, with alt text, for every shot it uses", () => {
+    for (const shot of Object.keys(SHOT_ALT) as Shot[]) {
+      for (const theme of ["light", "dark"]) expect(existsSync(resolve(__dirname, `../src/assets/screens/${shot}-${theme}.webp`))).toBe(true);
+      expect(SHOT_ALT[shot].length).toBeGreaterThan(20);
+    }
+  });
+});
