@@ -89,8 +89,8 @@ Milestone: "Landing page" (#7).
 
 ## Look
 
-- L18 The site looks like the app: the app's colour and type tokens (D75, `apps/mobile/src/ui/theme.ts`) and the brand
-  mark (D78, `apps/mobile/assets/brand/mark.svg`). Dark by default, light when the system prefers it. No third
+- L18 The site looks like the app: the app's colour and type tokens (D75, `packages/brand`) and the brand
+  mark (D78, `packages/brand/mark.svg`). Dark by default, light when the system prefers it. No third
   palette, no second typeface.
 - L19 Images are real screenshots of this app, captured by the owner from real training data, cropped to the UI. No
   stock photos, generated athletes, fake phone frames, gradient-icon feature grids, glow or glassmorphism. If a section

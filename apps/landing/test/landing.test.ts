@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { palettes } from "../../mobile/src/ui/theme";
+import { palettes } from "@ascend/brand";
 import { loginHref, signupHref } from "../src/lib/links";
 import { themeCss } from "../src/lib/tokens";
 

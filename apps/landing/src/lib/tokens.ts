@@ -1,6 +1,4 @@
-import { palettes, radius, space } from "../../../mobile/src/ui/theme";
-
-type Palette = (typeof palettes)["dark"];
+import { type Palette, palettes, radius, space } from "@ascend/brand";
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -12,8 +10,8 @@ export function paletteVars(palette: Palette): string {
 }
 
 /**
- * The app's tokens (D75, `apps/mobile/src/ui/theme.ts`) as CSS: dark by default, light when the system prefers it
- * (landing.md L18). Read from the app's own file, so the site cannot drift from it.
+ * The app's tokens (D75, `@ascend/brand`) as CSS: dark by default, light when the system prefers it
+ * (landing.md L18). The app reads the same package, so the two cannot drift.
  */
 export function themeCss(): string {
   const scale = [
