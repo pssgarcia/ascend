@@ -1157,6 +1157,10 @@ const pt: Record<string, string> = {
   "This workout lasted {duration}. Is that right?": "Este treino durou {duration}. Está certo?",
   "Save as is": "Salvar assim",
   "Adjust duration": "Ajustar duração",
+  "By creating your account, you agree to the": "Ao criar sua conta, você concorda com os",
+  "Terms of use": "Termos de uso",
+  "and the": "e a",
+  "Privacy policy": "Política de privacidade",
 };
 
 export default pt;

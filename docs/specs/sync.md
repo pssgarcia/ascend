@@ -77,3 +77,7 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   the address bar. Cancelled or refused: the callback says so and offers to go back to sign in. A Google address that
   already has a confirmed e-mail account enters that account (same data), it does not create another. A new account
   takes its name from Google (D71). Sign in with Apple is #139 (needed only for the App Store).
+- Y17 Terms and privacy (#147): the create-account form (never the sign-in form) says under its button "By creating
+  your account, you agree to the Terms of use and the Privacy policy", and Settings → Privacy lists both. Each opens
+  the landing's page (`/termos`, `/privacidade`, `landing.md` L14) in the browser. The addresses live in one constant;
+  until the landing is live on the domain (#154) it is empty and the app shows none of these links.

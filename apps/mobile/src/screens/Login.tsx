@@ -1,10 +1,11 @@
 import { DISPLAY_NAME_MAX, normalizeDisplayName } from "@ascend/domain";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { type SignupSource, useCloud } from "../core/CloudProvider";
 import { useGateCovering } from "../core/gateCover";
+import { LEGAL_PAGES } from "../core/legalPages";
 import { t } from "../i18n";
 import { isEmail, suggestEmail } from "../lib/email";
 import { AppIcon, GoogleMark } from "../ui/graphics";
@@ -206,8 +207,24 @@ export function LoginForm({ initialMode, onDone, onBack, source, onModeChange }:
       {notice ? <T color={colors.success}>{notice}</T> : null}
 
       <Button label={busy ? t("Please wait…") : mode === "signin" ? t("Sign in") : t("Create account")} kind="primary" disabled={!canSubmit} onPress={submit} testID="login-submit" />
+      {mode === "signup" && LEGAL_PAGES ? <LegalConsent pages={LEGAL_PAGES} /> : null}
       {onBack ? <Button label={t("Back")} kind="ghost" onPress={onBack} testID="login-back" /> : null}
     </>
+  );
+}
+
+/** The line under "Create account" (#147). */
+function LegalConsent({ pages }: { pages: { terms: string; privacy: string } }) {
+  const link = (label: string, url: string, testID: string) => (
+    <T v="small" color={colors.accent} accessibilityRole="link" onPress={() => void Linking.openURL(url)} testID={testID}>
+      {label}
+    </T>
+  );
+  return (
+    <T v="small" color={colors.muted} style={{ textAlign: "center" }} testID="login-legal">
+      {t("By creating your account, you agree to the")} {link(t("Terms of use"), pages.terms, "login-terms")} {t("and the")}{" "}
+      {link(t("Privacy policy"), pages.privacy, "login-privacy")}.
+    </T>
   );
 }
 
