@@ -6,13 +6,15 @@ import { Icon, type IconName } from "../ui/graphics";
 import { IconButton, Row, Screen, T, TitleBar } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 
+// Same promise as the landing's Coach section (docs/specs/landing.md L10): the method decides the load, not the AI (D95).
 const FEATURES: Array<{ icon: IconName; title: string; body: string }> = [
-  { icon: "chart", title: "Reads your training", body: "Volume, weights and records for every exercise, week by week." },
-  { icon: "arrowUp", title: "Suggests your next weight", body: "Adds load when you reach the top of your rep range, and spots plateaus." },
-  { icon: "check", title: "You decide", body: "Nothing changes without your OK, and your logged workouts are never edited." },
+  { icon: "chart", title: "Reads your real history", body: "Every workout you logged: weights, reps and records for each exercise." },
+  { icon: "help", title: "Explains your next load", body: "Tells you, in plain words, why your next weight is that one." },
+  { icon: "swap", title: "Suggests a swap when you need one", body: "If you ask, or something hurts, or your gym lacks the equipment, it can suggest swapping one exercise. You confirm it." },
+  { icon: "check", title: "The method decides the load", body: "Weights, sets and reps come from Ascend's progression rules, the same ones you train with today. The AI explains them, it does not change them." },
 ];
 
-/** Placeholder for the AI coach tab while the coach server is not available in the installed app. */
+/** The Coach screen for accounts without the coach (#146). Never names a plan, a price or a date. */
 export default function CoachSoon() {
   const router = useRouter();
   const pulse = useRef(new Animated.Value(0)).current;
@@ -53,7 +55,7 @@ export default function CoachSoon() {
         </View>
         <T v="title" style={{ textAlign: "center", fontSize: 26 }}>{t("Your AI training coach")}</T>
         <T color={colors.muted} style={{ textAlign: "center", fontSize: 16, paddingHorizontal: space.md }}>
-          {t("A coach that understands your history and helps you progress safely is on the way.")}
+          {t("A coach that reads your history and explains your progress is on the way.")}
         </T>
       </View>
 
@@ -72,7 +74,7 @@ export default function CoachSoon() {
       </View>
 
       <T v="small" color={colors.faint} style={{ textAlign: "center", paddingHorizontal: space.lg, paddingTop: space.md }}>
-        {t("Meanwhile, keep logging your workouts: the more history, the better the suggestions.")}
+        {t("Meanwhile, keep logging your workouts: the coach will read every one of them.")}
       </T>
     </Screen>
   );

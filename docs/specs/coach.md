@@ -58,3 +58,11 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   explained with no competing load, natural pt-BR, no invented evidence, and the privacy policy on every request
   (repair included). Provider failures (429, 5xx, timeout, no ZDR endpoint) are reported apart and are not quality
   failures. The offline eval in `packages/tutor/test/contractA.test.ts` must also keep passing.
+
+## The "Coming soon" screen
+
+- AI18 An account without the coach opens the Coach to a "Coming soon" screen that promises only what Contract A
+  gives, in the same words as the landing's Coach section (`landing.md` L10): it reads the person's real history, it
+  explains why the next load is that one, it can suggest swapping one exercise (when asked, or for pain or missing
+  equipment) and the person confirms it, and the method decides the load, not the AI. It never says the coach
+  decides or suggests loads, and never names Ascend Pro, a plan, a subscription, a price or a date.
