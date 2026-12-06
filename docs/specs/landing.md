@@ -45,7 +45,7 @@ Milestone: "Landing page" (#7).
   - on a computer the app shows history, routines and statistics; workouts are logged on the phone (D77).
 - L8 The page never shows: Ascend Pro, plans, prices, subscriptions, trials or routine limits; user counts, ratings,
   testimonials or partner logos; store badges or a promise of store listings (D130: no badge before a listing
-  exists); an APK download; RepDB exercise art; diet advice, calorie or medical claims; buzzwords ("revolucione",
+  exists); an APK download; diet advice, calorie or medical claims; buzzwords ("revolucione",
   "potencialize", "turbine", "all-in-one", "o futuro do fitness") in place of a concrete behavior.
 - L9 The account is free and the page says so plainly: "Grátis. Só precisa de um e-mail." under the hero button, and
   the FAQ answers "Quanto custa?" with "O Ascend é gratuito." Never "por enquanto" and never "plano gratuito". The day
@@ -63,7 +63,8 @@ Milestone: "Landing page" (#7).
 ## Pages and sections
 
 - L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: privacy, terms,
-  support and account deletion (`app.<domain>/delete-account`). No blog in the first version.
+  support, account deletion (`app.<domain>/delete-account`) and the line "Ilustrações de exercícios: RepDB (repdb.co)"
+  linking to repdb.co, which the RepDB licence requires wherever its art appears (D132). No blog in the first version.
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, a real still of the
   active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); benefits,
   each tied to an L7 fact; AI Coach "Em breve" (L10); offline; PDF import (showing the review step); diet
@@ -94,7 +95,9 @@ Milestone: "Landing page" (#7).
   palette, no second typeface.
 - L19 Images are real screenshots of this app, captured by the owner from real training data, cropped to the UI. No
   stock photos, generated athletes, fake phone frames, gradient-icon feature grids, glow or glassmorphism. If a section
-  has no real screenshot, it uses type and a short paragraph. The first version uses stills only; a short recording
+  has no real screenshot, it uses type and a short paragraph. Screenshots may show the app's RepDB exercise
+  illustrations as the app shows them (D132), never the illustrations cut out on their own. Each screenshot exists in
+  a light and a dark capture and follows the page's theme. The first version uses stills only; a short recording
   comes later.
 - L20 Motion is short and honours `prefers-reduced-motion`.
 
