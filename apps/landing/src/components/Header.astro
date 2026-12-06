@@ -1,0 +1,59 @@
+---
+import mark from "@ascend/brand/mark.svg?raw";
+import { loginHref, signupHref } from "../lib/links";
+---
+
+<header class="header">
+  <div class="container row">
+    <a class="brand" href="/" aria-label="Ascend, início">
+      <span class="mark" set:html={mark} aria-hidden="true" />
+      <span>Ascend</span>
+    </a>
+    <nav class="actions" aria-label="Conta">
+      <a class="btn btn-quiet" href={loginHref()} data-cta="signin" data-place="header">Entrar</a>
+      <a class="btn btn-primary" href={signupHref()} data-cta="signup" data-place="header">Criar conta</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .header {
+    border-bottom: 1px solid var(--color-border);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+    min-height: 64px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+    color: var(--color-text);
+    font-weight: 800;
+    font-size: 1.25rem;
+    text-decoration: none;
+  }
+  .mark :global(svg) {
+    display: block;
+    width: 28px;
+    height: 28px;
+  }
+  .mark :global(path) {
+    stroke: var(--color-accent);
+  }
+  .mark :global(rect) {
+    fill: var(--color-accent);
+  }
+  .actions {
+    display: flex;
+    gap: var(--space-xs);
+  }
+  @media (max-width: 380px) {
+    .actions .btn {
+      padding: 0 var(--space-md);
+    }
+  }
+</style>

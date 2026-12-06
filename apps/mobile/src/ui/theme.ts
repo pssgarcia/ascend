@@ -1,87 +1,20 @@
-// Light and dark palettes (D75): Ascend's green-teal for the brand, actions and progress, amber for records, over
-// blue-tinted inks. `colors` is a live object: applyScheme() swaps its values, and the app remounts on a scheme change.
+// Light and dark palettes (D75) live in `@ascend/brand`, shared with the landing. `colors` is a live object:
+// applyScheme() swaps its values, and the app remounts on a scheme change.
 
+import { type Palette, palettes, radius, space } from "@ascend/brand";
 import type { TextStyle } from "react-native";
+
+export { palettes, radius, space };
 
 export type Scheme = "light" | "dark";
 
-const dark = {
-  bg: "#0A1013",
-  surface: "#131C21",
-  surface2: "#1B262C",
-  surface3: "#26333A",
-  border: "#1E2A30",
-  text: "#EDF5F4",
-  muted: "#9DB0B2",
-  faint: "#7A8D90",
-  accent: "#2ED3B3",
-  accentInk: "#04221C",
-  accentSoft: "rgba(46,211,179,0.14)",
-  danger: "#FF6B6B",
-  dangerSoft: "rgba(255,107,107,0.14)",
-  warn: "#FFC857",
-  warnSoft: "rgba(255,200,87,0.14)",
-  info: "#5CC8FF",
-  infoSoft: "rgba(92,200,255,0.14)",
-  success: "#2ED3B3",
-  successSoft: "rgba(46,211,179,0.12)",
-  /** Icons and text on a `success` fill (a completed set's check). */
-  successInk: "#04221C",
-  pr: "#FFB547",
-  /** Rest timer: sky blue, so time apart from the brand green-teal (D76). */
-  rest: "#5CC8FF",
-  tabBar: "#0E161A",
-  tabPill: "rgba(46,211,179,0.16)",
-  card: "#111A1F",
-  cardBorder: "#1A252B",
-  groupBg: "#0A1013",
-  header: "#0E161A",
-  overlay: "rgba(0,0,0,0.6)",
-};
-
-const light: typeof dark = {
-  bg: "#F2F6F5",
-  surface: "#E6EDEC",
-  surface2: "#DAE3E2",
-  surface3: "#C8D4D3",
-  border: "#D9E2E1",
-  text: "#0C1A1C",
-  muted: "#4A5D60",
-  faint: "#607275",
-  accent: "#0A7D6B",
-  accentInk: "#FFFFFF",
-  accentSoft: "rgba(10,125,107,0.10)",
-  danger: "#C93C3C",
-  dangerSoft: "rgba(201,60,60,0.10)",
-  warn: "#9A6400",
-  warnSoft: "rgba(255,200,87,0.24)",
-  info: "#0A6FA8",
-  infoSoft: "rgba(10,111,168,0.10)",
-  success: "#0A7D6B",
-  successSoft: "rgba(10,125,107,0.10)",
-  successInk: "#FFFFFF",
-  pr: "#AD6800",
-  rest: "#0A6FA8",
-  tabBar: "#FFFFFF",
-  tabPill: "rgba(10,125,107,0.10)",
-  card: "#FFFFFF",
-  cardBorder: "#DFE7E6",
-  groupBg: "#F2F6F5",
-  header: "#FFFFFF",
-  overlay: "rgba(0,0,0,0.4)",
-};
-
-export const palettes = { dark, light };
-export const colors: typeof dark = { ...dark };
+export const colors: Palette = { ...palettes.dark };
 export let currentScheme: Scheme = "dark";
 
 export function applyScheme(scheme: Scheme): void {
   Object.assign(colors, palettes[scheme]);
   currentScheme = scheme;
 }
-
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
 
 /** Corner of a square exercise thumbnail (12 at the usual 44). */
 export const thumbRadius = (size: number) => Math.round(size * 0.27);

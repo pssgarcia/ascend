@@ -9,6 +9,7 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/dist/**",
       "**/.expo/**",
+      "**/.astro/**",
       "**/coverage/**",
       ".claude/**",
       "docs/superpowers/**",

@@ -1,7 +1,7 @@
 # Landing page: behavior rules
 
-**Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is not
-built yet: until it ships, these rules are the target the first version must meet. A PR that changes one of these
+**Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is being
+built in `apps/landing` (preview only, #149): until it ships, these rules are the target the first version must meet. A PR that changes one of these
 behaviors, or a public claim, updates this file in the same PR. The reasons live in `docs/DECISIONS.md` (D15, D23,
 D51, D69, D75, D77, D78, D95, D127, D130, D131); how the site is built is in `docs/ARCHITECTURE.md` ("Delivery").
 Milestone: "Landing page" (#7).
@@ -89,8 +89,8 @@ Milestone: "Landing page" (#7).
 
 ## Look
 
-- L18 The site looks like the app: the app's colour and type tokens (D75, `apps/mobile/src/ui/theme.ts`) and the brand
-  mark (D78, `apps/mobile/assets/brand/mark.svg`). Dark by default, light when the system prefers it. No third
+- L18 The site looks like the app: the app's colour and type tokens (D75, `packages/brand`) and the brand
+  mark (D78, `packages/brand/mark.svg`). Dark by default, light when the system prefers it. No third
   palette, no second typeface.
 - L19 Images are real screenshots of this app, captured by the owner from real training data, cropped to the UI. No
   stock photos, generated athletes, fake phone frames, gradient-icon feature grids, glow or glassmorphism. If a section

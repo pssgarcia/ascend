@@ -75,7 +75,7 @@ export function Icon({ name, size = 22, color = colors.text, strokeWidth = 2 }: 
   );
 }
 
-// Brand (D78): the A of Ascend with a loaded bar for its crossbar. Same drawing as assets/brand/mark.svg.
+// Brand (D78): the A of Ascend with a loaded bar for its crossbar. Same drawing as packages/brand/mark.svg.
 
 /** The bare mark, on a 100-unit grid. */
 export function BrandMark({ size = 32, color = colors.accent }: { size?: number; color?: string }) {

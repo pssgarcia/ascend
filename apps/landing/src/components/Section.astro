@@ -1,0 +1,39 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  badge?: string;
+}
+const { id, title, badge } = Astro.props;
+---
+
+<section id={id} class="section" aria-labelledby={`${id}-title`}>
+  <div class="container">
+    {badge ? <p class="badge">{badge}</p> : null}
+    <h2 id={`${id}-title`}>{title}</h2>
+    <slot />
+  </div>
+</section>
+
+<style>
+  .section {
+    padding: var(--space-xxl) 0;
+    border-top: 1px solid var(--color-border);
+  }
+  h2 {
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    margin-bottom: var(--space-md);
+  }
+  .badge {
+    display: inline-block;
+    margin-bottom: var(--space-sm);
+    padding: 2px var(--space-md);
+    border-radius: var(--radius-pill);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+</style>
