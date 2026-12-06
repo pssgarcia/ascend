@@ -1,0 +1,30 @@
+---
+import { hero } from "../content/landing";
+import { signupHref } from "../lib/links";
+
+interface Props {
+  place: "hero" | "final";
+}
+const { place } = Astro.props;
+---
+
+<div class="cta">
+  <a class="btn btn-primary btn-large" href={signupHref()} data-cta="signup" data-place={place}>{hero.cta}</a>
+  <p class="muted">{hero.free}</p>
+</div>
+
+<style>
+  .cta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-sm);
+  }
+  .btn-large {
+    min-height: 52px;
+    font-size: 1.0625rem;
+  }
+  p {
+    font-size: 0.875rem;
+  }
+</style>

@@ -1,0 +1,59 @@
+---
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
+import { SHOT_ALT, type Shot } from "../content/landing";
+
+interface Props {
+  shot: Shot;
+  /** CSS width the image is shown at, for `sizes`. */
+  sizes?: string;
+  eager?: boolean;
+  class?: string;
+}
+const { shot, sizes = "(min-width: 900px) 360px, 90vw", eager = false, class: className } = Astro.props;
+
+const files = import.meta.glob<{ default: ImageMetadata }>("../assets/screens/*.webp", { eager: true });
+const source = (theme: "light" | "dark") => {
+  const file = files[`../assets/screens/${shot}-${theme}.webp`];
+  if (!file) throw new Error(`Missing screenshot ${shot}-${theme}.webp`);
+  return file.default;
+};
+
+const widths = [360, 540, 720, 1080];
+const [light, dark] = await Promise.all(
+  (["light", "dark"] as const).map((theme) => {
+    const src = source(theme);
+    return getImage({ src, widths: widths.filter((w) => w <= src.width), format: "webp", quality: 82 });
+  }),
+);
+const { width, height } = source("dark");
+---
+
+<picture class:list={["shot", className]}>
+  <source media="(prefers-color-scheme: light)" srcset={light!.srcSet.attribute} sizes={sizes} />
+  <img
+    src={dark!.src}
+    srcset={dark!.srcSet.attribute}
+    sizes={sizes}
+    width={width}
+    height={height}
+    alt={SHOT_ALT[shot]}
+    loading={eager ? "eager" : "lazy"}
+    fetchpriority={eager ? "high" : "auto"}
+    decoding="async"
+  />
+</picture>
+
+<style>
+  .shot {
+    display: block;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-card-border);
+    background: var(--color-card);
+  }
+</style>

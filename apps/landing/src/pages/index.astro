@@ -1,11 +1,11 @@
 ---
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
+import Screenshot from "../components/Screenshot.astro";
 import Section from "../components/Section.astro";
+import SignupCta from "../components/SignupCta.astro";
+import { benefits, coach, diet, faq, finalBand, hero, howItWorks, offline, pdfImport } from "../content/landing";
 import Base from "../layouts/Base.astro";
-import { signupHref } from "../lib/links";
-
-// Sections in the order of landing.md L12. Working titles; the final copy and screenshots come from #148 and #150.
 ---
 
 <Base
@@ -15,26 +15,89 @@ import { signupHref } from "../lib/links";
   <Header />
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <div class="container">
-        <h1 id="hero-title">Saiba exatamente o que fazer no próximo treino.</h1>
-        <p class="lead muted">Progresso real, treino após treino.</p>
-        <a class="btn btn-primary" href={signupHref()} data-cta="signup" data-place="hero">Criar conta grátis</a>
-        <p class="free muted">Grátis. Só precisa de um e-mail.</p>
+      <div class="container split">
+        <div class="hero-text">
+          <h1 id="hero-title">{hero.title}</h1>
+          <p class="lead muted">{hero.lead}</p>
+          <SignupCta place="hero" />
+        </div>
+        <Screenshot shot={hero.shot} eager class="hero-shot" sizes="(min-width: 900px) 420px, 90vw" />
       </div>
     </section>
 
-    <Section id="como-funciona" title="Como funciona" />
-    <Section id="beneficios" title="O que o Ascend faz por você" />
-    <Section id="coach" title="Coach de IA" badge="Em breve" />
-    <Section id="sem-sinal" title="Funciona sem sinal" />
-    <Section id="importar-pdf" title="Traga o PDF do seu treinador" />
-    <Section id="dieta" title="Acompanhe a dieta do seu nutricionista" />
-    <Section id="perguntas" title="Perguntas frequentes" />
+    <Section id="como-funciona" title={howItWorks.title}>
+      <ol class="steps">
+        {
+          howItWorks.steps.map((step, i) => (
+            <li>
+              <p class="step-number" aria-hidden="true">{i + 1}</p>
+              <h3>{step.title}</h3>
+              <p class="muted">{step.body}</p>
+              <Screenshot shot={step.shot} />
+            </li>
+          ))
+        }
+      </ol>
+    </Section>
+
+    <Section id="beneficios" title={benefits.title}>
+      <div class="split">
+        <ul class="benefits">
+          {
+            benefits.items.map((item) => (
+              <li>
+                <h3>{item.title}</h3>
+                <p class="muted">{item.body}</p>
+              </li>
+            ))
+          }
+        </ul>
+        <Screenshot shot="inicio" class="side-shot" />
+      </div>
+    </Section>
+
+    <Section id="coach" title={coach.title} badge={coach.badge}>
+      <ul class="coach">
+        {coach.items.map((item) => <li>{item}</li>)}
+      </ul>
+      <p class="rule">{coach.rule}</p>
+    </Section>
+
+    <Section id="sem-sinal" title={offline.title}>
+      <p class="text muted">{offline.body}</p>
+    </Section>
+
+    <Section id="importar-pdf" title={pdfImport.title}>
+      <div class="split">
+        <p class="text muted">{pdfImport.body}</p>
+        <Screenshot shot={pdfImport.shot} class="side-shot" />
+      </div>
+    </Section>
+
+    <Section id="dieta" title={diet.title}>
+      <p class="text muted">{diet.body}</p>
+      <div class="row-shots" role="region" aria-label="Telas da dieta" tabindex="0">
+        {diet.shots.map((shot) => <Screenshot shot={shot} sizes="(min-width: 900px) 340px, 75vw" />)}
+      </div>
+    </Section>
+
+    <Section id="perguntas" title={faq.title}>
+      <div class="faq">
+        {
+          faq.items.map((item) => (
+            <details>
+              <summary>{item.q}</summary>
+              <p class="muted">{item.a}</p>
+            </details>
+          ))
+        }
+      </div>
+    </Section>
 
     <section class="final" aria-labelledby="final-title">
       <div class="container">
-        <h2 id="final-title">Comece no próximo treino.</h2>
-        <a class="btn btn-primary" href={signupHref()} data-cta="signup" data-place="final">Criar conta grátis</a>
+        <h2 id="final-title">{finalBand.title}</h2>
+        <SignupCta place="final" />
       </div>
     </section>
   </main>
@@ -43,27 +106,160 @@ import { signupHref } from "../lib/links";
 
 <style>
   .hero {
-    padding: clamp(48px, 10vw, 112px) 0;
+    padding: clamp(40px, 8vw, 96px) 0;
   }
   .hero h1 {
-    font-size: clamp(2.25rem, 7vw, 4rem);
+    font-size: clamp(2.25rem, 6vw, 3.75rem);
     max-width: 14ch;
   }
   .lead {
     margin: var(--space-lg) 0 var(--space-xl);
     font-size: 1.25rem;
   }
-  .free {
-    margin-top: var(--space-sm);
-    font-size: 0.875rem;
+  .split {
+    display: grid;
+    gap: clamp(32px, 5vw, 64px);
+    align-items: start;
+  }
+  .hero .split {
+    align-items: center;
+  }
+  .split > :global(.hero-shot),
+  .split > :global(.side-shot) {
+    width: 100%;
+    max-width: 420px;
+    justify-self: center;
+  }
+  h3 {
+    font-size: 1.25rem;
+    margin-bottom: var(--space-sm);
+  }
+  .text {
+    max-width: 60ch;
+    font-size: 1.125rem;
+  }
+  .steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 48px;
+  }
+  .steps li {
+    display: flex;
+    flex-direction: column;
+  }
+  .steps li > p.muted {
+    margin-bottom: var(--space-xl);
+  }
+  .steps :global(.shot) {
+    max-width: 420px;
+  }
+  .step-number {
+    width: 36px;
+    height: 36px;
+    margin-bottom: var(--space-md);
+    border-radius: var(--radius-pill);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+  }
+  .benefits {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--space-xl) 40px;
+  }
+  .coach {
+    padding-left: 1.25em;
+    margin: var(--space-md) 0 var(--space-lg);
+    max-width: 60ch;
+    font-size: 1.125rem;
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .coach li::marker {
+    color: var(--color-accent);
+  }
+  .rule {
+    font-weight: 700;
+    font-size: 1.125rem;
+  }
+  .row-shots {
+    margin-top: 40px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(75vw, 340px);
+    gap: var(--space-lg);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-sm);
+    align-items: start;
+  }
+  .row-shots > :global(.shot) {
+    scroll-snap-align: start;
+  }
+  .faq {
+    max-width: 760px;
+  }
+  details {
+    border-bottom: 1px solid var(--color-border);
+  }
+  summary {
+    cursor: pointer;
+    padding: var(--space-lg) 0;
+    font-weight: 700;
+    font-size: 1.0625rem;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-lg);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "+";
+    color: var(--color-accent);
+    font-weight: 800;
+  }
+  details[open] summary::after {
+    content: "−";
+  }
+  details p {
+    padding-bottom: var(--space-lg);
+    max-width: 65ch;
   }
   .final {
-    padding: var(--space-xxl) 0;
+    padding: clamp(56px, 8vw, 96px) 0;
     border-top: 1px solid var(--color-border);
     text-align: center;
   }
   .final h2 {
-    font-size: clamp(1.5rem, 4vw, 2.25rem);
-    margin-bottom: var(--space-lg);
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    margin-bottom: var(--space-xl);
+  }
+  .final :global(.cta) {
+    align-items: center;
+  }
+  @media (min-width: 900px) {
+    .split {
+      grid-template-columns: 1fr minmax(0, 420px);
+    }
+    .steps {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 40px;
+    }
+    .benefits {
+      grid-template-columns: 1fr 1fr;
+    }
+    .row-shots {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(3, 1fr);
+      overflow: visible;
+    }
   }
 </style>

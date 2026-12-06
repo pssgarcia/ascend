@@ -1,7 +1,7 @@
 # Landing page: behavior rules
 
 **Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is being
-built in `apps/landing` (preview only, #149): until it ships, these rules are the target the first version must meet. A PR that changes one of these
+built in `apps/landing` (the sections of L12 are in place, #150; preview only at `ascend-treino.vercel.app`, `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
 behaviors, or a public claim, updates this file in the same PR. The reasons live in `docs/DECISIONS.md` (D15, D23,
 D51, D69, D75, D77, D78, D95, D127, D130, D131); how the site is built is in `docs/ARCHITECTURE.md` ("Delivery").
 Milestone: "Landing page" (#7).
@@ -71,7 +71,7 @@ Milestone: "Landing page" (#7).
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
   my trainer's or nutritionist's PDF; does the app write my diet; does it work on the computer (L7); is there an
   iPhone or Android app ("use it in the browser and add it to the home screen", no date for the stores); how do I
-  delete my account.
+  delete my account. Each answer opens under its question, with the keyboard too, without JavaScript.
 - L14 `/privacidade` explains in plain pt-BR: account data; training and diet data as health data; what syncs; what
   the Coach sends to a no-retention model provider (`coach.md`); anonymous usage and error reports and web analytics
   (D68–D70); retention; the person's rights; how to delete the account. `/termos` covers acceptable use and that
