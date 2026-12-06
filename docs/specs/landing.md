@@ -63,8 +63,7 @@ Milestone: "Landing page" (#7).
 ## Pages and sections
 
 - L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: privacy, terms,
-  support, account deletion (`app.<domain>/delete-account`) and the line "Ilustrações de exercícios: RepDB (repdb.co)"
-  linking to repdb.co, which the RepDB licence requires wherever its art appears (D132). No blog in the first version.
+  support and account deletion (`app.<domain>/delete-account`). No blog in the first version.
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, a real still of the
   active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); benefits,
   each tied to an L7 fact; AI Coach "Em breve" (L10); offline; PDF import (showing the review step); diet

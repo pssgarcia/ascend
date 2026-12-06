@@ -1,5 +1,4 @@
 ---
-import { repdbCredit } from "../content/landing";
 import { deleteAccountHref, PAGES } from "../lib/links";
 ---
 
@@ -10,7 +9,6 @@ import { deleteAccountHref, PAGES } from "../lib/links";
     <a href={PAGES.support}>Suporte</a>
     <a href={deleteAccountHref()}>Excluir conta</a>
   </nav>
-  <p class="container credit"><a href={repdbCredit.href}>{repdbCredit.label}</a></p>
 </footer>
 
 <style>
@@ -26,10 +24,6 @@ import { deleteAccountHref, PAGES } from "../lib/links";
   a {
     color: var(--color-muted);
     text-decoration: none;
-  }
-  .credit {
-    margin-top: var(--space-lg);
-    font-size: 0.875rem;
   }
   a:hover {
     color: var(--color-text);

@@ -151,6 +151,3 @@ export const finalBand = {
   title: "Comece a ascender no próximo treino.",
   cta: "Criar conta grátis",
 };
-
-/** Required by the RepDB free tier wherever its exercise art appears (D128). */
-export const repdbCredit = { label: "Ilustrações de exercícios: RepDB (repdb.co)", href: "https://repdb.co" };
