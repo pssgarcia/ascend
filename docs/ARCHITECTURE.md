@@ -312,9 +312,16 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   that changes behaviour code (`src/` of packages and apps, migrations) updates `docs/specs/` or carries the commit
   trailer `Spec-Change: none (<reason>)`.
 
-- **Landing (planned, D131):** `apps/landing`, a static Astro site deployed as a second Vercel project on the
-  domain root, with `www` redirecting to it; the PWA moves to `app.<domain>`, and `*.vercel.app` keeps serving it
-  without a redirect (installed apps and IndexedDB are per origin). Not built yet; rules in `docs/specs/landing.md`.
+- **Landing (D131):** `apps/landing`, a static Astro site (no client JS) in the npm workspaces, built by the second
+  Vercel project `ascend-landing` (root directory `apps/landing`, Astro preset; the root `vercel.json` is the app's
+  and does not apply). Until the domain is live it is preview only: `noindex` meta plus an `X-Robots-Tag` header
+  (`apps/landing/vercel.json`). The colours and spacing come from `apps/mobile/src/ui/theme.ts` and the mark from
+  `apps/mobile/assets/brand/mark.svg`, read at build time, so the site cannot drift from the app; Manrope comes from
+  `@fontsource/manrope` (self-hosted, only the weights in use). The account buttons open `APP_ORIGIN`
+  (`src/lib/links.ts`, the current app host until `app.<domain>`). Lint, `astro check` (typecheck) and vitest run
+  with the root scripts. At launch (#154) the project takes the domain root, with `www` redirecting to it; the PWA
+  moves to `app.<domain>`, and `*.vercel.app` keeps serving it without a redirect (installed apps and IndexedDB are
+  per origin). Rules in `docs/specs/landing.md`.
 
 ## Security properties and where they are tested
 

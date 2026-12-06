@@ -1,0 +1,69 @@
+---
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import Section from "../components/Section.astro";
+import Base from "../layouts/Base.astro";
+import { signupHref } from "../lib/links";
+
+// Sections in the order of landing.md L12. Working titles; the final copy and screenshots come from #148 and #150.
+---
+
+<Base
+  title="Ascend: saiba o que fazer no próximo treino"
+  description="Rastreador de treino que mostra a meta de cada série para você superar o último treino. Grátis, funciona sem sinal e importa o PDF do seu treinador."
+>
+  <Header />
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container">
+        <h1 id="hero-title">Saiba exatamente o que fazer no próximo treino.</h1>
+        <p class="lead muted">Progresso real, treino após treino.</p>
+        <a class="btn btn-primary" href={signupHref()} data-cta="signup" data-place="hero">Criar conta grátis</a>
+        <p class="free muted">Grátis. Só precisa de um e-mail.</p>
+      </div>
+    </section>
+
+    <Section id="como-funciona" title="Como funciona" />
+    <Section id="beneficios" title="O que o Ascend faz por você" />
+    <Section id="coach" title="Coach de IA" badge="Em breve" />
+    <Section id="sem-sinal" title="Funciona sem sinal" />
+    <Section id="importar-pdf" title="Traga o PDF do seu treinador" />
+    <Section id="dieta" title="Acompanhe a dieta do seu nutricionista" />
+    <Section id="perguntas" title="Perguntas frequentes" />
+
+    <section class="final" aria-labelledby="final-title">
+      <div class="container">
+        <h2 id="final-title">Comece no próximo treino.</h2>
+        <a class="btn btn-primary" href={signupHref()} data-cta="signup" data-place="final">Criar conta grátis</a>
+      </div>
+    </section>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .hero {
+    padding: clamp(48px, 10vw, 112px) 0;
+  }
+  .hero h1 {
+    font-size: clamp(2.25rem, 7vw, 4rem);
+    max-width: 14ch;
+  }
+  .lead {
+    margin: var(--space-lg) 0 var(--space-xl);
+    font-size: 1.25rem;
+  }
+  .free {
+    margin-top: var(--space-sm);
+    font-size: 0.875rem;
+  }
+  .final {
+    padding: var(--space-xxl) 0;
+    border-top: 1px solid var(--color-border);
+    text-align: center;
+  }
+  .final h2 {
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    margin-bottom: var(--space-lg);
+  }
+</style>
