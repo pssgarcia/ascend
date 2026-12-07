@@ -180,7 +180,7 @@ athletes, no fake phone frames, no gradient-icon feature grids, no glow, no glas
 - Rising steps: app inks one tone lighter per step, a 4px Progress Green cap on each, square corners.
 - Manrope only: 800 for headings and numbers at poster scale, 400 for reading.
 - Flat surfaces separated by tone, caps and hairline rules, never by shadows.
-- Real app screenshots as the only photographic imagery, framed by a thin edge and a 16px corner.
+- Real app screenshots as the only photographic imagery, each inside a phone drawn in CSS.
 - Pill-shaped actions, sized for a thumb.
 
 ## Colors
@@ -264,8 +264,8 @@ from 1200px the columns go 1 : 1 : 1.4 and the heights follow the viewport (clam
 than the last, all three screen stacks ending on one line. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
-At 900px and up the PDF and benefits sections split into text and a screenshot column up to 420px, the Coach terms
-sit beside a Coach screenshot up to 360px, and the diet screenshots sit in a row of four. Below 900px everything stacks and the diet row
+At 900px and up the PDF and benefits sections split into text and a phone column up to 360px, the Coach terms
+sit beside a Coach phone up to 320px, and the diet screenshots sit in a row of four. Below 900px everything stacks and the diet row
 scrolls sideways with scroll snap.
 
 Inside sections the spacing steps are the app's: 4, 8, 12, 16, 24 and 32px; larger structural gaps are 40px and 56px.
@@ -283,8 +283,8 @@ app's world.
 ## Shapes
 
 Square steps and soft media. Every step (hero stairs, progression (`#como-funciona`) steps, summit bars, the Coach outline) is a
-square-cornered block with a 4px top cap. Screenshots use a 16px corner; buttons and badges are full pills; the rail's
-climber is a 36px circle. Screenshots are never masked into a device shape.
+square-cornered block with a 4px top cap. Screenshots sit in a phone outline; buttons and badges are full pills; the rail's
+climber is a 36px circle.
 
 ## Components
 
@@ -316,14 +316,14 @@ the bottom (4% to 100%) on a CSS scroll timeline over the root, topped by a clim
 timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hidden`).
 
 ### progression (`#como-funciona`) steps
-Three steps, each a 4px Progress Green cap over a Title, a muted line and a screenshot (up to 420px). No numbers and no
-circles: from 900px each step sits higher than the one before and the rise carries the order; all three screen stacks end on one line (bottom-aligned); the middle step stacks two screens (the goal and "Hora de subir"), and the stack heights make the caps climb.
+Three steps, each a 4px Progress Green cap over a Title, a muted line and a phone (up to 300px, centred). No numbers and no
+circles: from 900px each step sits higher than the one before and the rise carries the order; all three screen stacks end on one line (bottom-aligned); the middle step stacks two peek phones (the goal and "Hora de subir"), and the stack heights make the caps climb.
 
 ### PDF import steps
 A one-line intro, then the three steps (Import, the app reads the plan, you review and save) as a numbered timeline:
 16px dots with a 2px Progress Green ring (no numbers, see Do's), joined by a 2px Accent Soft line; the last dot (you save) is filled. No step
 surfaces here, so the staircase stays the hero's and "how it works"' own. Beside it the whole workout and diet review
-screens, a short label above each, top-aligned, each in a phone-tall window (min(72vh, 760px)) that scrolls inside, with
+screens, a short label above each, top-aligned, each in a full phone (up to 320px) whose screen scrolls, with
 a one-line "scroll inside" hint below. Stacked on phones (timeline, then the screens); from 900px the timeline takes a
 320px column, centred on the two screens to its right.
 
@@ -336,7 +336,7 @@ the value is a 12rem column aligned on the baseline and each row indents 2rem fu
 The step not built yet: a block with a 2px dashed Card Edge outline and a 4px dashed Progress Green top edge, padding
 clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line, a muted intro, a definition list of 700 terms
 with muted one-line descriptions separated by hairlines, beside a real Coach conversation ("Quanto meus exercícios
-principais evoluíram nas últimas semanas?", up to 360px; from 900px the terms take one column and the screenshot sits
+principais evoluíram nas últimas semanas?", a full phone up to 320px; from 900px the terms take one column and the screenshot sits
 to their right, below that it follows them), and a small muted note that the Coach is outside the free tracker.
 
 ### Summit bars
@@ -351,7 +351,15 @@ that is a named, focusable region ("Telas da dieta") so the keyboard can scroll 
 
 ### Screenshot
 A real app capture, light and dark variants switched by `prefers-color-scheme`, served as responsive WebP with its
-width and height set. 16px corner, 1px Card Edge, Card background behind it. Alt text says what the screen shows.
+width and height set. Alt text says what the screen shows.
+
+### Phone
+`Phone.astro`, a generic phone drawn in CSS around a Screenshot; every length is a share of its width (cqw). A #0d1114
+body with a #2c353a edge and side buttons, a black island and a status bar (7:30, signal, wifi, battery). The status
+bar and any space under the capture take the capture's own top and bottom colours (read at build time), so no seam
+shows. Full: a 9:19.5 phone; a capture taller than the screen scrolls inside it as a named, focusable region. Peek:
+for card captures (the goal, "Hora de subir", the benefits card), the top of the phone with the card, fading out
+below it. No shadow.
 
 ### FAQ item
 A native disclosure: the question in Emphasis with a Progress Green "+" that becomes "−" when open, the answer in muted
@@ -373,13 +381,13 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
   `--radius-*` variables.
 - **Do** show order and progress by height and rising tone (Card, Step Mid, Step Peak) with a 4px cap, not by numbered circles.
 - **Do** keep amber to the record step, as a Record Amber edge and Record Ink text.
-- **Do** show the product with real screenshots in both theme captures, cropped to the UI.
+- **Do** show the product with real screenshots in both theme captures, cropped to the UI, inside the CSS phone.
 - **Do** keep one filled Progress Green action per view.
 - **Do** keep reading text within 60–65ch and headings at 800 with tight tracking; headings balance their lines and
   paragraphs avoid a lone last word (`text-wrap`).
 
 ### Don't:
 - **Don't** add shadows, glows, gradients or glassmorphism.
-- **Don't** put screenshots inside fake phone frames or use stock photos and generated athletes.
+- **Don't** use device photos, third-party mockups, stock photos or generated athletes.
 - **Don't** build feature grids of same-size cards or gradient icons; let claims climb as steps or a ledger.
 - **Don't** introduce a second typeface or a colour outside the brand palette.

@@ -106,8 +106,9 @@ Milestone: "Landing page" (#7).
 - L18 The site looks like the app: the app's colour and type tokens (D75, `packages/brand`) and the brand
   mark (D78, `packages/brand/mark.svg`). Dark by default, light when the system prefers it. No third
   palette, no second typeface.
-- L19 Images are real screenshots of this app, captured by the owner from real training data, cropped to the UI. No
-  stock photos, generated athletes, fake phone frames, gradient-icon feature grids, glow or glassmorphism. If a section
+- L19 Images are real screenshots of this app, captured by the owner from real training data, cropped to the UI, shown
+  inside a plain phone outline drawn by the site (no device photo or third-party mockup art). No
+  stock photos, generated athletes, gradient-icon feature grids, glow or glassmorphism. If a section
   has no real screenshot, it uses type and a short paragraph. Screenshots may show the app's RepDB exercise
   illustrations as the app shows them (D132), never the illustrations cut out on their own. Each screenshot exists in
   a light and a dark capture and follows the page's theme. The first version uses stills only; a short recording

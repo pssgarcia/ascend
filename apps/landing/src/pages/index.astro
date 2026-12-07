@@ -1,13 +1,16 @@
 ---
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
-import Screenshot from "../components/Screenshot.astro";
+import Phone from "../components/Phone.astro";
 import Section from "../components/Section.astro";
 import SignupCta from "../components/SignupCta.astro";
-import { benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport } from "../content/landing";
+import { benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport, type Shot } from "../content/landing";
 import Base from "../layouts/Base.astro";
 import mark from "@ascend/brand/mark.svg?raw";
 import { deleteAccountHref } from "../lib/links";
+
+// Card captures, not whole screens: shown at the top of a phone that fades out below them.
+const PEEK = new Set<Shot>(["meta-mais-uma-rep", "hora-de-subir"]);
 
 const dietCaption: Record<string, string> = {
   "dieta-adesao": "Adesão do dia",
@@ -57,7 +60,7 @@ const dietCaption: Record<string, string> = {
               </div>
               <div class="step-shots">
                 {step.shots.map((shot) => (
-                  <Screenshot shot={shot} />
+                  <Phone shot={shot} mode={PEEK.has(shot) ? "peek" : "full"} sizes="(min-width: 900px) 300px, 80vw" />
                 ))}
               </div>
             </li>
@@ -87,9 +90,7 @@ const dietCaption: Record<string, string> = {
           pdfImport.shots.map((item) => (
             <li>
               <h3>{item.label}</h3>
-              <div class="full-screen" role="region" aria-label={`Tela inteira: ${item.label}`} tabindex="0">
-                <Screenshot shot={item.shot} sizes="(min-width: 900px) 360px, 90vw" />
-              </div>
+              <Phone shot={item.shot} label={`Tela inteira: ${item.label}`} sizes="(min-width: 900px) 320px, 80vw" class="pdf-phone" />
               <p class="muted scroll-hint">Role dentro da tela para ver tudo</p>
             </li>
           ))
@@ -115,7 +116,7 @@ const dietCaption: Record<string, string> = {
             ))
           }
         </ol>
-        <Screenshot shot={benefits.shot} class="side-shot" />
+        <Phone shot={benefits.shot} mode="peek" class="side-shot" />
       </div>
     </Section>
 
@@ -127,7 +128,7 @@ const dietCaption: Record<string, string> = {
           diet.shots.map((shot) => (
             <li>
               <p class="caption">{dietCaption[shot]}</p>
-              <Screenshot shot={shot} sizes="(min-width: 900px) 270px, 75vw" />
+              <Phone shot={shot} label={`${dietCaption[shot]}, role para ver tudo`} sizes="(min-width: 900px) 250px, 70vw" />
             </li>
           ))
         }
@@ -150,7 +151,7 @@ const dietCaption: Record<string, string> = {
             ))
           }
         </dl>
-        <Screenshot shot={coach.shot} sizes="(min-width: 900px) 360px, 90vw" class="coach-shot" />
+        <Phone shot={coach.shot} sizes="(min-width: 900px) 320px, 80vw" class="coach-shot" />
         </div>
         <p class="note muted">{coach.note}</p>
       </div>
@@ -321,7 +322,7 @@ const dietCaption: Record<string, string> = {
   }
   .split > :global(.side-shot) {
     width: 100%;
-    max-width: 420px;
+    max-width: 360px;
     justify-self: center;
   }
   h3 {
@@ -386,18 +387,8 @@ const dietCaption: Record<string, string> = {
     font-size: 1rem;
     margin-bottom: var(--space-md);
   }
-  /* The review screens are captured whole (several phone heights): show them in a phone-tall window that scrolls. */
-  .full-screen {
-    height: min(72vh, 760px);
-    overflow-y: auto;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-card-border);
-    background: var(--color-card);
-    scrollbar-width: thin;
-  }
-  .full-screen :global(img) {
-    border: 0;
-    border-radius: 0;
+  .pdf-shots :global(.pdf-phone) {
+    max-width: 320px;
   }
   .scroll-hint {
     font-size: 0.875rem;
@@ -422,7 +413,9 @@ const dietCaption: Record<string, string> = {
   .step-shots {
     display: grid;
     gap: var(--space-lg);
-    max-width: 420px;
+    max-width: 300px;
+    width: 100%;
+    margin-inline: auto;
   }
 
   .ledger {
@@ -497,7 +490,7 @@ const dietCaption: Record<string, string> = {
     display: grid;
   }
   :global(.coach-shot) {
-    max-width: 360px;
+    max-width: 320px;
   }
   .coach > div {
     padding: var(--space-md) 0;
