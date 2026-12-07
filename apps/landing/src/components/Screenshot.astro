@@ -24,7 +24,8 @@ const widths = [720, 1080];
 const [light, dark] = await Promise.all(
   (["light", "dark"] as const).map((theme) => {
     const src = source(theme);
-    return getImage({ src, widths: widths.filter((w) => w <= src.width), format: "webp", quality: 88 });
+    const fit = widths.filter((w) => w <= src.width);
+    return getImage({ src, widths: fit.length ? fit : [src.width], format: "webp", quality: 88 });
   }),
 );
 const { width, height } = source("dark");

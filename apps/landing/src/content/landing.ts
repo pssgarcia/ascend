@@ -25,11 +25,11 @@ export const SHOT_ALT: Record<Shot, string> = {
   "subir-carga":
     "Treino em andamento: na Elevação pélvica, “Hora de subir: 202,5 kg. Você fez 1×9 com 200 kg no último treino.” e o botão “Usar 202,5 kg”.",
   "dieta-importar":
-    "Revisão da importação de uma dieta em PDF: nome, fase, metas diárias e as refeições lidas do protocolo, antes de salvar.",
+    "Tela inteira da revisão de uma dieta importada em PDF: nome, fase, metas diárias, as quatro refeições, os seis suplementos, a refeição livre, as tabelas de equivalência e o peso perdido no preparo, antes de salvar.",
   rotinas: "Aba Treino com a pasta de rotinas Push, Pull, Lower 1 e Upper, cada uma com o botão “Iniciar rotina”.",
   exercicio: "Página de um exercício: gráfico do 1RM estimado, recordes pessoais (maior carga, maior volume da série, melhor 1RM) e o histórico de cada treino.",
   "pdf-revisao":
-    "Revisão da importação de um plano em PDF: cada exercício encontrado na biblioteca aparece com o texto original do PDF embaixo, antes de criar as rotinas.",
+    "Tela inteira da revisão de um plano de treino importado em PDF: os treinos A a E, cada exercício encontrado na biblioteca com séries, repetições e o texto original do PDF embaixo, e o botão “Criar 5 rotinas”.",
   "dieta-adesao": "Dieta do dia: metas do plano, água e refeições marcadas como feitas, com “50% no plano”.",
   "dieta-trocar": "Trocar alimento: equivalências de frutas tiradas do protocolo do nutricionista, com a quantidade de cada uma.",
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",

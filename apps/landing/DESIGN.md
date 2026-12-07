@@ -322,8 +322,9 @@ circles: from 900px each step sits higher than the one before and the rise carri
 ### PDF import steps
 A one-line intro, then three blocks (Import, the app reads the plan, you review and save) on the rising step surfaces
 (Card, Step Mid, Step Peak), each with a 4px Progress Green cap. Stacked on phones; from 900px a row of three standing on
-one floor and growing 32px taller each. Below, the workout and diet review screens side by side (up to 460px each, a
-short label above each), top-aligned.
+one floor and growing 32px taller each. Below, the whole workout and diet review screens side by side (up to 400px each, a
+short label above each), top-aligned, each in a phone-tall window (min(72vh, 760px)) that scrolls inside, with a
+one-line "scroll inside" hint below.
 
 ### Benefits ledger
 An ordered list with a hairline above the first row and below every row. Each row pairs a Ledger value ("1 treino",
