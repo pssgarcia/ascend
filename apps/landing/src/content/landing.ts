@@ -89,29 +89,17 @@ export const coach = {
   title: "Coach de IA",
   lead: "Um coach que conhece cada treino que você registrou. Ele explica o método do Ascend; não inventa carga.",
   items: [
-    {
-      title: "Lê o seu histórico de verdade",
-      body: "Volume, frequência, desequilíbrios entre grupos musculares e tendências, a partir de cada treino que você registrou.",
-    },
-    {
-      title: "Explica a próxima carga",
-      body: "Em palavras simples, por que a carga do próximo treino é essa. Quem decide é o método; o coach explica.",
-    },
-    {
-      title: "Responde as suas perguntas",
-      body: "Respostas curtas, com a conclusão primeiro. Se precisar de mais contexto, faz no máximo uma pergunta.",
-    },
+    { title: "Lê o seu histórico de verdade", body: "Volume, frequência, desequilíbrios e tendências de cada treino registrado." },
+    { title: "Explica a próxima carga", body: "Por que a carga do próximo treino é essa, em palavras simples." },
+    { title: "Responde as suas perguntas", body: "Conclusão primeiro, e no máximo uma pergunta de volta." },
     {
       title: "Sugere uma troca quando você precisa",
-      body: "Se você pedir, se algo doer ou se faltar o aparelho, sugere trocar um exercício por outro do mesmo músculo, com o equipamento que você tem. Você confirma.",
+      body: "Se você pedir, se algo doer ou faltar o aparelho: mesmo músculo, com o seu equipamento. Você confirma.",
     },
-    {
-      title: "Só fala do que está nos seus dados",
-      body: "Cada afirmação se apoia nos seus treinos. Ele nunca altera um treino que você já concluiu.",
-    },
+    { title: "Só fala do que está nos seus dados", body: "E nunca altera um treino que você já concluiu." },
     {
       title: "Seus dados protegidos",
-      body: "Os treinos vão só para um provedor de IA que não guarda os dados nem treina com eles. As conversas ficam no seu celular.",
+      body: "O provedor de IA não guarda os dados nem treina com eles. As conversas ficam no seu celular.",
     },
   ],
   rule: "Quem decide a carga é o método, não a IA.",

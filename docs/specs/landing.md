@@ -56,14 +56,15 @@ Milestone: "Landing page" (#7).
 
 ## AI Coach section
 
-- L10 The Coach is one of Ascend's differences and has its own detailed section, after "how it works", marked "Em
+- L10 The Coach is one of Ascend's differences and has its own section, after "how it works", marked "Em
   breve" until it is released to everyone, with no date, no form and no plan named. It may detail only what Contract A
   gives (`coach.md` AI1–AI16): it reads the person's real history (volume, frequency, imbalances, trends); it explains
   why the next load is that one; it answers questions briefly, conclusion first, asking at most one question back; it
   can suggest swapping one exercise for one of the same muscle with the person's equipment, when the person asks or
   mentions pain or missing equipment, and the person confirms it; every claim rests on the person's own data and it
   never changes a completed workout; training data goes only to a provider that keeps none and does not train on it,
-  and conversations stay on the phone. It closes with the rule that the method decides the load, not the AI (D95). It
+  and conversations stay on the phone, as one compact list rather than a grid of cards. It leads with the rule that the
+  method decides the load, not the AI (D95). It
   never says the Coach is available today or that it decides or suggests loads.
 
 ## Pages and sections
@@ -73,9 +74,10 @@ Milestone: "Landing page" (#7).
   as a dead link (#154). An unknown address shows a pt-BR "page not found" with a link home. The header stays at the
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, a real still of the
-  active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); benefits,
-  each tied to an L7 fact; AI Coach "Em breve" (L10); offline; PDF import (showing the review step); diet
-  (adherence, not prescription); FAQ; final band with the primary button; footer.
+  active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); PDF import
+  (showing the review step), right after how it works because the highlighted audience (L2) looks for it first;
+  benefits, each tied to an L7 fact; AI Coach "Em breve" (L10); offline; diet (adherence, not prescription); FAQ;
+  final band with the primary button; footer.
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
   my trainer's or nutritionist's PDF; does the app write my diet; does it work on the computer (L7); is there an
   iPhone or Android app ("use it in the browser and add it to the home screen", no date for the stores); how do I

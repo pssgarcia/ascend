@@ -164,7 +164,10 @@ short promise reads like a number on a scoreboard; plain 400 at a relaxed 1.55 l
 ### Hierarchy
 - **Display** (800, clamp 2.25–3.75rem, 1.15): the hero `h1` only, capped at about 14 characters per line.
 - **Headline** (800, clamp 1.5–2.25rem, 1.15): section titles; the final band grows to clamp 1.75–2.5rem.
-- **Title** (800, 1.25rem, 1.15): step, benefit and card titles; 1.0625rem inside Coach cards and FAQ questions (700).
+- **Title** (800, 1.25rem, 1.15): step and benefit titles; Coach list terms and FAQ questions are 700 at body size or
+  1.0625rem.
+- **Statement** (800, clamp 1.375–1.875rem, 1.2): a section's leading rule, e.g. "Quem decide a carga é o método, não
+  a IA." under the Coach title, at most 24ch.
 - **Lead** (400, 1.25rem): the motto under the hero title.
 - **Body** (400, 1rem, 1.55): paragraphs; section intros step up to 1.125rem and stop at 60–65ch.
 - **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the free line, the footer) is 400 at
@@ -180,7 +183,7 @@ A single centred column, 1120px wide at most with 16px side padding, stacks the 
 `landing.md` L12. Sections breathe with clamp(56px, 8vw, 96px) above and below and a hairline rule on top.
 
 Phone first. At 900px and up: the hero, benefits and PDF sections become two columns (text, then a screenshot column
-up to 420px); "Como funciona" and the Coach cards become three columns; benefits become a two-column grid; the diet
+up to 420px); "Como funciona" becomes three columns; benefits and the Coach list become two columns; the diet
 screenshots sit in a row of three. Below 900px everything stacks, and the three diet screenshots scroll sideways with
 scroll snap in a keyboard-reachable region.
 
@@ -229,6 +232,11 @@ Tactile and confident: actions are big, rounded and filled; everything else is f
   page ground colour. Sections keep a 64px scroll margin so anchors land below it. Same buttons on phone and computer.
 - **Footer:** muted text links in a wrapping row, hairline rule above; hover turns them to the text colour.
 
+### Coach panel
+One Card-coloured panel (16px corner, 1px Card Edge) holding a definition list: each claim a 700 term with a muted
+one-line description, separated by hairline rules; two columns from 900px. It follows the Statement line and the
+lead, and ends with the muted note that the Coach is outside the free tracker. Never a grid of separate cards.
+
 ### Screenshot (signature component)
 A real app capture, light and dark variants switched by `prefers-color-scheme`, served as responsive WebP with its
 width and height set. 16px corner, 1px Card Edge, Card background behind it. Shown at most 420px wide beside text, or in
@@ -251,5 +259,5 @@ in muted body text, a hairline rule between items. Works without JavaScript and 
 ### Don't:
 - **Don't** add shadows, glows, gradients or glassmorphism.
 - **Don't** put screenshots inside fake phone frames or use stock photos and generated athletes.
-- **Don't** build feature grids with gradient icons; Coach and benefit cards are type only.
+- **Don't** build feature grids of same-size cards or gradient icons; group claims in one panel or plain text.
 - **Don't** introduce a second typeface or a colour outside the brand palette.

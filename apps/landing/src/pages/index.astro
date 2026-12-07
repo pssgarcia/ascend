@@ -40,6 +40,13 @@ import Base from "../layouts/Base.astro";
       </ol>
     </Section>
 
+    <Section id="importar-pdf" title={pdfImport.title}>
+      <div class="split">
+        <p class="text muted">{pdfImport.body}</p>
+        <Screenshot shot={pdfImport.shot} class="side-shot" />
+      </div>
+    </Section>
+
     <Section id="beneficios" title={benefits.title}>
       <div class="split">
         <ul class="benefits">
@@ -57,30 +64,23 @@ import Base from "../layouts/Base.astro";
     </Section>
 
     <Section id="coach" title={coach.title} badge={coach.badge}>
+      <p class="rule">{coach.rule}</p>
       <p class="text muted">{coach.lead}</p>
-      <ul class="coach">
+      <dl class="coach">
         {
           coach.items.map((item) => (
-            <li>
-              <h3>{item.title}</h3>
-              <p class="muted">{item.body}</p>
-            </li>
+            <div>
+              <dt>{item.title}</dt>
+              <dd class="muted">{item.body}</dd>
+            </div>
           ))
         }
-      </ul>
-      <p class="rule">{coach.rule}</p>
+      </dl>
       <p class="note muted">{coach.note}</p>
     </Section>
 
     <Section id="sem-sinal" title={offline.title}>
       <p class="text muted">{offline.body}</p>
-    </Section>
-
-    <Section id="importar-pdf" title={pdfImport.title}>
-      <div class="split">
-        <p class="text muted">{pdfImport.body}</p>
-        <Screenshot shot={pdfImport.shot} class="side-shot" />
-      </div>
     </Section>
 
     <Section id="dieta" title={diet.title}>
@@ -182,28 +182,36 @@ import Base from "../layouts/Base.astro";
     display: grid;
     gap: var(--space-xl) 40px;
   }
-  .coach {
-    list-style: none;
-    padding: 0;
-    margin: var(--space-xl) 0;
-    display: grid;
-    gap: var(--space-lg);
+  .rule {
+    font-weight: 800;
+    font-size: clamp(1.375rem, 3.2vw, 1.875rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    max-width: 24ch;
+    margin-bottom: var(--space-lg);
   }
-  .coach li {
-    padding: var(--space-xl);
+  .coach {
+    margin: var(--space-xl) 0 var(--space-lg);
+    padding: var(--space-sm) var(--space-xl);
     border-radius: var(--radius-lg);
     background: var(--color-card);
     border: 1px solid var(--color-card-border);
+    display: grid;
   }
-  .coach h3 {
-    font-size: 1.0625rem;
+  .coach > div {
+    padding: var(--space-lg) 0;
+  }
+  .coach > div + div {
+    border-top: 1px solid var(--color-border);
+  }
+  .coach dt {
+    font-weight: 700;
+  }
+  .coach dd {
+    margin: var(--space-xs) 0 0;
   }
   .note {
-    margin-top: var(--space-sm);
-  }
-  .rule {
-    font-weight: 700;
-    font-size: 1.125rem;
+    font-size: 0.9375rem;
   }
   .row-shots {
     margin-top: 40px;
@@ -274,7 +282,11 @@ import Base from "../layouts/Base.astro";
       grid-template-columns: 1fr 1fr;
     }
     .coach {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: 1fr 1fr;
+      column-gap: 48px;
+    }
+    .coach > div + div:nth-child(2) {
+      border-top: 0;
     }
     .row-shots {
       grid-auto-flow: row;
