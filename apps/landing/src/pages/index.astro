@@ -389,9 +389,12 @@ const dietCaption: Record<string, string> = {
     display: grid;
     gap: 40px;
   }
+  /* The label names the screen, so it sits centred over its phone. */
   .pdf-shots h3 {
     font-size: 1rem;
-    margin-bottom: var(--space-md);
+    margin: 0 auto var(--space-md);
+    max-width: 320px;
+    text-align: center;
   }
   /* The other way in: a file from another app, set apart from the PDF pair by a rule. */
   .csv {
@@ -410,6 +413,7 @@ const dietCaption: Record<string, string> = {
   }
   .pdf-shots :global(.pdf-phone) {
     max-width: 320px;
+    margin-inline: auto;
   }
 
   .steps {
@@ -480,6 +484,7 @@ const dietCaption: Record<string, string> = {
   }
   .caption {
     font-weight: 700;
+    text-align: center;
     margin-bottom: var(--space-sm);
   }
 

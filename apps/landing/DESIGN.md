@@ -325,7 +325,8 @@ circles: from 900px the steps are stairs: top-aligned, each cap one 80px riser a
 A one-line intro, then the three steps (Import, the app reads the plan, you review and save) as a numbered timeline:
 16px dots with a 2px Progress Green ring (no numbers, see Do's), joined by a 2px Accent Soft line; the last dot (you save) is filled. No step
 surfaces here, so the staircase stays the hero's and "how it works"' own. Beside it the whole workout and diet review
-screens, a short label above each, top-aligned, each in a full phone (up to 320px) whose screen scrolls (see Phone).
+screens, a short label centred above each, top-aligned, each in a centred full phone (up to 320px) whose screen
+scrolls (see Phone).
 Below them, after a hairline rule, "Vem de outro app de treino?": a Title and one muted paragraph on the CSV import
 (routines from another app's export), in the timeline's 320px column and the screens' column from 900px. Stacked on phones (timeline, then the screens); from 900px the timeline takes a
 320px column, centred on the two screens to its right.
@@ -347,7 +348,7 @@ Four decorative bars in the final band, bottom-aligned, 6px apart, up to 72px wi
 (phone) or 240px (900px and up) box. Card surfaces with a 4px Progress Green cap; the top bar is Progress Wash.
 
 ### Diet row
-The four diet screenshots, each under a 700 caption ("Adesão do dia", "Opções da refeição", "Trocar alimento",
+The four diet screenshots, each under a centred 700 caption ("Adesão do dia", "Opções da refeição", "Trocar alimento",
 "Cru → cozido"), in a wrapper
 that is a named, focusable region ("Telas da dieta") so the keyboard can scroll it below 900px; columns min(75vw,
 340px) with scroll snap. From 900px the wrapper stops scrolling and the row becomes four equal columns.
@@ -378,8 +379,9 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
 - **Header:** the brand mark (28px, stroked and filled in Progress Green) with "Ascend" in 800, then "Entrar" (quiet)
   and "Criar conta" (primary) on the right, 64px tall, a hairline rule below, sticky on the page ground. Sections keep
   a 64px scroll margin so anchors land below it.
-- **Footer:** "Ascend" in 800 on the left, then muted text links in a wrapping row, hairline rule above; hover turns
-  them to the text colour.
+- **Footer:** the brand mark (22px, Progress Green) and "Ascend" in 800 on the left, then muted text links in a
+  wrapping row, hairline rule above; hover turns them to the text colour. Under them, on its own line, "© {year}
+  Ascend. Todos os direitos reservados." in muted 0.875rem (the year is the build's).
 - **Skip link:** "Pular para o conteúdo", the first focus stop, hidden above the viewport until focused, then a Card
   chip at the top left.
 

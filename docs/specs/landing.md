@@ -71,9 +71,9 @@ Milestone: "Landing page" (#7).
 
 ## Pages and sections
 
-- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: the name
-  "Ascend", privacy, terms, support, the public contact e-mail (L15) and account deletion
-  (`app.<domain>/delete-account`); a footer link appears only once its page exists, never as a dead link (#154). An
+- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: the Ascend mark
+  and name, privacy, terms, support, the public contact e-mail (L15) and "© {year} Ascend. Todos os direitos
+  reservados."; account deletion (`app.<domain>/delete-account`) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
   starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
