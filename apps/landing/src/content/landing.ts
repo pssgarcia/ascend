@@ -26,7 +26,7 @@ export const SHOT_ALT: Record<Shot, string> = {
   inicio: "Início com o último treino: 2h 5min, 6.640,5 kg de volume e 3 recordes.",
   "pdf-revisao":
     "Revisão da importação de um plano em PDF: cada exercício encontrado na biblioteca aparece com o texto original do PDF embaixo, antes de criar as rotinas.",
-  "dieta-adesao": "Dieta do dia: água, refeições marcadas como feitas e “50% no plano”.",
+  "dieta-adesao": "Dieta do dia: metas do plano, água e refeições marcadas como feitas, com “50% no plano”.",
   "dieta-trocar": "Trocar alimento: equivalências de frutas tiradas do protocolo do nutricionista, com a quantidade de cada uma.",
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",
 };
