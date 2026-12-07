@@ -15,9 +15,10 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(allText).not.toMatch(/kcal|caloria/i);
   });
 
-  it("says the account is free in the hero and in the FAQ, in the agreed words (L9)", () => {
-    expect(copy.hero.free).toBe("Grátis. Só precisa de um e-mail.");
-    expect(copy.faq.items.find((i) => i.q === "Quanto custa?")?.a).toMatch(/^O Ascend é gratuito\./);
+  it("says the tracker is free, and that the Coach is not part of it, in the agreed words (L9)", () => {
+    expect(copy.faq.items.find((i) => i.q === "Quanto custa?")?.a).toMatch(/^O rastreador é gratuito:/);
+    expect(copy.coach.note).toBe("O Coach chega depois e não faz parte do rastreador gratuito.");
+    expect(allText).not.toMatch(/O Ascend é gratuito|tudo grátis|Coach grátis/i);
   });
 
   it("quotes the app's own on-screen strings (L7)", () => {
@@ -31,6 +32,15 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(allText).toContain("Meta de hoje: 1 rep a mais que no último treino.");
     expect(allText).toContain("+1 rep em relação ao último treino");
     expect(allText).toContain("Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal.");
+  });
+
+  it("details the Coach as coming soon, within Contract A (L10)", () => {
+    expect(copy.coach.badge).toBe("Em breve");
+    expect(copy.coach.rule).toBe("Quem decide a carga é o método, não a IA.");
+    const coachText = JSON.stringify(copy.coach);
+    expect(coachText).toMatch(/Você confirma./);
+    expect(coachText).not.toMatch(/disponível|já pode|hoje mesmo|decide a sua carga|sugere (uma |a )?carga|assinantes/i);
+    expect(copy.coach.items.length).toBeGreaterThanOrEqual(3);
   });
 
   it("covers the FAQ topics of L13", () => {

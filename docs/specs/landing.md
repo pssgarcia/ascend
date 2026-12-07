@@ -38,8 +38,10 @@ Milestone: "Landing page" (#7).
   - after the first sign-in, workouts work without signal; a copy syncs later, never during a workout (`sync.md` Y1,
     Y3); "Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal.";
   - statistics: estimated 1RM, volume, records, muscle distribution, weekly streak (`tracker.md`);
-  - a trainer's plan PDF and a nutritionist's PDF import on the device, with a review of every match before saving
-    (`imports.md`);
+  - a trainer's plan PDF and a nutritionist's PDF import on the device, with a review of every match before saving;
+    a scanned PDF is not read, and routines and the diet can be built by hand instead (`imports.md` I1);
+  - a CSV workout log exported from another app becomes routines, one per chosen workout from its latest session; its
+    history is not imported, and no other app is named (`imports.md` I4);
   - diet tracks adherence to the nutritionist's protocol and never prescribes foods, amounts or targets (`diet.md`);
   - the account can be deleted in the app and at `/delete-account` (`sync.md` Y15);
   - on a computer the app shows history, routines and statistics; workouts are logged on the phone (D77).
@@ -47,29 +49,44 @@ Milestone: "Landing page" (#7).
   testimonials or partner logos; store badges or a promise of store listings (D130: no badge before a listing
   exists); an APK download; diet advice, calorie or medical claims; buzzwords ("revolucione",
   "potencialize", "turbine", "all-in-one", "o futuro do fitness") in place of a concrete behavior.
-- L9 The account is free and the page says so plainly: "Grátis. Só precisa de um e-mail." under the hero button, and
-  the FAQ answers "Quanto custa?" with "O Ascend é gratuito." Never "por enquanto" and never "plano gratuito". The day
-  any paid offer is sold, this rule and every "grátis" on the page are rewritten in the same PR (what stays free, what
-  is paid), so the page never promises more than the product gives.
+- L9 The account and the tracker are free and the page says so plainly: the hero and final buttons read "Criar conta
+  grátis" (no extra free line under them, the owner's call), and the FAQ answers "Quanto custa?" with "O rastreador é gratuito: treinos, rotinas, estatísticas, importação de PDF e dieta. Só precisa de um e-mail para criar a conta." The AI Coach is not part of the free tracker (it is
+  planned for a paid offer, D133), so no "grátis" on the page covers it and its section closes with "O Coach chega depois e não faz parte do rastreador gratuito.", without
+  naming a plan or a price. Never "por enquanto" and never "plano gratuito". The day any paid offer is sold, this rule
+  and every "grátis" on the page are rewritten in the same PR (what stays free, what is paid), so the page never
+  promises more than the product gives.
 
 ## AI Coach section
 
-- L10 The Coach has its own section, after "how it works", marked "Em breve", with no date, no form and no plan
-  named. It says: it reads the person's real history; it explains why the next load is that one; it can suggest
-  swapping one exercise when the person asks, or mentions pain or missing equipment, and the person confirms it. It closes with the rule that the
-  method decides the load, not the AI (`coach.md`, D95). It never says the Coach is available today or that it
-  decides loads.
+- L10 The Coach is one of Ascend's differences and has its own section, after "how it works", marked "Em
+  breve" until it is released to everyone, with no date, no form and no plan named. It may detail only what Contract A
+  gives (`coach.md` AI1–AI16): it reads the person's real history (volume, frequency, imbalances, trends); it explains
+  why the next load is that one; it answers questions briefly, conclusion first, asking at most one question back; it
+  can suggest swapping one exercise for one of the same muscle with the person's equipment, when the person asks or
+  mentions pain or missing equipment, and the person confirms it; every claim rests on the person's own data and it
+  never changes a completed workout; training data goes only to a provider that keeps none and does not train on it,
+  and conversations stay on the phone, as one compact list rather than a grid of cards. It leads with the rule that the
+  method decides the load, not the AI (D95). It
+  never says the Coach is available today or that it decides or suggests loads.
 
 ## Pages and sections
 
-- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: privacy, terms,
-  support and account deletion (`app.<domain>/delete-account`). No blog in the first version.
-- L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, a real still of the
-  active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); benefits,
-  each tied to an L7 fact; AI Coach "Em breve" (L10); offline; PDF import (showing the review step); diet
-  (adherence, not prescription); FAQ; final band with the primary button; footer.
+- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: the Ascend mark
+  and name, privacy, terms, support, the public contact e-mail (L15) and "© {year} Ascend. Todos os direitos
+  reservados."; account deletion (`app.<domain>/delete-account`) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
+  unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
+  starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
+  top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
+- L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button and a staircase
+  of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
+  load with "Hora de subir", and records); how it works (three steps, each a real screenshot with the app's words);
+  PDF import of the trainer's and the nutritionist's plans (the workout and the diet review screens side by side),
+  closing with the CSV import from another app; benefits, each tied to an L7 fact, beside the real still of the active workout
+  showing a hint; diet (adherence, not prescription), right after the training sections because it is the
+  second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
+  primary button; footer. The page reads as a climb: each block is a step up from the one before.
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
-  my trainer's or nutritionist's PDF; does the app write my diet; does it work on the computer (L7); is there an
+  my trainer's or nutritionist's PDF (and that a scanned one is not read); can I bring my workouts from another app; does the app write my diet; does it work on the computer (L7); is there an
   iPhone or Android app ("use it in the browser and add it to the home screen", no date for the stores); how do I
   delete my account. Each answer opens under its question, with the keyboard too, without JavaScript.
 - L14 `/privacidade` explains in plain pt-BR: account data; training and diet data as health data; what syncs; what
@@ -92,8 +109,9 @@ Milestone: "Landing page" (#7).
 - L18 The site looks like the app: the app's colour and type tokens (D75, `packages/brand`) and the brand
   mark (D78, `packages/brand/mark.svg`). Dark by default, light when the system prefers it. No third
   palette, no second typeface.
-- L19 Images are real screenshots of this app, captured by the owner from real training data, cropped to the UI. No
-  stock photos, generated athletes, fake phone frames, gradient-icon feature grids, glow or glassmorphism. If a section
+- L19 Images are real screenshots of this app, captured by the owner from real training data, cropped to the UI, shown
+  inside a plain phone outline drawn by the site (no device photo or third-party mockup art). No
+  stock photos, generated athletes, gradient-icon feature grids, glow or glassmorphism. If a section
   has no real screenshot, it uses type and a short paragraph. Screenshots may show the app's RepDB exercise
   illustrations as the app shows them (D132), never the illustrations cut out on their own. Each screenshot exists in
   a light and a dark capture and follows the page's theme. The first version uses stills only; a short recording

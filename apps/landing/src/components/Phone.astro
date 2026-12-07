@@ -1,0 +1,242 @@
+---
+import path from "node:path";
+import { palettes } from "@ascend/brand";
+import sharp from "sharp";
+import type { Shot } from "../content/landing";
+import Screenshot from "./Screenshot.astro";
+
+interface Props {
+  shot: Shot;
+  /**
+   * full: the whole phone; a capture taller than the screen scrolls inside it.
+   * peek: a card capture at the top of the screen, the phone fading out below it.
+   */
+  mode?: "full" | "peek";
+  /** CSS width the phone is shown at, for the image's `sizes`. */
+  sizes?: string;
+  /** Names the scrolling screen for assistive tech (full mode, tall captures). */
+  label?: string;
+  class?: string;
+}
+const { shot, mode = "full", sizes = "(min-width: 900px) 360px, 90vw", label, class: className } = Astro.props;
+
+// The screen's status bar and any empty space below the capture take the capture's own edge colours, so the seam never shows.
+const dir = path.join(process.cwd(), "src/assets/screens");
+const edgeColour = async (file: string, edge: "top" | "bottom") => {
+  const { width = 1, height = 1 } = await sharp(file).metadata();
+  const rows = 3;
+  const { data } = await sharp(file)
+    .extract({ left: 0, top: edge === "top" ? 0 : height - rows, width, height: rows })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const counts = new Map<number, number>();
+  for (let i = 0; i < data.length; i += 3) {
+    const key = (data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const [key] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]!;
+  const r = key >> 16;
+  const g = (key >> 8) & 255;
+  const b = key & 255;
+  const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b > 140 ? palettes.light.text : palettes.dark.text;
+  return { colour: `rgb(${r} ${g} ${b})`, ink };
+};
+const theme = async (t: "light" | "dark") => {
+  const file = path.join(dir, `${shot}-${t}.webp`);
+  const [top, bottom, meta] = await Promise.all([edgeColour(file, "top"), edgeColour(file, "bottom"), sharp(file).metadata()]);
+  return { top, bottom, ratio: (meta.height ?? 1) / (meta.width ?? 1) };
+};
+const [light, dark] = await Promise.all([theme("light"), theme("dark")]);
+
+// Screen content area, width to height, with the 9:19.5 body, 3.2cqw bezels and a 12cqw status bar (see the CSS below).
+const CONTENT_RATIO = (216.7 - 6.4 - 12) / (100 - 6.4);
+const scrolls = mode === "full" && Math.max(light.ratio, dark.ratio) > CONTENT_RATIO + 0.02;
+
+const vars = [
+  `--top-l:${light.top.colour}`,
+  `--ink-l:${light.top.ink}`,
+  `--bottom-l:${light.bottom.colour}`,
+  `--top-d:${dark.top.colour}`,
+  `--ink-d:${dark.top.ink}`,
+  `--bottom-d:${dark.bottom.colour}`,
+].join(";");
+---
+
+<div class:list={["device", mode, className]} style={vars}>
+  <div class="phone">
+    <div class="screen">
+      <div class="status" aria-hidden="true">
+        <span class="time">7:30</span>
+        <span class="island"></span>
+        <svg class="icons" viewBox="0 0 68 14" fill="currentColor">
+          <rect x="0" y="9" width="3" height="5" rx="1" />
+          <rect x="5" y="6" width="3" height="8" rx="1" />
+          <rect x="10" y="3" width="3" height="11" rx="1" />
+          <rect x="15" y="0" width="3" height="14" rx="1" />
+          <path d="M31 13.5 28.2 10.6a4 4 0 0 1 5.6 0Zm-5-5a7.1 7.1 0 0 1 10 0l1.6-1.6a9.4 9.4 0 0 0-13.2 0Zm-3.2-3.2a11.6 11.6 0 0 1 16.4 0L40.8 3.7a13.9 13.9 0 0 0-19.6 0Z" />
+          <rect x="45.5" y="1.5" width="19" height="11" rx="3" fill="none" stroke="currentColor" stroke-opacity=".45" />
+          <rect x="47.5" y="3.5" width="15" height="7" rx="1.6" />
+          <rect x="66" y="5" width="1.8" height="4" rx=".9" fill-opacity=".45" />
+        </svg>
+      </div>
+      <div
+        class:list={["content", { scrolls }]}
+        role={scrolls ? "region" : undefined}
+        aria-label={scrolls ? (label ?? "Tela do app") : undefined}
+        tabindex={scrolls ? 0 : undefined}
+      >
+        <Screenshot shot={shot} sizes={sizes} />
+      </div>
+      {mode === "peek" && <div class="chin" />}
+    </div>
+  </div>
+  {scrolls && <p class="hint">Role dentro da tela para ver tudo</p>}
+</div>
+
+<style>
+  /* A generic phone drawn in CSS: every length is a share of the phone's width (cqw), so it scales as one piece. */
+  .device {
+    container-type: inline-size;
+    width: 100%;
+    --top: var(--top-d);
+    --ink: var(--ink-d);
+    --bottom: var(--bottom-d);
+  }
+  @media (prefers-color-scheme: light) {
+    .device {
+      --top: var(--top-l);
+      --ink: var(--ink-l);
+      --bottom: var(--bottom-l);
+    }
+  }
+  .phone {
+    position: relative;
+    /* Edge and padding together make the 3.2cqw bezel the content ratio above assumes. */
+    padding: 2.5cqw;
+    border: 0.7cqw solid var(--device-edge);
+    border-radius: 15cqw;
+    background: var(--device-body);
+  }
+  /* Side buttons. */
+  .phone::before,
+  .phone::after {
+    content: "";
+    position: absolute;
+    width: 0.9cqw;
+    background: var(--device-edge);
+  }
+  .phone::before {
+    left: -1.3cqw;
+    top: 34cqw;
+    height: 26cqw;
+    border-radius: 0.6cqw 0 0 0.6cqw;
+  }
+  .phone::after {
+    right: -1.3cqw;
+    top: 44cqw;
+    height: 20cqw;
+    border-radius: 0 0.6cqw 0.6cqw 0;
+  }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    border-radius: 11.8cqw;
+    overflow: hidden;
+    background: var(--bottom);
+  }
+  .full .phone {
+    aspect-ratio: 9 / 19.5;
+  }
+  .full .screen {
+    height: 100%;
+  }
+  .status {
+    position: relative;
+    flex: none;
+    height: 12cqw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6cqw 7cqw 0 10cqw;
+    background: var(--top);
+    color: var(--ink);
+  }
+  .time {
+    font-size: 4.4cqw;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .island {
+    position: absolute;
+    left: 50%;
+    top: 2.6cqw;
+    width: 29cqw;
+    height: 8.6cqw;
+    transform: translateX(-50%);
+    border-radius: 5cqw;
+    background: var(--device-body);
+  }
+  .icons {
+    width: 17cqw;
+    height: auto;
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .content.scrolls:focus-visible {
+    outline-offset: -3px;
+  }
+  .content :global(img) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  /* Peek: the phone runs on below the card and fades out, its bottom never shown. */
+  .peek {
+    overflow: hidden;
+  }
+  /* On the phone, not the device: cqw resolves against the nearest container, which is the device. */
+  .peek .phone {
+    margin-bottom: -15cqw;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 31cqw), transparent calc(100% - 15cqw));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 31cqw), transparent calc(100% - 15cqw));
+  }
+  .chin {
+    flex: none;
+    height: 28cqw;
+  }
+  .hint {
+    display: none;
+    text-align: center;
+    margin-top: var(--space-sm);
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  /*
+   * A scroller inside the page traps a thumb: only a mouse on a wide screen scrolls inside the phone. Elsewhere a tall
+   * screen shows its top, the phone fading out below it as in peek.
+   */
+  @media (min-width: 900px) and (pointer: fine) {
+    .content.scrolls {
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .hint {
+      display: block;
+    }
+  }
+  @media not ((min-width: 900px) and (pointer: fine)) {
+    .full:has(.scrolls) {
+      overflow: hidden;
+    }
+    .full:has(.scrolls) .phone {
+      aspect-ratio: 9 / 15;
+      margin-bottom: -15cqw;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 31cqw), transparent calc(100% - 15cqw));
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 31cqw), transparent calc(100% - 15cqw));
+    }
+  }
+</style>

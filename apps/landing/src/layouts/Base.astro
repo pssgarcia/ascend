@@ -1,9 +1,9 @@
 ---
 import "@fontsource/manrope/400.css";
-import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/700.css";
 import "@fontsource/manrope/800.css";
 import "../styles/base.css";
+import { SITE_ORIGIN } from "../lib/links";
 import { themeCss } from "../lib/tokens";
 
 interface Props {
@@ -11,6 +11,8 @@ interface Props {
   description: string;
 }
 const { title, description } = Astro.props;
+const url = new URL(Astro.url.pathname, SITE_ORIGIN).href;
+const image = new URL("/og.png", SITE_ORIGIN).href;
 ---
 
 <!doctype html>
@@ -20,6 +22,17 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Ascend" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ascend: saiba exatamente o que fazer no próximo treino, ao lado da tela Hora de subir do app." />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- Preview only until the domain is live (landing.md L4, #154). -->
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#0A1013" media="(prefers-color-scheme: dark)" />
@@ -28,6 +41,7 @@ const { title, description } = Astro.props;
     <style is:inline set:html={themeCss()}></style>
   </head>
   <body>
+    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
     <slot />
   </body>
 </html>

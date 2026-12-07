@@ -11,13 +11,17 @@ import { loginHref, signupHref } from "../lib/links";
     </a>
     <nav class="actions" aria-label="Conta">
       <a class="btn btn-quiet" href={loginHref()} data-cta="signin" data-place="header">Entrar</a>
-      <a class="btn btn-primary" href={signupHref()} data-cta="signup" data-place="header">Criar conta</a>
+      <a class="btn btn-signup" href={signupHref()} data-cta="signup" data-place="header">Criar conta</a>
     </nav>
   </div>
 </header>
 
 <style>
   .header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
   }
   .row {
@@ -47,6 +51,13 @@ import { loginHref, signupHref } from "../lib/links";
   .mark :global(rect) {
     fill: var(--color-accent);
   }
+  .btn-signup {
+    color: var(--color-accent-strong);
+    border: 2px solid var(--color-accent);
+  }
+  .btn-signup:hover {
+    background: var(--color-accent-soft);
+  }
   .actions {
     display: flex;
     gap: var(--space-xs);
@@ -54,6 +65,11 @@ import { loginHref, signupHref } from "../lib/links";
   @media (max-width: 380px) {
     .actions .btn {
       padding: 0 var(--space-md);
+    }
+  }
+  @media (max-width: 340px) {
+    .brand > span:last-child {
+      display: none;
     }
   }
 </style>

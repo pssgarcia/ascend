@@ -1,14 +1,26 @@
 ---
-import { deleteAccountHref, PAGES } from "../lib/links";
+import mark from "@ascend/brand/mark.svg?raw";
+import { CONTACT_EMAIL, PAGES } from "../lib/links";
+
+// Privacy, terms and support appear once their page exists (#154, landing.md L11), never as a 404.
+const built = new Set(Object.keys(import.meta.glob("../pages/*.astro")).map((p) => `/${p.slice(9, -6)}`));
+const links = [
+  { href: PAGES.privacy, label: "Privacidade" },
+  { href: PAGES.terms, label: "Termos de uso" },
+  { href: PAGES.support, label: "Suporte" },
+].filter((link) => built.has(link.href));
+const year = new Date().getFullYear();
 ---
 
 <footer class="footer">
-  <nav class="container links" aria-label="Rodapé">
-    <a href={PAGES.privacy}>Privacidade</a>
-    <a href={PAGES.terms}>Termos de uso</a>
-    <a href={PAGES.support}>Suporte</a>
-    <a href={deleteAccountHref()}>Excluir conta</a>
-  </nav>
+  <div class="container row">
+    <p class="brand"><span class="mark" set:html={mark} aria-hidden="true" />Ascend</p>
+    <nav class="links" aria-label="Rodapé">
+      {links.map((link) => <a href={link.href}>{link.label}</a>)}
+      <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+    </nav>
+    <p class="copyright">© {year} Ascend. Todos os direitos reservados.</p>
+  </div>
 </footer>
 
 <style>
@@ -16,10 +28,39 @@ import { deleteAccountHref, PAGES } from "../lib/links";
     padding: var(--space-xl) 0 var(--space-xxl);
     border-top: 1px solid var(--color-border);
   }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md) var(--space-xl);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+    font-weight: 800;
+  }
+  .mark :global(svg) {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+  .mark :global(path) {
+    stroke: var(--color-accent);
+  }
+  .mark :global(rect) {
+    fill: var(--color-accent);
+  }
   .links {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-md) var(--space-xl);
+  }
+  .copyright {
+    flex-basis: 100%;
+    font-size: 0.875rem;
+    color: var(--color-muted);
   }
   a {
     color: var(--color-muted);

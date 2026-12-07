@@ -1,27 +1,53 @@
 ---
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
-import Screenshot from "../components/Screenshot.astro";
+import Phone from "../components/Phone.astro";
 import Section from "../components/Section.astro";
 import SignupCta from "../components/SignupCta.astro";
-import { benefits, coach, diet, faq, finalBand, hero, howItWorks, offline, pdfImport } from "../content/landing";
+import { benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport, type Shot } from "../content/landing";
 import Base from "../layouts/Base.astro";
+import mark from "@ascend/brand/mark.svg?raw";
+import { deleteAccountHref } from "../lib/links";
+
+// Card captures, not whole screens: shown at the top of a phone that fades out below them.
+const PEEK = new Set<Shot>(["meta-mais-uma-rep", "hora-de-subir"]);
+
+const dietCaption: Record<string, string> = {
+  "dieta-adesao": "Adesão do dia",
+  "dieta-opcoes": "Opções da refeição",
+  "dieta-trocar": "Trocar alimento",
+  "dieta-cru-cozido": "Cru → cozido",
+};
 ---
 
 <Base
   title="Ascend: saiba o que fazer no próximo treino"
   description="Rastreador de treino que mostra a meta de cada série para você superar o último treino. Grátis, funciona sem sinal e importa o PDF do seu treinador."
 >
+  <div class="rail" aria-hidden="true">
+    <span><i class="rail-mark" set:html={mark} /></span>
+  </div>
   <Header />
-  <main>
+  <main id="conteudo">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="container split">
-        <div class="hero-text">
-          <h1 id="hero-title">{hero.title}</h1>
-          <p class="lead muted">{hero.lead}</p>
-          <SignupCta place="hero" />
-        </div>
-        <Screenshot shot={hero.shot} eager class="hero-shot" sizes="(min-width: 900px) 420px, 90vw" />
+      <div class="container hero-grid">
+      <div class="hero-copy">
+        <h1 id="hero-title">{hero.title}</h1>
+        <p class="lead muted">{hero.lead}</p>
+        <SignupCta place="hero" />
+      </div>
+      <ol class="stairs" aria-label="O que o app mostra a cada treino">
+        {
+          hero.steps.map((step, i) => (
+            <li class={`stair stair-${i + 1}`}>
+              <p class="stair-value">{step.value}</p>
+              <p class="stair-body muted">
+                <strong>{step.label}.</strong> {step.body}
+              </p>
+            </li>
+          ))
+        }
+      </ol>
       </div>
     </section>
 
@@ -29,55 +55,110 @@ import Base from "../layouts/Base.astro";
       <ol class="steps">
         {
           howItWorks.steps.map((step, i) => (
-            <li>
-              <p class="step-number" aria-hidden="true">{i + 1}</p>
-              <h3>{step.title}</h3>
-              <p class="muted">{step.body}</p>
-              <Screenshot shot={step.shot} />
+            <li class={`step step-${i + 1}`}>
+              <div class="step-text">
+                <h3>{step.title}</h3>
+                <p class="muted">{step.body}</p>
+              </div>
+              <div class="step-shots">
+                {step.shots.map((shot) => (
+                  <Phone shot={shot} mode={PEEK.has(shot) ? "peek" : "full"} sizes="(min-width: 900px) 300px, 80vw" />
+                ))}
+              </div>
             </li>
           ))
         }
       </ol>
     </Section>
 
-    <Section id="beneficios" title={benefits.title}>
-      <div class="split">
-        <ul class="benefits">
-          {
-            benefits.items.map((item) => (
-              <li>
-                <h3>{item.title}</h3>
-                <p class="muted">{item.body}</p>
-              </li>
-            ))
-          }
-        </ul>
-        <Screenshot shot="inicio" class="side-shot" />
+    <Section id="importar-pdf" title={pdfImport.title}>
+      <p class="text muted">{pdfImport.body}</p>
+      <div class="pdf-layout">
+      <ol class="pdf-steps">
+        {
+          pdfImport.steps.map((step) => (
+            <li>
+              <span class="pdf-dot" aria-hidden="true" />
+              <div>
+                <h3>{step.title}</h3>
+                <p class="muted">{step.body}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+      <ul class="pdf-shots">
+        {
+          pdfImport.shots.map((item) => (
+            <li>
+              <h3>{item.label}</h3>
+              <Phone shot={item.shot} label={item.label} sizes="(min-width: 900px) 320px, 80vw" class="pdf-phone" />
+            </li>
+          ))
+        }
+      </ul>
+      </div>
+      <div class="csv">
+        <h3>{pdfImport.csv.title}</h3>
+        <p class="muted">{pdfImport.csv.body}</p>
       </div>
     </Section>
 
-    <Section id="coach" title={coach.title} badge={coach.badge}>
-      <ul class="coach">
-        {coach.items.map((item) => <li>{item}</li>)}
-      </ul>
-      <p class="rule">{coach.rule}</p>
-    </Section>
-
-    <Section id="sem-sinal" title={offline.title}>
-      <p class="text muted">{offline.body}</p>
-    </Section>
-
-    <Section id="importar-pdf" title={pdfImport.title}>
+    <Section id="beneficios" title={benefits.title}>
       <div class="split">
-        <p class="text muted">{pdfImport.body}</p>
-        <Screenshot shot={pdfImport.shot} class="side-shot" />
+        <ol class="ledger">
+          {
+            benefits.items.map((item) => (
+              <li>
+                <p class="ledger-value" aria-hidden="true">
+                  {item.value}
+                </p>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p class="muted">{item.body}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+        <Phone shot={benefits.shot} mode="peek" class="side-shot" />
       </div>
     </Section>
 
     <Section id="dieta" title={diet.title}>
       <p class="text muted">{diet.body}</p>
-      <div class="row-shots" role="region" aria-label="Telas da dieta" tabindex="0">
-        {diet.shots.map((shot) => <Screenshot shot={shot} sizes="(min-width: 900px) 340px, 75vw" />)}
+      <div class="row-shots-wrap" role="region" aria-label="Telas da dieta" tabindex="0">
+      <ul class="row-shots">
+        {
+          diet.shots.map((shot) => (
+            <li>
+              <p class="caption">{dietCaption[shot]}</p>
+              <Phone shot={shot} label={dietCaption[shot]} sizes="(min-width: 900px) 250px, 70vw" />
+            </li>
+          ))
+        }
+      </ul>
+      </div>
+    </Section>
+
+    <Section id="coach" title={coach.title} badge={coach.badge}>
+      <div class="next-step">
+        <p class="rule">{coach.rule}</p>
+        <p class="text muted">{coach.lead}</p>
+        <p class="note">{coach.note}</p>
+        <div class="coach-split">
+        <dl class="coach">
+          {
+            coach.items.map((item) => (
+              <div>
+                <dt>{item.title}</dt>
+                <dd class="muted">{item.body}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <Phone shot={coach.shot} sizes="(min-width: 900px) 320px, 80vw" class="coach-shot" />
+        </div>
       </div>
     </Section>
 
@@ -87,7 +168,17 @@ import Base from "../layouts/Base.astro";
           faq.items.map((item) => (
             <details>
               <summary>{item.q}</summary>
-              <p class="muted">{item.a}</p>
+              <p class="muted">
+                {item.link ? (
+                  <>
+                    {item.a.split(item.link)[0]}
+                    <a href={deleteAccountHref()}>{item.link}</a>
+                    {item.a.split(item.link)[1]}
+                  </>
+                ) : (
+                  item.a
+                )}
+              </p>
             </details>
           ))
         }
@@ -95,9 +186,12 @@ import Base from "../layouts/Base.astro";
     </Section>
 
     <section class="final" aria-labelledby="final-title">
-      <div class="container">
-        <h2 id="final-title">{finalBand.title}</h2>
-        <SignupCta place="final" />
+      <div class="container summit">
+        <div class="summit-steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div>
+          <h2 id="final-title">{finalBand.title}</h2>
+          <SignupCta place="final" />
+        </div>
       </div>
     </section>
   </main>
@@ -105,29 +199,139 @@ import Base from "../layouts/Base.astro";
 </Base>
 
 <style>
+  /* The page's spine: a rail that fills as you climb (CSS scroll timeline, static where unsupported). */
+  .rail {
+    display: none;
+  }
+  @media (min-width: 1200px) {
+    .rail {
+      display: block;
+      position: fixed;
+      left: max(24px, calc((100vw - 1120px) / 2 - 24px));
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--color-border);
+      z-index: 5;
+    }
+    .rail span {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 12%;
+      background: var(--color-accent);
+    }
+    /* The climber: the Ascend mark rides the top of the fill. */
+    .rail-mark {
+      position: absolute;
+      top: -18px;
+      left: -16px;
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--color-bg);
+      border: 2px solid var(--color-accent);
+    }
+    .rail-mark :global(svg) {
+      width: 20px;
+      height: 20px;
+    }
+    .rail-mark :global(path) {
+      stroke: var(--color-accent);
+    }
+    .rail-mark :global(rect) {
+      fill: var(--color-accent);
+    }
+    @supports (animation-timeline: scroll()) {
+      .rail span {
+        animation: climb linear both;
+      }
+      /* A separate rule: the minifier would fold the timeline into the shorthand, which Chrome rejects. */
+      .rail > span {
+        animation-timeline: scroll(root);
+      }
+    }
+  }
+  @keyframes climb {
+    from {
+      height: 4%;
+    }
+    to {
+      height: 100%;
+    }
+  }
+
   .hero {
-    padding: clamp(40px, 8vw, 96px) 0;
+    padding-top: clamp(40px, 7vw, 88px);
+    overflow: hidden;
   }
   .hero h1 {
-    font-size: clamp(2.25rem, 6vw, 3.75rem);
-    max-width: 14ch;
+    font-size: clamp(2.5rem, 7vw, 4.75rem);
+    letter-spacing: -0.035em;
+    line-height: 1;
+    max-width: 13ch;
   }
   .lead {
     margin: var(--space-lg) 0 var(--space-xl);
-    font-size: 1.25rem;
+    font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
+    max-width: 34ch;
   }
+
+  .stairs {
+    list-style: none;
+    padding: 0;
+    margin-top: clamp(40px, 6vw, 64px);
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .stair {
+    background: var(--color-card);
+    border-top: 4px solid var(--color-accent);
+    padding: var(--space-lg) var(--space-lg) var(--space-xl);
+  }
+  .stair-2 {
+    background: var(--color-surface2);
+  }
+  .stair-3 {
+    background: var(--color-surface3);
+    border-top-color: var(--color-pr);
+  }
+  .stair-body strong {
+    color: var(--color-accent-strong);
+  }
+  .stair-3 .stair-body strong {
+    color: var(--color-pr-ink);
+  }
+  .stair-1 .stair-value {
+    color: var(--color-accent-strong);
+  }
+  .stair-value {
+    font-size: clamp(2.25rem, 5vw, 4.5rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin-bottom: var(--space-sm);
+  }
+  .stair-body {
+    max-width: 32ch;
+  }
+  /* Phone: three bars that grow, the same climb turned on its side. */
+  .stair-1 {
+    margin-right: 24%;
+  }
+  .stair-2 {
+    margin-right: 12%;
+  }
+
   .split {
     display: grid;
     gap: clamp(32px, 5vw, 64px);
     align-items: start;
   }
-  .hero .split {
-    align-items: center;
-  }
-  .split > :global(.hero-shot),
   .split > :global(.side-shot) {
     width: 100%;
-    max-width: 420px;
+    max-width: 360px;
     justify-self: center;
   }
   h3 {
@@ -138,70 +342,196 @@ import Base from "../layouts/Base.astro";
     max-width: 60ch;
     font-size: 1.125rem;
   }
+  .pdf-layout {
+    margin-top: var(--space-xl);
+    display: grid;
+    gap: 48px;
+  }
+  /* A timeline, not numbered circles: a line joins ringed dots, and the last dot (you save) is filled. */
+  .pdf-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--space-xl);
+  }
+  .pdf-steps li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: var(--space-md);
+    align-items: start;
+  }
+  .pdf-steps li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 25px;
+    bottom: calc(-1 * var(--space-xl) + 1px);
+    width: 2px;
+    background: var(--color-accent-soft);
+  }
+  .pdf-dot {
+    width: 16px;
+    height: 16px;
+    margin-top: 5px;
+    border-radius: 50%;
+    border: 2px solid var(--color-accent);
+  }
+  .pdf-steps li:last-child .pdf-dot {
+    background: var(--color-accent);
+  }
+  .pdf-steps h3 {
+    font-size: 1.125rem;
+    margin-bottom: var(--space-xs);
+  }
+  .pdf-shots {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 40px;
+  }
+  /* The label names the screen, so it sits centred over its phone. */
+  .pdf-shots h3 {
+    font-size: 1rem;
+    margin: 0 auto var(--space-md);
+    max-width: 320px;
+    text-align: center;
+  }
+  /* The other way in: a file from another app, set apart from the PDF pair by a rule. */
+  .csv {
+    margin-top: 56px;
+    padding-top: var(--space-xl);
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .csv h3 {
+    margin: 0;
+  }
+  .csv p {
+    max-width: 60ch;
+    font-size: 1.0625rem;
+  }
+  .pdf-shots :global(.pdf-phone) {
+    max-width: 320px;
+    margin-inline: auto;
+  }
+
   .steps {
     list-style: none;
     padding: 0;
     margin: 0;
     display: grid;
-    gap: 48px;
+    gap: 56px;
   }
-  .steps li {
-    display: flex;
-    flex-direction: column;
-  }
-  .steps li > p.muted {
-    margin-bottom: var(--space-xl);
-  }
-  .steps :global(.shot) {
-    max-width: 420px;
-  }
-  .step-number {
-    width: 36px;
-    height: 36px;
-    margin-bottom: var(--space-md);
-    border-radius: var(--radius-pill);
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
-    font-weight: 800;
+  .step {
     display: grid;
-    place-items: center;
+    gap: var(--space-xl);
   }
-  .benefits {
+  .step-text {
+    border-top: 4px solid var(--color-accent);
+    padding-top: var(--space-lg);
+  }
+  .step-shots {
+    display: grid;
+    gap: var(--space-lg);
+    max-width: 300px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  .ledger {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .ledger li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+    padding: var(--space-lg) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .ledger li:first-child {
+    border-top: 1px solid var(--color-border);
+  }
+  .ledger-value {
+    white-space: nowrap;
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: var(--color-accent-strong);
+  }
+
+  .row-shots-wrap {
+    margin-top: 40px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-sm);
+  }
+  .row-shots {
     list-style: none;
     padding: 0;
     margin: 0;
     display: grid;
-    gap: var(--space-xl) 40px;
-  }
-  .coach {
-    padding-left: 1.25em;
-    margin: var(--space-md) 0 var(--space-lg);
-    max-width: 60ch;
-    font-size: 1.125rem;
-    display: grid;
-    gap: var(--space-sm);
-  }
-  .coach li::marker {
-    color: var(--color-accent);
-  }
-  .rule {
-    font-weight: 700;
-    font-size: 1.125rem;
-  }
-  .row-shots {
-    margin-top: 40px;
-    display: grid;
     grid-auto-flow: column;
     grid-auto-columns: min(75vw, 340px);
     gap: var(--space-lg);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--space-sm);
     align-items: start;
   }
-  .row-shots > :global(.shot) {
+  .row-shots > li {
     scroll-snap-align: start;
   }
+  .caption {
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: var(--space-sm);
+  }
+
+  /* The Coach is the step not built yet: a dashed outline instead of a solid block. */
+  .next-step {
+    border: 2px dashed var(--color-card-border);
+    border-top: 4px dashed var(--color-accent);
+    padding: clamp(24px, 4vw, 48px);
+  }
+  .rule {
+    font-weight: 800;
+    font-size: clamp(1.25rem, 2.4vw, 1.5rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    max-width: 22ch;
+    margin-bottom: var(--space-lg);
+  }
+  .coach-split {
+    margin: var(--space-xl) 0 var(--space-lg);
+    display: grid;
+    gap: 40px;
+  }
+  .coach {
+    margin: 0;
+    display: grid;
+  }
+  :global(.coach-shot) {
+    max-width: 320px;
+  }
+  .coach > div {
+    padding: var(--space-xl) 0;
+    border-top: 1px solid var(--color-border);
+  }
+  .coach dt {
+    font-weight: 700;
+  }
+  .coach dd {
+    margin: var(--space-xs) 0 0;
+  }
+  .note {
+    margin-top: var(--space-sm);
+    font-weight: 700;
+  }
+
   .faq {
     max-width: 760px;
   }
@@ -210,7 +540,8 @@ import Base from "../layouts/Base.astro";
   }
   summary {
     cursor: pointer;
-    padding: var(--space-lg) 0;
+    padding: var(--space-lg) var(--space-sm);
+    margin-inline: calc(-1 * var(--space-sm));
     font-weight: 700;
     font-size: 1.0625rem;
     list-style: none;
@@ -233,33 +564,219 @@ import Base from "../layouts/Base.astro";
     padding-bottom: var(--space-lg);
     max-width: 65ch;
   }
+
   .final {
-    padding: clamp(56px, 8vw, 96px) 0;
+    padding: clamp(64px, 9vw, 112px) 0;
     border-top: 1px solid var(--color-border);
-    text-align: center;
+  }
+  .summit {
+    display: grid;
+    gap: var(--space-xl);
+    align-items: end;
+  }
+  .summit-steps {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 120px;
+  }
+  .summit-steps i {
+    flex: 1;
+    max-width: 72px;
+    background: var(--color-card);
+    border-top: 4px solid var(--color-accent);
+  }
+  .summit-steps i:nth-child(1) {
+    height: 25%;
+  }
+  .summit-steps i:nth-child(2) {
+    height: 50%;
+  }
+  .summit-steps i:nth-child(3) {
+    height: 75%;
+  }
+  .summit-steps i:nth-child(4) {
+    height: 100%;
+    background: var(--color-accent-soft);
   }
   .final h2 {
-    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    max-width: 14ch;
     margin-bottom: var(--space-xl);
   }
-  .final :global(.cta) {
-    align-items: center;
-  }
+
   @media (min-width: 900px) {
+    /*
+     * The staircase stands on the hero's floor. The copy owns the first row and the two low steps the second, so they
+     * never meet at any window height; only the top step spans both rows and rises beside the copy.
+     */
+    .hero {
+      padding-bottom: 0;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      grid-template-rows: auto 1fr;
+      column-gap: var(--space-md);
+      row-gap: var(--space-xl);
+      min-height: max(560px, calc(100svh - 64px - clamp(40px, 7vw, 88px)));
+    }
+    .hero-copy {
+      grid-column: 1 / 3;
+      grid-row: 1;
+    }
+    /* The stairs list spans the whole grid, copy area included; the copy sits above it so its button takes clicks. */
+    .hero-copy {
+      position: relative;
+      z-index: 1;
+    }
+    .hero-copy > :global(*) {
+      max-width: 640px;
+    }
+    .hero-copy > .lead {
+      max-width: 36ch;
+    }
+    .stairs {
+      grid-column: 1 / -1;
+      grid-row: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-template-rows: subgrid;
+      margin: 0;
+    }
+    .stair {
+      margin: 0;
+      align-self: end;
+      padding: var(--space-xl) var(--space-xl) var(--space-xxl);
+    }
+    .stair-1 {
+      grid-column: 1;
+      grid-row: 2;
+      height: 190px;
+    }
+    .stair-2 {
+      grid-column: 2;
+      grid-row: 2;
+      height: 260px;
+    }
+    .stair-3 {
+      grid-column: 3;
+      grid-row: 1 / -1;
+      height: 330px;
+      max-height: 100%;
+    }
     .split {
       grid-template-columns: 1fr minmax(0, 420px);
     }
+    /* Stairs: each step's cap starts one riser (80px) above the one before. */
     .steps {
       grid-template-columns: repeat(3, 1fr);
       gap: 40px;
+      align-items: start;
     }
-    .benefits {
-      grid-template-columns: 1fr 1fr;
+    .step-1 {
+      margin-top: 160px;
+    }
+    .step-2 {
+      margin-top: 80px;
+    }
+    /* The timeline sits beside the two screens it describes, centred on them. */
+    .pdf-layout {
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+      gap: 56px;
+      align-items: center;
+    }
+    .pdf-steps {
+      gap: 56px;
+    }
+    .csv {
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+      column-gap: 56px;
+      align-items: baseline;
+    }
+    .pdf-steps li:not(:last-child)::after {
+      bottom: calc(-56px + 1px);
+    }
+    .pdf-shots {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .ledger li {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: baseline;
+    }
+    .ledger li:nth-child(2) {
+      padding-left: 2rem;
+    }
+    .ledger li:nth-child(3) {
+      padding-left: 4rem;
+    }
+    .ledger li:nth-child(4) {
+      padding-left: 6rem;
+    }
+    .coach-split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+      gap: 56px;
+      align-items: start;
+    }
+    .row-shots-wrap {
+      overflow: visible;
     }
     .row-shots {
       grid-auto-flow: row;
-      grid-template-columns: repeat(3, 1fr);
-      overflow: visible;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .summit {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    }
+    .summit-steps {
+      height: 240px;
+    }
+  }
+@media (min-width: 1200px) {
+    .hero-grid {
+      grid-template-columns: 1fr 1fr 1.4fr;
+    }
+    .stair-1 {
+      height: clamp(190px, 24svh, 240px);
+    }
+    .stair-2 {
+      height: clamp(270px, 33svh, 330px);
+    }
+    .stair-3 {
+      height: clamp(350px, 42svh, 420px);
+    }
+  }
+  /* A short laptop screen: a smaller title and lower steps, so "+1 rep" clears the fold. */
+  @media (min-width: 900px) and (max-height: 820px) {
+    .hero {
+      padding-top: 32px;
+    }
+    .hero h1 {
+      font-size: clamp(2.5rem, 7.5svh, 4.75rem);
+    }
+    .lead {
+      margin: var(--space-md) 0 var(--space-lg);
+    }
+    .hero-grid {
+      row-gap: var(--space-lg);
+      min-height: 0;
+    }
+    .stair {
+      padding: var(--space-lg) var(--space-xl);
+    }
+    .stair-1 {
+      height: 150px;
+    }
+    .stair-2 {
+      height: 210px;
+    }
+    .stair-3 {
+      height: 270px;
     }
   }
 </style>

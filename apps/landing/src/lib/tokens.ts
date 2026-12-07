@@ -17,6 +17,9 @@ export function themeCss(): string {
   const scale = [
     ...Object.entries(space).map(([k, v]) => `--space-${k}: ${v}px;`),
     ...Object.entries(radius).map(([k, v]) => `--radius-${k}: ${v}px;`),
+    // The drawn phone (Phone.astro) is a dark object in both themes: its body, edge and island take dark inks.
+    `--device-body: ${palettes.dark.bg};`,
+    `--device-edge: ${palettes.dark.surface3};`,
   ].join(" ");
   return [
     `:root { color-scheme: dark; ${paletteVars(palettes.dark)} ${scale} }`,

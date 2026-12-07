@@ -14,6 +14,7 @@ const dark = {
   accent: "#2ED3B3",
   accentInk: "#04221C",
   accentSoft: "rgba(46,211,179,0.14)",
+  accentStrong: "#2ED3B3",
   danger: "#FF6B6B",
   dangerSoft: "rgba(255,107,107,0.14)",
   warn: "#FFC857",
@@ -25,6 +26,8 @@ const dark = {
   /** Icons and text on a `success` fill (a completed set's check). */
   successInk: "#04221C",
   pr: "#FFB547",
+  /** Amber text on a surface (records), readable where `pr` is only an edge. */
+  prInk: "#FFB547",
   /** Rest timer: sky blue, so time apart from the brand green-teal (D76). */
   rest: "#5CC8FF",
   tabBar: "#0E161A",
@@ -48,6 +51,7 @@ const light: Palette = {
   accent: "#0A7D6B",
   accentInk: "#FFFFFF",
   accentSoft: "rgba(10,125,107,0.10)",
+  accentStrong: "#08685A",
   danger: "#C93C3C",
   dangerSoft: "rgba(201,60,60,0.10)",
   warn: "#9A6400",
@@ -58,6 +62,7 @@ const light: Palette = {
   successSoft: "rgba(10,125,107,0.10)",
   successInk: "#FFFFFF",
   pr: "#AD6800",
+  prInk: "#7A4900",
   rest: "#0A6FA8",
   tabBar: "#FFFFFF",
   tabPill: "rgba(10,125,107,0.10)",

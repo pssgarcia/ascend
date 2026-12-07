@@ -6,14 +6,17 @@
 
 export type Shot =
   | "hora-de-subir"
+  | "subir-carga"
+  | "dieta-importar"
   | "meta-mais-uma-rep"
   | "rotinas"
-  | "estatisticas"
-  | "inicio"
+  | "exercicio"
   | "pdf-revisao"
   | "dieta-adesao"
+  | "dieta-opcoes"
   | "dieta-trocar"
-  | "dieta-cru-cozido";
+  | "dieta-cru-cozido"
+  | "coach-evolucao";
 
 /** What each screenshot shows, for its alt text (L25). */
 export const SHOT_ALT: Record<Shot, string> = {
@@ -21,41 +24,53 @@ export const SHOT_ALT: Record<Shot, string> = {
     "Treino em andamento no Ascend: no Hack squat, o aviso “Hora de subir: 72,5 kg. Você fez 2×9 com 70 kg no último treino.” e o botão “Usar 72,5 kg”.",
   "meta-mais-uma-rep":
     "Treino em andamento: na Elevação lateral, “Meta de hoje: 1 rep a mais que no último treino.” e, na série concluída, “+1 rep em relação ao último treino” e “Melhor 1RM”.",
-  rotinas: "Aba Treino com a pasta de rotinas e as rotinas Push e Pull, cada uma com o botão “Iniciar rotina”.",
-  estatisticas: "Estatísticas: 16 treinos, 6 semanas seguidas, treinos por semana e séries por grupo muscular.",
-  inicio: "Início com o último treino: 2h 5min, 6.640,5 kg de volume e 3 recordes.",
+  "subir-carga":
+    "Treino em andamento: na Elevação pélvica, “Hora de subir: 202,5 kg. Você fez 1×9 com 200 kg no último treino.” e o botão “Usar 202,5 kg”.",
+  "dieta-importar":
+    "Tela inteira da revisão de uma dieta importada em PDF: nome, fase, metas diárias, as quatro refeições, os seis suplementos, a refeição livre, as tabelas de equivalência e o peso perdido no preparo, antes de salvar.",
+  rotinas: "Aba Treino com a pasta de rotinas Push, Pull, Lower 1 e Upper, cada uma com o botão “Iniciar rotina”.",
+  exercicio: "Página de um exercício: gráfico do 1RM estimado, recordes pessoais (maior carga, maior volume da série, melhor 1RM) e o histórico de cada treino.",
   "pdf-revisao":
-    "Revisão da importação de um plano em PDF: cada exercício encontrado na biblioteca aparece com o texto original do PDF embaixo, antes de criar as rotinas.",
-  "dieta-adesao": "Dieta do dia: água, refeições marcadas como feitas e “50% no plano”.",
+    "Tela inteira da revisão de um plano de treino importado em PDF: os treinos A a E, cada exercício encontrado na biblioteca com séries, repetições e o texto original do PDF embaixo, e o botão “Criar 5 rotinas”.",
+  "dieta-adesao": "Dieta do dia: metas do plano, água e refeições marcadas como feitas, com “50% no plano”.",
+  "dieta-opcoes":
+    "Refeição 3 com as opções do protocolo (A · Tigela, B · Bolinho de Microondas, C · Lanche Rapido), cada uma com seus alimentos, e os botões “Marcar como feita”, “Não comi” e “Fugi do plano”.",
   "dieta-trocar": "Trocar alimento: equivalências de frutas tiradas do protocolo do nutricionista, com a quantidade de cada uma.",
+  "coach-evolucao":
+    "Conversa com o Coach: à pergunta “Quanto meus exercícios principais evoluíram nas últimas semanas?”, ele responde que pernas e costas evoluíram mais, com as cargas e repetições de cada exercício e as datas, e aponta que peito é o grupo com menos volume no período.",
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",
 };
 
 export const hero = {
   title: "Saiba exatamente o que fazer no próximo treino.",
-  lead: "Progresso real, treino após treino.",
+  lead: "O Ascend é um rastreador de treino que abre no navegador do celular. Em cada série, ele mostra o que superar do seu último treino.",
   cta: "Criar conta grátis",
-  free: "Grátis. Só precisa de um e-mail.",
-  shot: "hora-de-subir" as Shot,
+  /** The hero's staircase: each step is a rule the app applies, in its own words (L7). */
+  steps: [
+    { label: "Repetição", value: "+1 rep", body: "Meta de hoje: 1 rep a mais que no último treino." },
+    { label: "Carga", value: "72,5 kg", body: "Bateu o topo da faixa em todas as séries? Aparece “Hora de subir” com a carga nova." },
+    // 93 kg = the app's estimateOneRepMax(72.5, 9) (92,9), the same set as the 72,5 kg step.
+    { label: "Recorde", value: "93 kg", body: "1RM estimado com 72,5 kg × 9; recordes e volume atualizados a cada treino." },
+  ],
 };
 
 export const howItWorks = {
-  title: "Como funciona",
+  title: "Estagnar deixa de ser uma opção",
   steps: [
     {
       title: "Monte suas rotinas",
-      body: "Crie do zero ou importe o PDF do seu treinador. Cada exercício guarda as séries e a faixa de repetições que você treina.",
-      shot: "rotinas" as Shot,
+      body: "Crie do zero, importe o PDF do seu treinador ou o CSV de treinos de outro app. Cada exercício guarda as séries e a faixa de repetições que você treina.",
+      shots: ["rotinas"] as Shot[],
     },
     {
       title: "Treine com a meta na tela",
       body: "Em cada exercício, o Ascend mostra o que superar: “Meta de hoje: 1 rep a mais que no último treino.” Quando você bate o topo da faixa em todas as séries, aparece “Hora de subir” com a carga nova.",
-      shot: "meta-mais-uma-rep" as Shot,
+      shots: ["meta-mais-uma-rep", "hora-de-subir"] as Shot[],
     },
     {
       title: "Veja a evolução",
-      body: "Recordes, 1RM estimado, volume, séries por grupo muscular e semanas seguidas, atualizados a cada treino.",
-      shot: "estatisticas" as Shot,
+      body: "Cada exercício guarda seus recordes, o 1RM estimado (a carga máxima para uma repetição), o volume e o histórico, atualizados a cada treino.",
+      shots: ["exercicio"] as Shot[],
     },
   ],
 };
@@ -64,73 +79,101 @@ export const benefits = {
   title: "Cada treino tenta superar o anterior",
   items: [
     {
+      value: "1 treino",
       title: "Um treino basta para subir a carga",
-      body: "Fez o topo da faixa em todas as séries de trabalho no último treino? A próxima sessão já sugere a carga nova. Sem esperar duas ou três sessões.",
+      body: "Bateu o topo da faixa em todas as séries no último treino? O próximo já sugere a carga nova, sem esperar duas ou três sessões.",
     },
     {
+      value: "+1 rep",
       title: "Uma rep a mais também é progresso",
-      body: "Abaixo do topo da faixa, a meta é 1 rep a mais que no último treino. Quando você consegue, a série mostra “+1 rep em relação ao último treino”.",
+      body: "Abaixo do topo, a meta é 1 rep a mais, e a série que conseguiu mostra “+1 rep em relação ao último treino”.",
     },
     {
+      value: "3 treinos",
       title: "Percebe quando a carga empaca",
-      body: "Se você fica três treinos na mesma carga sem melhorar, o app sugere uma redução para retomar. Depois de uma pausa longa, sugere uma volta mais leve. Você aplica ou dispensa, e tudo funciona sem internet e sem IA.",
+      body: "Três treinos parados na mesma carga? O app sugere uma redução para retomar, e uma volta mais leve depois de uma pausa longa. Você aplica ou dispensa, sem internet e sem IA.",
     },
     {
+      value: "Histórico",
       title: "O histórico mostra o caminho",
-      body: "Cada treino fica salvo com tempo, volume e recordes. As estatísticas mostram 1RM estimado, volume, recordes, distribuição por grupo muscular e sua sequência de semanas.",
-      shot: "inicio" as Shot,
+      body: "Cada treino fica salvo com tempo, volume e recordes, e a tela inicial mostra os últimos em ordem. No computador, o histórico abre no navegador.",
     },
   ],
+  shot: "subir-carga" as Shot,
 };
 
-/** L10: same promise as the app's "Em breve" screen (coach.md AI18). */
+/** L10: only what Contract A gives (coach.md AI1–AI16); never available today, never deciding a load. */
 export const coach = {
   badge: "Em breve",
   title: "Coach de IA",
+  lead: "Um coach que conhece cada treino que você registrou. Ele explica o método do Ascend; não inventa carga.",
   items: [
-    "Lê o seu histórico de verdade: cada treino que você registrou.",
-    "Explica, em palavras simples, por que a sua próxima carga é essa.",
-    "Se você pedir, se algo doer ou se faltar o aparelho, pode sugerir trocar um exercício. Você confirma.",
+    {
+      title: "Lê o seu histórico de verdade",
+      body: "Volume, frequência, desequilíbrios e tendências, só a partir dos seus dados. O provedor de IA não guarda nem treina com eles, e as conversas ficam no seu celular.",
+    },
+    {
+      title: "Explica a próxima carga",
+      body: "Por que a carga do próximo treino é essa, em palavras simples. Responde com a conclusão primeiro.",
+    },
+    {
+      title: "Sugere uma troca quando você precisa",
+      body: "Se você pedir, se algo doer ou faltar o aparelho: mesmo músculo, com o seu equipamento. Você confirma, e um treino concluído nunca muda.",
+    },
   ],
   rule: "Quem decide a carga é o método, não a IA.",
-};
-
-export const offline = {
-  title: "Funciona sem sinal",
-  body: "Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal. Uma cópia vai para a nuvem depois, nunca no meio do treino.",
+  shot: "coach-evolucao" as Shot,
+  note: "O Coach chega depois e não faz parte do rastreador gratuito.",
 };
 
 export const pdfImport = {
-  title: "Traga o PDF do seu treinador",
-  body: "Importe o plano em PDF no próprio celular. O Ascend encontra cada exercício na biblioteca e mostra o que achou ao lado do texto do PDF. Você confere tudo antes de salvar as rotinas.",
-  shot: "pdf-revisao" as Shot,
+  title: "Traga o PDF do treinador e do nutricionista",
+  body: "Sem digitar o plano: o plano de treino vira rotinas e a dieta vira o seu plano do dia, no próprio celular.",
+  steps: [
+    { title: "Importe o PDF", body: "Escolha o arquivo que o treinador ou o nutricionista mandou, um PDF com texto selecionável." },
+    { title: "O Ascend lê o plano", body: "Encontra cada exercício na biblioteca e separa refeições, metas e suplementos da dieta." },
+    { title: "Você confere e salva", body: "Nada vira rotina ou dieta antes de você revisar." },
+  ],
+  shots: [
+    { label: "Plano de treino", shot: "pdf-revisao" as Shot },
+    { label: "Dieta", shot: "dieta-importar" as Shot },
+  ],
+  /** imports.md I4: a CSV log becomes routines from each workout's latest session, never history; no app is named. */
+  csv: {
+    title: "Vem de outro app de treino?",
+    body: "Exporte os seus treinos em CSV e importe o arquivo no Ascend. Cada treino que você escolher vira uma rotina, com os exercícios, as séries, as cargas e as repetições da última vez que você o fez. O histórico antigo não é importado.",
+  },
 };
 
 export const diet = {
-  title: "A dieta do seu nutricionista, do jeito que ele escreveu",
-  body: "Importe o PDF do protocolo e marque as refeições do dia. O Ascend acompanha a adesão ao plano, troca alimentos pelas equivalências do próprio protocolo e converte cru em cozido. Ele nunca inventa alimento, quantidade ou meta.",
-  shots: ["dieta-adesao", "dieta-trocar", "dieta-cru-cozido"] as Shot[],
+  title: "A dieta do seu nutricionista, do jeito que foi escrita",
+  body: "Importe o PDF do protocolo ou, se preferir, monte a dieta à mão no app. Depois é só marcar as refeições do dia, escolhendo entre as opções que o nutricionista deu para cada uma. O Ascend acompanha a adesão ao plano, troca alimentos pelas equivalências do próprio protocolo e converte cru em cozido. Ele nunca inventa alimento, quantidade ou meta.",
+  shots: ["dieta-adesao", "dieta-opcoes", "dieta-trocar", "dieta-cru-cozido"] as Shot[],
 };
 
-export const faq = {
+export const faq: { title: string; items: { q: string; a: string; link?: string }[] } = {
   title: "Perguntas frequentes",
   items: [
     {
       q: "Funciona sem sinal na academia?",
-      a: "Sim. Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal, e a cópia na nuvem é feita quando a conexão volta.",
+      a: "Sim. Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal. Uma cópia vai para a nuvem depois, nunca no meio do treino.",
     },
     {
       q: "Quem decide a próxima carga?",
       a: "As regras de progressão do Ascend, a partir do seu último treino: bateu o topo da faixa em todas as séries, sobe a carga; abaixo do topo, a meta é 1 rep a mais. A decisão final é sua.",
     },
-    { q: "Quanto custa?", a: "O Ascend é gratuito. Só precisa de um e-mail para criar a conta." },
+    { q: "Quanto custa?", a: "O rastreador é gratuito: treinos, rotinas, estatísticas, importação de PDF e dieta. Só precisa de um e-mail para criar a conta." },
     {
       q: "Posso usar o PDF do meu treinador ou do meu nutricionista?",
-      a: "Sim. Os dois são importados no próprio celular, e você confere cada item antes de salvar.",
+      a: "Sim. Os dois são importados no próprio celular, e você confere cada item antes de salvar. O PDF precisa ter texto selecionável: foto ou documento escaneado não é lido. Nesse caso, dá para montar a rotina ou a dieta à mão.",
+    },
+    {
+      q: "Dá para trazer os treinos de outro app?",
+      a: "Sim, pelo arquivo CSV de treinos que o outro app exporta, com uma linha por série. O Ascend cria uma rotina para cada treino que você escolher, a partir da última vez que você o fez. O histórico antigo não vem junto.",
     },
     {
       q: "O app monta a minha dieta?",
-      a: "Não. O Ascend acompanha o protocolo que o seu nutricionista passou. Ele nunca prescreve alimentos, quantidades ou metas.",
+      a: "Não. Ele acompanha o protocolo que o seu nutricionista passou, importado do PDF ou digitado por você.",
     },
     {
       q: "Funciona no computador?",
@@ -142,12 +185,13 @@ export const faq = {
     },
     {
       q: "Como excluo a minha conta?",
-      a: "No app, em Configurações → Conta → Excluir conta, ou pela página de exclusão de conta no rodapé deste site.",
+      a: "No app, em Configurações → Conta → Excluir conta, ou na página de exclusão de conta.",
+      link: "página de exclusão de conta",
     },
   ],
 };
 
 export const finalBand = {
-  title: "Comece a ascender no próximo treino.",
+  title: "Progresso real, treino após treino.",
   cta: "Criar conta grátis",
 };
