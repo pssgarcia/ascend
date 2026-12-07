@@ -317,7 +317,7 @@ timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hid
 
 ### "Como funciona" steps
 Three steps, each a 4px Progress Green cap over a Title, a muted line and a screenshot (up to 420px). No numbers and no
-circles: from 900px each step sits higher than the one before and the rise carries the order; the first and last screenshots end on one line (bottom-aligned), the middle step lifted by a 55% bottom margin.
+circles: from 900px each step sits higher than the one before and the rise carries the order; the first and last screenshots end on one line (bottom-aligned), the middle step lifted by a 158% bottom margin so its cap sits halfway between the other two.
 
 ### PDF import steps
 A one-line intro, then three stacked blocks (Import, the app finds each exercise, you review and save) on the rising

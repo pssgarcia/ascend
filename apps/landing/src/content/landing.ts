@@ -8,7 +8,7 @@ export type Shot =
   | "hora-de-subir"
   | "meta-mais-uma-rep"
   | "rotinas"
-  | "estatisticas"
+  | "exercicio"
   | "inicio"
   | "pdf-revisao"
   | "dieta-adesao"
@@ -21,8 +21,8 @@ export const SHOT_ALT: Record<Shot, string> = {
     "Treino em andamento no Ascend: no Hack squat, o aviso “Hora de subir: 72,5 kg. Você fez 2×9 com 70 kg no último treino.” e o botão “Usar 72,5 kg”.",
   "meta-mais-uma-rep":
     "Treino em andamento: na Elevação lateral, “Meta de hoje: 1 rep a mais que no último treino.” e, na série concluída, “+1 rep em relação ao último treino” e “Melhor 1RM”.",
-  rotinas: "Aba Treino com a pasta de rotinas e as rotinas Push e Pull, cada uma com o botão “Iniciar rotina”.",
-  estatisticas: "Estatísticas: 16 treinos, 6 semanas seguidas, treinos por semana e séries por grupo muscular.",
+  rotinas: "Aba Treino com a pasta de rotinas Push, Pull, Lower 1 e Upper, cada uma com o botão “Iniciar rotina”.",
+  exercicio: "Página de um exercício: gráfico do 1RM estimado, recordes pessoais (maior carga, maior volume da série, melhor 1RM) e o histórico de cada treino.",
   inicio: "Início com o último treino: 2h 5min, 6.640,5 kg de volume e 3 recordes.",
   "pdf-revisao":
     "Revisão da importação de um plano em PDF: cada exercício encontrado na biblioteca aparece com o texto original do PDF embaixo, antes de criar as rotinas.",
@@ -59,8 +59,8 @@ export const howItWorks = {
     },
     {
       title: "Veja a evolução",
-      body: "Recordes, 1RM estimado (a carga máxima para uma repetição), volume, séries por grupo muscular e semanas seguidas, atualizados a cada treino.",
-      shot: "estatisticas" as Shot,
+      body: "Cada exercício guarda seus recordes, o 1RM estimado (a carga máxima para uma repetição), o volume e o histórico, atualizados a cada treino.",
+      shot: "exercicio" as Shot,
     },
   ],
 };
