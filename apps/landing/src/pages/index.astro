@@ -713,21 +713,10 @@ const dietCaption: Record<string, string> = {
     .ledger li:nth-child(4) {
       padding-left: 6rem;
     }
-    /* The terms span the phone's height: the first starts at its top edge, the last ends at its bottom. */
     .coach-split {
       grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
       gap: 56px;
-      align-items: stretch;
-    }
-    .coach {
-      align-content: space-between;
-    }
-    .coach > div:first-child {
-      padding-top: 0;
-      border-top: 0;
-    }
-    .coach > div:last-child {
-      padding-bottom: 0;
+      align-items: center;
     }
     .row-shots-wrap {
       overflow: visible;
