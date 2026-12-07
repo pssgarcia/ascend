@@ -1,5 +1,6 @@
 ---
 import path from "node:path";
+import { palettes } from "@ascend/brand";
 import sharp from "sharp";
 import type { Shot } from "../content/landing";
 import Screenshot from "./Screenshot.astro";
@@ -38,7 +39,7 @@ const edgeColour = async (file: string, edge: "top" | "bottom") => {
   const r = key >> 16;
   const g = (key >> 8) & 255;
   const b = key & 255;
-  const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b > 140 ? "#0b0f12" : "#ffffff";
+  const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b > 140 ? palettes.light.text : palettes.dark.text;
   return { colour: `rgb(${r} ${g} ${b})`, ink };
 };
 const theme = async (t: "light" | "dark") => {
@@ -82,7 +83,7 @@ const vars = [
       <div
         class:list={["content", { scrolls }]}
         role={scrolls ? "region" : undefined}
-        aria-label={scrolls ? (label ?? "Tela do app, role para ver tudo") : undefined}
+        aria-label={scrolls ? (label ?? "Tela do app") : undefined}
         tabindex={scrolls ? 0 : undefined}
       >
         <Screenshot shot={shot} sizes={sizes} />
@@ -90,6 +91,7 @@ const vars = [
       {mode === "peek" && <div class="chin" />}
     </div>
   </div>
+  {scrolls && <p class="hint">Role dentro da tela para ver tudo</p>}
 </div>
 
 <style>
@@ -110,10 +112,11 @@ const vars = [
   }
   .phone {
     position: relative;
-    padding: 3.2cqw;
+    /* Edge and padding together make the 3.2cqw bezel the content ratio above assumes. */
+    padding: 2.5cqw;
+    border: 0.7cqw solid var(--device-edge);
     border-radius: 15cqw;
-    background: #0d1114;
-    box-shadow: inset 0 0 0 0.7cqw #2c353a;
+    background: var(--device-body);
   }
   /* Side buttons. */
   .phone::before,
@@ -121,16 +124,16 @@ const vars = [
     content: "";
     position: absolute;
     width: 0.9cqw;
-    background: #2c353a;
+    background: var(--device-edge);
   }
   .phone::before {
-    left: -0.6cqw;
+    left: -1.3cqw;
     top: 34cqw;
     height: 26cqw;
     border-radius: 0.6cqw 0 0 0.6cqw;
   }
   .phone::after {
-    right: -0.6cqw;
+    right: -1.3cqw;
     top: 44cqw;
     height: 20cqw;
     border-radius: 0 0.6cqw 0.6cqw 0;
@@ -172,7 +175,7 @@ const vars = [
     height: 8.6cqw;
     transform: translateX(-50%);
     border-radius: 5cqw;
-    background: #000;
+    background: var(--device-body);
   }
   .icons {
     width: 17cqw;
@@ -182,10 +185,6 @@ const vars = [
     flex: 1;
     min-height: 0;
     overflow: hidden;
-  }
-  .content.scrolls {
-    overflow-y: auto;
-    scrollbar-width: none;
   }
   .content.scrolls:focus-visible {
     outline-offset: -3px;
@@ -208,5 +207,35 @@ const vars = [
   .chin {
     flex: none;
     height: 28cqw;
+  }
+  .hint {
+    display: none;
+    margin-top: var(--space-sm);
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  /*
+   * A scroller inside the page traps a thumb: only a mouse on a wide screen scrolls inside the phone. Elsewhere a tall
+   * screen shows its top, the phone fading out below it as in peek.
+   */
+  @media (min-width: 900px) and (pointer: fine) {
+    .content.scrolls {
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .hint {
+      display: block;
+    }
+  }
+  @media not ((min-width: 900px) and (pointer: fine)) {
+    .full:has(.scrolls) {
+      overflow: hidden;
+    }
+    .full:has(.scrolls) .phone {
+      aspect-ratio: 9 / 15;
+      margin-bottom: -15cqw;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 31cqw), transparent calc(100% - 15cqw));
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 31cqw), transparent calc(100% - 15cqw));
+    }
   }
 </style>

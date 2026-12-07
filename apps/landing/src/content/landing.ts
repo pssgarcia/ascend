@@ -59,7 +59,7 @@ export const howItWorks = {
   steps: [
     {
       title: "Monte suas rotinas",
-      body: "Crie do zero ou importe o PDF do seu treinador. Cada exercício guarda as séries e a faixa de repetições que você treina.",
+      body: "Crie do zero, importe o PDF do seu treinador ou o CSV de treinos de outro app. Cada exercício guarda as séries e a faixa de repetições que você treina.",
       shots: ["rotinas"] as Shot[],
     },
     {
@@ -138,6 +138,11 @@ export const pdfImport = {
     { label: "Plano de treino", shot: "pdf-revisao" as Shot },
     { label: "Dieta", shot: "dieta-importar" as Shot },
   ],
+  /** imports.md I4: a CSV log becomes routines from each workout's latest session, never history; no app is named. */
+  csv: {
+    title: "Vem de outro app de treino?",
+    body: "Exporte os seus treinos em CSV e importe o arquivo no Ascend. Cada treino que você escolher vira uma rotina, com os exercícios, as séries, as cargas e as repetições da última vez que você o fez.",
+  },
 };
 
 export const diet = {
@@ -160,7 +165,11 @@ export const faq: { title: string; items: { q: string; a: string; link?: string 
     { q: "Quanto custa?", a: "O rastreador é gratuito: treinos, rotinas, estatísticas, importação de PDF e dieta. Só precisa de um e-mail para criar a conta." },
     {
       q: "Posso usar o PDF do meu treinador ou do meu nutricionista?",
-      a: "Sim. Os dois são importados no próprio celular, e você confere cada item antes de salvar.",
+      a: "Sim. Os dois são importados no próprio celular, e você confere cada item antes de salvar. O PDF precisa ter texto selecionável: foto ou documento escaneado não é lido. Nesse caso, dá para montar a rotina ou a dieta à mão.",
+    },
+    {
+      q: "Dá para trazer os treinos de outro app?",
+      a: "Sim, pelo arquivo CSV de treinos que o outro app exporta, com uma linha por série. O Ascend cria uma rotina para cada treino que você escolher, a partir da última vez que você o fez. O histórico antigo não vem junto.",
     },
     {
       q: "O app monta a minha dieta?",

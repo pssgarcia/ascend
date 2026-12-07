@@ -173,7 +173,7 @@ poster-scale numbers (+1 rep, 72,5 kg, 93 kg). Light mode is a full counterpart;
 
 Density is generous between sections and tight inside them. Type carries the hierarchy with heavy weights and tight
 tracking; surfaces stay flat. Confirmed rejections (`docs/specs/landing.md` L19): no stock photos or generated
-athletes, no fake phone frames, no gradient-icon feature grids, no glow, no glassmorphism.
+athletes, no device photos or third-party mockup art, no gradient-icon feature grids, no glow, no glassmorphism.
 
 **Key Characteristics:**
 - Dark by default (`prefers-color-scheme` switches to light), with one accent per theme.
@@ -257,10 +257,12 @@ A single centred column, 1120px wide at most with 16px side padding. Section ord
 benefits, diet, Coach ("Em breve"), FAQ, final band. Sections breathe with clamp(56px, 8vw, 96px) above and
 below and a hairline rule on top; the final band takes clamp(64px, 9vw, 112px).
 
-The page climbs. Under 900px the hero steps stack as three bars of growing width (76%, 88%, 100%); from 900px they stand
-on the hero's floor, which fills the viewport (at least 620px), in columns 1 : 1 : 1.25 at 190, 260 and 340px tall;
-from 1200px the columns go 1 : 1 : 1.4 and the heights follow the viewport (clamp 190–260, 290–400, 420–600px, by
-`svh`), the peak reaching mid-height beside the copy. progression (`#como-funciona`) becomes three columns from 900px, each step higher
+The page climbs. Under 900px the hero steps stack as three bars of growing width (76%, 88%, 100%). From 900px the hero
+is one grid, columns 1 : 1 : 1.25 (1 : 1.4 from 1200px), at least the viewport tall (560px minimum): the copy owns the
+first row and the two low steps the second, so they never meet at any window height; only the peak spans both rows and
+rises beside the copy, capped at its grid area. Steps stand at 190, 260 and 340px; from 1200px their heights follow the
+viewport (clamp 190–260, 290–400, 420–600px, by `svh`). On a short screen the steps run past the fold instead of
+climbing into the copy. progression (`#como-funciona`) becomes three columns from 900px, each step higher
 than the last, all three screen stacks ending on one line. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
@@ -323,8 +325,9 @@ circles: from 900px the steps are stairs: top-aligned, each cap one 80px riser a
 A one-line intro, then the three steps (Import, the app reads the plan, you review and save) as a numbered timeline:
 16px dots with a 2px Progress Green ring (no numbers, see Do's), joined by a 2px Accent Soft line; the last dot (you save) is filled. No step
 surfaces here, so the staircase stays the hero's and "how it works"' own. Beside it the whole workout and diet review
-screens, a short label above each, top-aligned, each in a full phone (up to 320px) whose screen scrolls, with
-a one-line "scroll inside" hint below. Stacked on phones (timeline, then the screens); from 900px the timeline takes a
+screens, a short label above each, top-aligned, each in a full phone (up to 320px) whose screen scrolls (see Phone).
+Below them, after a hairline rule, "Vem de outro app de treino?": a Title and one muted paragraph on the CSV import
+(routines from another app's export), in the timeline's 320px column and the screens' column from 900px. Stacked on phones (timeline, then the screens); from 900px the timeline takes a
 320px column, centred on the two screens to its right.
 
 ### Benefits ledger
@@ -354,12 +357,18 @@ A real app capture, light and dark variants switched by `prefers-color-scheme`, 
 width and height set. Alt text says what the screen shows.
 
 ### Phone
-`Phone.astro`, a generic phone drawn in CSS around a Screenshot; every length is a share of its width (cqw). A #0d1114
-body with a #2c353a edge and side buttons, a black island and a status bar (7:30, signal, wifi, battery). The status
+`Phone.astro`, a generic phone drawn in CSS around a Screenshot; every length is a share of its width (cqw). The
+phone is a dark object in both themes: `--device-body` (dark Ground) for the body and the island, a 0.7cqw
+`--device-edge` (dark Step Peak) border and side buttons, and a status bar (7:30, signal, wifi, battery) inked in the
+palette's Text of the matching theme. The status
 bar and any space under the capture take the capture's own top and bottom colours (read at build time), so no seam
-shows. Full: a 9:19.5 phone; a capture taller than the screen scrolls inside it as a named, focusable region. Peek:
-for card captures (the goal, "Hora de subir", the benefits card), the top of the phone with the card, fading out
-below it. No shadow.
+shows. Full: a 9:19.5 phone. A capture taller than the screen scrolls inside it as a named, focusable region only with
+a mouse from 900px, with "Role dentro da tela para ver tudo" under it; on a phone or touch screen a scroller would trap
+the thumb, so the phone shortens to 9:15 and fades out like peek. Peek: for card captures (the goal, "Hora de
+subir", the benefits card), the top of the phone with the card, fading out below it. No shadow.
+
+**The Fade Exception.** The peek fade is a mask (alpha only, no colour), the one gradient on the site: it says the
+screen goes on, where a hard cut would read as a broken image.
 
 ### FAQ item
 A native disclosure: the question in Emphasis with a Progress Green "+" that becomes "−" when open, the answer in muted
@@ -387,7 +396,7 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
   paragraphs avoid a lone last word (`text-wrap`).
 
 ### Don't:
-- **Don't** add shadows, glows, gradients or glassmorphism.
+- **Don't** add shadows, glows, gradients (the peek fade is the one exception) or glassmorphism.
 - **Don't** use device photos, third-party mockups, stock photos or generated athletes.
 - **Don't** build feature grids of same-size cards or gradient icons; let claims climb as steps or a ledger.
 - **Don't** introduce a second typeface or a colour outside the brand palette.

@@ -38,8 +38,10 @@ Milestone: "Landing page" (#7).
   - after the first sign-in, workouts work without signal; a copy syncs later, never during a workout (`sync.md` Y1,
     Y3); "Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal.";
   - statistics: estimated 1RM, volume, records, muscle distribution, weekly streak (`tracker.md`);
-  - a trainer's plan PDF and a nutritionist's PDF import on the device, with a review of every match before saving
-    (`imports.md`);
+  - a trainer's plan PDF and a nutritionist's PDF import on the device, with a review of every match before saving;
+    a scanned PDF is not read, and routines and the diet can be built by hand instead (`imports.md` I1);
+  - a CSV workout log exported from another app becomes routines, one per chosen workout from its latest session; its
+    history is not imported, and no other app is named (`imports.md` I4);
   - diet tracks adherence to the nutritionist's protocol and never prescribes foods, amounts or targets (`diet.md`);
   - the account can be deleted in the app and at `/delete-account` (`sync.md` Y15);
   - on a computer the app shows history, routines and statistics; workouts are logged on the phone (D77).
@@ -78,12 +80,13 @@ Milestone: "Landing page" (#7).
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, and a staircase
   of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
   load with "Hora de subir", and records); how it works (three steps, each a real screenshot with the app's words);
-  PDF import of the trainer's and the nutritionist's plans (the workout and the diet review screens side by side); benefits, each tied to an L7 fact, beside the real still of the active workout
+  PDF import of the trainer's and the nutritionist's plans (the workout and the diet review screens side by side),
+  closing with the CSV import from another app; benefits, each tied to an L7 fact, beside the real still of the active workout
   showing a hint; diet (adherence, not prescription), right after the training sections because it is the
   second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
   primary button; footer. The page reads as a climb: each block is a step up from the one before.
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
-  my trainer's or nutritionist's PDF; does the app write my diet; does it work on the computer (L7); is there an
+  my trainer's or nutritionist's PDF (and that a scanned one is not read); can I bring my workouts from another app; does the app write my diet; does it work on the computer (L7); is there an
   iPhone or Android app ("use it in the browser and add it to the home screen", no date for the stores); how do I
   delete my account. Each answer opens under its question, with the keyboard too, without JavaScript.
 - L14 `/privacidade` explains in plain pt-BR: account data; training and diet data as health data; what syncs; what

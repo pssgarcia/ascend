@@ -30,12 +30,13 @@ const dietCaption: Record<string, string> = {
   <Header />
   <main id="conteudo">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="container hero-copy">
+      <div class="container hero-grid">
+      <div class="hero-copy">
         <h1 id="hero-title">{hero.title}</h1>
         <p class="lead muted">{hero.lead}</p>
         <SignupCta place="hero" />
       </div>
-      <ol class="container stairs" aria-label="O que o app mostra a cada treino">
+      <ol class="stairs" aria-label="O que o app mostra a cada treino">
         {
           hero.steps.map((step, i) => (
             <li class={`stair stair-${i + 1}`}>
@@ -47,6 +48,7 @@ const dietCaption: Record<string, string> = {
           ))
         }
       </ol>
+      </div>
     </section>
 
     <Section id="como-funciona" title={howItWorks.title}>
@@ -91,11 +93,14 @@ const dietCaption: Record<string, string> = {
             <li>
               <h3>{item.label}</h3>
               <Phone shot={item.shot} label={`Tela inteira: ${item.label}`} sizes="(min-width: 900px) 320px, 80vw" class="pdf-phone" />
-              <p class="muted scroll-hint">Role dentro da tela para ver tudo</p>
             </li>
           ))
         }
       </ul>
+      </div>
+      <div class="csv">
+        <h3>{pdfImport.csv.title}</h3>
+        <p class="muted">{pdfImport.csv.body}</p>
       </div>
     </Section>
 
@@ -128,7 +133,7 @@ const dietCaption: Record<string, string> = {
           diet.shots.map((shot) => (
             <li>
               <p class="caption">{dietCaption[shot]}</p>
-              <Phone shot={shot} label={`${dietCaption[shot]}, role para ver tudo`} sizes="(min-width: 900px) 250px, 70vw" />
+              <Phone shot={shot} label={dietCaption[shot]} sizes="(min-width: 900px) 250px, 70vw" />
             </li>
           ))
         }
@@ -275,6 +280,7 @@ const dietCaption: Record<string, string> = {
 
   .stairs {
     list-style: none;
+    padding: 0;
     margin-top: clamp(40px, 6vw, 64px);
     display: grid;
     gap: var(--space-sm);
@@ -387,12 +393,23 @@ const dietCaption: Record<string, string> = {
     font-size: 1rem;
     margin-bottom: var(--space-md);
   }
+  /* The other way in: a file from another app, set apart from the PDF pair by a rule. */
+  .csv {
+    margin-top: 56px;
+    padding-top: var(--space-xl);
+    border-top: 1px solid var(--color-border);
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .csv h3 {
+    margin: 0;
+  }
+  .csv p {
+    max-width: 60ch;
+    font-size: 1.0625rem;
+  }
   .pdf-shots :global(.pdf-phone) {
     max-width: 320px;
-  }
-  .scroll-hint {
-    font-size: 0.875rem;
-    margin-top: var(--space-sm);
   }
 
   .steps {
@@ -582,15 +599,24 @@ const dietCaption: Record<string, string> = {
   }
 
   @media (min-width: 900px) {
-    /* The staircase stands on the hero's floor; the top step rises beside the copy. */
+    /*
+     * The staircase stands on the hero's floor. The copy owns the first row and the two low steps the second, so they
+     * never meet at any window height; only the top step spans both rows and rises beside the copy.
+     */
     .hero {
-      position: relative;
-      min-height: max(620px, calc(100svh - 64px));
       padding-bottom: 0;
     }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      grid-template-rows: auto 1fr;
+      column-gap: var(--space-md);
+      row-gap: var(--space-xl);
+      min-height: max(560px, calc(100svh - 64px - clamp(40px, 7vw, 88px)));
+    }
     .hero-copy {
-      position: relative;
-      z-index: 1;
+      grid-column: 1 / 3;
+      grid-row: 1;
     }
     .hero-copy > :global(*) {
       max-width: 640px;
@@ -599,27 +625,33 @@ const dietCaption: Record<string, string> = {
       max-width: 36ch;
     }
     .stairs {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      margin: 0 auto;
-      grid-template-columns: 1fr 1fr 1.25fr;
-      align-items: end;
-      gap: var(--space-md);
+      grid-column: 1 / -1;
+      grid-row: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-template-rows: subgrid;
+      margin: 0;
     }
     .stair {
       margin: 0;
+      align-self: end;
       padding: var(--space-xl) var(--space-xl) var(--space-xxl);
     }
     .stair-1 {
+      grid-column: 1;
+      grid-row: 2;
       height: 190px;
     }
     .stair-2 {
+      grid-column: 2;
+      grid-row: 2;
       height: 260px;
     }
     .stair-3 {
+      grid-column: 3;
+      grid-row: 1 / -1;
       height: 340px;
+      max-height: 100%;
     }
     .split {
       grid-template-columns: 1fr minmax(0, 420px);
@@ -644,6 +676,11 @@ const dietCaption: Record<string, string> = {
     }
     .pdf-steps {
       gap: 56px;
+    }
+    .csv {
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+      column-gap: 56px;
+      align-items: baseline;
     }
     .pdf-steps li:not(:last-child)::after {
       bottom: calc(-56px + 1px);
@@ -687,7 +724,7 @@ const dietCaption: Record<string, string> = {
     }
   }
 @media (min-width: 1200px) {
-    .stairs {
+    .hero-grid {
       grid-template-columns: 1fr 1fr 1.4fr;
     }
     .stair-1 {
