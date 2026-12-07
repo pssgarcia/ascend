@@ -624,12 +624,18 @@ const dietCaption: Record<string, string> = {
     .split {
       grid-template-columns: 1fr minmax(0, 420px);
     }
+    /* Stairs: each step's cap starts one riser (80px) above the one before. */
     .steps {
       grid-template-columns: repeat(3, 1fr);
       gap: 40px;
-      align-items: end;
+      align-items: start;
     }
-    /* All three screens end on one line; the shorter the stack, the lower its step starts. */
+    .step-1 {
+      margin-top: 160px;
+    }
+    .step-2 {
+      margin-top: 80px;
+    }
     /* The timeline sits beside the two screens it describes, centred on them. */
     .pdf-layout {
       grid-template-columns: minmax(0, 320px) minmax(0, 1fr);

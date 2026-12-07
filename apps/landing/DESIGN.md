@@ -317,7 +317,7 @@ timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hid
 
 ### progression (`#como-funciona`) steps
 Three steps, each a 4px Progress Green cap over a Title, a muted line and a phone (up to 300px, centred). No numbers and no
-circles: from 900px each step sits higher than the one before and the rise carries the order; all three screen stacks end on one line (bottom-aligned); the middle step stacks two peek phones (the goal and "Hora de subir"), and the stack heights make the caps climb.
+circles: from 900px the steps are stairs: top-aligned, each cap one 80px riser above the one before (160px, 80px, 0), so the rise carries the order; the middle step stacks two peek phones (the goal and "Hora de subir").
 
 ### PDF import steps
 A one-line intro, then the three steps (Import, the app reads the plan, you review and save) as a numbered timeline:
