@@ -11,6 +11,7 @@ import { deleteAccountHref } from "../lib/links";
 
 const dietCaption: Record<string, string> = {
   "dieta-adesao": "Adesão do dia",
+  "dieta-opcoes": "Opções da refeição",
   "dieta-trocar": "Trocar alimento",
   "dieta-cru-cozido": "Cru → cozido",
 };
@@ -67,15 +68,19 @@ const dietCaption: Record<string, string> = {
 
     <Section id="importar-pdf" title={pdfImport.title}>
       <p class="text muted">{pdfImport.body}</p>
+      <div class="pdf-layout">
       <ol class="pdf-steps">
-            {
-              pdfImport.steps.map((step) => (
-                <li>
-                  <h3>{step.title}</h3>
-                  <p class="muted">{step.body}</p>
-                </li>
-              ))
-            }
+        {
+          pdfImport.steps.map((step) => (
+            <li>
+              <span class="pdf-dot" aria-hidden="true" />
+              <div>
+                <h3>{step.title}</h3>
+                <p class="muted">{step.body}</p>
+              </div>
+            </li>
+          ))
+        }
       </ol>
       <ul class="pdf-shots">
         {
@@ -83,13 +88,14 @@ const dietCaption: Record<string, string> = {
             <li>
               <h3>{item.label}</h3>
               <div class="full-screen" role="region" aria-label={`Tela inteira: ${item.label}`} tabindex="0">
-                <Screenshot shot={item.shot} sizes="(min-width: 900px) 400px, 90vw" />
+                <Screenshot shot={item.shot} sizes="(min-width: 900px) 360px, 90vw" />
               </div>
               <p class="muted scroll-hint">Role dentro da tela para ver tudo</p>
             </li>
           ))
         }
       </ul>
+      </div>
     </Section>
 
     <Section id="beneficios" title={benefits.title}>
@@ -121,7 +127,7 @@ const dietCaption: Record<string, string> = {
           diet.shots.map((shot) => (
             <li>
               <p class="caption">{dietCaption[shot]}</p>
-              <Screenshot shot={shot} sizes="(min-width: 900px) 340px, 75vw" />
+              <Screenshot shot={shot} sizes="(min-width: 900px) 270px, 75vw" />
             </li>
           ))
         }
@@ -323,28 +329,53 @@ const dietCaption: Record<string, string> = {
     max-width: 60ch;
     font-size: 1.125rem;
   }
+  .pdf-layout {
+    margin-top: var(--space-xl);
+    display: grid;
+    gap: 48px;
+  }
+  /* A timeline, not numbered circles: a line joins ringed dots, and the last dot (you save) is filled. */
   .pdf-steps {
     list-style: none;
     padding: 0;
-    margin: var(--space-xl) 0 0;
+    margin: 0;
     display: grid;
-    gap: var(--space-md);
+    gap: var(--space-xl);
   }
   .pdf-steps li {
-    background: var(--color-card);
-    border-top: 4px solid var(--color-accent);
-    padding: var(--space-lg);
+    position: relative;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: var(--space-md);
+    align-items: start;
   }
-  .pdf-steps li:nth-child(2) {
-    background: var(--color-surface2);
+  .pdf-steps li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 25px;
+    bottom: calc(-1 * var(--space-xl) + 1px);
+    width: 2px;
+    background: var(--color-accent-soft);
   }
-  .pdf-steps li:nth-child(3) {
-    background: var(--color-surface3);
+  .pdf-dot {
+    width: 16px;
+    height: 16px;
+    margin-top: 5px;
+    border-radius: 50%;
+    border: 2px solid var(--color-accent);
+  }
+  .pdf-steps li:last-child .pdf-dot {
+    background: var(--color-accent);
+  }
+  .pdf-steps h3 {
+    font-size: 1.125rem;
+    margin-bottom: var(--space-xs);
   }
   .pdf-shots {
     list-style: none;
     padding: 0;
-    margin: 56px 0 0;
+    margin: 0;
     display: grid;
     gap: 40px;
   }
@@ -368,10 +399,6 @@ const dietCaption: Record<string, string> = {
   .scroll-hint {
     font-size: 0.875rem;
     margin-top: var(--space-sm);
-  }
-  .pdf-steps h3 {
-    font-size: 1.125rem;
-    margin-bottom: var(--space-xs);
   }
 
   .steps {
@@ -599,21 +626,21 @@ const dietCaption: Record<string, string> = {
       align-items: end;
     }
     /* All three screens end on one line; the shorter the stack, the lower its step starts. */
-    /* The three blocks stand on one floor and grow taller, a small staircase. */
-    .pdf-steps li:nth-child(2) {
-      padding-top: calc(var(--space-lg) + 32px);
-    }
-    .pdf-steps li:nth-child(3) {
-      padding-top: calc(var(--space-lg) + 64px);
+    /* The timeline sits beside the two screens it describes, centred on them. */
+    .pdf-layout {
+      grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+      gap: 56px;
+      align-items: center;
     }
     .pdf-steps {
-      grid-template-columns: repeat(3, 1fr);
-      align-items: end;
+      gap: 56px;
+    }
+    .pdf-steps li:not(:last-child)::after {
+      bottom: calc(-56px + 1px);
     }
     .pdf-shots {
-      grid-template-columns: repeat(2, minmax(0, 400px));
-      justify-content: center;
-      gap: 64px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-xl);
       align-items: start;
     }
     .ledger li {
@@ -639,7 +666,7 @@ const dietCaption: Record<string, string> = {
     }
     .row-shots {
       grid-auto-flow: row;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
     }
     .summit {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);

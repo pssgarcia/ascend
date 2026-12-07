@@ -265,7 +265,7 @@ than the last, all three screen stacks ending on one line. The benefits ledger i
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
 At 900px and up the PDF and benefits sections split into text and a screenshot column up to 420px, the Coach terms
-take two columns, and the diet screenshots sit in a row of three. Below 900px everything stacks and the diet row
+take two columns, and the diet screenshots sit in a row of four. Below 900px everything stacks and the diet row
 scrolls sideways with scroll snap.
 
 Inside sections the spacing steps are the app's: 4, 8, 12, 16, 24 and 32px; larger structural gaps are 40px and 56px.
@@ -320,11 +320,12 @@ Three steps, each a 4px Progress Green cap over a Title, a muted line and a scre
 circles: from 900px each step sits higher than the one before and the rise carries the order; all three screen stacks end on one line (bottom-aligned); the middle step stacks two screens (the goal and "Hora de subir"), and the stack heights make the caps climb.
 
 ### PDF import steps
-A one-line intro, then three blocks (Import, the app reads the plan, you review and save) on the rising step surfaces
-(Card, Step Mid, Step Peak), each with a 4px Progress Green cap. Stacked on phones; from 900px a row of three standing on
-one floor and growing 32px taller each. Below, the whole workout and diet review screens side by side (up to 400px each, a
-short label above each), top-aligned, each in a phone-tall window (min(72vh, 760px)) that scrolls inside, with a
-one-line "scroll inside" hint below.
+A one-line intro, then the three steps (Import, the app reads the plan, you review and save) as a numbered timeline:
+16px dots with a 2px Progress Green ring (no numbers, see Do's), joined by a 2px Accent Soft line; the last dot (you save) is filled. No step
+surfaces here, so the staircase stays the hero's and "how it works"' own. Beside it the whole workout and diet review
+screens, a short label above each, top-aligned, each in a phone-tall window (min(72vh, 760px)) that scrolls inside, with
+a one-line "scroll inside" hint below. Stacked on phones (timeline, then the screens); from 900px the timeline takes a
+320px column, centred on the two screens to its right.
 
 ### Benefits ledger
 An ordered list with a hairline above the first row and below every row. Each row pairs a Ledger value ("1 treino",
@@ -342,9 +343,10 @@ Four decorative bars in the final band, bottom-aligned, 6px apart, up to 72px wi
 (phone) or 240px (900px and up) box. Card surfaces with a 4px Progress Green cap; the top bar is Progress Wash.
 
 ### Diet row
-The three diet screenshots, each under a 700 caption ("Adesão do dia", "Trocar alimento", "Cru → cozido"), in a wrapper
+The four diet screenshots, each under a 700 caption ("Adesão do dia", "Opções da refeição", "Trocar alimento",
+"Cru → cozido"), in a wrapper
 that is a named, focusable region ("Telas da dieta") so the keyboard can scroll it below 900px; columns min(75vw,
-340px) with scroll snap. From 900px the wrapper stops scrolling and the row becomes three equal columns.
+340px) with scroll snap. From 900px the wrapper stops scrolling and the row becomes four equal columns.
 
 ### Screenshot
 A real app capture, light and dark variants switched by `prefers-color-scheme`, served as responsive WebP with its

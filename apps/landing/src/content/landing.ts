@@ -13,6 +13,7 @@ export type Shot =
   | "exercicio"
   | "pdf-revisao"
   | "dieta-adesao"
+  | "dieta-opcoes"
   | "dieta-trocar"
   | "dieta-cru-cozido";
 
@@ -31,6 +32,8 @@ export const SHOT_ALT: Record<Shot, string> = {
   "pdf-revisao":
     "Tela inteira da revisão de um plano de treino importado em PDF: os treinos A a E, cada exercício encontrado na biblioteca com séries, repetições e o texto original do PDF embaixo, e o botão “Criar 5 rotinas”.",
   "dieta-adesao": "Dieta do dia: metas do plano, água e refeições marcadas como feitas, com “50% no plano”.",
+  "dieta-opcoes":
+    "Refeição 3 com as opções do protocolo (A · Tigela, B · Bolinho de Microondas, C · Lanche Rapido), cada uma com seus alimentos, e os botões “Marcar como feita”, “Não comi” e “Fugi do plano”.",
   "dieta-trocar": "Trocar alimento: equivalências de frutas tiradas do protocolo do nutricionista, com a quantidade de cada uma.",
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",
 };
@@ -135,8 +138,8 @@ export const pdfImport = {
 
 export const diet = {
   title: "A dieta do seu nutricionista, do jeito que foi escrita",
-  body: "Importe o PDF do protocolo e marque as refeições do dia. O Ascend acompanha a adesão ao plano, troca alimentos pelas equivalências do próprio protocolo e converte cru em cozido. Ele nunca inventa alimento, quantidade ou meta.",
-  shots: ["dieta-adesao", "dieta-trocar", "dieta-cru-cozido"] as Shot[],
+  body: "Importe o PDF do protocolo e marque as refeições do dia, escolhendo entre as opções que o nutricionista deu para cada uma. O Ascend acompanha a adesão ao plano, troca alimentos pelas equivalências do próprio protocolo e converte cru em cozido. Ele nunca inventa alimento, quantidade ou meta.",
+  shots: ["dieta-adesao", "dieta-opcoes", "dieta-trocar", "dieta-cru-cozido"] as Shot[],
 };
 
 export const faq: { title: string; items: { q: string; a: string; link?: string }[] } = {
