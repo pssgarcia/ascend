@@ -551,11 +551,14 @@ const dietCaption: Record<string, string> = {
     .split {
       grid-template-columns: 1fr minmax(0, 420px);
     }
-    /* The screenshots stand on one floor; the taller the screen, the higher its step. */
     .steps {
       grid-template-columns: repeat(3, 1fr);
       gap: 40px;
       align-items: end;
+    }
+    /* Each step sits higher than the one before; the first and last screens end on one line. */
+    .step-2 {
+      margin-bottom: 55%;
     }
     .pdf-steps li:nth-child(2) {
       margin-left: 2rem;
