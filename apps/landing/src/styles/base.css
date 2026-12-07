@@ -21,6 +21,7 @@ body {
 h1,
 h2,
 h3 {
+  text-wrap: balance;
   line-height: 1.15;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -29,6 +30,12 @@ h3 {
 
 p {
   margin: 0;
+  text-wrap: pretty;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
 }
 
 a {

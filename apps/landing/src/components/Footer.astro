@@ -1,12 +1,18 @@
 ---
 import { deleteAccountHref, PAGES } from "../lib/links";
+
+// Privacy, terms and support appear once their page exists (#154, landing.md L11), never as a 404.
+const built = new Set(Object.keys(import.meta.glob("../pages/*.astro")).map((p) => `/${p.slice(9, -6)}`));
+const links = [
+  { href: PAGES.privacy, label: "Privacidade" },
+  { href: PAGES.terms, label: "Termos de uso" },
+  { href: PAGES.support, label: "Suporte" },
+].filter((link) => built.has(link.href));
 ---
 
 <footer class="footer">
   <nav class="container links" aria-label="Rodapé">
-    <a href={PAGES.privacy}>Privacidade</a>
-    <a href={PAGES.terms}>Termos de uso</a>
-    <a href={PAGES.support}>Suporte</a>
+    {links.map((link) => <a href={link.href}>{link.label}</a>)}
     <a href={deleteAccountHref()}>Excluir conta</a>
   </nav>
 </footer>

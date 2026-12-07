@@ -22,3 +22,26 @@ describe("account buttons (landing.md L17)", () => {
     expect(loginHref("https://app.example")).toBe("https://app.example/login?from=landing");
   });
 });
+
+describe("small accent text (landing.md L25, WCAG 2.2 AA)", () => {
+  const rgb = (c: string) => {
+    const m = c.match(/^#(..)(..)(..)$/) ?? c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!m) throw new Error(c);
+    return m.slice(1, 4).map((v) => (c.startsWith("#") ? parseInt(v, 16) : Number(v)));
+  };
+  const alpha = (c: string) => Number(c.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1);
+  const lum = (c: number[]) =>
+    c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const ratio = (a: number[], b: number[]) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number];
+    return (x + 0.05) / (y + 0.05);
+  };
+
+  it("reads at 4.5:1 on the accent wash in both themes (badge, step numbers)", () => {
+    for (const p of [palettes.dark, palettes.light]) {
+      const a = alpha(p.accentSoft);
+      const wash = rgb(p.accentSoft).map((v, i) => v * a + rgb(p.bg)[i]! * (1 - a));
+      expect(ratio(rgb(p.accentStrong), wash)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

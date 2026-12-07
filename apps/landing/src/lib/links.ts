@@ -4,6 +4,9 @@
  */
 export const APP_ORIGIN = "https://ascend-one-amber.vercel.app";
 
+/** Where this site answers, for absolute URLs in link previews. Becomes the domain in #154. */
+export const SITE_ORIGIN = "https://ascend-treino.vercel.app";
+
 /** "Criar conta" and "Entrar" open the account gate on the matching form (landing.md L17, sync.md Y12). */
 export const signupHref = (origin: string = APP_ORIGIN) => `${origin}/signup?from=landing`;
 export const loginHref = (origin: string = APP_ORIGIN) => `${origin}/login?from=landing`;

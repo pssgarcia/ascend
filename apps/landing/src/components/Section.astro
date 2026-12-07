@@ -9,8 +9,10 @@ const { id, title, badge } = Astro.props;
 
 <section id={id} class="section" aria-labelledby={`${id}-title`}>
   <div class="container">
-    {badge ? <p class="badge">{badge}</p> : null}
-    <h2 id={`${id}-title`}>{title}</h2>
+    <h2 id={`${id}-title`}>
+      {title}{" "}
+      {badge ? <span class="badge">{badge}</span> : null}
+    </h2>
     <slot />
   </div>
 </section>
@@ -18,6 +20,7 @@ const { id, title, badge } = Astro.props;
 <style>
   .section {
     padding: clamp(56px, 8vw, 96px) 0;
+    scroll-margin-top: 64px;
     border-top: 1px solid var(--color-border);
   }
   h2 {
@@ -26,11 +29,12 @@ const { id, title, badge } = Astro.props;
   }
   .badge {
     display: inline-block;
-    margin-bottom: var(--space-sm);
+    vertical-align: middle;
+    margin-left: var(--space-sm);
     padding: 2px var(--space-md);
     border-radius: var(--radius-pill);
     background: var(--color-accent-soft);
-    color: var(--color-accent);
+    color: var(--color-accent-strong);
     font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.08em;

@@ -1,0 +1,29 @@
+---
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Página não encontrada · Ascend" description="Esta página não existe. Volte para o início do Ascend.">
+  <Header />
+  <main class="container missing">
+    <h1>Esta página não existe.</h1>
+    <p class="muted">O endereço pode estar errado ou a página saiu do ar.</p>
+    <a class="btn btn-primary" href="/">Voltar para o início</a>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .missing {
+    padding-block: clamp(64px, 12vw, 128px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-lg);
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    max-width: 18ch;
+  }
+</style>

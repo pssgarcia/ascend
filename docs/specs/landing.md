@@ -69,7 +69,9 @@ Milestone: "Landing page" (#7).
 ## Pages and sections
 
 - L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: privacy, terms,
-  support and account deletion (`app.<domain>/delete-account`). No blog in the first version.
+  support and account deletion (`app.<domain>/delete-account`); a footer link appears only once its page exists, never
+  as a dead link (#154). An unknown address shows a pt-BR "page not found" with a link home. The header stays at the
+  top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, a real still of the
   active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); benefits,
   each tied to an L7 fact; AI Coach "Em breve" (L10); offline; PDF import (showing the review step); diet
