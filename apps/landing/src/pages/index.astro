@@ -139,6 +139,7 @@ const dietCaption: Record<string, string> = {
       <div class="next-step">
         <p class="rule">{coach.rule}</p>
         <p class="text muted">{coach.lead}</p>
+        <div class="coach-split">
         <dl class="coach">
           {
             coach.items.map((item) => (
@@ -149,6 +150,8 @@ const dietCaption: Record<string, string> = {
             ))
           }
         </dl>
+        <Screenshot shot={coach.shot} sizes="(min-width: 900px) 360px, 90vw" class="coach-shot" />
+        </div>
         <p class="note muted">{coach.note}</p>
       </div>
     </Section>
@@ -484,9 +487,17 @@ const dietCaption: Record<string, string> = {
     max-width: 22ch;
     margin-bottom: var(--space-lg);
   }
-  .coach {
+  .coach-split {
     margin: var(--space-xl) 0 var(--space-lg);
     display: grid;
+    gap: 40px;
+  }
+  .coach {
+    margin: 0;
+    display: grid;
+  }
+  :global(.coach-shot) {
+    max-width: 360px;
   }
   .coach > div {
     padding: var(--space-md) 0;
@@ -657,9 +668,10 @@ const dietCaption: Record<string, string> = {
     .ledger li:nth-child(4) {
       padding-left: 6rem;
     }
-    .coach {
-      grid-template-columns: 1fr 1fr;
-      column-gap: 48px;
+    .coach-split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+      gap: 56px;
+      align-items: start;
     }
     .row-shots-wrap {
       overflow: visible;

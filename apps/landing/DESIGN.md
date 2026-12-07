@@ -265,7 +265,7 @@ than the last, all three screen stacks ending on one line. The benefits ledger i
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
 At 900px and up the PDF and benefits sections split into text and a screenshot column up to 420px, the Coach terms
-take two columns, and the diet screenshots sit in a row of four. Below 900px everything stacks and the diet row
+sit beside a Coach screenshot up to 360px, and the diet screenshots sit in a row of four. Below 900px everything stacks and the diet row
 scrolls sideways with scroll snap.
 
 Inside sections the spacing steps are the app's: 4, 8, 12, 16, 24 and 32px; larger structural gaps are 40px and 56px.
@@ -335,8 +335,9 @@ the value is a 12rem column aligned on the baseline and each row indents 2rem fu
 ### Coach step
 The step not built yet: a block with a 2px dashed Card Edge outline and a 4px dashed Progress Green top edge, padding
 clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line, a muted intro, a definition list of 700 terms
-with muted one-line descriptions separated by hairlines (two columns from 900px), and a small muted note that the
-Coach is outside the free tracker.
+with muted one-line descriptions separated by hairlines, beside a real Coach conversation ("Quanto meus exercícios
+principais evoluíram nas últimas semanas?", up to 360px; from 900px the terms take one column and the screenshot sits
+to their right, below that it follows them), and a small muted note that the Coach is outside the free tracker.
 
 ### Summit bars
 Four decorative bars in the final band, bottom-aligned, 6px apart, up to 72px wide, at 25, 50, 75 and 100% of a 120px

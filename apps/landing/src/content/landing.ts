@@ -15,7 +15,8 @@ export type Shot =
   | "dieta-adesao"
   | "dieta-opcoes"
   | "dieta-trocar"
-  | "dieta-cru-cozido";
+  | "dieta-cru-cozido"
+  | "coach-evolucao";
 
 /** What each screenshot shows, for its alt text (L25). */
 export const SHOT_ALT: Record<Shot, string> = {
@@ -35,6 +36,8 @@ export const SHOT_ALT: Record<Shot, string> = {
   "dieta-opcoes":
     "Refeição 3 com as opções do protocolo (A · Tigela, B · Bolinho de Microondas, C · Lanche Rapido), cada uma com seus alimentos, e os botões “Marcar como feita”, “Não comi” e “Fugi do plano”.",
   "dieta-trocar": "Trocar alimento: equivalências de frutas tiradas do protocolo do nutricionista, com a quantidade de cada uma.",
+  "coach-evolucao":
+    "Conversa com o Coach: à pergunta “Quanto meus exercícios principais evoluíram nas últimas semanas?”, ele responde que pernas e costas evoluíram mais, com as cargas e repetições de cada exercício e as datas, e aponta que peito é o grupo com menos volume no período.",
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",
 };
 
@@ -119,6 +122,7 @@ export const coach = {
     },
   ],
   rule: "Quem decide a carga é o método, não a IA.",
+  shot: "coach-evolucao" as Shot,
   note: "O Coach chega depois e não faz parte do rastreador gratuito.",
 };
 
