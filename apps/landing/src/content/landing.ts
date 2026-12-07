@@ -115,11 +115,6 @@ export const coach = {
   note: "O Coach chega depois e não faz parte do rastreador gratuito.",
 };
 
-export const offline = {
-  title: "Funciona sem sinal",
-  body: "Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal. Uma cópia vai para a nuvem depois, nunca no meio do treino.",
-};
-
 export const pdfImport = {
   title: "Traga o PDF do seu treinador",
   body: "Sem digitar exercício por exercício: o plano vira rotinas no próprio celular.",
@@ -142,7 +137,7 @@ export const faq: { title: string; items: { q: string; a: string; link?: string 
   items: [
     {
       q: "Funciona sem sinal na academia?",
-      a: "Sim. Depois da primeira vez que você entra, os treinos funcionam sem sinal, e a cópia na nuvem espera a conexão voltar.",
+      a: "Sim. Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal. Uma cópia vai para a nuvem depois, nunca no meio do treino.",
     },
     {
       q: "Quem decide a próxima carga?",

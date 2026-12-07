@@ -4,7 +4,7 @@ import Header from "../components/Header.astro";
 import Screenshot from "../components/Screenshot.astro";
 import Section from "../components/Section.astro";
 import SignupCta from "../components/SignupCta.astro";
-import { benefits, coach, diet, faq, finalBand, hero, howItWorks, offline, pdfImport } from "../content/landing";
+import { benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport } from "../content/landing";
 import Base from "../layouts/Base.astro";
 import mark from "@ascend/brand/mark.svg?raw";
 import { deleteAccountHref } from "../lib/links";
@@ -99,10 +99,6 @@ const dietCaption: Record<string, string> = {
         </ol>
         <Screenshot shot={benefits.shot} class="side-shot" />
       </div>
-    </Section>
-
-    <Section id="sem-sinal" title={offline.title}>
-      <p class="statement">{offline.body}</p>
     </Section>
 
     <Section id="dieta" title={diet.title}>
@@ -381,14 +377,6 @@ const dietCaption: Record<string, string> = {
     color: var(--color-accent-strong);
   }
 
-  .statement {
-    font-size: clamp(1.25rem, 2.8vw, 1.875rem);
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    line-height: 1.35;
-    max-width: 34ch;
-  }
-
   .row-shots-wrap {
     margin-top: 40px;
     overflow-x: auto;
@@ -563,26 +551,11 @@ const dietCaption: Record<string, string> = {
     .split {
       grid-template-columns: 1fr minmax(0, 420px);
     }
+    /* The screenshots stand on one floor; the taller the screen, the higher its step. */
     .steps {
       grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: auto auto;
-      column-gap: 40px;
-      row-gap: 0;
-    }
-    /* The text caps climb; the screenshots share one top line (subgrid rows). */
-    .step {
-      grid-row: span 2;
-      grid-template-rows: subgrid;
-      row-gap: var(--space-xl);
-    }
-    .step-text {
-      align-self: start;
-    }
-    .step-1 .step-text {
-      margin-top: 160px;
-    }
-    .step-2 .step-text {
-      margin-top: 80px;
+      gap: 40px;
+      align-items: end;
     }
     .pdf-steps li:nth-child(2) {
       margin-left: 2rem;

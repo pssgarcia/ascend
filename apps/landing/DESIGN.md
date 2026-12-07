@@ -67,12 +67,6 @@ typography:
     fontWeight: 800
     lineHeight: 1
     letterSpacing: "-0.03em"
-  statement:
-    fontFamily: "Manrope, system-ui, sans-serif"
-    fontSize: "clamp(1.25rem, 2.8vw, 1.875rem)"
-    fontWeight: 700
-    lineHeight: 1.35
-    letterSpacing: "-0.015em"
   title:
     fontFamily: "Manrope, system-ui, sans-serif"
     fontSize: "1.25rem"
@@ -246,7 +240,6 @@ colour of its own, so it cannot drift from the app. Amber text uses Record Ink, 
 - **Rule** (800, clamp 1.5–2.25rem, 1.15, -0.025em, at most 22ch): the Coach's leading line, "Quem decide a carga é o
   método, não a IA."
 - **Ledger value** (800, clamp 1.75–2.25rem, 1, -0.03em, Progress Strong): the value column of the benefits ledger.
-- **Statement** (700, clamp 1.25–1.875rem, 1.35, at most 34ch): the offline promise, the section's only text.
 - **Title** (800, 1.25rem, 1.15): step and benefit titles.
 - **Lead** (400, clamp 1.0625–1.25rem, 34–36ch): the motto under the hero title.
 - **Body** (400, 1rem, 1.55): paragraphs; section intros step up to 1.125rem and stop at 60ch; FAQ answers at 65ch.
@@ -256,19 +249,19 @@ colour of its own, so it cannot drift from the app. Amber text uses Record Ink, 
 
 ### Named Rules
 **The Two Weights Rule.** Headings and numbers are 800 and reading text is 400. 700 is the one middle weight, reserved
-for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name lead-ins) and the offline statement.
+for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name lead-ins).
 
 ## Layout
 
 A single centred column, 1120px wide at most with 16px side padding. Section order: hero, "Como funciona", PDF import,
-benefits, offline, diet, Coach ("Em breve"), FAQ, final band. Sections breathe with clamp(56px, 8vw, 96px) above and
+benefits, diet, Coach ("Em breve"), FAQ, final band. Sections breathe with clamp(56px, 8vw, 96px) above and
 below and a hairline rule on top; the final band takes clamp(64px, 9vw, 112px).
 
 The page climbs. Under 900px the hero steps stack as three bars of growing width (76%, 88%, 100%); from 900px they stand
 on the hero's floor, which fills the viewport (at least 620px), in columns 1 : 1 : 1.25 at 190, 260 and 340px tall;
 from 1200px the columns go 1 : 1 : 1.4 and the heights follow the viewport (clamp 190–260, 290–400, 420–600px, by
-`svh`), the peak reaching mid-height beside the copy. "Como funciona" becomes three columns from 900px, each step 80px
-higher than the last (offsets 160, 80, 0) while the screenshots share one top line (CSS subgrid). The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
+`svh`), the peak reaching mid-height beside the copy. "Como funciona" becomes three columns from 900px, the three
+screenshots standing on one floor (bottom-aligned), so each step's height follows its screen. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
 At 900px and up the PDF and benefits sections split into text and a screenshot column up to 420px, the Coach terms
@@ -324,8 +317,8 @@ timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hid
 
 ### "Como funciona" steps
 Three steps, each a 4px Progress Green cap over a Title, a muted line and a screenshot (up to 420px). No numbers and no
-circles: the text caps rise (160/80/0px offsets from 900px) and carry the order; the three screenshots stay aligned on
-one top line.
+circles. From 900px the three screenshots end on one line (bottom-aligned); the caps sit wherever each screen's height
+puts them.
 
 ### PDF import steps
 A one-line intro, then three stacked blocks (Import, the app finds each exercise, you review and save) on the rising

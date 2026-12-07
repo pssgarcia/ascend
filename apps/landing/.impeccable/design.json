@@ -170,10 +170,6 @@
         "displayName": "Ledger value",
         "purpose": "The value column of the benefits ledger, in Progress Strong."
       },
-      "statement": {
-        "displayName": "Statement",
-        "purpose": "The offline promise, 700, at most 34ch."
-      },
       "title": {
         "displayName": "Title",
         "purpose": "Step and benefit titles."
@@ -330,7 +326,7 @@
       },
       {
         "name": "The Two Weights Rule",
-        "body": "Headings and numbers are 800 and reading text is 400. 700 is the one middle weight, reserved for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name lead-ins) and the offline statement.",
+        "body": "Headings and numbers are 800 and reading text is 400. 700 is the one middle weight, reserved for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name lead-ins).",
         "section": "typography"
       },
       {

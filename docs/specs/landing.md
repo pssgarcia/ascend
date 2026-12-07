@@ -79,7 +79,7 @@ Milestone: "Landing page" (#7).
   of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
   load with "Hora de subir", and records); how it works (three steps, each a real screenshot with the app's words);
   PDF import (showing the review step); benefits, each tied to an L7 fact, beside the real still of the active workout
-  showing a hint; offline; diet (adherence, not prescription), right after the training sections because it is the
+  showing a hint; diet (adherence, not prescription), right after the training sections because it is the
   second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
   primary button; footer. The page reads as a climb: each block is a step up from the one before.
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
