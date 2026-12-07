@@ -7,8 +7,6 @@ import {
   dietDate,
   emptyDietDay,
   freeMealStatus,
-  macroKcal,
-  macroMismatch,
   mealChoice,
   mealOutcome,
   nextDietMeal,
@@ -114,13 +112,6 @@ describe("numbers from the protocol", () => {
     expect(supplementDose(creatine!, 73)).toEqual({ amount: 7.5, unit: "g" });
     expect(supplementDose(creatine!, undefined)).toBeUndefined();
     expect(supplementDose(vitD!, 80)).toBeUndefined();
-  });
-
-  it("flags macros that do not add up to the stated kcal", () => {
-    expect(macroKcal({ carbsG: 210, proteinG: 180, fatG: 55 })).toBe(2055);
-    expect(macroMismatch({ kcal: 2100, carbsG: 210, proteinG: 180, fatG: 55 })).toEqual({ stated: 2100, fromMacros: 2055 });
-    expect(macroMismatch({ kcal: 2060, carbsG: 210, proteinG: 180, fatG: 55 })).toBeUndefined();
-    expect(macroMismatch({ kcal: 2100 })).toBeUndefined();
   });
 
   it("cooked and raw weights", () => {

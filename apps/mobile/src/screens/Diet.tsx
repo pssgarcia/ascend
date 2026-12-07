@@ -3,7 +3,6 @@ import {
   cookedWeight,
   dayAdherence,
   dietDate,
-  macroMismatch,
   mealChoice,
   mealOutcome,
   nextDietMeal,
@@ -565,7 +564,6 @@ function CookCalculator({ protocol }: { protocol: DietProtocol }) {
 
 function PlanSheet({ visible, protocol, onClose, onImport, onEdit, onRename, onDelete }: { visible: boolean; protocol: DietProtocol; onClose: () => void; onImport: () => void; onEdit: () => void; onRename: (name: string) => void; onDelete: () => void }) {
   const tg = protocol.targets;
-  const mismatch = macroMismatch(tg);
   const parts = [
     tg.carbsG !== undefined ? `${t("Carbs")} ${fmtNum(tg.carbsG, 0)} g` : undefined,
     tg.proteinG !== undefined ? `${t("Protein")} ${fmtNum(tg.proteinG, 0)} g` : undefined,
@@ -593,14 +591,6 @@ function PlanSheet({ visible, protocol, onClose, onImport, onEdit, onRename, onD
       {tg.kcal ? <T style={{ fontWeight: "600" }}>{`${fmtNum(tg.kcal, 0)} kcal`}</T> : null}
       {parts.length ? <T v="small" color={colors.muted}>{parts.join(" · ")}</T> : null}
       {protocol.waterMl ? <T v="small" color={colors.muted}>{t("Water: at least {l} L a day", { l: fmtNum(protocol.waterMl / 1000, 2) })}</T> : null}
-      {mismatch ? (
-        <View style={{ flexDirection: "row", gap: space.sm, backgroundColor: colors.warnSoft, borderRadius: radius.md, padding: space.md }}>
-          <Icon name="info" size={18} color={colors.warn} />
-          <T v="small" style={{ flex: 1 }}>
-            {t("The macros add up to {a} kcal and the plan says {b}. It may be rounding; if in doubt, ask your nutritionist.", { a: fmtNum(mismatch.fromMacros, 0), b: fmtNum(mismatch.stated, 0) })}
-          </T>
-        </View>
-      ) : null}
       <T v="small" color={colors.faint}>{t("Edit to fix or update this plan; when your nutritionist sends a new plan, import its PDF. Days already logged are kept.")}</T>
     </Sheet>
   );

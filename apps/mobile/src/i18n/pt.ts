@@ -886,7 +886,6 @@ const pt: Record<string, string> = {
   "Import a new PDF": "Importar um PDF novo",
   "Since {date}": "Desde {date}",
   "Water: at least {l} L a day": "Água: no mínimo {l} L por dia",
-  "The macros add up to {a} kcal and the plan says {b}. It may be rounding; if in doubt, ask your nutritionist.": "Os macros somam {a} kcal e o plano diz {b}. Pode ser arredondamento; se tiver dúvida, confira com seu nutricionista.",
   "{n} meal off the plan today.": "{n} refeição fora do plano hoje.",
   "{n} meals off the plan today.": "{n} refeições fora do plano hoje.",
   "{n} per week": "{n} por semana",

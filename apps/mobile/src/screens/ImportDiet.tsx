@@ -1,6 +1,5 @@
 import {
   dietDate,
-  macroMismatch,
   parseDietPlan,
   parseEquivalenceTables,
   parseFoodAmount,
@@ -24,7 +23,7 @@ import { foodLine } from "../lib/diet";
 import { fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { Button, Card, Chip, IconButton, NavHeader, Row, Screen, Spinner, T, TextField, useConfirm } from "../ui/kit";
-import { colors, radius, space } from "../ui/theme";
+import { colors, space } from "../ui/theme";
 
 /** A meal or supplement in the editor; `id` is set when it came from the saved protocol (edit mode). */
 type Meal = DietMealDraft;
@@ -273,7 +272,6 @@ export default function ImportDiet() {
     );
   }
 
-  const mismatch = macroMismatch(review.targets);
   const free = review.freeMeal;
   return (
     <Screen
@@ -329,14 +327,6 @@ export default function ImportDiet() {
               />
             </View>
           </View>
-          {mismatch ? (
-            <View style={{ flexDirection: "row", gap: space.sm, backgroundColor: colors.warnSoft, borderRadius: radius.md, padding: space.md }}>
-              <Icon name="info" size={18} color={colors.warn} />
-              <T v="small" style={{ flex: 1 }}>
-                {t("The macros add up to {a} kcal and the plan says {b}. It may be rounding; if in doubt, ask your nutritionist.", { a: fmtNum(mismatch.fromMacros, 0), b: fmtNum(mismatch.stated, 0) })}
-              </T>
-            </View>
-          ) : null}
         </View>
 
         <View style={{ gap: space.sm }}>

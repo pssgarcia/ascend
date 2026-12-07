@@ -318,19 +318,6 @@ export function supplementDose(s: DietSupplement, bodyweightKg: number | undefin
   return { amount: Math.round(((bodyweightKg / s.perKg.perKg) * s.perKg.amount) * 2) / 2, unit: s.perKg.unit };
 }
 
-/** Energy implied by the macro targets (4/4/9 kcal per gram). */
-export function macroKcal(t: MacroTargets): number | undefined {
-  if (t.carbsG === undefined || t.proteinG === undefined || t.fatG === undefined) return undefined;
-  return Math.round(t.carbsG * 4 + t.proteinG * 4 + t.fatG * 9);
-}
-
-/** When the macros do not add up to the stated kcal (more than 1.5% apart), both numbers; otherwise undefined. */
-export function macroMismatch(t: MacroTargets): { stated: number; fromMacros: number } | undefined {
-  const fromMacros = macroKcal(t);
-  if (fromMacros === undefined || !t.kcal) return undefined;
-  return Math.abs(fromMacros - t.kcal) / t.kcal > 0.015 ? { stated: t.kcal, fromMacros } : undefined;
-}
-
 export function cookedWeight(rawG: number, lossPct: number): number {
   return Math.round(rawG * (1 - lossPct / 100));
 }
