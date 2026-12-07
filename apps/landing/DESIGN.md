@@ -219,7 +219,7 @@ and one amber that means "record".
 - **Rule** (`rule-night` / `rule-day`): hairlines between sections, under the header, between ledger rows, Coach terms
   and FAQ items; also the unfilled track of the scroll rail.
 - **Chalk / Graphite** (`chalk` / `graphite`): headings, numbers and body text.
-- **Slate Mist / Slate Deep** (`slate-mist` / `slate-deep`): supporting paragraphs, step bodies, the free line, footer
+- **Slate Mist / Slate Deep** (`slate-mist` / `slate-deep`): supporting paragraphs, step bodies, footer
   links (4.6:1 on Step Peak in light, the lowest pairing on the page).
 
 ### Named Rules
@@ -251,7 +251,7 @@ colour of its own, so it cannot drift from the app. Amber text uses Record Ink, 
 - **Lead** (400, clamp 1.0625–1.25rem, 34–36ch): the motto under the hero title.
 - **Body** (400, 1rem, 1.55): paragraphs; section intros step up to 1.125rem and stop at 60ch; FAQ answers at 65ch.
 - **Emphasis** (700, 1.0625rem): FAQ questions. Diet captions and Coach terms are 700 at body size.
-- **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the free line, the Coach note, the
+- **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the Coach note, the
   footer) is 400 at 0.875rem.
 
 ### Named Rules
@@ -268,7 +268,7 @@ The page climbs. Under 900px the hero steps stack as three bars of growing width
 on the hero's floor, which fills the viewport (at least 620px), in columns 1 : 1 : 1.25 at 190, 260 and 340px tall;
 from 1200px the columns go 1 : 1 : 1.4 and the heights follow the viewport (clamp 190–260, 290–400, 420–600px, by
 `svh`), the peak reaching mid-height beside the copy. "Como funciona" becomes three columns from 900px, each step 80px
-higher than the last (offsets 160, 80, 0). The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
+higher than the last (offsets 160, 80, 0) while the screenshots share one top line (CSS subgrid). The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
 At 900px and up the PDF and benefits sections split into text and a screenshot column up to 420px, the Coach terms
@@ -291,7 +291,7 @@ app's world.
 
 Square steps and soft media. Every step (hero stairs, "Como funciona" steps, summit bars, the Coach outline) is a
 square-cornered block with a 4px top cap. Screenshots use a 16px corner; buttons and badges are full pills; the rail's
-marker is a 16px dot. Screenshots are never masked into a device shape.
+climber is a 36px circle. Screenshots are never masked into a device shape.
 
 ## Components
 
@@ -300,7 +300,7 @@ Tactile and confident: actions are big, rounded and filled; steps are square, fl
 ### Buttons
 - **Shape:** full pill (999px).
 - **Primary:** Progress Green fill with Progress Ink text, 700 weight, 44px tall in the header and 52px (1.0625rem) for
-  "Criar conta grátis" in the hero and the final band, always followed by the free line in small muted text.
+  "Criar conta grátis" in the hero and the final band, with no extra line under it.
 - **Quiet:** text-only "Entrar" in the header, Chalk/Graphite text, same height as the primary.
 - **Outline:** text colour with a 1px Card Edge border, for a page's own action when the header already shows the
   filled one (the 404's "Voltar para o início").
@@ -319,12 +319,18 @@ Body at most 32ch. Padding 16/16/24px on phone, 24/24/32px from 900px. Heights a
 
 ### Scroll rail
 A fixed 4px rail at the page's left edge, shown only from 1200px, on the Rule colour. A Progress Green fill grows from
-the bottom (4% to 100%) on a CSS scroll timeline over the root, topped by a 16px Progress Green dot. Where scroll
+the bottom (4% to 100%) on a CSS scroll timeline over the root, topped by a climber: the Ascend mark in Progress Green inside a 36px circle on the page ground with a 2px green ring. Where scroll
 timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hidden`).
 
 ### "Como funciona" steps
 Three steps, each a 4px Progress Green cap over a Title, a muted line and a screenshot (up to 420px). No numbers and no
-circles: the rise (160/80/0px offsets from 900px) carries the order.
+circles: the text caps rise (160/80/0px offsets from 900px) and carry the order; the three screenshots stay aligned on
+one top line.
+
+### PDF import steps
+A one-line intro, then three stacked blocks (Import, the app finds each exercise, you review and save) on the rising
+step surfaces (Card, Step Mid, Step Peak), each with a 4px Progress Green cap, indented 0/2/4rem from 900px. Text and the
+review screenshot are top-aligned. No link to the diet here.
 
 ### Benefits ledger
 An ordered list with a hairline above the first row and below every row. Each row pairs a Ledger value ("1 treino",
@@ -371,7 +377,7 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
 - **Do** show order and progress by height and rising tone (Card, Step Mid, Step Peak) with a 4px cap, not by numbered circles.
 - **Do** keep amber to the record step, as a Record Amber edge and Record Ink text.
 - **Do** show the product with real screenshots in both theme captures, cropped to the UI.
-- **Do** keep one filled Progress Green action per view, and pair "Criar conta grátis" with the free line.
+- **Do** keep one filled Progress Green action per view.
 - **Do** keep reading text within 60–65ch and headings at 800 with tight tracking; headings balance their lines and
   paragraphs avoid a lone last word (`text-wrap`).
 

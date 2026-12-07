@@ -35,7 +35,6 @@ export const hero = {
   title: "Saiba exatamente o que fazer no próximo treino.",
   lead: "O Ascend é um rastreador de treino que abre no navegador do celular. Em cada série, ele mostra o que superar do seu último treino.",
   cta: "Criar conta grátis",
-  free: "Grátis. Só precisa de um e-mail.",
   /** The hero's staircase: each step is a rule the app applies, in its own words (L7). */
   steps: [
     { label: "Repetição", value: "+1 rep", body: "Meta de hoje: 1 rep a mais que no último treino." },
@@ -123,9 +122,13 @@ export const offline = {
 
 export const pdfImport = {
   title: "Traga o PDF do seu treinador",
-  body: "Importe o plano em PDF no próprio celular. O Ascend encontra cada exercício na biblioteca e mostra o que achou ao lado do texto do PDF. Você confere tudo antes de salvar as rotinas.",
+  body: "Sem digitar exercício por exercício: o plano vira rotinas no próprio celular.",
+  steps: [
+    { title: "Importe o PDF", body: "Escolha o arquivo que o treinador mandou." },
+    { title: "O Ascend encontra cada exercício", body: "Ele procura na biblioteca e mostra o que achou ao lado do texto do PDF." },
+    { title: "Você confere e salva", body: "Nada vira rotina antes de você revisar." },
+  ],
   shot: "pdf-revisao" as Shot,
-  dietLink: "O PDF da dieta do nutricionista também entra assim.",
 };
 
 export const diet = {

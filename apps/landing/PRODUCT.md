@@ -50,7 +50,7 @@ Three things together, in this order of weight:
 - The page states only facts already true in the app and quotes the app's exact pt-BR strings (spec L7).
 - Never on the page (spec L8, L9): Ascend Pro, plans, prices, trials, routine limits; user counts, ratings,
   testimonials, partner logos; store badges or store promises; an APK download; diet advice, calorie or medical claims;
-  marketing buzzwords. The account and the tracker are free ("Grátis. Só precisa de um e-mail."; "O rastreador é
+  marketing buzzwords. The account and the tracker are free ("Criar conta grátis"; "O rastreador é
   gratuito: …") — never "por enquanto" or "plano gratuito". The AI Coach will be paid (Ascend Pro), so no free claim
   covers it; its section says it "não faz parte do rastreador gratuito" without naming a plan or price (D133).
 - Open: the domain (not bought), legal pages (#154), web analytics and click events (#151–#153).

@@ -6,6 +6,7 @@ import Section from "../components/Section.astro";
 import SignupCta from "../components/SignupCta.astro";
 import { benefits, coach, diet, faq, finalBand, hero, howItWorks, offline, pdfImport } from "../content/landing";
 import Base from "../layouts/Base.astro";
+import mark from "@ascend/brand/mark.svg?raw";
 import { deleteAccountHref } from "../lib/links";
 
 const dietCaption: Record<string, string> = {
@@ -19,7 +20,9 @@ const dietCaption: Record<string, string> = {
   title="Ascend: saiba o que fazer no próximo treino"
   description="Rastreador de treino que mostra a meta de cada série para você superar o último treino. Grátis, funciona sem sinal e importa o PDF do seu treinador."
 >
-  <div class="rail" aria-hidden="true"><span></span></div>
+  <div class="rail" aria-hidden="true">
+    <span><i class="rail-mark" set:html={mark} /></span>
+  </div>
   <Header />
   <main id="conteudo">
     <section class="hero" aria-labelledby="hero-title">
@@ -47,8 +50,10 @@ const dietCaption: Record<string, string> = {
         {
           howItWorks.steps.map((step, i) => (
             <li class={`step step-${i + 1}`}>
-              <h3>{step.title}</h3>
-              <p class="muted">{step.body}</p>
+              <div class="step-text">
+                <h3>{step.title}</h3>
+                <p class="muted">{step.body}</p>
+              </div>
               <Screenshot shot={step.shot} />
             </li>
           ))
@@ -57,10 +62,19 @@ const dietCaption: Record<string, string> = {
     </Section>
 
     <Section id="importar-pdf" title={pdfImport.title}>
-      <div class="split">
-        <div class="text">
-          <p class="muted">{pdfImport.body}</p>
-          <p class="more"><a href="#dieta">{pdfImport.dietLink}</a></p>
+      <div class="split pdf">
+        <div>
+          <p class="text muted">{pdfImport.body}</p>
+          <ol class="pdf-steps">
+            {
+              pdfImport.steps.map((step) => (
+                <li>
+                  <h3>{step.title}</h3>
+                  <p class="muted">{step.body}</p>
+                </li>
+              ))
+            }
+          </ol>
         </div>
         <Screenshot shot={pdfImport.shot} class="side-shot" />
       </div>
@@ -183,15 +197,28 @@ const dietCaption: Record<string, string> = {
       height: 12%;
       background: var(--color-accent);
     }
-    .rail span::before {
-      content: "";
+    /* The climber: the Ascend mark rides the top of the fill. */
+    .rail-mark {
       position: absolute;
-      top: -6px;
-      left: -6px;
-      width: 16px;
-      height: 16px;
+      top: -18px;
+      left: -16px;
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
       border-radius: 50%;
-      background: var(--color-accent);
+      background: var(--color-bg);
+      border: 2px solid var(--color-accent);
+    }
+    .rail-mark :global(svg) {
+      width: 20px;
+      height: 20px;
+    }
+    .rail-mark :global(path) {
+      stroke: var(--color-accent);
+    }
+    .rail-mark :global(rect) {
+      fill: var(--color-accent);
     }
     @supports (animation-timeline: scroll()) {
       .rail span {
@@ -288,8 +315,27 @@ const dietCaption: Record<string, string> = {
     max-width: 60ch;
     font-size: 1.125rem;
   }
-  .more {
-    margin-top: var(--space-md);
+  .pdf-steps {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-xl) 0 0;
+    display: grid;
+    gap: var(--space-md);
+  }
+  .pdf-steps li {
+    background: var(--color-card);
+    border-top: 4px solid var(--color-accent);
+    padding: var(--space-lg);
+  }
+  .pdf-steps li:nth-child(2) {
+    background: var(--color-surface2);
+  }
+  .pdf-steps li:nth-child(3) {
+    background: var(--color-surface3);
+  }
+  .pdf-steps h3 {
+    font-size: 1.125rem;
+    margin-bottom: var(--space-xs);
   }
 
   .steps {
@@ -300,13 +346,12 @@ const dietCaption: Record<string, string> = {
     gap: 56px;
   }
   .step {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    gap: var(--space-xl);
+  }
+  .step-text {
     border-top: 4px solid var(--color-accent);
     padding-top: var(--space-lg);
-  }
-  .step > p.muted {
-    margin-bottom: var(--space-xl);
   }
   .step :global(.shot) {
     max-width: 420px;
@@ -520,15 +565,33 @@ const dietCaption: Record<string, string> = {
     }
     .steps {
       grid-template-columns: repeat(3, 1fr);
-      gap: 40px;
-      align-items: start;
+      grid-template-rows: auto auto;
+      column-gap: 40px;
+      row-gap: 0;
     }
-    /* Each step of "Como funciona" sits higher than the one before. */
-    .step-1 {
+    /* The text caps climb; the screenshots share one top line (subgrid rows). */
+    .step {
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      row-gap: var(--space-xl);
+    }
+    .step-text {
+      align-self: start;
+    }
+    .step-1 .step-text {
       margin-top: 160px;
     }
-    .step-2 {
+    .step-2 .step-text {
       margin-top: 80px;
+    }
+    .pdf-steps li:nth-child(2) {
+      margin-left: 2rem;
+    }
+    .pdf-steps li:nth-child(3) {
+      margin-left: 4rem;
+    }
+    .split.pdf {
+      align-items: start;
     }
     .ledger li {
       grid-template-columns: 12rem minmax(0, 1fr);
