@@ -83,14 +83,36 @@ export const benefits = {
   ],
 };
 
-/** L10: same promise as the app's "Em breve" screen (coach.md AI18). */
+/** L10: only what Contract A gives (coach.md AI1–AI16); never available today, never deciding a load. */
 export const coach = {
   badge: "Em breve",
   title: "Coach de IA",
+  lead: "Um coach que conhece cada treino que você registrou. Ele explica o método do Ascend; não inventa carga.",
   items: [
-    "Lê o seu histórico de verdade: cada treino que você registrou.",
-    "Explica, em palavras simples, por que a sua próxima carga é essa.",
-    "Se você pedir, se algo doer ou se faltar o aparelho, pode sugerir trocar um exercício. Você confirma.",
+    {
+      title: "Lê o seu histórico de verdade",
+      body: "Volume, frequência, desequilíbrios entre grupos musculares e tendências, a partir de cada treino que você registrou.",
+    },
+    {
+      title: "Explica a próxima carga",
+      body: "Em palavras simples, por que a carga do próximo treino é essa. Quem decide é o método; o coach explica.",
+    },
+    {
+      title: "Responde as suas perguntas",
+      body: "Respostas curtas, com a conclusão primeiro. Se precisar de mais contexto, faz no máximo uma pergunta.",
+    },
+    {
+      title: "Sugere uma troca quando você precisa",
+      body: "Se você pedir, se algo doer ou se faltar o aparelho, sugere trocar um exercício por outro do mesmo músculo, com o equipamento que você tem. Você confirma.",
+    },
+    {
+      title: "Só fala do que está nos seus dados",
+      body: "Cada afirmação se apoia nos seus treinos. Ele nunca altera um treino que você já concluiu.",
+    },
+    {
+      title: "Seus dados protegidos",
+      body: "Os treinos vão só para um provedor de IA que não guarda os dados nem treina com eles. As conversas ficam no seu celular.",
+    },
   ],
   rule: "Quem decide a carga é o método, não a IA.",
 };

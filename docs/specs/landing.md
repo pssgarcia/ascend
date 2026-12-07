@@ -54,11 +54,15 @@ Milestone: "Landing page" (#7).
 
 ## AI Coach section
 
-- L10 The Coach has its own section, after "how it works", marked "Em breve", with no date, no form and no plan
-  named. It says: it reads the person's real history; it explains why the next load is that one; it can suggest
-  swapping one exercise when the person asks, or mentions pain or missing equipment, and the person confirms it. It closes with the rule that the
-  method decides the load, not the AI (`coach.md`, D95). It never says the Coach is available today or that it
-  decides loads.
+- L10 The Coach is one of Ascend's differences and has its own detailed section, after "how it works", marked "Em
+  breve" until it is released to everyone, with no date, no form and no plan named. It may detail only what Contract A
+  gives (`coach.md` AI1–AI16): it reads the person's real history (volume, frequency, imbalances, trends); it explains
+  why the next load is that one; it answers questions briefly, conclusion first, asking at most one question back; it
+  can suggest swapping one exercise for one of the same muscle with the person's equipment, when the person asks or
+  mentions pain or missing equipment, and the person confirms it; every claim rests on the person's own data and it
+  never changes a completed workout; training data goes only to a provider that keeps none and does not train on it,
+  and conversations stay on the phone. It closes with the rule that the method decides the load, not the AI (D95). It
+  never says the Coach is available today or that it decides or suggests loads.
 
 ## Pages and sections
 

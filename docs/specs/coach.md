@@ -64,5 +64,6 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
 - AI18 An account without the coach opens the Coach to a "Coming soon" screen that promises only what Contract A
   gives, in the same words as the landing's Coach section (`landing.md` L10): it reads the person's real history, it
   explains why the next load is that one, it can suggest swapping one exercise (when asked, or for pain or missing
-  equipment) and the person confirms it, and the method decides the load, not the AI. It never says the coach
-  decides or suggests loads, and never names Ascend Pro, a plan, a subscription, a price or a date.
+  equipment) and the person confirms it, and the method decides the load, not the AI. The landing's section may
+  detail these further, within AI1–AI16. It never says the coach decides or suggests loads, and never names Ascend
+  Pro, a plan, a subscription, a price or a date.

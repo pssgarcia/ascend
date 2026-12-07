@@ -57,8 +57,16 @@ import Base from "../layouts/Base.astro";
     </Section>
 
     <Section id="coach" title={coach.title} badge={coach.badge}>
+      <p class="text muted">{coach.lead}</p>
       <ul class="coach">
-        {coach.items.map((item) => <li>{item}</li>)}
+        {
+          coach.items.map((item) => (
+            <li>
+              <h3>{item.title}</h3>
+              <p class="muted">{item.body}</p>
+            </li>
+          ))
+        }
       </ul>
       <p class="rule">{coach.rule}</p>
     </Section>
@@ -174,15 +182,20 @@ import Base from "../layouts/Base.astro";
     gap: var(--space-xl) 40px;
   }
   .coach {
-    padding-left: 1.25em;
-    margin: var(--space-md) 0 var(--space-lg);
-    max-width: 60ch;
-    font-size: 1.125rem;
+    list-style: none;
+    padding: 0;
+    margin: var(--space-xl) 0;
     display: grid;
-    gap: var(--space-sm);
+    gap: var(--space-lg);
   }
-  .coach li::marker {
-    color: var(--color-accent);
+  .coach li {
+    padding: var(--space-xl);
+    border-radius: var(--radius-lg);
+    background: var(--color-card);
+    border: 1px solid var(--color-card-border);
+  }
+  .coach h3 {
+    font-size: 1.0625rem;
   }
   .rule {
     font-weight: 700;
@@ -255,6 +268,9 @@ import Base from "../layouts/Base.astro";
     }
     .benefits {
       grid-template-columns: 1fr 1fr;
+    }
+    .coach {
+      grid-template-columns: repeat(3, 1fr);
     }
     .row-shots {
       grid-auto-flow: row;

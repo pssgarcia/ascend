@@ -33,6 +33,15 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(allText).toContain("Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal.");
   });
 
+  it("details the Coach as coming soon, within Contract A (L10)", () => {
+    expect(copy.coach.badge).toBe("Em breve");
+    expect(copy.coach.rule).toBe("Quem decide a carga é o método, não a IA.");
+    const coachText = JSON.stringify(copy.coach);
+    expect(coachText).toMatch(/Você confirma./);
+    expect(coachText).not.toMatch(/disponível|já pode|hoje mesmo|decide a sua carga|sugere (uma |a )?carga|assinantes/i);
+    expect(copy.coach.items.length).toBeGreaterThanOrEqual(3);
+  });
+
   it("covers the FAQ topics of L13", () => {
     const qs = copy.faq.items.map((i) => i.q).join(" | ");
     for (const topic of [/sem sinal/, /próxima carga/, /custa/, /PDF/, /dieta/, /computador/, /iPhone ou Android/, /excluo/]) expect(qs).toMatch(topic);
