@@ -6,10 +6,17 @@ import Base from "../layouts/Base.astro";
 
 <Base title="Página não encontrada · Ascend" description="Esta página não existe. Volte para o início do Ascend.">
   <Header />
-  <main class="container missing">
+  <main id="conteudo" class="container missing">
     <h1>Esta página não existe.</h1>
     <p class="muted">O endereço pode estar errado ou a página saiu do ar.</p>
-    <a class="btn btn-primary" href="/">Voltar para o início</a>
+    <a class="btn btn-outline" href="/">Voltar para o início</a>
+    <nav aria-label="Na página inicial">
+      <ul class="routes">
+        <li><a href="/#como-funciona">Como funciona</a></li>
+        <li><a href="/#importar-pdf">Importar o PDF do treinador</a></li>
+        <li><a href="/#perguntas">Perguntas frequentes</a></li>
+      </ul>
+    </nav>
   </main>
   <Footer />
 </Base>
@@ -25,5 +32,18 @@ import Base from "../layouts/Base.astro";
   h1 {
     font-size: clamp(1.75rem, 4vw, 2.5rem);
     max-width: 18ch;
+  }
+  .routes {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-sm) 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-xl);
+  }
+  .routes a {
+    display: inline-block;
+    padding-block: var(--space-xs);
+    font-weight: 700;
   }
 </style>

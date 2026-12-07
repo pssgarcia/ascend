@@ -1,6 +1,5 @@
 ---
 import "@fontsource/manrope/400.css";
-import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/700.css";
 import "@fontsource/manrope/800.css";
 import "../styles/base.css";
@@ -42,6 +41,7 @@ const image = new URL("/og.png", SITE_ORIGIN).href;
     <style is:inline set:html={themeCss()}></style>
   </head>
   <body>
+    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
     <slot />
   </body>
 </html>

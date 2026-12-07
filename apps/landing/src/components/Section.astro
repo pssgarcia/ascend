@@ -11,7 +11,9 @@ const { id, title, badge } = Astro.props;
   <div class="container">
     <h2 id={`${id}-title`}>
       {title}{" "}
+      {badge ? <span class="visually-hidden">(</span> : null}
       {badge ? <span class="badge">{badge}</span> : null}
+      {badge ? <span class="visually-hidden">)</span> : null}
     </h2>
     <slot />
   </div>

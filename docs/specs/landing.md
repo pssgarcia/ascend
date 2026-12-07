@@ -69,9 +69,11 @@ Milestone: "Landing page" (#7).
 
 ## Pages and sections
 
-- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: privacy, terms,
-  support and account deletion (`app.<domain>/delete-account`); a footer link appears only once its page exists, never
-  as a dead link (#154). An unknown address shows a pt-BR "page not found" with a link home. The header stays at the
+- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: the name
+  "Ascend", privacy, terms, support, the public contact e-mail (L15) and account deletion
+  (`app.<domain>/delete-account`); a footer link appears only once its page exists, never as a dead link (#154). An
+  unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
+  starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, a real still of the
   active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); PDF import

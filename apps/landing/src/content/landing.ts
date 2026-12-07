@@ -33,7 +33,7 @@ export const SHOT_ALT: Record<Shot, string> = {
 
 export const hero = {
   title: "Saiba exatamente o que fazer no próximo treino.",
-  lead: "Progresso real, treino após treino.",
+  lead: "O Ascend é um rastreador de treino que abre no navegador do celular. Em cada série, ele mostra o que superar do seu último treino.",
   cta: "Criar conta grátis",
   free: "Grátis. Só precisa de um e-mail.",
   shot: "hora-de-subir" as Shot,
@@ -54,7 +54,7 @@ export const howItWorks = {
     },
     {
       title: "Veja a evolução",
-      body: "Recordes, 1RM estimado, volume, séries por grupo muscular e semanas seguidas, atualizados a cada treino.",
+      body: "Recordes, 1RM estimado (a carga máxima para uma repetição), volume, séries por grupo muscular e semanas seguidas, atualizados a cada treino.",
       shot: "estatisticas" as Shot,
     },
   ],
@@ -65,22 +65,22 @@ export const benefits = {
   items: [
     {
       title: "Um treino basta para subir a carga",
-      body: "Fez o topo da faixa em todas as séries de trabalho no último treino? A próxima sessão já sugere a carga nova. Sem esperar duas ou três sessões.",
+      body: "Bateu o topo da faixa em todas as séries no último treino? O próximo já sugere a carga nova, sem esperar duas ou três sessões.",
     },
     {
       title: "Uma rep a mais também é progresso",
-      body: "Abaixo do topo da faixa, a meta é 1 rep a mais que no último treino. Quando você consegue, a série mostra “+1 rep em relação ao último treino”.",
+      body: "Abaixo do topo, a meta é 1 rep a mais, e a série que conseguiu mostra “+1 rep em relação ao último treino”.",
     },
     {
       title: "Percebe quando a carga empaca",
-      body: "Se você fica três treinos na mesma carga sem melhorar, o app sugere uma redução para retomar. Depois de uma pausa longa, sugere uma volta mais leve. Você aplica ou dispensa, e tudo funciona sem internet e sem IA.",
+      body: "Três treinos parados na mesma carga? O app sugere uma redução para retomar, e uma volta mais leve depois de uma pausa longa. Você aplica ou dispensa, sem internet e sem IA.",
     },
     {
       title: "O histórico mostra o caminho",
-      body: "Cada treino fica salvo com tempo, volume e recordes. As estatísticas mostram 1RM estimado, volume, recordes, distribuição por grupo muscular e sua sequência de semanas.",
-      shot: "inicio" as Shot,
+      body: "Cada treino fica salvo com tempo, volume e recordes, e a tela inicial mostra os últimos em ordem. No computador, o histórico abre no navegador.",
     },
   ],
+  shot: "inicio" as Shot,
 };
 
 /** L10: only what Contract A gives (coach.md AI1–AI16); never available today, never deciding a load. */
@@ -115,20 +115,21 @@ export const pdfImport = {
   title: "Traga o PDF do seu treinador",
   body: "Importe o plano em PDF no próprio celular. O Ascend encontra cada exercício na biblioteca e mostra o que achou ao lado do texto do PDF. Você confere tudo antes de salvar as rotinas.",
   shot: "pdf-revisao" as Shot,
+  dietLink: "O PDF da dieta do nutricionista também entra assim.",
 };
 
 export const diet = {
-  title: "A dieta do seu nutricionista, do jeito que ele escreveu",
+  title: "A dieta do seu nutricionista, do jeito que foi escrita",
   body: "Importe o PDF do protocolo e marque as refeições do dia. O Ascend acompanha a adesão ao plano, troca alimentos pelas equivalências do próprio protocolo e converte cru em cozido. Ele nunca inventa alimento, quantidade ou meta.",
   shots: ["dieta-adesao", "dieta-trocar", "dieta-cru-cozido"] as Shot[],
 };
 
-export const faq = {
+export const faq: { title: string; items: { q: string; a: string; link?: string }[] } = {
   title: "Perguntas frequentes",
   items: [
     {
       q: "Funciona sem sinal na academia?",
-      a: "Sim. Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal, e a cópia na nuvem é feita quando a conexão volta.",
+      a: "Sim. Depois da primeira vez que você entra, os treinos funcionam sem sinal, e a cópia na nuvem espera a conexão voltar.",
     },
     {
       q: "Quem decide a próxima carga?",
@@ -141,7 +142,7 @@ export const faq = {
     },
     {
       q: "O app monta a minha dieta?",
-      a: "Não. O Ascend acompanha o protocolo que o seu nutricionista passou. Ele nunca prescreve alimentos, quantidades ou metas.",
+      a: "Não. Ele só acompanha o protocolo que o seu nutricionista passou.",
     },
     {
       q: "Funciona no computador?",
@@ -153,12 +154,13 @@ export const faq = {
     },
     {
       q: "Como excluo a minha conta?",
-      a: "No app, em Configurações → Conta → Excluir conta, ou pela página de exclusão de conta no rodapé deste site.",
+      a: "No app, em Configurações → Conta → Excluir conta, ou na página de exclusão de conta.",
+      link: "página de exclusão de conta",
     },
   ],
 };
 
 export const finalBand = {
-  title: "Comece a ascender no próximo treino.",
+  title: "Progresso real, treino após treino.",
   cta: "Criar conta grátis",
 };

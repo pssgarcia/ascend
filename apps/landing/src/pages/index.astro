@@ -6,6 +6,13 @@ import Section from "../components/Section.astro";
 import SignupCta from "../components/SignupCta.astro";
 import { benefits, coach, diet, faq, finalBand, hero, howItWorks, offline, pdfImport } from "../content/landing";
 import Base from "../layouts/Base.astro";
+import { deleteAccountHref } from "../lib/links";
+
+const dietCaption: Record<string, string> = {
+  "dieta-adesao": "Adesão do dia",
+  "dieta-trocar": "Trocar alimento",
+  "dieta-cru-cozido": "Cru → cozido",
+};
 ---
 
 <Base
@@ -13,7 +20,7 @@ import Base from "../layouts/Base.astro";
   description="Rastreador de treino que mostra a meta de cada série para você superar o último treino. Grátis, funciona sem sinal e importa o PDF do seu treinador."
 >
   <Header />
-  <main>
+  <main id="conteudo">
     <section class="hero" aria-labelledby="hero-title">
       <div class="container split">
         <div class="hero-text">
@@ -42,7 +49,10 @@ import Base from "../layouts/Base.astro";
 
     <Section id="importar-pdf" title={pdfImport.title}>
       <div class="split">
-        <p class="text muted">{pdfImport.body}</p>
+        <div class="text">
+          <p class="muted">{pdfImport.body}</p>
+          <p class="more"><a href="#dieta">{pdfImport.dietLink}</a></p>
+        </div>
         <Screenshot shot={pdfImport.shot} class="side-shot" />
       </div>
     </Section>
@@ -59,7 +69,7 @@ import Base from "../layouts/Base.astro";
             ))
           }
         </ul>
-        <Screenshot shot="inicio" class="side-shot" />
+        <Screenshot shot={benefits.shot} class="side-shot" />
       </div>
     </Section>
 
@@ -80,14 +90,21 @@ import Base from "../layouts/Base.astro";
     </Section>
 
     <Section id="sem-sinal" title={offline.title}>
-      <p class="text muted">{offline.body}</p>
+      <p class="statement">{offline.body}</p>
     </Section>
 
     <Section id="dieta" title={diet.title}>
       <p class="text muted">{diet.body}</p>
-      <div class="row-shots">
-        {diet.shots.map((shot) => <Screenshot shot={shot} sizes="(min-width: 900px) 340px, 75vw" />)}
-      </div>
+      <ul class="row-shots" role="region" aria-label="Telas da dieta">
+        {
+          diet.shots.map((shot) => (
+            <li>
+              <p class="caption">{dietCaption[shot]}</p>
+              <Screenshot shot={shot} sizes="(min-width: 900px) 340px, 75vw" />
+            </li>
+          ))
+        }
+      </ul>
     </Section>
 
     <Section id="perguntas" title={faq.title}>
@@ -96,7 +113,17 @@ import Base from "../layouts/Base.astro";
           faq.items.map((item) => (
             <details>
               <summary>{item.q}</summary>
-              <p class="muted">{item.a}</p>
+              <p class="muted">
+                {item.link ? (
+                  <>
+                    {item.a.split(item.link)[0]}
+                    <a href={deleteAccountHref()}>{item.link}</a>
+                    {item.a.split(item.link)[1]}
+                  </>
+                ) : (
+                  item.a
+                )}
+              </p>
             </details>
           ))
         }
@@ -224,8 +251,24 @@ import Base from "../layouts/Base.astro";
     padding-bottom: var(--space-sm);
     align-items: start;
   }
-  .row-shots > :global(.shot) {
+  .row-shots {
+    list-style: none;
+    padding: 0;
+  }
+  .row-shots > li {
     scroll-snap-align: start;
+  }
+  .caption {
+    font-weight: 700;
+    margin-bottom: var(--space-sm);
+  }
+  .more {
+    margin-top: var(--space-md);
+  }
+  .statement {
+    font-size: clamp(1.125rem, 2.4vw, 1.5rem);
+    line-height: 1.45;
+    max-width: 40ch;
   }
   .faq {
     max-width: 760px;

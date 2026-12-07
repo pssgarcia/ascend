@@ -28,7 +28,9 @@ h3 {
   margin: 0;
 }
 
-p {
+p,
+li,
+dd {
   margin: 0;
   text-wrap: pretty;
 }
@@ -75,6 +77,35 @@ a {
 
 .btn-quiet {
   color: var(--color-text);
+}
+
+.btn-outline {
+  color: var(--color-text);
+  border: 1px solid var(--color-card-border);
+}
+
+.skip {
+  position: absolute;
+  left: var(--space-lg);
+  top: -100px;
+  z-index: 20;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.skip:focus-visible {
+  top: var(--space-sm);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .muted {

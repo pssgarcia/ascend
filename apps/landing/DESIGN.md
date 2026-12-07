@@ -192,7 +192,8 @@ short promise reads like a number on a scoreboard; plain 400 at a relaxed 1.55 l
 - **Title** (800, 1.25rem, 1.15): step and benefit titles; Coach list terms and FAQ questions are 700 at body size or
   1.0625rem.
 - **Statement** (800, clamp 1.375–1.875rem, 1.2): a section's leading rule, e.g. "Quem decide a carga é o método, não
-  a IA." under the Coach title, at most 24ch.
+  a IA." under the Coach title, at most 24ch. The offline promise uses a lighter variant (400, clamp 1.125–1.5rem,
+  1.45, at most 40ch) as the section's only text.
 - **Lead** (400, 1.25rem): the motto under the hero title.
 - **Body** (400, 1rem, 1.55): paragraphs; section intros step up to 1.125rem and stop at 60–65ch.
 - **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the free line, the footer) is 400 at
@@ -209,8 +210,8 @@ A single centred column, 1120px wide at most with 16px side padding, stacks the 
 
 Phone first. At 900px and up: the hero, benefits and PDF sections become two columns (text, then a screenshot column
 up to 420px); "Como funciona" becomes three columns; benefits and the Coach list become two columns; the diet
-screenshots sit in a row of three. Below 900px everything stacks, and the three diet screenshots scroll sideways with
-scroll snap in a keyboard-reachable region.
+screenshots sit in a row of three, each under a short bold caption so the row's tops line up. Below 900px everything
+stacks, and the three diet screenshots scroll sideways with scroll snap in a named region ("Telas da dieta").
 
 Inside sections the spacing steps are the app's: 4, 8, 12, 16, 24 and 32px.
 
@@ -237,6 +238,8 @@ Tactile and confident: actions are big, rounded and filled; everything else is f
 - **Primary:** Progress Green fill with Progress Ink text, 700 weight, 44px tall in the header and 52px (1.0625rem) for
   "Criar conta grátis" in the hero and the final band, always followed by the free line in small muted text.
 - **Quiet:** text-only "Entrar" in the header, Chalk/Graphite text, same height as the primary.
+- **Outline:** text colour with a 1px Card Edge border, for a page's own action when the header already shows the
+  filled one (the 404's "Voltar para o início").
 - **Focus:** a 3px Progress Green outline offset by 3px. Reduced motion removes every transition.
 
 ### Chips
@@ -255,7 +258,10 @@ Tactile and confident: actions are big, rounded and filled; everything else is f
 - **Header:** the brand mark (28px, stroked and filled in Progress Green) with "Ascend" in 800, then "Entrar" (quiet)
   and "Criar conta" (primary) on the right, 64px tall, a hairline rule below, sticky at the top of the screen on the
   page ground colour. Sections keep a 64px scroll margin so anchors land below it. Same buttons on phone and computer.
-- **Footer:** muted text links in a wrapping row, hairline rule above; hover turns them to the text colour.
+- **Footer:** "Ascend" in 800 on the left, then muted text links (pages that exist, the contact e-mail, "Excluir
+  conta") in a wrapping row, hairline rule above; hover turns them to the text colour.
+- **Skip link:** "Pular para o conteúdo", the first focus stop, hidden above the viewport until focused, then a Card
+  chip at the top left.
 
 ### Coach panel
 One Card-coloured panel (16px corner, 1px Card Edge) holding a definition list: each claim a 700 term with a muted
