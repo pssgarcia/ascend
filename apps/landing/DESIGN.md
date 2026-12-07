@@ -190,7 +190,7 @@ and one amber that means "record".
 
 ### Primary
 - **Progress Green** (night `progress-green`, day `progress-green-day`): the primary button fill, the 4px cap on every
-  step (hero stairs, "Como funciona", summit bars, the dashed Coach top edge), the scroll rail's fill and marker, FAQ
+  step (hero stairs, progression (`#como-funciona`), summit bars, the dashed Coach top edge), the scroll rail's fill and marker, FAQ
   disclosure marks and the focus outline. Bright aqua green in dark; a forest teal in light so it keeps contrast.
 - **Progress Ink** (`progress-ink` / `progress-ink-day`): text on a Progress Green fill.
 - **Progress Wash** (`progress-wash` / `progress-wash-day`): the "Em breve" badge and the top summit bar.
@@ -253,14 +253,14 @@ for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name 
 
 ## Layout
 
-A single centred column, 1120px wide at most with 16px side padding. Section order: hero, "Como funciona", PDF import,
+A single centred column, 1120px wide at most with 16px side padding. Section order: hero, progression (`#como-funciona`), PDF import,
 benefits, diet, Coach ("Em breve"), FAQ, final band. Sections breathe with clamp(56px, 8vw, 96px) above and
 below and a hairline rule on top; the final band takes clamp(64px, 9vw, 112px).
 
 The page climbs. Under 900px the hero steps stack as three bars of growing width (76%, 88%, 100%); from 900px they stand
 on the hero's floor, which fills the viewport (at least 620px), in columns 1 : 1 : 1.25 at 190, 260 and 340px tall;
 from 1200px the columns go 1 : 1 : 1.4 and the heights follow the viewport (clamp 190–260, 290–400, 420–600px, by
-`svh`), the peak reaching mid-height beside the copy. "Como funciona" becomes three columns from 900px, each step higher
+`svh`), the peak reaching mid-height beside the copy. progression (`#como-funciona`) becomes three columns from 900px, each step higher
 than the last, all three screen stacks ending on one line. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
@@ -282,7 +282,7 @@ app's world.
 
 ## Shapes
 
-Square steps and soft media. Every step (hero stairs, "Como funciona" steps, summit bars, the Coach outline) is a
+Square steps and soft media. Every step (hero stairs, progression (`#como-funciona`) steps, summit bars, the Coach outline) is a
 square-cornered block with a 4px top cap. Screenshots use a 16px corner; buttons and badges are full pills; the rail's
 climber is a 36px circle. Screenshots are never masked into a device shape.
 
@@ -315,7 +315,7 @@ A fixed 4px rail at the page's left edge, shown only from 1200px, on the Rule co
 the bottom (4% to 100%) on a CSS scroll timeline over the root, topped by a climber: the Ascend mark in Progress Green inside a 36px circle on the page ground with a 2px green ring. Where scroll
 timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hidden`).
 
-### "Como funciona" steps
+### progression (`#como-funciona`) steps
 Three steps, each a 4px Progress Green cap over a Title, a muted line and a screenshot (up to 420px). No numbers and no
 circles: from 900px each step sits higher than the one before and the rise carries the order; all three screen stacks end on one line (bottom-aligned); the middle step stacks two screens (the goal and "Hora de subir"), and the stack heights make the caps climb.
 

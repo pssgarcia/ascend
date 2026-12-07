@@ -52,7 +52,7 @@ export const hero = {
 };
 
 export const howItWorks = {
-  title: "Como funciona",
+  title: "Estagnar deixa de ser uma opção",
   steps: [
     {
       title: "Monte suas rotinas",
