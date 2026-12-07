@@ -50,17 +50,17 @@ export const howItWorks = {
     {
       title: "Monte suas rotinas",
       body: "Crie do zero ou importe o PDF do seu treinador. Cada exercício guarda as séries e a faixa de repetições que você treina.",
-      shot: "rotinas" as Shot,
+      shots: ["rotinas"] as Shot[],
     },
     {
       title: "Treine com a meta na tela",
       body: "Em cada exercício, o Ascend mostra o que superar: “Meta de hoje: 1 rep a mais que no último treino.” Quando você bate o topo da faixa em todas as séries, aparece “Hora de subir” com a carga nova.",
-      shot: "meta-mais-uma-rep" as Shot,
+      shots: ["meta-mais-uma-rep", "hora-de-subir"] as Shot[],
     },
     {
       title: "Veja a evolução",
       body: "Cada exercício guarda seus recordes, o 1RM estimado (a carga máxima para uma repetição), o volume e o histórico, atualizados a cada treino.",
-      shot: "exercicio" as Shot,
+      shots: ["exercicio"] as Shot[],
     },
   ],
 };
@@ -89,7 +89,7 @@ export const benefits = {
       body: "Cada treino fica salvo com tempo, volume e recordes, e a tela inicial mostra os últimos em ordem. No computador, o histórico abre no navegador.",
     },
   ],
-  shot: "hora-de-subir" as Shot,
+  shot: "inicio" as Shot,
 };
 
 /** L10: only what Contract A gives (coach.md AI1–AI16); never available today, never deciding a load. */

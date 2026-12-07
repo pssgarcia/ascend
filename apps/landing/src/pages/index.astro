@@ -54,7 +54,11 @@ const dietCaption: Record<string, string> = {
                 <h3>{step.title}</h3>
                 <p class="muted">{step.body}</p>
               </div>
-              <Screenshot shot={step.shot} />
+              <div class="step-shots">
+                {step.shots.map((shot) => (
+                  <Screenshot shot={shot} />
+                ))}
+              </div>
             </li>
           ))
         }
@@ -349,7 +353,9 @@ const dietCaption: Record<string, string> = {
     border-top: 4px solid var(--color-accent);
     padding-top: var(--space-lg);
   }
-  .step :global(.shot) {
+  .step-shots {
+    display: grid;
+    gap: var(--space-lg);
     max-width: 420px;
   }
 
@@ -556,10 +562,7 @@ const dietCaption: Record<string, string> = {
       gap: 40px;
       align-items: end;
     }
-    /* Each step sits higher than the one before; the first and last screens end on one line. */
-    .step-2 {
-      margin-bottom: 158%;
-    }
+    /* All three screens end on one line; the shorter the stack, the lower its step starts. */
     .pdf-steps li:nth-child(2) {
       margin-left: 2rem;
     }

@@ -261,7 +261,7 @@ The page climbs. Under 900px the hero steps stack as three bars of growing width
 on the hero's floor, which fills the viewport (at least 620px), in columns 1 : 1 : 1.25 at 190, 260 and 340px tall;
 from 1200px the columns go 1 : 1 : 1.4 and the heights follow the viewport (clamp 190–260, 290–400, 420–600px, by
 `svh`), the peak reaching mid-height beside the copy. "Como funciona" becomes three columns from 900px, each step higher
-than the last, the first and last screenshots ending on one line. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
+than the last, all three screen stacks ending on one line. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
 At 900px and up the PDF and benefits sections split into text and a screenshot column up to 420px, the Coach terms
@@ -317,7 +317,7 @@ timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hid
 
 ### "Como funciona" steps
 Three steps, each a 4px Progress Green cap over a Title, a muted line and a screenshot (up to 420px). No numbers and no
-circles: from 900px each step sits higher than the one before and the rise carries the order; the first and last screenshots end on one line (bottom-aligned), the middle step lifted by a 158% bottom margin so its cap sits halfway between the other two.
+circles: from 900px each step sits higher than the one before and the rise carries the order; all three screen stacks end on one line (bottom-aligned); the middle step stacks two screens (the goal and "Hora de subir"), and the stack heights make the caps climb.
 
 ### PDF import steps
 A one-line intro, then three stacked blocks (Import, the app finds each exercise, you review and save) on the rising
