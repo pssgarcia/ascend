@@ -768,7 +768,6 @@ const pt: Record<string, string> = {
   'No workouts found in this PDF. The reader looks for headings like "Treino A" or "Segunda" followed by exercises written as "Supino reto 3x 10-12".':
     'Nenhum treino encontrado neste PDF. O leitor procura títulos como "Treino A" ou "Segunda" seguidos de exercícios escritos como "Supino reto 3x 10-12".',
   "Check the exercise chosen for each line of the PDF. Tap one to change it.": "Confira o exercício escolhido para cada linha do PDF. Toque em um para trocar.",
-  "Not understood (add these yourself if needed):": "Não entendi (adicione você mesmo, se precisar):",
   "Rest between sets": "Descanso entre séries",
   "From the PDF": "Do PDF",
   "Folder (optional)": "Pasta (opcional)",
