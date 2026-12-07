@@ -115,6 +115,7 @@ export const coach = {
     },
   ],
   rule: "Quem decide a carga é o método, não a IA.",
+  note: "O Coach chega depois e não faz parte do rastreador gratuito.",
 };
 
 export const offline = {
@@ -145,7 +146,7 @@ export const faq = {
       q: "Quem decide a próxima carga?",
       a: "As regras de progressão do Ascend, a partir do seu último treino: bateu o topo da faixa em todas as séries, sobe a carga; abaixo do topo, a meta é 1 rep a mais. A decisão final é sua.",
     },
-    { q: "Quanto custa?", a: "O Ascend é gratuito. Só precisa de um e-mail para criar a conta." },
+    { q: "Quanto custa?", a: "O rastreador é gratuito: treinos, rotinas, estatísticas, importação de PDF e dieta. Só precisa de um e-mail para criar a conta." },
     {
       q: "Posso usar o PDF do meu treinador ou do meu nutricionista?",
       a: "Sim. Os dois são importados no próprio celular, e você confere cada item antes de salvar.",

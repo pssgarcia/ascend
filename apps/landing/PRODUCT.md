@@ -50,8 +50,9 @@ Three things together, in this order of weight:
 - The page states only facts already true in the app and quotes the app's exact pt-BR strings (spec L7).
 - Never on the page (spec L8, L9): Ascend Pro, plans, prices, trials, routine limits; user counts, ratings,
   testimonials, partner logos; store badges or store promises; an APK download; diet advice, calorie or medical claims;
-  marketing buzzwords. The account is free and the page says "Grátis. Só precisa de um e-mail." and "O Ascend é
-  gratuito." — never "por enquanto" or "plano gratuito".
+  marketing buzzwords. The account and the tracker are free ("Grátis. Só precisa de um e-mail."; "O rastreador é
+  gratuito: …") — never "por enquanto" or "plano gratuito". The AI Coach will be paid (Ascend Pro), so no free claim
+  covers it; its section says it "não faz parte do rastreador gratuito" without naming a plan or price (D133).
 - Open: the domain (not bought), legal pages (#154), web analytics and click events (#151–#153).
 
 ## Brand Commitments
@@ -74,7 +75,7 @@ Three things together, in this order of weight:
 
 1. Show, don't promise: every claim is a behaviour the visitor will see in the app, ideally in a real screenshot.
 2. The next workout is the hook: the page leads with what to do next, not with features or AI.
-3. Free means free: no hidden paid tier on the page until one is actually sold.
+3. Free means free: every free claim covers exactly the tracker; the page names no paid tier until one is sold.
 4. Respect the person's data and time: no tracking pixels, no session replay, no cookie banner theatre.
 
 ## Accessibility & Inclusion

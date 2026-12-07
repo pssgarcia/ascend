@@ -47,10 +47,12 @@ Milestone: "Landing page" (#7).
   testimonials or partner logos; store badges or a promise of store listings (D130: no badge before a listing
   exists); an APK download; diet advice, calorie or medical claims; buzzwords ("revolucione",
   "potencialize", "turbine", "all-in-one", "o futuro do fitness") in place of a concrete behavior.
-- L9 The account is free and the page says so plainly: "Grátis. Só precisa de um e-mail." under the hero button, and
-  the FAQ answers "Quanto custa?" with "O Ascend é gratuito." Never "por enquanto" and never "plano gratuito". The day
-  any paid offer is sold, this rule and every "grátis" on the page are rewritten in the same PR (what stays free, what
-  is paid), so the page never promises more than the product gives.
+- L9 The account and the tracker are free and the page says so plainly: "Grátis. Só precisa de um e-mail." under the
+  hero button, and the FAQ answers "Quanto custa?" with "O rastreador é gratuito: treinos, rotinas, estatísticas, importação de PDF e dieta. Só precisa de um e-mail para criar a conta." The AI Coach is not part of the free tracker (it is
+  planned for a paid offer, D133), so no "grátis" on the page covers it and its section closes with "O Coach chega depois e não faz parte do rastreador gratuito.", without
+  naming a plan or a price. Never "por enquanto" and never "plano gratuito". The day any paid offer is sold, this rule
+  and every "grátis" on the page are rewritten in the same PR (what stays free, what is paid), so the page never
+  promises more than the product gives.
 
 ## AI Coach section
 

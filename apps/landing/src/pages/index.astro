@@ -69,6 +69,7 @@ import Base from "../layouts/Base.astro";
         }
       </ul>
       <p class="rule">{coach.rule}</p>
+      <p class="note muted">{coach.note}</p>
     </Section>
 
     <Section id="sem-sinal" title={offline.title}>
@@ -196,6 +197,9 @@ import Base from "../layouts/Base.astro";
   }
   .coach h3 {
     font-size: 1.0625rem;
+  }
+  .note {
+    margin-top: var(--space-sm);
   }
   .rule {
     font-weight: 700;
