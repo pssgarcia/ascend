@@ -19,25 +19,34 @@ const dietCaption: Record<string, string> = {
   title="Ascend: saiba o que fazer no próximo treino"
   description="Rastreador de treino que mostra a meta de cada série para você superar o último treino. Grátis, funciona sem sinal e importa o PDF do seu treinador."
 >
+  <div class="rail" aria-hidden="true"><span></span></div>
   <Header />
   <main id="conteudo">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="container split">
-        <div class="hero-text">
-          <h1 id="hero-title">{hero.title}</h1>
-          <p class="lead muted">{hero.lead}</p>
-          <SignupCta place="hero" />
-        </div>
-        <Screenshot shot={hero.shot} eager class="hero-shot" sizes="(min-width: 900px) 420px, 90vw" />
+      <div class="container hero-copy">
+        <h1 id="hero-title">{hero.title}</h1>
+        <p class="lead muted">{hero.lead}</p>
+        <SignupCta place="hero" />
       </div>
+      <ol class="container stairs" aria-label="O que o app mostra a cada treino">
+        {
+          hero.steps.map((step, i) => (
+            <li class={`stair stair-${i + 1}`}>
+              <p class="stair-value">{step.value}</p>
+              <p class="stair-body muted">
+                <strong>{step.label}.</strong> {step.body}
+              </p>
+            </li>
+          ))
+        }
+      </ol>
     </section>
 
     <Section id="como-funciona" title={howItWorks.title}>
       <ol class="steps">
         {
           howItWorks.steps.map((step, i) => (
-            <li>
-              <p class="step-number" aria-hidden="true">{i + 1}</p>
+            <li class={`step step-${i + 1}`}>
               <h3>{step.title}</h3>
               <p class="muted">{step.body}</p>
               <Screenshot shot={step.shot} />
@@ -59,34 +68,23 @@ const dietCaption: Record<string, string> = {
 
     <Section id="beneficios" title={benefits.title}>
       <div class="split">
-        <ul class="benefits">
+        <ol class="ledger">
           {
             benefits.items.map((item) => (
               <li>
-                <h3>{item.title}</h3>
-                <p class="muted">{item.body}</p>
+                <p class="ledger-value" aria-hidden="true">
+                  {item.value}
+                </p>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p class="muted">{item.body}</p>
+                </div>
               </li>
             ))
           }
-        </ul>
+        </ol>
         <Screenshot shot={benefits.shot} class="side-shot" />
       </div>
-    </Section>
-
-    <Section id="coach" title={coach.title} badge={coach.badge}>
-      <p class="rule">{coach.rule}</p>
-      <p class="text muted">{coach.lead}</p>
-      <dl class="coach">
-        {
-          coach.items.map((item) => (
-            <div>
-              <dt>{item.title}</dt>
-              <dd class="muted">{item.body}</dd>
-            </div>
-          ))
-        }
-      </dl>
-      <p class="note muted">{coach.note}</p>
     </Section>
 
     <Section id="sem-sinal" title={offline.title}>
@@ -95,7 +93,8 @@ const dietCaption: Record<string, string> = {
 
     <Section id="dieta" title={diet.title}>
       <p class="text muted">{diet.body}</p>
-      <ul class="row-shots" role="region" aria-label="Telas da dieta">
+      <div class="row-shots-wrap" role="region" aria-label="Telas da dieta" tabindex="0">
+      <ul class="row-shots">
         {
           diet.shots.map((shot) => (
             <li>
@@ -105,6 +104,25 @@ const dietCaption: Record<string, string> = {
           ))
         }
       </ul>
+      </div>
+    </Section>
+
+    <Section id="coach" title={coach.title} badge={coach.badge}>
+      <div class="next-step">
+        <p class="rule">{coach.rule}</p>
+        <p class="text muted">{coach.lead}</p>
+        <dl class="coach">
+          {
+            coach.items.map((item) => (
+              <div>
+                <dt>{item.title}</dt>
+                <dd class="muted">{item.body}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <p class="note muted">{coach.note}</p>
+      </div>
     </Section>
 
     <Section id="perguntas" title={faq.title}>
@@ -131,9 +149,12 @@ const dietCaption: Record<string, string> = {
     </Section>
 
     <section class="final" aria-labelledby="final-title">
-      <div class="container">
-        <h2 id="final-title">{finalBand.title}</h2>
-        <SignupCta place="final" />
+      <div class="container summit">
+        <div class="summit-steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div>
+          <h2 id="final-title">{finalBand.title}</h2>
+          <SignupCta place="final" />
+        </div>
       </div>
     </section>
   </main>
@@ -141,26 +162,119 @@ const dietCaption: Record<string, string> = {
 </Base>
 
 <style>
+  /* The page's spine: a rail that fills as you climb (CSS scroll timeline, static where unsupported). */
+  .rail {
+    display: none;
+  }
+  @media (min-width: 1200px) {
+    .rail {
+      display: block;
+      position: fixed;
+      left: max(24px, calc((100vw - 1120px) / 2 - 24px));
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--color-border);
+      z-index: 5;
+    }
+    .rail span {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 12%;
+      background: var(--color-accent);
+    }
+    .rail span::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      left: -6px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--color-accent);
+    }
+    @supports (animation-timeline: scroll()) {
+      .rail span {
+        animation: climb linear both;
+      }
+      /* A separate rule: the minifier would fold the timeline into the shorthand, which Chrome rejects. */
+      .rail > span {
+        animation-timeline: scroll(root);
+      }
+    }
+  }
+  @keyframes climb {
+    from {
+      height: 4%;
+    }
+    to {
+      height: 100%;
+    }
+  }
+
   .hero {
-    padding: clamp(40px, 8vw, 96px) 0;
+    padding-top: clamp(40px, 7vw, 88px);
+    overflow: hidden;
   }
   .hero h1 {
-    font-size: clamp(2.25rem, 6vw, 3.75rem);
-    max-width: 14ch;
+    font-size: clamp(2.5rem, 7vw, 4.75rem);
+    letter-spacing: -0.035em;
+    line-height: 1;
+    max-width: 13ch;
   }
   .lead {
     margin: var(--space-lg) 0 var(--space-xl);
-    font-size: 1.25rem;
+    font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
+    max-width: 34ch;
   }
+
+  .stairs {
+    list-style: none;
+    margin-top: clamp(40px, 6vw, 64px);
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .stair {
+    background: var(--color-card);
+    border-top: 4px solid var(--color-accent);
+    padding: var(--space-lg) var(--space-lg) var(--space-xl);
+  }
+  .stair-2 {
+    background: var(--color-surface2);
+  }
+  .stair-3 {
+    background: var(--color-surface3);
+    border-top-color: var(--color-pr);
+  }
+  .stair-body strong {
+    color: var(--color-accent-strong);
+  }
+  .stair-3 .stair-body strong {
+    color: var(--color-pr-ink);
+  }
+  .stair-value {
+    font-size: clamp(2.25rem, 5vw, 4.5rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin-bottom: var(--space-sm);
+  }
+  .stair-body {
+    max-width: 32ch;
+  }
+  /* Phone: three bars that grow, the same climb turned on its side. */
+  .stair-1 {
+    margin-right: 24%;
+  }
+  .stair-2 {
+    margin-right: 12%;
+  }
+
   .split {
     display: grid;
     gap: clamp(32px, 5vw, 64px);
     align-items: start;
   }
-  .hero .split {
-    align-items: center;
-  }
-  .split > :global(.hero-shot),
   .split > :global(.side-shot) {
     width: 100%;
     max-width: 420px;
@@ -174,61 +288,106 @@ const dietCaption: Record<string, string> = {
     max-width: 60ch;
     font-size: 1.125rem;
   }
+  .more {
+    margin-top: var(--space-md);
+  }
+
   .steps {
     list-style: none;
     padding: 0;
     margin: 0;
     display: grid;
-    gap: 48px;
+    gap: 56px;
   }
-  .steps li {
+  .step {
     display: flex;
     flex-direction: column;
+    border-top: 4px solid var(--color-accent);
+    padding-top: var(--space-lg);
   }
-  .steps li > p.muted {
+  .step > p.muted {
     margin-bottom: var(--space-xl);
   }
-  .steps :global(.shot) {
+  .step :global(.shot) {
     max-width: 420px;
   }
-  .step-number {
-    width: 36px;
-    height: 36px;
-    margin-bottom: var(--space-md);
-    border-radius: var(--radius-pill);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-strong);
-    font-weight: 800;
-    display: grid;
-    place-items: center;
+
+  .ledger {
+    list-style: none;
+    padding: 0;
+    margin: 0;
   }
-  .benefits {
+  .ledger li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+    padding: var(--space-lg) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .ledger li:first-child {
+    border-top: 1px solid var(--color-border);
+  }
+  .ledger-value {
+    white-space: nowrap;
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: var(--color-accent-strong);
+  }
+
+  .statement {
+    font-size: clamp(1.25rem, 2.8vw, 1.875rem);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+    max-width: 34ch;
+  }
+
+  .row-shots-wrap {
+    margin-top: 40px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-sm);
+  }
+  .row-shots {
     list-style: none;
     padding: 0;
     margin: 0;
     display: grid;
-    gap: var(--space-xl) 40px;
+    grid-auto-flow: column;
+    grid-auto-columns: min(75vw, 340px);
+    gap: var(--space-lg);
+    align-items: start;
+  }
+  .row-shots > li {
+    scroll-snap-align: start;
+  }
+  .caption {
+    font-weight: 700;
+    margin-bottom: var(--space-sm);
+  }
+
+  /* The Coach is the step not built yet: a dashed outline instead of a solid block. */
+  .next-step {
+    border: 2px dashed var(--color-card-border);
+    border-top: 4px dashed var(--color-accent);
+    padding: clamp(24px, 4vw, 48px);
   }
   .rule {
     font-weight: 800;
-    font-size: clamp(1.375rem, 3.2vw, 1.875rem);
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    max-width: 24ch;
+    font-size: clamp(1.5rem, 3.6vw, 2.25rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    max-width: 22ch;
     margin-bottom: var(--space-lg);
   }
   .coach {
     margin: var(--space-xl) 0 var(--space-lg);
-    padding: var(--space-sm) var(--space-xl);
-    border-radius: var(--radius-lg);
-    background: var(--color-card);
-    border: 1px solid var(--color-card-border);
     display: grid;
   }
   .coach > div {
-    padding: var(--space-lg) 0;
-  }
-  .coach > div + div {
+    padding: var(--space-md) 0;
     border-top: 1px solid var(--color-border);
   }
   .coach dt {
@@ -240,36 +399,7 @@ const dietCaption: Record<string, string> = {
   .note {
     font-size: 0.875rem;
   }
-  .row-shots {
-    margin-top: 40px;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: min(75vw, 340px);
-    gap: var(--space-lg);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--space-sm);
-    align-items: start;
-  }
-  .row-shots {
-    list-style: none;
-    padding: 0;
-  }
-  .row-shots > li {
-    scroll-snap-align: start;
-  }
-  .caption {
-    font-weight: 700;
-    margin-bottom: var(--space-sm);
-  }
-  .more {
-    margin-top: var(--space-md);
-  }
-  .statement {
-    font-size: clamp(1.125rem, 2.4vw, 1.5rem);
-    line-height: 1.45;
-    max-width: 40ch;
-  }
+
   .faq {
     max-width: 760px;
   }
@@ -302,40 +432,148 @@ const dietCaption: Record<string, string> = {
     padding-bottom: var(--space-lg);
     max-width: 65ch;
   }
+
   .final {
-    padding: clamp(56px, 8vw, 96px) 0;
+    padding: clamp(64px, 9vw, 112px) 0;
     border-top: 1px solid var(--color-border);
-    text-align: center;
+  }
+  .summit {
+    display: grid;
+    gap: var(--space-xl);
+    align-items: end;
+  }
+  .summit-steps {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 120px;
+  }
+  .summit-steps i {
+    flex: 1;
+    max-width: 72px;
+    background: var(--color-card);
+    border-top: 4px solid var(--color-accent);
+  }
+  .summit-steps i:nth-child(1) {
+    height: 25%;
+  }
+  .summit-steps i:nth-child(2) {
+    height: 50%;
+  }
+  .summit-steps i:nth-child(3) {
+    height: 75%;
+  }
+  .summit-steps i:nth-child(4) {
+    height: 100%;
+    background: var(--color-accent-soft);
   }
   .final h2 {
-    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    max-width: 14ch;
     margin-bottom: var(--space-xl);
   }
-  .final :global(.cta) {
-    align-items: center;
-  }
+
   @media (min-width: 900px) {
+    /* The staircase stands on the hero's floor; the top step rises beside the copy. */
+    .hero {
+      position: relative;
+      min-height: max(620px, calc(100svh - 64px));
+      padding-bottom: 0;
+    }
+    .hero-copy {
+      position: relative;
+      z-index: 1;
+    }
+    .hero-copy > :global(*) {
+      max-width: 640px;
+    }
+    .hero-copy > .lead {
+      max-width: 36ch;
+    }
+    .stairs {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      margin: 0 auto;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      align-items: end;
+      gap: var(--space-md);
+    }
+    .stair {
+      margin: 0;
+      padding: var(--space-xl) var(--space-xl) var(--space-xxl);
+    }
+    .stair-1 {
+      height: 190px;
+    }
+    .stair-2 {
+      height: 260px;
+    }
+    .stair-3 {
+      height: 340px;
+    }
     .split {
       grid-template-columns: 1fr minmax(0, 420px);
     }
     .steps {
       grid-template-columns: repeat(3, 1fr);
       gap: 40px;
+      align-items: start;
     }
-    .benefits {
-      grid-template-columns: 1fr 1fr;
+    /* Each step of "Como funciona" sits higher than the one before. */
+    .step-1 {
+      margin-top: 160px;
+    }
+    .step-2 {
+      margin-top: 80px;
+    }
+    .ledger li {
+      grid-template-columns: 12rem minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: baseline;
+    }
+    .ledger li:nth-child(2) {
+      padding-left: 2rem;
+    }
+    .ledger li:nth-child(3) {
+      padding-left: 4rem;
+    }
+    .ledger li:nth-child(4) {
+      padding-left: 6rem;
     }
     .coach {
       grid-template-columns: 1fr 1fr;
       column-gap: 48px;
     }
-    .coach > div + div:nth-child(2) {
-      border-top: 0;
+    .row-shots-wrap {
+      overflow: visible;
     }
     .row-shots {
       grid-auto-flow: row;
       grid-template-columns: repeat(3, 1fr);
-      overflow: visible;
+    }
+    .summit {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    }
+    .summit-steps {
+      height: 240px;
+    }
+  }
+@media (min-width: 1200px) {
+    .stairs {
+      grid-template-columns: 1fr 1fr 1.4fr;
+    }
+    .stair-1 {
+      height: clamp(190px, 28svh, 260px);
+    }
+    .stair-2 {
+      height: clamp(290px, 42svh, 400px);
+    }
+    .stair-3 {
+      height: clamp(420px, 64svh, 600px);
     }
   }
 </style>

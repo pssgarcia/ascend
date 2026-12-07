@@ -75,11 +75,13 @@ Milestone: "Landing page" (#7).
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
   starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
-- L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, a real still of the
-  active workout showing a hint); how it works (three steps, each a real screenshot with the app's words); PDF import
-  (showing the review step), right after how it works because the highlighted audience (L2) looks for it first;
-  benefits, each tied to an L7 fact; AI Coach "Em breve" (L10); offline; diet (adherence, not prescription); FAQ;
-  final band with the primary button; footer.
+- L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, and a staircase
+  of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
+  load with "Hora de subir", and records); how it works (three steps, each a real screenshot with the app's words);
+  PDF import (showing the review step); benefits, each tied to an L7 fact, beside the real still of the active workout
+  showing a hint; offline; diet (adherence, not prescription), right after the training sections because it is the
+  second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
+  primary button; footer. The page reads as a climb: each block is a step up from the one before.
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
   my trainer's or nutritionist's PDF; does the app write my diet; does it work on the computer (L7); is there an
   iPhone or Android app ("use it in the browser and add it to the home screen", no date for the stores); how do I

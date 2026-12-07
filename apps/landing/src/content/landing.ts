@@ -36,7 +36,13 @@ export const hero = {
   lead: "O Ascend é um rastreador de treino que abre no navegador do celular. Em cada série, ele mostra o que superar do seu último treino.",
   cta: "Criar conta grátis",
   free: "Grátis. Só precisa de um e-mail.",
-  shot: "hora-de-subir" as Shot,
+  /** The hero's staircase: each step is a rule the app applies, in its own words (L7). */
+  steps: [
+    { label: "Repetição", value: "+1 rep", body: "Meta de hoje: 1 rep a mais que no último treino." },
+    { label: "Carga", value: "72,5 kg", body: "Bateu o topo da faixa em todas as séries? Aparece “Hora de subir” com a carga nova." },
+    // 93 kg = the app's estimateOneRepMax(72.5, 9) (92,9), the same set as the 72,5 kg step.
+    { label: "Recorde", value: "93 kg", body: "1RM estimado com 72,5 kg × 9; recordes e volume atualizados a cada treino." },
+  ],
 };
 
 export const howItWorks = {
@@ -64,23 +70,27 @@ export const benefits = {
   title: "Cada treino tenta superar o anterior",
   items: [
     {
+      value: "1 treino",
       title: "Um treino basta para subir a carga",
       body: "Bateu o topo da faixa em todas as séries no último treino? O próximo já sugere a carga nova, sem esperar duas ou três sessões.",
     },
     {
+      value: "+1 rep",
       title: "Uma rep a mais também é progresso",
       body: "Abaixo do topo, a meta é 1 rep a mais, e a série que conseguiu mostra “+1 rep em relação ao último treino”.",
     },
     {
+      value: "3 treinos",
       title: "Percebe quando a carga empaca",
       body: "Três treinos parados na mesma carga? O app sugere uma redução para retomar, e uma volta mais leve depois de uma pausa longa. Você aplica ou dispensa, sem internet e sem IA.",
     },
     {
+      value: "Histórico",
       title: "O histórico mostra o caminho",
       body: "Cada treino fica salvo com tempo, volume e recordes, e a tela inicial mostra os últimos em ordem. No computador, o histórico abre no navegador.",
     },
   ],
-  shot: "inicio" as Shot,
+  shot: "hora-de-subir" as Shot,
 };
 
 /** L10: only what Contract A gives (coach.md AI1–AI16); never available today, never deciding a load. */

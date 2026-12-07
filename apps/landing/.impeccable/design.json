@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T01:02:49.206Z",
+  "generatedAt": "2026-12-07T01:30:29.275Z",
   "title": "Design System: Ascend landing",
   "extensions": {
     "colorMeta": {
@@ -83,28 +83,108 @@
         "role": "neutral",
         "displayName": "Slate Deep",
         "canonical": "#4A5D60"
+      },
+      "card-night": {
+        "role": "neutral",
+        "displayName": "Card Night (step 1)",
+        "canonical": "#111A1F"
+      },
+      "step-mid-night": {
+        "role": "neutral",
+        "displayName": "Step Mid Night",
+        "canonical": "#1B262C"
+      },
+      "step-peak-night": {
+        "role": "neutral",
+        "displayName": "Step Peak Night",
+        "canonical": "#26333A"
+      },
+      "step-mid-day": {
+        "role": "neutral",
+        "displayName": "Step Mid Day",
+        "canonical": "#DAE3E2"
+      },
+      "step-peak-day": {
+        "role": "neutral",
+        "displayName": "Step Peak Day",
+        "canonical": "#C8D4D3"
+      },
+      "record-amber": {
+        "role": "secondary",
+        "displayName": "Record Amber (night)",
+        "canonical": "#FFB547",
+        "tonalRamp": [
+          "oklch(15% 0.060 72)",
+          "oklch(25% 0.150 72)",
+          "oklch(35% 0.150 72)",
+          "oklch(45% 0.150 72)",
+          "oklch(58% 0.150 72)",
+          "oklch(70% 0.150 72)",
+          "oklch(82% 0.150 72)",
+          "oklch(95% 0.060 72)"
+        ]
+      },
+      "record-amber-day": {
+        "role": "secondary",
+        "displayName": "Record Amber (day)",
+        "canonical": "#AD6800",
+        "tonalRamp": [
+          "oklch(15% 0.052 68)",
+          "oklch(25% 0.130 68)",
+          "oklch(35% 0.130 68)",
+          "oklch(45% 0.130 68)",
+          "oklch(58% 0.130 68)",
+          "oklch(70% 0.130 68)",
+          "oklch(82% 0.130 68)",
+          "oklch(95% 0.052 68)"
+        ]
+      },
+      "record-ink-day": {
+        "role": "secondary",
+        "displayName": "Record Ink (day)",
+        "canonical": "#7A4900"
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The hero h1 only."
+        "purpose": "The hero h1 only, at most 13ch."
+      },
+      "step-number": {
+        "displayName": "Step number",
+        "purpose": "The poster-scale value on each hero step."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Section titles and the final band."
+        "purpose": "Section titles."
+      },
+      "headline-final": {
+        "displayName": "Headline Final",
+        "purpose": "The final band title, at most 14ch."
+      },
+      "rule": {
+        "displayName": "Rule",
+        "purpose": "The Coach leading line, at most 22ch."
+      },
+      "ledger-value": {
+        "displayName": "Ledger value",
+        "purpose": "The value column of the benefits ledger, in Progress Strong."
+      },
+      "statement": {
+        "displayName": "Statement",
+        "purpose": "The offline promise, 700, at most 34ch."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Step, benefit and card titles."
-      },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Paragraphs; section intros at 1.125rem, 60–65ch."
+        "purpose": "Step and benefit titles."
       },
       "lead": {
         "displayName": "Lead",
         "purpose": "The motto under the hero title."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Paragraphs; intros at 1.125rem, 60ch."
       },
       "label": {
         "displayName": "Label",
@@ -114,6 +194,11 @@
     "shadows": [],
     "motion": [
       {
+        "name": "rail-climb",
+        "value": "animation: climb linear both; animation-timeline: scroll(root); height 4% to 100%",
+        "purpose": "The scroll rail fills as the page is scrolled; static 12% where scroll timelines are unsupported."
+      },
+      {
         "name": "reduced-motion",
         "value": "none",
         "purpose": "prefers-reduced-motion removes every animation and transition."
@@ -121,8 +206,20 @@
     ],
     "breakpoints": [
       {
+        "name": "tiny",
+        "value": "340px"
+      },
+      {
+        "name": "narrow",
+        "value": "380px"
+      },
+      {
         "name": "wide",
         "value": "900px"
+      },
+      {
+        "name": "rail",
+        "value": "1200px"
       }
     ]
   },
@@ -159,26 +256,47 @@
       "css": ".ds-badge{display:inline-block;padding:2px 12px;border-radius:999px;background:var(--color-accent-soft,rgba(46,211,179,.14));color:var(--color-accent-strong,#2ED3B3);font:800 .75rem Manrope,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}"
     },
     {
-      "name": "Step Number",
-      "kind": "chip",
-      "description": "Numbers the three steps of Como funciona.",
-      "html": "<span class=\"ds-step\">1</span>",
-      "css": ".ds-step{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:999px;background:var(--color-accent-soft,rgba(46,211,179,.14));color:var(--color-accent-strong,#2ED3B3);font:800 1rem Manrope,system-ui,sans-serif}"
+      "name": "Hero Staircase",
+      "kind": "custom",
+      "refersTo": "stair-step",
+      "description": "Three rising steps: rising inks, 4px green caps, amber cap on the record peak, step-name lead-in in the body.",
+      "html": "<ol class=\"ds-stairs\"><li class=\"ds-stair ds-s1\"><p class=\"ds-v\">+1 rep</p><p class=\"ds-b\"><strong>Repetição.</strong> Meta de hoje: 1 rep a mais.</p></li><li class=\"ds-stair ds-s2\"><p class=\"ds-v\">72,5 kg</p><p class=\"ds-b\"><strong>Carga.</strong> Hora de subir.</p></li><li class=\"ds-stair ds-s3\"><p class=\"ds-v\">93 kg</p><p class=\"ds-b\"><strong>Recorde.</strong> 1RM estimado.</p></li></ol>",
+      "css": ".ds-stairs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr 1.25fr;align-items:end;gap:12px;font-family:Manrope,system-ui,sans-serif}.ds-stair{background:var(--color-card,#111A1F);border-top:4px solid var(--color-accent,#2ED3B3);padding:24px 24px 32px;color:var(--color-text,#EDF5F4)}.ds-s1{height:150px}.ds-s2{height:200px;background:var(--color-surface2,#1B262C)}.ds-s3{height:260px;background:var(--color-surface3,#26333A);border-top-color:var(--color-pr,#FFB547)}.ds-v{margin:0 0 8px;font-size:2.25rem;font-weight:800;letter-spacing:-0.04em;line-height:1}.ds-b{margin:0;max-width:32ch;color:var(--color-muted,#9DB0B2);line-height:1.55}.ds-b strong{color:var(--color-accent-strong,#2ED3B3)}.ds-s3 .ds-b strong{color:var(--color-pr-ink,#FFB547)}"
     },
     {
-      "name": "Coach Panel",
+      "name": "Scroll Rail",
+      "kind": "custom",
+      "description": "Fixed 4px rail (from 1200px) that fills green on a CSS scroll timeline, with a 16px marker dot; static 12% fallback.",
+      "html": "<div class=\"ds-rail\" aria-hidden=\"true\"><span></span></div>",
+      "css": ".ds-rail{position:relative;width:4px;height:220px;background:var(--color-border,#1E2A30)}.ds-rail span{position:absolute;left:0;right:0;bottom:0;height:40%;background:var(--color-accent,#2ED3B3)}.ds-rail span::before{content:\"\";position:absolute;top:-6px;left:-6px;width:16px;height:16px;border-radius:50%;background:var(--color-accent,#2ED3B3)}"
+    },
+    {
+      "name": "Benefits Ledger",
+      "kind": "custom",
+      "description": "Value column plus title and line; hairlines between rows; each row indents 2rem further (0/2/4/6rem).",
+      "html": "<ol class=\"ds-ledger\"><li><p class=\"ds-lv\">1 treino</p><div><h3>Um treino basta para subir a carga</h3><p>O próximo já sugere a carga nova.</p></div></li><li><p class=\"ds-lv\">+1 rep</p><div><h3>Uma rep a mais também é progresso</h3><p>Abaixo do topo, a meta é 1 rep a mais.</p></div></li><li><p class=\"ds-lv\">3 treinos</p><div><h3>Percebe quando a carga empaca</h3><p>O app sugere uma redução para retomar.</p></div></li></ol>",
+      "css": ".ds-ledger{list-style:none;margin:0;padding:0;font-family:Manrope,system-ui,sans-serif;color:var(--color-text,#EDF5F4)}.ds-ledger li{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:24px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--color-border,#1E2A30)}.ds-ledger li:first-child{border-top:1px solid var(--color-border,#1E2A30)}.ds-ledger li:nth-child(2){padding-left:2rem}.ds-ledger li:nth-child(3){padding-left:4rem}.ds-lv{margin:0;white-space:nowrap;font-size:1.75rem;font-weight:800;letter-spacing:-0.03em;line-height:1;color:var(--color-accent-strong,#2ED3B3)}.ds-ledger h3{margin:0 0 8px;font-size:1.25rem;font-weight:800;letter-spacing:-0.02em}.ds-ledger p{margin:0;color:var(--color-muted,#9DB0B2)}"
+    },
+    {
+      "name": "Coach Step",
       "kind": "card",
-      "refersTo": "card",
-      "description": "One panel of claims: term + one muted line, hairline between rows.",
-      "html": "<dl class=\"ds-panel\"><div><dt>Explica a próxima carga</dt><dd>Por que a carga do próximo treino é essa, em palavras simples.</dd></div><div><dt>Responde as suas perguntas</dt><dd>Conclusão primeiro, e no máximo uma pergunta de volta.</dd></div></dl>",
-      "css": ".ds-panel{max-width:420px;margin:0;padding:8px 24px;border-radius:16px;background:var(--color-card,#111A1F);border:1px solid var(--color-card-border,#1A252B);font-family:Manrope,system-ui,sans-serif}.ds-panel>div{padding:16px 0}.ds-panel>div+div{border-top:1px solid var(--color-border,#1E2A30)}.ds-panel dt{font-weight:700;color:var(--color-text,#EDF5F4)}.ds-panel dd{margin:4px 0 0;color:var(--color-muted,#9DB0B2);line-height:1.55}"
+      "description": "The step not built yet: dashed outline, dashed green top edge, rule line, terms list with hairlines.",
+      "html": "<div class=\"ds-next\"><p class=\"ds-rule\">Quem decide a carga é o método, não a IA.</p><dl><div><dt>Explica a próxima carga</dt><dd>Por que a carga é essa, em palavras simples.</dd></div><div><dt>Responde as suas perguntas</dt><dd>Conclusão primeiro.</dd></div></dl></div>",
+      "css": ".ds-next{max-width:520px;border:2px dashed var(--color-card-border,#1A252B);border-top:4px dashed var(--color-accent,#2ED3B3);padding:32px;font-family:Manrope,system-ui,sans-serif;color:var(--color-text,#EDF5F4)}.ds-rule{margin:0 0 16px;font-size:1.5rem;font-weight:800;line-height:1.15;letter-spacing:-0.025em;max-width:22ch}.ds-next dl{margin:24px 0 0}.ds-next dl>div{padding:12px 0;border-top:1px solid var(--color-border,#1E2A30)}.ds-next dt{font-weight:700}.ds-next dd{margin:4px 0 0;color:var(--color-muted,#9DB0B2)}"
+    },
+    {
+      "name": "Summit Bars",
+      "kind": "custom",
+      "description": "Four decorative bars at 25/50/75/100%, green caps, the top one in Progress Wash.",
+      "html": "<div class=\"ds-summit\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></div>",
+      "css": ".ds-summit{display:flex;align-items:flex-end;gap:6px;height:120px;width:300px}.ds-summit i{flex:1;max-width:72px;background:var(--color-card,#111A1F);border-top:4px solid var(--color-accent,#2ED3B3)}.ds-summit i:nth-child(1){height:25%}.ds-summit i:nth-child(2){height:50%}.ds-summit i:nth-child(3){height:75%}.ds-summit i:nth-child(4){height:100%;background:var(--color-accent-soft,rgba(46,211,179,.14))}"
     },
     {
       "name": "FAQ Item",
       "kind": "custom",
       "description": "Native disclosure; + turns into − when open.",
       "html": "<details class=\"ds-faq\"><summary>Quanto custa?</summary><p>O rastreador é gratuito.</p></details>",
-      "css": ".ds-faq{max-width:560px;border-bottom:1px solid var(--color-border,#1E2A30);font-family:Manrope,system-ui,sans-serif}.ds-faq summary{display:flex;justify-content:space-between;gap:16px;padding:16px 0;list-style:none;cursor:pointer;font-weight:700;font-size:1.0625rem;color:var(--color-text,#EDF5F4)}.ds-faq summary::-webkit-details-marker{display:none}.ds-faq summary::after{content:'+';color:var(--color-accent,#2ED3B3);font-weight:800}.ds-faq[open] summary::after{content:'−'}.ds-faq summary:focus-visible{outline:3px solid var(--color-accent,#2ED3B3);outline-offset:3px}.ds-faq p{margin:0;padding-bottom:16px;color:var(--color-muted,#9DB0B2);line-height:1.55}"
+      "css": ".ds-faq{max-width:760px;border-bottom:1px solid var(--color-border,#1E2A30);font-family:Manrope,system-ui,sans-serif}.ds-faq summary{display:flex;justify-content:space-between;gap:16px;padding:16px 0;list-style:none;cursor:pointer;font-weight:700;font-size:1.0625rem;color:var(--color-text,#EDF5F4)}.ds-faq summary::-webkit-details-marker{display:none}.ds-faq summary::after{content:'+';color:var(--color-accent,#2ED3B3);font-weight:800}.ds-faq[open] summary::after{content:'−'}.ds-faq summary:focus-visible{outline:3px solid var(--color-accent,#2ED3B3);outline-offset:3px}.ds-faq p{margin:0;padding-bottom:16px;color:var(--color-muted,#9DB0B2);line-height:1.55}"
     },
     {
       "name": "Screenshot Frame",
@@ -190,46 +308,49 @@
   ],
   "narrative": {
     "northStar": "A Próxima Série (The Next Set)",
-    "overview": "Everything on the page points at the one thing the visitor does next, just as the app points at the next set. The ground is calm and dark by default, a deep ink close to black, and a single Progress Green marks what to do now: the sign-up button, the step numbers, the \"Em breve\" badge, the focus ring. Nothing else competes for that colour.\n\nThe site is the app seen from outside. It shares the app's tokens through `packages/brand`, the same Manrope type and the same brand mark, and its imagery is the app itself: real screenshots, cropped to the UI, in light and dark captures that follow the visitor's system theme. Light mode is a full counterpart, not an afterthought; every token has a day value.\n\nDensity is generous between sections and tight inside them. Type carries the hierarchy with heavy weights and tight tracking; surfaces stay flat. Confirmed rejections (`docs/specs/landing.md` L19): no stock photos or generated athletes, no fake phone frames, no gradient-icon feature grids, no glow, no glassmorphism.",
+    "overview": "Everything on the page points at the one thing the visitor does next, just as the app points at the next set. The page is built as a staircase (\"A escada\"): each block is a step up from the last. The ground is calm and dark by default, a deep ink close to black, and the app's own inks rise from it as step surfaces, each one lighter than the one before and capped by a 4px Progress Green edge. Progress Green marks what to do now and how far you have climbed: the sign-up button, the step caps, the rail that fills as you scroll, the focus ring. Amber appears once, on the record step.\n\nThe site is the app seen from outside. It shares the app's tokens through `packages/brand`, the same Manrope type and the same brand mark, and its imagery is the app itself: real screenshots, cropped to the UI, in light and dark captures that follow the visitor's system theme. The hero carries no screenshot; its picture is the climb itself, told in poster-scale numbers (+1 rep, 72,5 kg, 93 kg). Light mode is a full counterpart; every token has a day value.\n\nDensity is generous between sections and tight inside them. Type carries the hierarchy with heavy weights and tight tracking; surfaces stay flat. Confirmed rejections (`docs/specs/landing.md` L19): no stock photos or generated athletes, no fake phone frames, no gradient-icon feature grids, no glow, no glassmorphism.",
     "keyCharacteristics": [
       "Dark by default (`prefers-color-scheme` switches to light), with one accent per theme.",
-      "Real app screenshots as the only imagery, framed by a thin edge and a 16px corner.",
-      "Manrope only, 800 for headings and 400 for reading.",
-      "Flat surfaces separated by hairline rules and tonal cards, never by shadows.",
+      "Rising steps: app inks one tone lighter per step, a 4px Progress Green cap on each, square corners.",
+      "Manrope only: 800 for headings and numbers at poster scale, 400 for reading.",
+      "Flat surfaces separated by tone, caps and hairline rules, never by shadows.",
+      "Real app screenshots as the only photographic imagery, framed by a thin edge and a 16px corner.",
       "Pill-shaped actions, sized for a thumb."
     ],
     "rules": [
       {
         "name": "The One Green Rule",
-        "body": "Progress Green marks only an action, a step or a state of progress. It is never a background wash for a whole section and never decoration.",
+        "body": "Progress Green marks only an action, a step's cap or a state of progress (the rail's fill, the top summit bar). It is never a background wash for a whole section and never decoration. Amber is rarer still: one record step, its cap and its lead-in.",
         "section": "colors"
       },
       {
         "name": "The Two Themes Rule",
-        "body": "Every colour is chosen as a night/day pair from `packages/brand`; the site never defines a colour of its own, so it cannot drift from the app.",
+        "body": "Every colour is chosen as a night/day pair from `packages/brand`; the site never defines a colour of its own, so it cannot drift from the app. Amber text uses Record Ink, never Record Amber.",
         "section": "colors"
       },
       {
         "name": "The Two Weights Rule",
-        "body": "Headings are 800 and reading text is 400; 700 is reserved for buttons and FAQ questions. Nothing in between.",
+        "body": "Headings and numbers are 800 and reading text is 400. 700 is the one middle weight, reserved for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name lead-ins) and the offline statement.",
         "section": "typography"
       },
       {
         "name": "The No-Shadow Rule",
-        "body": "Separate with tone and hairlines. A shadow or glow is a sign the surface is leaving the app's world.",
+        "body": "Separate with tone, caps and hairlines. A shadow or glow is a sign the surface is leaving the app's world.",
         "section": "elevation"
       }
     ],
     "dos": [
       "Do take every colour, spacing step and radius from `packages/brand`, through the `--color-*`, `--space-*` and `--radius-*` variables.",
+      "Do show order and progress by height and rising tone (Card, Step Mid, Step Peak) with a 4px cap, not by numbered circles.",
+      "Do keep amber to the record step, as a Record Amber edge and Record Ink text.",
       "Do show the product with real screenshots in both theme captures, cropped to the UI.",
       "Do keep one filled Progress Green action per view, and pair \"Criar conta grátis\" with the free line.",
-      "Do keep reading text within 60–65ch and headings at 800 with -0.02em tracking; headings balance their lines and paragraphs avoid a lone last word (`text-wrap`)."
+      "Do keep reading text within 60–65ch and headings at 800 with tight tracking; headings balance their lines and paragraphs avoid a lone last word (`text-wrap`)."
     ],
     "donts": [
       "Don't add shadows, glows, gradients or glassmorphism.",
       "Don't put screenshots inside fake phone frames or use stock photos and generated athletes.",
-      "Don't build feature grids of same-size cards or gradient icons; group claims in one panel or plain text.",
+      "Don't build feature grids of same-size cards or gradient icons; let claims climb as steps or a ledger.",
       "Don't introduce a second typeface or a colour outside the brand palette."
     ]
   }

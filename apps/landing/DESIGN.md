@@ -4,6 +4,8 @@ description: The public site for Ascend's free workout tracker, in the app's own
 colors:
   ink-night: "#0A1013"
   card-night: "#111A1F"
+  step-mid-night: "#1B262C"
+  step-peak-night: "#26333A"
   card-edge-night: "#1A252B"
   rule-night: "#1E2A30"
   chalk: "#EDF5F4"
@@ -12,8 +14,12 @@ colors:
   progress-ink: "#04221C"
   progress-wash: "rgba(46,211,179,0.14)"
   progress-strong: "#2ED3B3"
+  record-amber: "#FFB547"
+  record-ink: "#FFB547"
   ink-day: "#F2F6F5"
   card-day: "#FFFFFF"
+  step-mid-day: "#DAE3E2"
+  step-peak-day: "#C8D4D3"
   card-edge-day: "#DFE7E6"
   rule-day: "#D9E2E1"
   graphite: "#0C1A1C"
@@ -22,50 +28,70 @@ colors:
   progress-ink-day: "#FFFFFF"
   progress-wash-day: "rgba(10,125,107,0.10)"
   progress-strong-day: "#08685A"
+  record-amber-day: "#AD6800"
+  record-ink-day: "#7A4900"
 typography:
   display:
     fontFamily: "Manrope, system-ui, sans-serif"
-    fontSize: "clamp(2.25rem, 6vw, 3.75rem)"
+    fontSize: "clamp(2.5rem, 7vw, 4.75rem)"
     fontWeight: 800
-    lineHeight: 1.15
-    letterSpacing: "-0.02em"
+    lineHeight: 1
+    letterSpacing: "-0.035em"
+  step-number:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "clamp(2.25rem, 5vw, 4.5rem)"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.04em"
   headline:
     fontFamily: "Manrope, system-ui, sans-serif"
     fontSize: "clamp(1.5rem, 4vw, 2.25rem)"
     fontWeight: 800
     lineHeight: 1.15
     letterSpacing: "-0.02em"
+  headline-final:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "clamp(2rem, 5vw, 3.5rem)"
+    fontWeight: 800
+    lineHeight: 1.02
+    letterSpacing: "-0.035em"
+  rule:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "clamp(1.5rem, 3.6vw, 2.25rem)"
+    fontWeight: 800
+    lineHeight: 1.15
+    letterSpacing: "-0.025em"
+  ledger-value:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "clamp(1.75rem, 3vw, 2.25rem)"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+  statement:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "clamp(1.25rem, 2.8vw, 1.875rem)"
+    fontWeight: 700
+    lineHeight: 1.35
+    letterSpacing: "-0.015em"
   title:
     fontFamily: "Manrope, system-ui, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 800
     lineHeight: 1.15
     letterSpacing: "-0.02em"
-  body:
-    fontFamily: "Manrope, system-ui, sans-serif"
-    fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.55
   lead:
     fontFamily: "Manrope, system-ui, sans-serif"
-    fontSize: "1.25rem"
+    fontSize: "clamp(1.0625rem, 1.6vw, 1.25rem)"
     fontWeight: 400
     lineHeight: 1.55
-  statement:
-    fontFamily: "Manrope, system-ui, sans-serif"
-    fontSize: "clamp(1.375rem, 3.2vw, 1.875rem)"
-    fontWeight: 800
-    lineHeight: 1.2
-    letterSpacing: "-0.02em"
-  headline-final:
-    fontFamily: "Manrope, system-ui, sans-serif"
-    fontSize: "clamp(1.75rem, 4vw, 2.5rem)"
-    fontWeight: 800
-    lineHeight: 1.15
-    letterSpacing: "-0.02em"
   intro:
     fontFamily: "Manrope, system-ui, sans-serif"
     fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.55
+  body:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
   emphasis:
@@ -111,10 +137,21 @@ components:
     rounded: "{rounded.pill}"
     padding: "0 24px"
     height: "44px"
-  card:
+  stair-step:
     backgroundColor: "{colors.card-night}"
-    rounded: "{rounded.lg}"
-    padding: "24px"
+    textColor: "{colors.chalk}"
+    typography: "{typography.step-number}"
+    padding: "24px 24px 32px"
+  stair-step-mid:
+    backgroundColor: "{colors.step-mid-night}"
+    textColor: "{colors.chalk}"
+    typography: "{typography.step-number}"
+    padding: "24px 24px 32px"
+  stair-step-peak:
+    backgroundColor: "{colors.step-peak-night}"
+    textColor: "{colors.chalk}"
+    typography: "{typography.step-number}"
+    padding: "24px 24px 32px"
   badge:
     backgroundColor: "{colors.progress-wash}"
     textColor: "{colors.progress-strong}"
@@ -129,14 +166,16 @@ components:
 
 **Creative North Star: "A Próxima Série" (The Next Set)**
 
-Everything on the page points at the one thing the visitor does next, just as the app points at the next set. The ground
-is calm and dark by default, a deep ink close to black, and a single Progress Green marks what to do now: the sign-up
-button, the step numbers, the "Em breve" badge, the focus ring. Nothing else competes for that colour.
+Everything on the page points at the one thing the visitor does next, just as the app points at the next set. The page
+is built as a staircase ("A escada"): each block is a step up from the last. The ground is calm and dark by default, a
+deep ink close to black, and the app's own inks rise from it as step surfaces, each one lighter than the one before and
+capped by a 4px Progress Green edge. Progress Green marks what to do now and how far you have climbed: the sign-up
+button, the step caps, the rail that fills as you scroll, the focus ring. Amber appears once, on the record step.
 
 The site is the app seen from outside. It shares the app's tokens through `packages/brand`, the same Manrope type and
 the same brand mark, and its imagery is the app itself: real screenshots, cropped to the UI, in light and dark captures
-that follow the visitor's system theme. Light mode is a full counterpart, not an afterthought; every token has a day
-value.
+that follow the visitor's system theme. The hero carries no screenshot; its picture is the climb itself, told in
+poster-scale numbers (+1 rep, 72,5 kg, 93 kg). Light mode is a full counterpart; every token has a day value.
 
 Density is generous between sections and tight inside them. Type carries the hierarchy with heavy weights and tight
 tracking; surfaces stay flat. Confirmed rejections (`docs/specs/landing.md` L19): no stock photos or generated
@@ -144,94 +183,119 @@ athletes, no fake phone frames, no gradient-icon feature grids, no glow, no glas
 
 **Key Characteristics:**
 - Dark by default (`prefers-color-scheme` switches to light), with one accent per theme.
-- Real app screenshots as the only imagery, framed by a thin edge and a 16px corner.
-- Manrope only, 800 for headings and 400 for reading.
-- Flat surfaces separated by hairline rules and tonal cards, never by shadows.
+- Rising steps: app inks one tone lighter per step, a 4px Progress Green cap on each, square corners.
+- Manrope only: 800 for headings and numbers at poster scale, 400 for reading.
+- Flat surfaces separated by tone, caps and hairline rules, never by shadows.
+- Real app screenshots as the only photographic imagery, framed by a thin edge and a 16px corner.
 - Pill-shaped actions, sized for a thumb.
 
 ## Colors
 
-A near-monochrome ink palette with one mineral green that means "act" or "progress".
+A near-monochrome ink palette that rises in tone step by step, with one mineral green that means "act" or "progress"
+and one amber that means "record".
 
 ### Primary
-- **Progress Green** (night `progress-green`, day `progress-green-day`): the primary button fill, step numbers, the
-  badge text, FAQ disclosure marks, list markers and the focus outline. In dark it is a bright aqua green; in light it
-  deepens to a forest teal so it keeps contrast on white.
+- **Progress Green** (night `progress-green`, day `progress-green-day`): the primary button fill, the 4px cap on every
+  step (hero stairs, "Como funciona", summit bars, the dashed Coach top edge), the scroll rail's fill and marker, FAQ
+  disclosure marks and the focus outline. Bright aqua green in dark; a forest teal in light so it keeps contrast.
 - **Progress Ink** (`progress-ink` / `progress-ink-day`): text on a Progress Green fill.
-- **Progress Wash** (`progress-wash` / `progress-wash-day`): the tinted pill behind step numbers and the "Em breve"
-  badge.
-- **Progress Strong** (`progress-strong` / `progress-strong-day`): small accent text on the Progress Wash (badge, step
-  numbers). In dark it equals Progress Green; in light it is one step deeper so the 12–16px text reaches 4.5:1.
+- **Progress Wash** (`progress-wash` / `progress-wash-day`): the "Em breve" badge and the top summit bar.
+- **Progress Strong** (`progress-strong` / `progress-strong-day`): small accent text: the badge, the step-name lead-in
+  on the first two hero steps, the ledger values. Equal to Progress Green in dark, one step deeper in light.
+
+### Secondary
+- **Record Amber** (`record-amber` / `record-amber-day`): only the 4px cap of the record step (the hero's peak). It is
+  an edge colour; in light it fails as text on the peak surface (2.9:1).
+- **Record Ink** (`record-ink` / `record-ink-day`): amber text on a surface, the "Recorde." lead-in on the peak step
+  (7.4:1 night, 5.0:1 day).
 
 ### Neutral
-- **Ink Night / Ink Day** (`ink-night` / `ink-day`): the page ground.
-- **Card Night / Card Day** (`card-night` / `card-day`): cards and the backing of screenshots.
-- **Card Edge** (`card-edge-night` / `card-edge-day`): the 1px edge of cards and screenshots.
-- **Rule** (`rule-night` / `rule-day`): the hairline between sections, under the header and between FAQ items.
-- **Chalk / Graphite** (`chalk` / `graphite`): headings and body text.
-- **Slate Mist / Slate Deep** (`slate-mist` / `slate-deep`): supporting paragraphs, the free line, footer links.
+- **Ink Night / Ink Day** (`ink-night` / `ink-day`): the page ground and the sticky header.
+- **Step surfaces**, low to high: Card (`card-night` / `card-day`), Step Mid (`step-mid-night` / `step-mid-day`), Step
+  Peak (`step-peak-night` / `step-peak-day`). The first hero step, the summit bars and screenshot backings use Card; the
+  second and third hero steps rise to Step Mid and Step Peak. In light the order holds: white, then two greyer greens.
+- **Card Edge** (`card-edge-night` / `card-edge-day`): the 1px edge of screenshots, the outline button, the dashed
+  Coach outline.
+- **Rule** (`rule-night` / `rule-day`): hairlines between sections, under the header, between ledger rows, Coach terms
+  and FAQ items; also the unfilled track of the scroll rail.
+- **Chalk / Graphite** (`chalk` / `graphite`): headings, numbers and body text.
+- **Slate Mist / Slate Deep** (`slate-mist` / `slate-deep`): supporting paragraphs, step bodies, the free line, footer
+  links (4.6:1 on Step Peak in light, the lowest pairing on the page).
 
 ### Named Rules
-**The One Green Rule.** Progress Green marks only an action, a step or a state of progress. It is never a background
-wash for a whole section and never decoration.
+**The One Green Rule.** Progress Green marks only an action, a step's cap or a state of progress (the rail's fill, the
+top summit bar). It is never a background wash for a whole section and never decoration. Amber is rarer still: one
+record step, its cap and its lead-in.
 
 **The Two Themes Rule.** Every colour is chosen as a night/day pair from `packages/brand`; the site never defines a
-colour of its own, so it cannot drift from the app.
+colour of its own, so it cannot drift from the app. Amber text uses Record Ink, never Record Amber.
 
 ## Typography
 
 **Display Font:** Manrope (with system-ui, sans-serif)
 **Body Font:** Manrope (with system-ui, sans-serif)
 
-**Character:** One geometric grotesque doing everything: heavy (800) and tightly tracked (-0.02em) for headings, so a
-short promise reads like a number on a scoreboard; plain 400 at a relaxed 1.55 line height for reading.
+**Character:** One geometric grotesque doing everything: heavy (800) and tightly tracked for headings and numbers, so
+"+1 rep" and "72,5 kg" read like a scoreboard; plain 400 at a relaxed 1.55 line height for reading.
 
 ### Hierarchy
-- **Display** (800, clamp 2.25–3.75rem, 1.15): the hero `h1` only, capped at about 14 characters per line.
-- **Headline** (800, clamp 1.5–2.25rem, 1.15): section titles; the final band grows to clamp 1.75–2.5rem.
-- **Title** (800, 1.25rem, 1.15): step and benefit titles; Coach list terms and FAQ questions are 700 at body size or
-  1.0625rem.
-- **Statement** (800, clamp 1.375–1.875rem, 1.2): a section's leading rule, e.g. "Quem decide a carga é o método, não
-  a IA." under the Coach title, at most 24ch. The offline promise uses a lighter variant (400, clamp 1.125–1.5rem,
-  1.45, at most 40ch) as the section's only text.
-- **Lead** (400, 1.25rem): the motto under the hero title.
-- **Body** (400, 1rem, 1.55): paragraphs; section intros step up to 1.125rem and stop at 60–65ch.
-- **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the free line, the footer) is 400 at
-  0.875rem.
+- **Display** (800, clamp 2.5–4.75rem, 1, -0.035em): the hero `h1` only, at most 13ch.
+- **Step number** (800, clamp 2.25–4.5rem, 1, -0.04em): the value on each hero step.
+- **Headline** (800, clamp 1.5–2.25rem, 1.15): section titles. The final band's title grows to Headline Final (800,
+  clamp 2–3.5rem, 1.02, -0.035em, at most 14ch).
+- **Rule** (800, clamp 1.5–2.25rem, 1.15, -0.025em, at most 22ch): the Coach's leading line, "Quem decide a carga é o
+  método, não a IA."
+- **Ledger value** (800, clamp 1.75–2.25rem, 1, -0.03em, Progress Strong): the value column of the benefits ledger.
+- **Statement** (700, clamp 1.25–1.875rem, 1.35, at most 34ch): the offline promise, the section's only text.
+- **Title** (800, 1.25rem, 1.15): step and benefit titles.
+- **Lead** (400, clamp 1.0625–1.25rem, 34–36ch): the motto under the hero title.
+- **Body** (400, 1rem, 1.55): paragraphs; section intros step up to 1.125rem and stop at 60ch; FAQ answers at 65ch.
+- **Emphasis** (700, 1.0625rem): FAQ questions. Diet captions and Coach terms are 700 at body size.
+- **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the free line, the Coach note, the
+  footer) is 400 at 0.875rem.
 
 ### Named Rules
-**The Two Weights Rule.** Headings are 800 and reading text is 400; 700 is reserved for buttons and FAQ questions.
-Nothing in between.
+**The Two Weights Rule.** Headings and numbers are 800 and reading text is 400. 700 is the one middle weight, reserved
+for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name lead-ins) and the offline statement.
 
 ## Layout
 
-A single centred column, 1120px wide at most with 16px side padding, stacks the sections in the order of
-`landing.md` L12. Sections breathe with clamp(56px, 8vw, 96px) above and below and a hairline rule on top.
+A single centred column, 1120px wide at most with 16px side padding. Section order: hero, "Como funciona", PDF import,
+benefits, offline, diet, Coach ("Em breve"), FAQ, final band. Sections breathe with clamp(56px, 8vw, 96px) above and
+below and a hairline rule on top; the final band takes clamp(64px, 9vw, 112px).
 
-Phone first. At 900px and up: the hero, benefits and PDF sections become two columns (text, then a screenshot column
-up to 420px); "Como funciona" becomes three columns; benefits and the Coach list become two columns; the diet
-screenshots sit in a row of three, each under a short bold caption so the row's tops line up. Below 900px everything
-stacks, and the three diet screenshots scroll sideways with scroll snap in a named region ("Telas da dieta").
+The page climbs. Under 900px the hero steps stack as three bars of growing width (76%, 88%, 100%); from 900px they stand
+on the hero's floor, which fills the viewport (at least 620px), in columns 1 : 1 : 1.25 at 190, 260 and 340px tall;
+from 1200px the columns go 1 : 1 : 1.4 and the heights follow the viewport (clamp 190–260, 290–400, 420–600px, by
+`svh`), the peak reaching mid-height beside the copy. "Como funciona" becomes three columns from 900px, each step 80px
+higher than the last (offsets 160, 80, 0). The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
+its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
-Inside sections the spacing steps are the app's: 4, 8, 12, 16, 24 and 32px.
+At 900px and up the PDF and benefits sections split into text and a screenshot column up to 420px, the Coach terms
+take two columns, and the diet screenshots sit in a row of three. Below 900px everything stacks and the diet row
+scrolls sideways with scroll snap.
+
+Inside sections the spacing steps are the app's: 4, 8, 12, 16, 24 and 32px; larger structural gaps are 40px and 56px.
 
 ## Elevation & Depth
 
-Flat. There are no shadows anywhere on the site. Depth comes from tone (a card or screenshot one step lighter than the
-ground in dark, white on a pale ground in light) and from 1px edges and section rules.
+Flat. There are no shadows anywhere on the site. Depth comes from tone: each step surface is one ink lighter (in light,
+one tone greyer) than the one below it, so height reads as rising tone. Edges are 4px caps on steps and 1px rules and
+card edges elsewhere.
 
 ### Named Rules
-**The No-Shadow Rule.** Separate with tone and hairlines. A shadow or glow is a sign the surface is leaving the app's
-world.
+**The No-Shadow Rule.** Separate with tone, caps and hairlines. A shadow or glow is a sign the surface is leaving the
+app's world.
 
 ## Shapes
 
-Soft rectangles and pills. Cards and screenshots use a 16px corner; buttons and badges are full pills. Every edge is a
-1px line in Card Edge or Rule. Screenshots are never masked into a device shape.
+Square steps and soft media. Every step (hero stairs, "Como funciona" steps, summit bars, the Coach outline) is a
+square-cornered block with a 4px top cap. Screenshots use a 16px corner; buttons and badges are full pills; the rail's
+marker is a 16px dot. Screenshots are never masked into a device shape.
 
 ## Components
 
-Tactile and confident: actions are big, rounded and filled; everything else is flat and quiet so they stand out.
+Tactile and confident: actions are big, rounded and filled; steps are square, flat and capped so they read as a climb.
 
 ### Buttons
 - **Shape:** full pill (999px).
@@ -240,55 +304,79 @@ Tactile and confident: actions are big, rounded and filled; everything else is f
 - **Quiet:** text-only "Entrar" in the header, Chalk/Graphite text, same height as the primary.
 - **Outline:** text colour with a 1px Card Edge border, for a page's own action when the header already shows the
   filled one (the 404's "Voltar para o início").
-- **Focus:** a 3px Progress Green outline offset by 3px. Reduced motion removes every transition.
+- **Focus:** a 3px Progress Green outline offset by 3px, 8px corner. Reduced motion removes every animation and
+  transition.
 
 ### Chips
 - **Badge:** Progress Wash pill with Progress Strong uppercase label text ("Em breve"), inline at the end of the section
   title and part of the heading, so screen readers announce it with the title. Never a kicker above a heading.
-- **Step number:** a 36px Progress Wash circle with the number in Progress Strong, 800.
 
-### Cards / Containers
-- **Corner Style:** 16px.
-- **Background:** Card Night / Card Day.
-- **Shadow Strategy:** none (see Elevation & Depth).
-- **Border:** 1px Card Edge.
-- **Internal Padding:** 24px.
+### Hero staircase (signature component)
+An ordered list of three steps rising left to right: Card, Step Mid, Step Peak surfaces, each with a 4px Progress Green
+cap; the peak (the record) takes a Record Amber cap. Each step holds a Step number value and a muted body that opens with
+the step's name as a 700 lead-in ("Repetição.", "Carga.", "Recorde.") in Progress Strong, or Record Ink on the peak.
+Body at most 32ch. Padding 16/16/24px on phone, 24/24/32px from 900px. Heights and widths as in Layout.
+
+### Scroll rail
+A fixed 4px rail at the page's left edge, shown only from 1200px, on the Rule colour. A Progress Green fill grows from
+the bottom (4% to 100%) on a CSS scroll timeline over the root, topped by a 16px Progress Green dot. Where scroll
+timelines are unsupported, the fill stays at a static 12%. Decorative (`aria-hidden`).
+
+### "Como funciona" steps
+Three steps, each a 4px Progress Green cap over a Title, a muted line and a screenshot (up to 420px). No numbers and no
+circles: the rise (160/80/0px offsets from 900px) carries the order.
+
+### Benefits ledger
+An ordered list with a hairline above the first row and below every row. Each row pairs a Ledger value ("1 treino",
+"+1 rep", "3 treinos", "Histórico", decorative and hidden from screen readers) with a Title and a muted line; from 900px
+the value is a 12rem column aligned on the baseline and each row indents 2rem further than the last.
+
+### Coach step
+The step not built yet: a block with a 2px dashed Card Edge outline and a 4px dashed Progress Green top edge, padding
+clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line, a muted intro, a definition list of 700 terms
+with muted one-line descriptions separated by hairlines (two columns from 900px), and a small muted note that the
+Coach is outside the free tracker.
+
+### Summit bars
+Four decorative bars in the final band, bottom-aligned, 6px apart, up to 72px wide, at 25, 50, 75 and 100% of a 120px
+(phone) or 240px (900px and up) box. Card surfaces with a 4px Progress Green cap; the top bar is Progress Wash.
+
+### Diet row
+The three diet screenshots, each under a 700 caption ("Adesão do dia", "Trocar alimento", "Cru → cozido"), in a wrapper
+that is a named, focusable region ("Telas da dieta") so the keyboard can scroll it below 900px; columns min(75vw,
+340px) with scroll snap. From 900px the wrapper stops scrolling and the row becomes three equal columns.
+
+### Screenshot
+A real app capture, light and dark variants switched by `prefers-color-scheme`, served as responsive WebP with its
+width and height set. 16px corner, 1px Card Edge, Card background behind it. Alt text says what the screen shows.
+
+### FAQ item
+A native disclosure: the question in Emphasis with a Progress Green "+" that becomes "−" when open, the answer in muted
+body text, a hairline rule between items, at most 760px wide. Works without JavaScript and with the keyboard.
 
 ### Navigation
 - **Header:** the brand mark (28px, stroked and filled in Progress Green) with "Ascend" in 800, then "Entrar" (quiet)
-  and "Criar conta" (primary) on the right, 64px tall, a hairline rule below, sticky at the top of the screen on the
-  page ground colour. Sections keep a 64px scroll margin so anchors land below it. Same buttons on phone and computer.
-- **Footer:** "Ascend" in 800 on the left, then muted text links (pages that exist, the contact e-mail, "Excluir
-  conta") in a wrapping row, hairline rule above; hover turns them to the text colour.
+  and "Criar conta" (primary) on the right, 64px tall, a hairline rule below, sticky on the page ground. Sections keep
+  a 64px scroll margin so anchors land below it.
+- **Footer:** "Ascend" in 800 on the left, then muted text links in a wrapping row, hairline rule above; hover turns
+  them to the text colour.
 - **Skip link:** "Pular para o conteúdo", the first focus stop, hidden above the viewport until focused, then a Card
   chip at the top left.
-
-### Coach panel
-One Card-coloured panel (16px corner, 1px Card Edge) holding a definition list: each claim a 700 term with a muted
-one-line description, separated by hairline rules; two columns from 900px. It follows the Statement line and the
-lead, and ends with the muted note that the Coach is outside the free tracker. Never a grid of separate cards.
-
-### Screenshot (signature component)
-A real app capture, light and dark variants switched by `prefers-color-scheme`, served as responsive WebP with its
-width and height set. 16px corner, 1px Card Edge, Card background behind it. Shown at most 420px wide beside text, or in
-a row of three for the diet. Alt text says what the screen shows.
-
-### FAQ item
-A native disclosure: the question in 700 at 1.0625rem with a Progress Green "+" that becomes "−" when open, the answer
-in muted body text, a hairline rule between items. Works without JavaScript and with the keyboard.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** take every colour, spacing step and radius from `packages/brand`, through the `--color-*`, `--space-*` and
   `--radius-*` variables.
+- **Do** show order and progress by height and rising tone (Card, Step Mid, Step Peak) with a 4px cap, not by numbered circles.
+- **Do** keep amber to the record step, as a Record Amber edge and Record Ink text.
 - **Do** show the product with real screenshots in both theme captures, cropped to the UI.
 - **Do** keep one filled Progress Green action per view, and pair "Criar conta grátis" with the free line.
-- **Do** keep reading text within 60–65ch and headings at 800 with -0.02em tracking; headings balance their lines and
+- **Do** keep reading text within 60–65ch and headings at 800 with tight tracking; headings balance their lines and
   paragraphs avoid a lone last word (`text-wrap`).
 
 ### Don't:
 - **Don't** add shadows, glows, gradients or glassmorphism.
 - **Don't** put screenshots inside fake phone frames or use stock photos and generated athletes.
-- **Don't** build feature grids of same-size cards or gradient icons; group claims in one panel or plain text.
+- **Don't** build feature grids of same-size cards or gradient icons; let claims climb as steps or a ledger.
 - **Don't** introduce a second typeface or a colour outside the brand palette.

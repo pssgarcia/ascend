@@ -26,6 +26,8 @@ const dark = {
   /** Icons and text on a `success` fill (a completed set's check). */
   successInk: "#04221C",
   pr: "#FFB547",
+  /** Amber text on a surface (records), readable where `pr` is only an edge. */
+  prInk: "#FFB547",
   /** Rest timer: sky blue, so time apart from the brand green-teal (D76). */
   rest: "#5CC8FF",
   tabBar: "#0E161A",
@@ -60,6 +62,7 @@ const light: Palette = {
   successSoft: "rgba(10,125,107,0.10)",
   successInk: "#FFFFFF",
   pr: "#AD6800",
+  prInk: "#7A4900",
   rest: "#0A6FA8",
   tabBar: "#FFFFFF",
   tabPill: "rgba(10,125,107,0.10)",
