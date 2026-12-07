@@ -108,17 +108,17 @@ export const coach = {
   title: "Coach de IA",
   lead: "Um coach que conhece cada treino que você registrou. Ele explica o método do Ascend; não inventa carga.",
   items: [
-    { title: "Lê o seu histórico de verdade", body: "Volume, frequência, desequilíbrios e tendências de cada treino registrado." },
-    { title: "Explica a próxima carga", body: "Por que a carga do próximo treino é essa, em palavras simples." },
-    { title: "Responde as suas perguntas", body: "Conclusão primeiro, e no máximo uma pergunta de volta." },
+    {
+      title: "Lê o seu histórico de verdade",
+      body: "Volume, frequência, desequilíbrios e tendências, só a partir dos seus dados. O provedor de IA não guarda nem treina com eles, e as conversas ficam no seu celular.",
+    },
+    {
+      title: "Explica a próxima carga",
+      body: "Por que a carga do próximo treino é essa, em palavras simples. Responde com a conclusão primeiro.",
+    },
     {
       title: "Sugere uma troca quando você precisa",
-      body: "Se você pedir, se algo doer ou faltar o aparelho: mesmo músculo, com o seu equipamento. Você confirma.",
-    },
-    { title: "Só fala do que está nos seus dados", body: "E nunca altera um treino que você já concluiu." },
-    {
-      title: "Seus dados protegidos",
-      body: "O provedor de IA não guarda os dados nem treina com eles. As conversas ficam no seu celular.",
+      body: "Se você pedir, se algo doer ou faltar o aparelho: mesmo músculo, com o seu equipamento. Você confirma, e um treino concluído nunca muda.",
     },
   ],
   rule: "Quem decide a carga é o método, não a IA.",
@@ -128,9 +128,9 @@ export const coach = {
 
 export const pdfImport = {
   title: "Traga o PDF do treinador e do nutricionista",
-  body: "Sem digitar nada: o plano de treino vira rotinas e a dieta vira o seu plano do dia, no próprio celular.",
+  body: "Sem digitar o plano: o plano de treino vira rotinas e a dieta vira o seu plano do dia, no próprio celular.",
   steps: [
-    { title: "Importe o PDF", body: "Escolha o arquivo que o treinador ou o nutricionista mandou." },
+    { title: "Importe o PDF", body: "Escolha o arquivo que o treinador ou o nutricionista mandou, um PDF com texto selecionável." },
     { title: "O Ascend lê o plano", body: "Encontra cada exercício na biblioteca e separa refeições, metas e suplementos da dieta." },
     { title: "Você confere e salva", body: "Nada vira rotina ou dieta antes de você revisar." },
   ],
@@ -141,7 +141,7 @@ export const pdfImport = {
   /** imports.md I4: a CSV log becomes routines from each workout's latest session, never history; no app is named. */
   csv: {
     title: "Vem de outro app de treino?",
-    body: "Exporte os seus treinos em CSV e importe o arquivo no Ascend. Cada treino que você escolher vira uma rotina, com os exercícios, as séries, as cargas e as repetições da última vez que você o fez.",
+    body: "Exporte os seus treinos em CSV e importe o arquivo no Ascend. Cada treino que você escolher vira uma rotina, com os exercícios, as séries, as cargas e as repetições da última vez que você o fez. O histórico antigo não é importado.",
   },
 };
 

@@ -244,8 +244,7 @@ colour of its own, so it cannot drift from the app. Amber text uses Record Ink, 
 - **Lead** (400, clamp 1.0625–1.25rem, 34–36ch): the motto under the hero title.
 - **Body** (400, 1rem, 1.55): paragraphs; section intros step up to 1.125rem and stop at 60ch; FAQ answers at 65ch.
 - **Emphasis** (700, 1.0625rem): FAQ questions. Diet captions and Coach terms are 700 at body size.
-- **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the Coach note, the
-  footer) is 400 at 0.875rem.
+- **Label** (800, 0.75rem, 0.08em, uppercase): the "Em breve" badge. Small print (the footer) is 400 at 0.875rem.
 
 ### Named Rules
 **The Two Weights Rule.** Headings and numbers are 800 and reading text is 400. 700 is the one middle weight, reserved
@@ -260,9 +259,11 @@ below and a hairline rule on top; the final band takes clamp(64px, 9vw, 112px).
 The page climbs. Under 900px the hero steps stack as three bars of growing width (76%, 88%, 100%). From 900px the hero
 is one grid, columns 1 : 1 : 1.25 (1 : 1.4 from 1200px), at least the viewport tall (560px minimum): the copy owns the
 first row and the two low steps the second, so they never meet at any window height; only the peak spans both rows and
-rises beside the copy, capped at its grid area. Steps stand at 190, 260 and 340px; from 1200px their heights follow the
-viewport (clamp 190–260, 290–400, 420–600px, by `svh`). On a short screen the steps run past the fold instead of
-climbing into the copy. progression (`#como-funciona`) becomes three columns from 900px, each step higher
+rises beside the copy, capped at its grid area, one riser taller than the middle step rather than a tall slab. Steps
+stand at 190, 260 and 330px; from 1200px their heights follow the viewport (clamp 190–240, 270–330, 350–420px, by
+`svh`). On a screen 820px tall or less the title shrinks with the height (clamp 2.5rem–4.75rem at 7.5svh), the top
+padding drops to 32px and the steps to 150, 210 and 270px, so the whole staircase, "+1 rep" included, sits above the
+fold. progression (`#como-funciona`) becomes three columns from 900px, each step higher
 than the last, all three screen stacks ending on one line. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
@@ -310,6 +311,7 @@ Tactile and confident: actions are big, rounded and filled; steps are square, fl
 An ordered list of three steps rising left to right: Card, Step Mid, Step Peak surfaces, each with a 4px Progress Green
 cap; the peak (the record) takes a Record Amber cap. Each step holds a Step number value and a muted body that opens with
 the step's name as a 700 lead-in ("Repetição.", "Carga.", "Recorde.") in Progress Strong, or Record Ink on the peak.
+The first value, "+1 rep", is in Progress Strong: the rule a visitor meets first is the hook, so it carries the colour.
 Body at most 32ch. Padding 16/16/24px on phone, 24/24/32px from 900px. Heights and widths as in Layout.
 
 ### Scroll rail
@@ -338,10 +340,12 @@ the value is a 12rem column aligned on the baseline and each row indents 2rem fu
 
 ### Coach step
 The step not built yet: a block with a 2px dashed Card Edge outline and a 4px dashed Progress Green top edge, padding
-clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line, a muted intro, a definition list of 700 terms
-with muted one-line descriptions separated by hairlines, beside a real Coach conversation ("Quanto meus exercícios
+clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line (800, clamp 1.25–1.5rem, so the section title
+stays the only headline), a muted intro, then the note that the Coach is outside the free tracker in 700 at body
+size, then a definition list of three 700 terms (reads your history and keeps your data, explains the next load,
+suggests a swap you confirm) with muted descriptions separated by hairlines, beside a real Coach conversation ("Quanto meus exercícios
 principais evoluíram nas últimas semanas?", a full phone up to 320px; from 900px the terms take one column and the screenshot sits
-to their right, below that it follows them), and a small muted note that the Coach is outside the free tracker.
+to their right, below that it follows them).
 
 ### Summit bars
 Four decorative bars in the final band, bottom-aligned, 6px apart, up to 72px wide, at 25, 50, 75 and 100% of a 120px
@@ -377,7 +381,8 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
 
 ### Navigation
 - **Header:** the brand mark (28px, stroked and filled in Progress Green) with "Ascend" in 800, then "Entrar" (quiet)
-  and "Criar conta" (primary) on the right, 64px tall, a hairline rule below, sticky on the page ground. Sections keep
+  and "Criar conta" on the right, outlined (2px Progress Green border, Progress Strong text, Accent Soft on hover) so
+  the hero's "Criar conta grátis" is the one filled action in the first view, 64px tall, a hairline rule below, sticky on the page ground. Sections keep
   a 64px scroll margin so anchors land below it.
 - **Footer:** the brand mark (22px, Progress Green) and "Ascend" in 800 on the left, then muted text links in a
   wrapping row, hairline rule above; hover turns them to the text colour. Under them, on its own line, "© {year}
