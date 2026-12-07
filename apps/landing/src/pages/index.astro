@@ -92,7 +92,7 @@ const dietCaption: Record<string, string> = {
           pdfImport.shots.map((item) => (
             <li>
               <h3>{item.label}</h3>
-              <Phone shot={item.shot} label={`Tela inteira: ${item.label}`} sizes="(min-width: 900px) 320px, 80vw" class="pdf-phone" />
+              <Phone shot={item.shot} label={item.label} sizes="(min-width: 900px) 320px, 80vw" class="pdf-phone" />
             </li>
           ))
         }
@@ -626,6 +626,11 @@ const dietCaption: Record<string, string> = {
     .hero-copy {
       grid-column: 1 / 3;
       grid-row: 1;
+    }
+    /* The stairs list spans the whole grid, copy area included; the copy sits above it so its button takes clicks. */
+    .hero-copy {
+      position: relative;
+      z-index: 1;
     }
     .hero-copy > :global(*) {
       max-width: 640px;

@@ -51,7 +51,7 @@ const [light, dark] = await Promise.all([theme("light"), theme("dark")]);
 
 // Screen content area, width to height, with the 9:19.5 body, 3.2cqw bezels and a 12cqw status bar (see the CSS below).
 const CONTENT_RATIO = (216.7 - 6.4 - 12) / (100 - 6.4);
-const scrolls = mode === "full" && dark.ratio > CONTENT_RATIO + 0.02;
+const scrolls = mode === "full" && Math.max(light.ratio, dark.ratio) > CONTENT_RATIO + 0.02;
 
 const vars = [
   `--top-l:${light.top.colour}`,

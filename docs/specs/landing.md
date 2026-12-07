@@ -77,7 +77,7 @@ Milestone: "Landing page" (#7).
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
   starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
-- L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, and a staircase
+- L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button and a staircase
   of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
   load with "Hora de subir", and records); how it works (three steps, each a real screenshot with the app's words);
   PDF import of the trainer's and the nutritionist's plans (the workout and the diet review screens side by side),
