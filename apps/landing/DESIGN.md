@@ -344,7 +344,7 @@ clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line (800, clamp
 stays the only headline), a muted intro, then the note that the Coach is outside the free tracker in 700 at body
 size, then a definition list of three 700 terms (reads your history and keeps your data, explains the next load,
 suggests a swap you confirm) with muted descriptions separated by hairlines, beside a real Coach conversation ("Quanto meus exercícios
-principais evoluíram nas últimas semanas?", a full phone up to 320px; from 900px the terms take one column, centred vertically on the phone, and the screenshot sits
+principais evoluíram nas últimas semanas?", a full phone up to 320px; from 900px the terms take one column and the screenshot sits
 to their right, below that it follows them).
 
 ### Summit bars
