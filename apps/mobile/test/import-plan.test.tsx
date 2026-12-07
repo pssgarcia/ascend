@@ -85,6 +85,15 @@ describe("Import training plan (PDF)", () => {
     ]);
   });
 
+  it("does not list the lines it could not read", async () => {
+    mockPdf.bytes = tinyPdf(["TREINO A", "CADEIRA EXTENSORA", "3X 6-10", "FAZER COM CALMA"]);
+    await renderScreen(<ImportPlan />);
+    await fireEvent.press(await screen.findByTestId("plan-choose"));
+    expect(await screen.findByDisplayValue("Treino A")).toBeTruthy();
+    expect(screen.queryByText(/Not understood/)).toBeNull();
+    expect(screen.queryByText("FAZER COM CALMA")).toBeNull();
+  });
+
   it("explains when the file has no workouts", async () => {
     mockPdf.bytes = tinyPdf(["Relatorio mensal", "Nada aqui"]);
     await renderScreen(<ImportPlan />);

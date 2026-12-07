@@ -15,7 +15,7 @@ file in the same PR. The reasons live in `docs/DECISIONS.md` (D25, D28, D29, D32
   routine; schemes like "3X 6-10" become sets with a rep range; text in brackets and qualifiers become notes, with the
   rep target first; a "cluster" technique becomes cluster sets; rest is the middle of the plan's stated range. Lines
   repeated at the edge of most pages (headers, footers) are left out, except when they are an exercise inside a
-  workout; lines left out inside a workout are listed in the review.
+  workout; lines left out inside a workout are dropped without a notice in the review.
 - I3 Each exercise is matched to the library (Portuguese names, nicknames, equipment families, the exercises the
   person already logged first). A match is preselected only when it clearly wins and its equipment does not conflict;
   otherwise a new custom exercise is proposed. The person reviews and can change every match, add exercises and pick a

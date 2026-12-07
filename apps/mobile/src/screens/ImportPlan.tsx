@@ -28,7 +28,6 @@ interface RoutineRow {
 
 interface Review {
   routines: RoutineRow[];
-  unread: string[];
   rest: number;
   restFromFile: boolean;
   folder: string;
@@ -97,7 +96,6 @@ export default function ImportPlan() {
       await loadDefs();
       setReview({
         routines: draft.routines.map((r) => ({ ...r, include: true })),
-        unread: draft.unread,
         rest: draft.restSeconds ?? profile.defaultRestSeconds,
         restFromFile: draft.restSeconds !== undefined,
         folder: folderFromFile(asset.name),
@@ -215,15 +213,6 @@ export default function ImportPlan() {
       {header}
       <View style={{ padding: space.lg, gap: space.lg }}>
         <T color={colors.muted}>{t("Check the exercise chosen for each line of the PDF. Tap one to change it.")}</T>
-
-        {review.unread.length > 0 ? (
-          <Card style={{ backgroundColor: colors.warnSoft, borderColor: "transparent", gap: space.xs }}>
-            <T style={{ fontWeight: "600" }}>{t("Not understood (add these yourself if needed):")}</T>
-            {review.unread.map((u, i) => (
-              <T key={i} v="small" color={colors.muted}>{u}</T>
-            ))}
-          </Card>
-        ) : null}
 
         <Card style={{ gap: space.md }}>
           <Pressable accessibilityRole="button" accessibilityLabel={t("Rest between sets")} onPress={() => setRestOpen(true)}>
