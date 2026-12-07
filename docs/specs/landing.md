@@ -78,7 +78,7 @@ Milestone: "Landing page" (#7).
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button, free line, and a staircase
   of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
   load with "Hora de subir", and records); how it works (three steps, each a real screenshot with the app's words);
-  PDF import (showing the review step); benefits, each tied to an L7 fact, beside the real still of the active workout
+  PDF import of the trainer's and the nutritionist's plans (the workout and the diet review screens side by side); benefits, each tied to an L7 fact, beside the real still of the active workout
   showing a hint; diet (adherence, not prescription), right after the training sections because it is the
   second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
   primary button; footer. The page reads as a climb: each block is a step up from the one before.

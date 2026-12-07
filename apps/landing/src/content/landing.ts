@@ -6,10 +6,11 @@
 
 export type Shot =
   | "hora-de-subir"
+  | "subir-carga"
+  | "dieta-importar"
   | "meta-mais-uma-rep"
   | "rotinas"
   | "exercicio"
-  | "inicio"
   | "pdf-revisao"
   | "dieta-adesao"
   | "dieta-trocar"
@@ -21,9 +22,12 @@ export const SHOT_ALT: Record<Shot, string> = {
     "Treino em andamento no Ascend: no Hack squat, o aviso “Hora de subir: 72,5 kg. Você fez 2×9 com 70 kg no último treino.” e o botão “Usar 72,5 kg”.",
   "meta-mais-uma-rep":
     "Treino em andamento: na Elevação lateral, “Meta de hoje: 1 rep a mais que no último treino.” e, na série concluída, “+1 rep em relação ao último treino” e “Melhor 1RM”.",
+  "subir-carga":
+    "Treino em andamento: na Elevação pélvica, “Hora de subir: 202,5 kg. Você fez 1×9 com 200 kg no último treino.” e o botão “Usar 202,5 kg”.",
+  "dieta-importar":
+    "Revisão da importação de uma dieta em PDF: nome, fase, metas diárias e as refeições lidas do protocolo, antes de salvar.",
   rotinas: "Aba Treino com a pasta de rotinas Push, Pull, Lower 1 e Upper, cada uma com o botão “Iniciar rotina”.",
   exercicio: "Página de um exercício: gráfico do 1RM estimado, recordes pessoais (maior carga, maior volume da série, melhor 1RM) e o histórico de cada treino.",
-  inicio: "Início com o último treino: 2h 5min, 6.640,5 kg de volume e 3 recordes.",
   "pdf-revisao":
     "Revisão da importação de um plano em PDF: cada exercício encontrado na biblioteca aparece com o texto original do PDF embaixo, antes de criar as rotinas.",
   "dieta-adesao": "Dieta do dia: metas do plano, água e refeições marcadas como feitas, com “50% no plano”.",
@@ -89,7 +93,7 @@ export const benefits = {
       body: "Cada treino fica salvo com tempo, volume e recordes, e a tela inicial mostra os últimos em ordem. No computador, o histórico abre no navegador.",
     },
   ],
-  shot: "inicio" as Shot,
+  shot: "subir-carga" as Shot,
 };
 
 /** L10: only what Contract A gives (coach.md AI1–AI16); never available today, never deciding a load. */
@@ -116,14 +120,17 @@ export const coach = {
 };
 
 export const pdfImport = {
-  title: "Traga o PDF do seu treinador",
-  body: "Sem digitar exercício por exercício: o plano vira rotinas no próprio celular.",
+  title: "Traga o PDF do treinador e do nutricionista",
+  body: "Sem digitar nada: o plano de treino vira rotinas e a dieta vira o seu plano do dia, no próprio celular.",
   steps: [
-    { title: "Importe o PDF", body: "Escolha o arquivo que o treinador mandou." },
-    { title: "O Ascend encontra cada exercício", body: "Ele procura na biblioteca e mostra o que achou ao lado do texto do PDF." },
-    { title: "Você confere e salva", body: "Nada vira rotina antes de você revisar." },
+    { title: "Importe o PDF", body: "Escolha o arquivo que o treinador ou o nutricionista mandou." },
+    { title: "O Ascend lê o plano", body: "Encontra cada exercício na biblioteca e separa refeições, metas e suplementos da dieta." },
+    { title: "Você confere e salva", body: "Nada vira rotina ou dieta antes de você revisar." },
   ],
-  shot: "pdf-revisao" as Shot,
+  shots: [
+    { label: "Plano de treino", shot: "pdf-revisao" as Shot },
+    { label: "Dieta", shot: "dieta-importar" as Shot },
+  ],
 };
 
 export const diet = {

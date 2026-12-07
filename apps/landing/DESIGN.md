@@ -320,9 +320,10 @@ Three steps, each a 4px Progress Green cap over a Title, a muted line and a scre
 circles: from 900px each step sits higher than the one before and the rise carries the order; all three screen stacks end on one line (bottom-aligned); the middle step stacks two screens (the goal and "Hora de subir"), and the stack heights make the caps climb.
 
 ### PDF import steps
-A one-line intro, then three stacked blocks (Import, the app finds each exercise, you review and save) on the rising
-step surfaces (Card, Step Mid, Step Peak), each with a 4px Progress Green cap, indented 0/2/4rem from 900px. Text and the
-review screenshot are top-aligned. No link to the diet here.
+A one-line intro, then three blocks (Import, the app reads the plan, you review and save) on the rising step surfaces
+(Card, Step Mid, Step Peak), each with a 4px Progress Green cap. Stacked on phones; from 900px a row of three standing on
+one floor and growing 32px taller each. Below, the workout and diet review screens side by side (up to 460px each, a
+short label above each), top-aligned.
 
 ### Benefits ledger
 An ordered list with a hairline above the first row and below every row. Each row pairs a Ledger value ("1 treino",

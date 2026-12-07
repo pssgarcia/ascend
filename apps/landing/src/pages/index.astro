@@ -66,10 +66,8 @@ const dietCaption: Record<string, string> = {
     </Section>
 
     <Section id="importar-pdf" title={pdfImport.title}>
-      <div class="split pdf">
-        <div>
-          <p class="text muted">{pdfImport.body}</p>
-          <ol class="pdf-steps">
+      <p class="text muted">{pdfImport.body}</p>
+      <ol class="pdf-steps">
             {
               pdfImport.steps.map((step) => (
                 <li>
@@ -78,10 +76,17 @@ const dietCaption: Record<string, string> = {
                 </li>
               ))
             }
-          </ol>
-        </div>
-        <Screenshot shot={pdfImport.shot} class="side-shot" />
-      </div>
+      </ol>
+      <ul class="pdf-shots">
+        {
+          pdfImport.shots.map((item) => (
+            <li>
+              <h3>{item.label}</h3>
+              <Screenshot shot={item.shot} sizes="(min-width: 900px) 460px, 90vw" />
+            </li>
+          ))
+        }
+      </ul>
     </Section>
 
     <Section id="beneficios" title={benefits.title}>
@@ -333,6 +338,17 @@ const dietCaption: Record<string, string> = {
   .pdf-steps li:nth-child(3) {
     background: var(--color-surface3);
   }
+  .pdf-shots {
+    list-style: none;
+    padding: 0;
+    margin: 56px 0 0;
+    display: grid;
+    gap: 40px;
+  }
+  .pdf-shots h3 {
+    font-size: 1rem;
+    margin-bottom: var(--space-md);
+  }
   .pdf-steps h3 {
     font-size: 1.125rem;
     margin-bottom: var(--space-xs);
@@ -563,13 +579,21 @@ const dietCaption: Record<string, string> = {
       align-items: end;
     }
     /* All three screens end on one line; the shorter the stack, the lower its step starts. */
+    /* The three blocks stand on one floor and grow taller, a small staircase. */
     .pdf-steps li:nth-child(2) {
-      margin-left: 2rem;
+      padding-top: calc(var(--space-lg) + 32px);
     }
     .pdf-steps li:nth-child(3) {
-      margin-left: 4rem;
+      padding-top: calc(var(--space-lg) + 64px);
     }
-    .split.pdf {
+    .pdf-steps {
+      grid-template-columns: repeat(3, 1fr);
+      align-items: end;
+    }
+    .pdf-shots {
+      grid-template-columns: repeat(2, minmax(0, 460px));
+      justify-content: center;
+      gap: 64px;
       align-items: start;
     }
     .ledger li {
