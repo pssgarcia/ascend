@@ -85,7 +85,7 @@ import Base from "../layouts/Base.astro";
 
     <Section id="dieta" title={diet.title}>
       <p class="text muted">{diet.body}</p>
-      <div class="row-shots" role="region" aria-label="Telas da dieta" tabindex="0">
+      <div class="row-shots">
         {diet.shots.map((shot) => <Screenshot shot={shot} sizes="(min-width: 900px) 340px, 75vw" />)}
       </div>
     </Section>
@@ -211,7 +211,7 @@ import Base from "../layouts/Base.astro";
     margin: var(--space-xs) 0 0;
   }
   .note {
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
   }
   .row-shots {
     margin-top: 40px;
@@ -235,7 +235,8 @@ import Base from "../layouts/Base.astro";
   }
   summary {
     cursor: pointer;
-    padding: var(--space-lg) 0;
+    padding: var(--space-lg) var(--space-sm);
+    margin-inline: calc(-1 * var(--space-sm));
     font-weight: 700;
     font-size: 1.0625rem;
     list-style: none;

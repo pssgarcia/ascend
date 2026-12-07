@@ -51,6 +51,31 @@ typography:
     fontSize: "1.25rem"
     fontWeight: 400
     lineHeight: 1.55
+  statement:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "clamp(1.375rem, 3.2vw, 1.875rem)"
+    fontWeight: 800
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
+  headline-final:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "clamp(1.75rem, 4vw, 2.5rem)"
+    fontWeight: 800
+    lineHeight: 1.15
+    letterSpacing: "-0.02em"
+  intro:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.55
+  emphasis:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 700
+  small:
+    fontFamily: "Manrope, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
   label:
     fontFamily: "Manrope, system-ui, sans-serif"
     fontSize: "0.75rem"
