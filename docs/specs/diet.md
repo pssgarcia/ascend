@@ -28,5 +28,5 @@ file in the same PR. The reasons live in `docs/DECISIONS.md` (D51, D54–D57, D9
   replaces the last N meals of that day. When the rule says so, a meal off plan that week voids the free meal.
 - D-9 Derived numbers, never new prescriptions: a per-kg supplement dose for the current bodyweight (rounded to half a
   unit); raw ↔ cooked weight from the protocol's cooking loss; an equivalent amount of another food of the same
-  equivalence group (grams rounded to 5 g, counts to one decimal); a warning when the macro targets differ from the
-  stated calories by more than 1.5% (4/4/9 kcal per gram).
+  equivalence group (grams rounded to 5 g, counts to one decimal). The app does not check the macro targets against the
+  stated calories: the plan's numbers are shown as written.
