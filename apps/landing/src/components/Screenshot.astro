@@ -19,11 +19,12 @@ const source = (theme: "light" | "dark") => {
   return file.default;
 };
 
-const widths = [360, 540, 720, 1080];
+// Phone captures carry small text: never serve less than 720px wide, or a 1x screen shows a blurred downscale.
+const widths = [720, 1080];
 const [light, dark] = await Promise.all(
   (["light", "dark"] as const).map((theme) => {
     const src = source(theme);
-    return getImage({ src, widths: widths.filter((w) => w <= src.width), format: "webp", quality: 82 });
+    return getImage({ src, widths: widths.filter((w) => w <= src.width), format: "webp", quality: 88 });
   }),
 );
 const { width, height } = source("dark");
