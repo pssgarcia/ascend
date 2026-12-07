@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T00:34:00.487Z",
+  "title": "Design System: Ascend landing",
+  "extensions": {
+    "colorMeta": {
+      "progress-green": {
+        "role": "primary",
+        "displayName": "Progress Green (night)",
+        "canonical": "#2ED3B3",
+        "tonalRamp": [
+          "oklch(15% 0.052 172)",
+          "oklch(25% 0.052 172)",
+          "oklch(35% 0.130 172)",
+          "oklch(45% 0.130 172)",
+          "oklch(58% 0.130 172)",
+          "oklch(70% 0.130 172)",
+          "oklch(82% 0.130 172)",
+          "oklch(95% 0.052 172)"
+        ]
+      },
+      "progress-green-day": {
+        "role": "primary",
+        "displayName": "Progress Green (day)",
+        "canonical": "#0A7D6B",
+        "tonalRamp": [
+          "oklch(15% 0.044 176)",
+          "oklch(25% 0.044 176)",
+          "oklch(35% 0.110 176)",
+          "oklch(45% 0.110 176)",
+          "oklch(58% 0.110 176)",
+          "oklch(70% 0.110 176)",
+          "oklch(82% 0.110 176)",
+          "oklch(95% 0.044 176)"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Ink Night",
+        "canonical": "#0A1013",
+        "tonalRamp": [
+          "oklch(15% 0.006 220)",
+          "oklch(25% 0.006 220)",
+          "oklch(35% 0.015 220)",
+          "oklch(45% 0.015 220)",
+          "oklch(58% 0.015 220)",
+          "oklch(70% 0.015 220)",
+          "oklch(82% 0.015 220)",
+          "oklch(95% 0.006 220)"
+        ]
+      },
+      "ink-day": {
+        "role": "neutral",
+        "displayName": "Ink Day",
+        "canonical": "#F2F6F5",
+        "tonalRamp": [
+          "oklch(15% 0.003 180)",
+          "oklch(25% 0.003 180)",
+          "oklch(35% 0.008 180)",
+          "oklch(45% 0.008 180)",
+          "oklch(58% 0.008 180)",
+          "oklch(70% 0.008 180)",
+          "oklch(82% 0.008 180)",
+          "oklch(95% 0.003 180)"
+        ]
+      },
+      "chalk": {
+        "role": "neutral",
+        "displayName": "Chalk",
+        "canonical": "#EDF5F4"
+      },
+      "graphite": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#0C1A1C"
+      },
+      "slate-mist": {
+        "role": "neutral",
+        "displayName": "Slate Mist",
+        "canonical": "#9DB0B2"
+      },
+      "slate-deep": {
+        "role": "neutral",
+        "displayName": "Slate Deep",
+        "canonical": "#4A5D60"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The hero h1 only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles and the final band."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Step, benefit and card titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Paragraphs; section intros at 1.125rem, 60–65ch."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The motto under the hero title."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase badge text."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "prefers-reduced-motion removes every animation and transition."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-large",
+      "description": "The sign-up action, with the free line under it.",
+      "html": "<div class=\"ds-cta\"><a class=\"ds-btn-primary\" href=\"#\">Criar conta grátis</a><p class=\"ds-free\">Grátis. Só precisa de um e-mail.</p></div>",
+      "css": ".ds-cta{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-family:Manrope,system-ui,sans-serif}.ds-btn-primary{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:999px;background:var(--color-accent,#2ED3B3);color:var(--color-accent-ink,#04221C);font-weight:700;font-size:1.0625rem;text-decoration:none}.ds-btn-primary:hover{filter:brightness(1.05)}.ds-btn-primary:focus-visible{outline:3px solid var(--color-accent,#2ED3B3);outline-offset:3px}.ds-free{margin:0;font-size:.875rem;color:var(--color-muted,#9DB0B2)}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Sign in, in the header.",
+      "html": "<a class=\"ds-btn-quiet\" href=\"#\">Entrar</a>",
+      "css": ".ds-btn-quiet{display:inline-flex;align-items:center;min-height:44px;padding:0 24px;border-radius:999px;color:var(--color-text,#EDF5F4);font:700 1rem Manrope,system-ui,sans-serif;text-decoration:none}.ds-btn-quiet:hover{background:var(--color-accent-soft,rgba(46,211,179,.14))}.ds-btn-quiet:focus-visible{outline:3px solid var(--color-accent,#2ED3B3);outline-offset:3px}"
+    },
+    {
+      "name": "Header",
+      "kind": "nav",
+      "description": "Brand mark and name, then Entrar and Criar conta.",
+      "html": "<header class=\"ds-header\"><span class=\"ds-brand\"><svg width=\"28\" height=\"28\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g transform=\"translate(0 0) scale(1)\"> <path d=\"M21 84 L50 17 L79 84\" fill=\"none\" stroke=\"#2ED3B3\" stroke-width=\"11.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/> <rect x=\"9\" y=\"60.5\" width=\"82\" height=\"5\" rx=\"2.5\" fill=\"#2ED3B3\"/> <rect x=\"7\" y=\"48\" width=\"9\" height=\"30\" rx=\"3.5\" fill=\"#2ED3B3\"/> <rect x=\"84\" y=\"48\" width=\"9\" height=\"30\" rx=\"3.5\" fill=\"#2ED3B3\"/></g></svg>Ascend</span><nav><a class=\"ds-q\" href=\"#\">Entrar</a><a class=\"ds-p\" href=\"#\">Criar conta</a></nav></header>",
+      "css": ".ds-header{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:0 16px;border-bottom:1px solid var(--color-border,#1E2A30);font-family:Manrope,system-ui,sans-serif}.ds-brand{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:1.25rem;color:var(--color-text,#EDF5F4)}.ds-brand svg{color:var(--color-accent,#2ED3B3)}.ds-header nav{display:flex;gap:4px}.ds-q,.ds-p{display:inline-flex;align-items:center;min-height:44px;padding:0 24px;border-radius:999px;font-weight:700;text-decoration:none}.ds-q{color:var(--color-text,#EDF5F4)}.ds-p{background:var(--color-accent,#2ED3B3);color:var(--color-accent-ink,#04221C)}.ds-q:focus-visible,.ds-p:focus-visible{outline:3px solid var(--color-accent,#2ED3B3);outline-offset:3px}.ds-brand svg path{stroke:var(--color-accent,#2ED3B3)}.ds-brand svg rect{fill:var(--color-accent,#2ED3B3)}"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Marks a section that is not available yet.",
+      "html": "<span class=\"ds-badge\">Em breve</span>",
+      "css": ".ds-badge{display:inline-block;padding:2px 12px;border-radius:999px;background:var(--color-accent-soft,rgba(46,211,179,.14));color:var(--color-accent-strong,#2ED3B3);font:800 .75rem Manrope,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}"
+    },
+    {
+      "name": "Step Number",
+      "kind": "chip",
+      "description": "Numbers the three steps of Como funciona.",
+      "html": "<span class=\"ds-step\">1</span>",
+      "css": ".ds-step{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:999px;background:var(--color-accent-soft,rgba(46,211,179,.14));color:var(--color-accent-strong,#2ED3B3);font:800 1rem Manrope,system-ui,sans-serif}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A Coach detail: title and one paragraph, no icon.",
+      "html": "<article class=\"ds-card\"><h3>Explica a próxima carga</h3><p>Em palavras simples, por que a carga do próximo treino é essa.</p></article>",
+      "css": ".ds-card{max-width:340px;padding:24px;border-radius:16px;background:var(--color-card,#111A1F);border:1px solid var(--color-card-border,#1A252B);font-family:Manrope,system-ui,sans-serif}.ds-card h3{margin:0 0 8px;font-size:1.0625rem;font-weight:800;letter-spacing:-.02em;color:var(--color-text,#EDF5F4)}.ds-card p{margin:0;line-height:1.55;color:var(--color-muted,#9DB0B2)}"
+    },
+    {
+      "name": "FAQ Item",
+      "kind": "custom",
+      "description": "Native disclosure; + turns into − when open.",
+      "html": "<details class=\"ds-faq\"><summary>Quanto custa?</summary><p>O rastreador é gratuito.</p></details>",
+      "css": ".ds-faq{max-width:560px;border-bottom:1px solid var(--color-border,#1E2A30);font-family:Manrope,system-ui,sans-serif}.ds-faq summary{display:flex;justify-content:space-between;gap:16px;padding:16px 0;list-style:none;cursor:pointer;font-weight:700;font-size:1.0625rem;color:var(--color-text,#EDF5F4)}.ds-faq summary::-webkit-details-marker{display:none}.ds-faq summary::after{content:'+';color:var(--color-accent,#2ED3B3);font-weight:800}.ds-faq[open] summary::after{content:'−'}.ds-faq summary:focus-visible{outline:3px solid var(--color-accent,#2ED3B3);outline-offset:3px}.ds-faq p{margin:0;padding-bottom:16px;color:var(--color-muted,#9DB0B2);line-height:1.55}"
+    },
+    {
+      "name": "Screenshot Frame",
+      "kind": "custom",
+      "description": "A real app capture: 16px corner, 1px edge, no device frame.",
+      "html": "<figure class=\"ds-shot\"><div class=\"ds-shot-img\" role=\"img\" aria-label=\"Captura do app\"></div></figure>",
+      "css": ".ds-shot{margin:0;width:260px}.ds-shot-img{aspect-ratio:9/12;border-radius:16px;border:1px solid var(--color-card-border,#1A252B);background:var(--color-card,#111A1F)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Próxima Série (The Next Set)",
+    "overview": "Everything on the page points at the one thing the visitor does next, just as the app points at the next set. The ground is calm and dark by default, a deep ink close to black, and a single Progress Green marks what to do now: the sign-up button, the step numbers, the \"Em breve\" badge, the focus ring. Nothing else competes for that colour.\n\nThe site is the app seen from outside. It shares the app's tokens through `packages/brand`, the same Manrope type and the same brand mark, and its imagery is the app itself: real screenshots, cropped to the UI, in light and dark captures that follow the visitor's system theme. Light mode is a full counterpart, not an afterthought; every token has a day value.\n\nDensity is generous between sections and tight inside them. Type carries the hierarchy with heavy weights and tight tracking; surfaces stay flat. Confirmed rejections (`docs/specs/landing.md` L19): no stock photos or generated athletes, no fake phone frames, no gradient-icon feature grids, no glow, no glassmorphism.",
+    "keyCharacteristics": [
+      "Dark by default (`prefers-color-scheme` switches to light), with one accent per theme.",
+      "Real app screenshots as the only imagery, framed by a thin edge and a 16px corner.",
+      "Manrope only, 800 for headings and 400 for reading.",
+      "Flat surfaces separated by hairline rules and tonal cards, never by shadows.",
+      "Pill-shaped actions, sized for a thumb."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Rule",
+        "body": "Progress Green marks only an action, a step or a state of progress. It is never a background wash for a whole section and never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Themes Rule",
+        "body": "Every colour is chosen as a night/day pair from `packages/brand`; the site never defines a colour of its own, so it cannot drift from the app.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Weights Rule",
+        "body": "Headings are 800 and reading text is 400; 700 is reserved for buttons and FAQ questions. Nothing in between.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Shadow Rule",
+        "body": "Separate with tone and hairlines. A shadow or glow is a sign the surface is leaving the app's world.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every colour, spacing step and radius from `packages/brand`, through the `--color-*`, `--space-*` and `--radius-*` variables.",
+      "Do show the product with real screenshots in both theme captures, cropped to the UI.",
+      "Do keep one filled Progress Green action per view, and pair \"Criar conta grátis\" with the free line.",
+      "Do keep reading text within 60–65ch and headings at 800 with -0.02em tracking; headings balance their lines and paragraphs avoid a lone last word (`text-wrap`)."
+    ],
+    "donts": [
+      "Don't add shadows, glows, gradients or glassmorphism.",
+      "Don't put screenshots inside fake phone frames or use stock photos and generated athletes.",
+      "Don't build feature grids with gradient icons; Coach and benefit cards are type only.",
+      "Don't introduce a second typeface or a colour outside the brand palette."
+    ]
+  }
+}
