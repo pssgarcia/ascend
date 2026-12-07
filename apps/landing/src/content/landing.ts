@@ -142,7 +142,7 @@ export const pdfImport = {
 
 export const diet = {
   title: "A dieta do seu nutricionista, do jeito que foi escrita",
-  body: "Importe o PDF do protocolo e marque as refeições do dia, escolhendo entre as opções que o nutricionista deu para cada uma. O Ascend acompanha a adesão ao plano, troca alimentos pelas equivalências do próprio protocolo e converte cru em cozido. Ele nunca inventa alimento, quantidade ou meta.",
+  body: "Importe o PDF do protocolo ou, se preferir, monte a dieta à mão no app. Depois é só marcar as refeições do dia, escolhendo entre as opções que o nutricionista deu para cada uma. O Ascend acompanha a adesão ao plano, troca alimentos pelas equivalências do próprio protocolo e converte cru em cozido. Ele nunca inventa alimento, quantidade ou meta.",
   shots: ["dieta-adesao", "dieta-opcoes", "dieta-trocar", "dieta-cru-cozido"] as Shot[],
 };
 
@@ -164,7 +164,7 @@ export const faq: { title: string; items: { q: string; a: string; link?: string 
     },
     {
       q: "O app monta a minha dieta?",
-      a: "Não. Ele só acompanha o protocolo que o seu nutricionista passou.",
+      a: "Não. Ele acompanha o protocolo que o seu nutricionista passou, importado do PDF ou digitado por você.",
     },
     {
       q: "Funciona no computador?",
