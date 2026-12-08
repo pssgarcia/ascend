@@ -69,6 +69,7 @@ const dietCaption: Record<string, string> = {
           ))
         }
       </ol>
+      <div class="mid-cta"><SignupCta place="how" /></div>
     </Section>
 
     <Section id="importar-pdf" title={pdfImport.title}>
@@ -102,6 +103,7 @@ const dietCaption: Record<string, string> = {
         <h3>{pdfImport.csv.title}</h3>
         <p class="muted">{pdfImport.csv.body}</p>
       </div>
+      <div class="mid-cta"><SignupCta place="pdf" /></div>
     </Section>
 
     <Section id="beneficios" title={benefits.title}>
@@ -417,6 +419,10 @@ const dietCaption: Record<string, string> = {
   .pdf-shots :global(.pdf-phone) {
     max-width: 320px;
     margin-inline: auto;
+  }
+
+  .mid-cta {
+    margin-top: var(--space-xl);
   }
 
   .steps {

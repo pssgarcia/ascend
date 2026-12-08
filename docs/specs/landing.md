@@ -99,8 +99,8 @@ Milestone: "Landing page" (#7).
 
 ## Buttons
 
-- L16 Header: "Entrar" (quiet) and "Criar conta" (primary). Hero and final band: "Criar conta grátis". Same buttons on
-  phone and computer.
+- L16 Header: "Entrar" (quiet) and "Criar conta" (primary). Hero, the end of "how it works", the end of the PDF import
+  section (after the CSV import) and the final band: "Criar conta grátis". Same buttons on phone and computer.
 - L17 "Criar conta" opens `app.<domain>/signup?from=landing`; "Entrar" opens `app.<domain>/login?from=landing`. The app
   opens the account gate on the matching form (`sync.md` Y12; app issue #145).
 
