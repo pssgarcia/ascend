@@ -13,6 +13,8 @@ export const CONTACT_EMAIL = "ascend.the.app@gmail.com";
 /** "Criar conta" and "Entrar" open the account gate on the matching form (landing.md L17, sync.md Y12). */
 export const signupHref = (origin: string = APP_ORIGIN) => `${origin}/signup?from=landing`;
 export const loginHref = (origin: string = APP_ORIGIN) => `${origin}/login?from=landing`;
+export const mailtoHref = (subject: string, body: string) =>
+  `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 export const deleteAccountHref = (origin: string = APP_ORIGIN) => `${origin}/delete-account`;
 
 /** The site's own pages (landing.md L11). */

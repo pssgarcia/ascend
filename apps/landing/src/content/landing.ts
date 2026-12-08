@@ -43,7 +43,7 @@ export const SHOT_ALT: Record<Shot, string> = {
 
 export const hero = {
   title: "Saiba exatamente o que fazer no próximo treino.",
-  lead: "O Ascend é um rastreador de treino que abre no navegador do celular. Em cada série, ele mostra o que superar do seu último treino.",
+  lead: "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para superar o último.",
   cta: "Criar conta grátis",
   /** The hero's staircase: each step is a rule the app applies, in its own words (L7). */
   steps: [
@@ -124,6 +124,18 @@ export const coach = {
   rule: "Quem decide a carga é o método, não a IA.",
   shot: "coach-evolucao" as Shot,
   note: "O Coach chega depois e não faz parte do rastreador gratuito.",
+  /** L10: the only way to wait for the Coach is an e-mail to the public contact, no form and no account needed. */
+  notify: {
+    label: "Me avise quando o Coach chegar",
+    subject: "Me avise quando o Coach chegar",
+    body: "Quero ser avisado quando o Coach de IA do Ascend chegar.",
+  },
+};
+
+/** L26: who makes Ascend, a fact about the maker and not a testimonial (L8). */
+export const founder = {
+  title: "Feito por quem treina com ele",
+  body: "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
 };
 
 export const pdfImport = {

@@ -26,8 +26,9 @@ Milestone: "Landing page" (#7).
 ## Promise and what the page may say
 
 - L6 The `h1` promises the next step in the workout: "Saiba exatamente o que fazer no próximo treino." (final wording
-  in the content issue, same idea). The supporting line may reuse the login motto "Progresso real, treino após
-  treino." The AI Coach is not the headline.
+  in the content issue, same idea). The supporting line names the pain of training without a next step: "Caderno,
+  planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para
+  superar o último." The AI Coach is not the headline.
 - L7 The page states only facts already true in the app, and quotes the app's exact pt-BR strings when it names an
   on-screen hint:
   - every workout tries to beat the last one; one session is enough to earn a step (`progression.md`);
@@ -46,7 +47,7 @@ Milestone: "Landing page" (#7).
   - the account can be deleted in the app and at `/delete-account` (`sync.md` Y15);
   - on a computer the app shows history, routines and statistics; workouts are logged on the phone (D77).
 - L8 The page never shows: Ascend Pro, plans, prices, subscriptions, trials or routine limits; user counts, ratings,
-  testimonials or partner logos; store badges or a promise of store listings (D130: no badge before a listing
+  testimonials or partner logos (the maker's own line, L26, is not a testimonial); store badges or a promise of store listings (D130: no badge before a listing
   exists); an APK download; diet advice, calorie or medical claims; buzzwords ("revolucione",
   "potencialize", "turbine", "all-in-one", "o futuro do fitness") in place of a concrete behavior.
 - L9 The account and the tracker are free and the page says so plainly: the hero and final buttons read "Criar conta
@@ -59,7 +60,8 @@ Milestone: "Landing page" (#7).
 ## AI Coach section
 
 - L10 The Coach is one of Ascend's differences and has its own section, after "how it works", marked "Em
-  breve" until it is released to everyone, with no date, no form and no plan named. It may detail only what Contract A
+  breve" until it is released to everyone, with no date, no form and no plan named. Its only call to action is "Me avise quando o Coach chegar", an
+  e-mail link to the public contact (L15) with the subject filled in, so waiting needs no account. It may detail only what Contract A
   gives (`coach.md` AI1–AI16): it reads the person's real history (volume, frequency, imbalances, trends); it explains
   why the next load is that one; it answers questions briefly, conclusion first, asking at most one question back; it
   can suggest swapping one exercise for one of the same muscle with the person's equipment, when the person asks or
@@ -83,7 +85,7 @@ Milestone: "Landing page" (#7).
   PDF import of the trainer's and the nutritionist's plans (the workout and the diet review screens side by side),
   closing with the CSV import from another app; benefits, each tied to an L7 fact, beside the real still of the active workout
   showing a hint; diet (adherence, not prescription), right after the training sections because it is the
-  second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
+  second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; who makes Ascend (L26); FAQ; final band with the
   primary button; footer. The page reads as a climb: each block is a step up from the one before.
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
   my trainer's or nutritionist's PDF (and that a scanned one is not read); can I bring my workouts from another app; does the app write my diet; does it work on the computer (L7); is there an
@@ -99,8 +101,8 @@ Milestone: "Landing page" (#7).
 
 ## Buttons
 
-- L16 Header: "Entrar" (quiet) and "Criar conta" (primary). Hero and final band: "Criar conta grátis". Same buttons on
-  phone and computer.
+- L16 Header: "Entrar" (quiet) and "Criar conta" (primary). Hero, the end of "how it works", the end of the PDF import
+  section (after the CSV import) and the final band: "Criar conta grátis". Same buttons on phone and computer.
 - L17 "Criar conta" opens `app.<domain>/signup?from=landing`; "Entrar" opens `app.<domain>/login?from=landing`. The app
   opens the account gate on the matching form (`sync.md` Y12; app issue #145).
 
@@ -137,3 +139,6 @@ Milestone: "Landing page" (#7).
   no rating or review count.
 - L25 Keyboard reaches every button, focus is visible, text and accent colours meet contrast in both themes, alt text
   describes what the screenshot shows.
+- L26 A short section says who makes Ascend: "O Ascend é feito por um atleta de fisiculturismo natural que registra
+  cada treino nele. As capturas desta página vêm desses treinos." It states facts about the maker only (L19 makes the
+  second sentence true), with a photo of the owner when one is supplied; never a quote from a user.
