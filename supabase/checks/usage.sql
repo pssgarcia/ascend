@@ -54,6 +54,26 @@ order by ord;
 --   coalesce(raw_user_meta_data->>'signup_source', '') as source, count(*)
 -- from auth.users group by 1, 2 order by 1 desc, 2;
 
+-- Activation funnel: where accounts stop (no routine, a routine but no workout, 1 workout, 2-4, 5+), with how many of
+-- each stage logged a workout in the last 14 days and the median days from sign-up to the first workout
+-- with acc as (
+--   select u.id, u.created_at,
+--     exists (select 1 from public.routines r where r.user_id = u.id and not r.deleted) as has_routine,
+--     (select count(*) from public.workouts w where w.user_id = u.id and not w.deleted and w.data is not null) as workouts,
+--     (select min(started_at) from public.workouts w where w.user_id = u.id and not w.deleted and w.data is not null) as first_workout,
+--     (select max(started_at) from public.workouts w where w.user_id = u.id and not w.deleted and w.data is not null) as last_workout
+--   from auth.users u
+-- )
+-- select case when workouts = 0 and not has_routine then '1. no routine, no workout'
+--             when workouts = 0 then '2. routine, no workout'
+--             when workouts = 1 then '3. one workout'
+--             when workouts < 5 then '4. 2-4 workouts'
+--             else '5. 5+ workouts' end as stage,
+--   count(*) as accounts,
+--   count(*) filter (where last_workout > now() - interval '14 days') as trained_last_14d,
+--   percentile_cont(0.5) within group (order by extract(epoch from first_workout - created_at) / 86400) as median_days_to_first
+-- from acc group by 1 order by 1;
+
 -- Per account: workouts, last workout, routines, diet, coach questions (no names: e-mail only, handle as personal data)
 -- select u.email, u.created_at::date as since,
 --   (select count(*) from public.workouts w where w.user_id = u.id and not w.deleted and w.data is not null) as workouts,
