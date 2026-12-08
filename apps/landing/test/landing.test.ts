@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { palettes } from "@ascend/brand";
-import { loginHref, signupHref } from "../src/lib/links";
+import { coach } from "../src/content/landing";
+import { CONTACT_EMAIL, loginHref, mailtoHref, signupHref } from "../src/lib/links";
 import { themeCss } from "../src/lib/tokens";
 
 describe("landing tokens (landing.md L18)", () => {
@@ -20,6 +21,17 @@ describe("account buttons (landing.md L17)", () => {
   it("open the account gate on the matching form, tagged as coming from the landing", () => {
     expect(signupHref("https://app.example")).toBe("https://app.example/signup?from=landing");
     expect(loginHref("https://app.example")).toBe("https://app.example/login?from=landing");
+  });
+});
+
+describe("Coach notify link (landing.md L10)", () => {
+  it("is an e-mail to the public contact with the subject and body filled in", () => {
+    const href = mailtoHref(coach.notify.subject, coach.notify.body);
+    const url = new URL(href);
+    expect(url.protocol).toBe("mailto:");
+    expect(url.pathname).toBe(CONTACT_EMAIL);
+    expect(url.searchParams.get("subject")).toBe("Me avise quando o Coach chegar");
+    expect(url.searchParams.get("body")).toBe(coach.notify.body);
   });
 });
 

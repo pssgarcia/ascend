@@ -4,10 +4,10 @@ import Header from "../components/Header.astro";
 import Phone from "../components/Phone.astro";
 import Section from "../components/Section.astro";
 import SignupCta from "../components/SignupCta.astro";
-import { benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport, type Shot } from "../content/landing";
+import { benefits, coach, diet, faq, finalBand, founder, hero, howItWorks, pdfImport, type Shot } from "../content/landing";
 import Base from "../layouts/Base.astro";
 import mark from "@ascend/brand/mark.svg?raw";
-import { deleteAccountHref } from "../lib/links";
+import { deleteAccountHref, mailtoHref } from "../lib/links";
 
 // Card captures, not whole screens: shown at the top of a phone that fades out below them.
 const PEEK = new Set<Shot>(["meta-mais-uma-rep", "hora-de-subir"]);
@@ -161,7 +161,14 @@ const dietCaption: Record<string, string> = {
         </dl>
         <Phone shot={coach.shot} sizes="(min-width: 900px) 320px, 80vw" class="coach-shot" />
         </div>
+        <a class="btn btn-outline notify" href={mailtoHref(coach.notify.subject, coach.notify.body)} data-cta="coach-notify">
+          {coach.notify.label}
+        </a>
       </div>
+    </Section>
+
+    <Section id="quem-faz" title={founder.title}>
+      <p class="text muted">{founder.body}</p>
     </Section>
 
     <Section id="perguntas" title={faq.title}>
@@ -536,6 +543,9 @@ const dietCaption: Record<string, string> = {
   .note {
     margin-top: var(--space-sm);
     font-weight: 700;
+  }
+  .notify {
+    margin-top: var(--space-xl);
   }
 
   .faq {
