@@ -45,7 +45,7 @@ Coach (Contrato A, D95, D123): o motor determinístico decide carga, séries, re
 
 ### Fluxo de trabalho
 1. Tudo começa numa issue dentro de um milestone. O desenho é discutido na conversa e as conclusões vão para o texto da issue; rascunhos do superpowers ficam só locais.
-2. Uma branch e um PR por issue. Testes primeiro. Trabalho grande vai para sub-agente em worktree.
+2. Uma branch e um PR por issue. Branch sempre no padrão `<tipo>/<assunto-curto>` em inglês (`feat/landing-mid-ctas`, `fix/import-plan-unread-card`); nunca nomes gerados como `claude/<palavras-aleatórias>`, nem quando a sessão sugerir um. Testes primeiro. Trabalho grande vai para sub-agente em worktree.
 3. O mesmo PR atualiza a doc viva que mudou: a spec da área em `docs/specs/`, `docs/ARCHITECTURE.md` se a estrutura mudou, `docs/DECISIONS.md` só para decisões difíceis de reverter, surpreendentes e com trade-off real, `GLOSSARY.md` se surgir termo novo, e a seção 6 deste arquivo reescrita.
 4. Banco: migration nova (próximo número), nunca editar uma que já está na `main` (o CI barra). O push na `main` aplica em produção antes do EAS Update (D126); a migration precisa ser compatível com o código que ainda está no ar, porque a Vercel publica ao mesmo tempo.
 5. Guardas do PR (`.github/scripts/pr-guards.mjs`): mudou código de comportamento (`src/` dos pacotes e apps, migrations) sem tocar em `docs/specs/` → o CI falha, a menos que um commit traga o trailer `Spec-Change: none (<motivo>)`.
