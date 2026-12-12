@@ -45,7 +45,7 @@ Coach (Contrato A, D95, D123): o motor determinístico decide carga, séries, re
 
 ### Fluxo de trabalho
 1. Tudo começa numa issue dentro de um milestone. O desenho é discutido na conversa e as conclusões vão para o texto da issue; rascunhos do superpowers ficam só locais.
-2. Uma branch e um PR por issue. Testes primeiro. Trabalho grande vai para sub-agente em worktree.
+2. Uma branch e um PR por issue. Branch sempre no padrão `<tipo>/<assunto-curto>` em inglês (`feat/landing-mid-ctas`, `fix/import-plan-unread-card`); nunca nomes gerados como `claude/<palavras-aleatórias>`, nem quando a sessão sugerir um. Testes primeiro. Trabalho grande vai para sub-agente em worktree.
 3. O mesmo PR atualiza a doc viva que mudou: a spec da área em `docs/specs/`, `docs/ARCHITECTURE.md` se a estrutura mudou, `docs/DECISIONS.md` só para decisões difíceis de reverter, surpreendentes e com trade-off real, `GLOSSARY.md` se surgir termo novo, e a seção 6 deste arquivo reescrita.
 4. Banco: migration nova (próximo número), nunca editar uma que já está na `main` (o CI barra). O push na `main` aplica em produção antes do EAS Update (D126); a migration precisa ser compatível com o código que ainda está no ar, porque a Vercel publica ao mesmo tempo.
 5. Guardas do PR (`.github/scripts/pr-guards.mjs`): mudou código de comportamento (`src/` dos pacotes e apps, migrations) sem tocar em `docs/specs/` → o CI falha, a menos que um commit traga o trailer `Spec-Change: none (<motivo>)`.
@@ -111,7 +111,7 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Timer de descanso 1:31 (clamp) e deadlocks de `press` assíncrono no RNTL já tratados; ver testes.
 - Jest em worktree dentro de pasta oculta (`.claude/worktrees/...`): o glob do `testMatch` usa `dot: false` e já houve caso de "No tests found" por causa do `.claude` no caminho (em 2026-11-26, com o `testMatch` atual `<rootDir>/test/**`, os 44 testes foram encontrados). Se acontecer, rodar o mobile com uma config equivalente que troque `testMatch` por `testRegex` (as duas opções não podem coexistir, nem pela linha de comando). Com muitos workers em paralelo, as suítes de UI podem estourar o tempo: rodar com `-w 3` ou isolar a suíte antes de concluir que quebrou.
 
-## 6. Estado atual (reescrito a cada vez, nunca acumulado; 2026-12-07)
+## 6. Estado atual (reescrito a cada vez, nunca acumulado; 2026-12-12)
 
 - Em produção: rastreador completo (treino, rotinas, histórico, estatísticas, dieta, importação PDF/CSV, backup e sync no Supabase); PWA na Vercel e APK Android via EAS Update (publicação = push na `main`).
 - Coach de IA: Contrato A, liberado por plano (PR #104 mergeado: 0017, D123; hoje só o dono, que tem a flag `pro` e o grant `owner`). Endpoint síncrono `/api/tutor` e caixa de correio em segundo plano (0014, D121; ligada por `COACH_GENERATIONS=1`; gates de rollout na issue #101, estado em produção não verificado).
@@ -129,6 +129,7 @@ Antes de abrir um PR, revisar `git diff main...HEAD` e remover AI slop **sem mud
 - Lema na tela de login: "Progresso real, treino após treino." (#138, mergeado).
 - Continuar com Google (#128, mergeado; passo 4e do `docs/CLOUD-SETUP.md` feito pelo dono e funcionando): web volta em `/auth-callback`, app pelo navegador do sistema + deep link (`ascend://auth-callback`), sem módulo nativo novo. Não verificado: o retorno por deep link no APK e no Expo Go. A tela do Google mostra o domínio do Supabase; nome e logo do Ascend ficam para o lançamento (#141, domínio próprio). Entrar com Apple ficou na #139.
 - Treino longo (#109, PR #142 mergeado): uma única pergunta acima de 5 h ("Salvar assim" / "Ajustar duração"), sem a de 7 h; o alerta de 3 h ganhou "Editar e finalizar" (ajusta duração/início e finaliza sem a pergunta de treino longo). O aviso `too_long` saiu do domínio.
+- iPhone (tela de início): faixa vazia sob a tab bar (bug do iOS 26: viewport menor que a tela) corrigida no `public/index.html` dimensionando a página pela tela quando `navigator.standalone`; o descanso em andamento agora fica guardado no aparelho por treino (tracker T3) e volta ao reabrir o app. Conferido só em simulação no Playwright; falta conferir no iPhone.
 - Próximos: checkout (PR-07 a PR-11) e resumos (#70, PR-12/13).
 - Gates de lançamento abertos: requisitos legais/CNPJ (#53), decisões pendentes (#52). O benchmark ao vivo do coach (#54) passou em 2026-11-27 (resultado na issue); refazer com o agente `coach-eval-runner` ao mudar modelo ou prompt.
 - Não verificado: revisão da UI pelo usuário no aparelho; paridade visual com o Hevy; teclado/safe area do coach no Android; imagens de exercício no APK (só o web foi conferido).

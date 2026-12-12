@@ -7,6 +7,8 @@ import { renderScreen, runtime } from "./harness";
 import { playRestBeep } from "../src/core/restBeep";
 
 jest.mock("../src/core/restBeep", () => ({ playRestBeep: jest.fn() }));
+const mockKv = new Map<string, string>();
+jest.mock("../src/core/kvStore", () => ({ createKvStore: () => ({ get: (k: string) => mockKv.get(k) ?? null, set: (k: string, v: string) => void mockKv.set(k, v) }) }));
 
 const BENCH = "lib:barbell-bench-press";
 
@@ -51,6 +53,36 @@ describe("Rest-end beep", () => {
     await fireEvent.press(screen.getByTestId("check-0-1"));
     offset = 183_000; // second rest started at ~91 s and lasts 90 s
     await waitFor(() => expect(playRestBeep).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  });
+});
+
+describe("Rest survives leaving the app", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("keeps the running rest when the app is reloaded mid-rest", async () => {
+    const real = Date.now.bind(Date);
+    let offset = 0;
+    jest.spyOn(Date, "now").mockImplementation(() => real() + offset);
+    const first = await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30"));
+    const draft = await runtime().storage.session.load();
+    await first.unmount();
+
+    offset = 30_000;
+    await renderScreen(<ActiveWorkout />, { seed: async (rt) => rt.storage.session.save(draft!) });
+    await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent(/1:0\d/));
+  });
+
+  it("does not carry a rest into another workout", async () => {
+    const first = await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await fireEvent.press(await screen.findByTestId("check-0-0"));
+    await waitFor(() => expect(screen.getByTestId("rest-remaining")).toHaveTextContent("1:30"));
+    await first.unmount();
+
+    await renderScreen(<ActiveWorkout />, { seed: seedRoutineSession });
+    await screen.findByTestId("check-0-0");
+    expect(screen.queryByTestId("rest-remaining")).toBeNull();
   });
 });
 

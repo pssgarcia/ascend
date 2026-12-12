@@ -22,8 +22,11 @@
     <style id="expo-reset">
       html,
       body {
-        height: 100%;
+        height: var(--app-height, 100%);
         background-color: #0a1013;
+      }
+      html {
+        overflow: hidden;
       }
       @media (prefers-color-scheme: light) {
         html,
@@ -48,6 +51,21 @@
         flex: 1;
       }
     </style>
+    <script>
+      // iOS 26 home-screen apps report a viewport shorter than the screen by the status bar height, which left an empty
+      // strip under the tab bar. In standalone mode the app owns the whole screen, so size it to the screen instead.
+      if (window.navigator.standalone === true) {
+        var fitScreen = function () {
+          var long = Math.max(screen.width, screen.height);
+          var short = Math.min(screen.width, screen.height);
+          var h = window.innerWidth < window.innerHeight ? long : short;
+          if (h > window.innerHeight) document.documentElement.style.setProperty("--app-height", h + "px");
+          else document.documentElement.style.removeProperty("--app-height");
+        };
+        fitScreen();
+        window.addEventListener("resize", fitScreen);
+      }
+    </script>
   </head>
 
   <body>

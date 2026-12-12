@@ -263,7 +263,9 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
 ## Mobile app (`apps/mobile`)
 
 - Expo SDK 57, React Native 0.86, React 19.2.3 (one copy, root `overrides`, D14), expo-router. One code base for
-  Android (APK), iOS and the web (PWA, `web.output: "single"`, service worker; D23, D39, D79).
+  Android (APK), iOS and the web (PWA, `web.output: "single"`, service worker; D23, D39, D79). Installed on the iOS
+  home screen (`navigator.standalone`), `public/index.html` sizes the page to the screen: iOS 26 reports a viewport
+  shorter by the status bar, which left an empty strip under the tab bar.
 - **Routes** (`app/`) only re-export screens from `src/screens/`. Tabs (`app/(tabs)/`, headless `expo-router/ui`):
   Home, Workout, Diet, with the in-progress bar and the coach button (`CoachFab`). Stacked: `workout` (full-screen
   modal, singular), `coach`, `login`, `your-name`, `install-app` (modals), `profile`, `settings`, `plan`,

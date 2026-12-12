@@ -88,6 +88,8 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   now); skip cancels it. The rest length is chosen from Off and 5-second steps up to 5 minutes.
 - T2 On the installed Android app, a workout notification shows the workout's state and a rest-over alert fires at
   the end of the rest, also with the app in the background.
+- T3 A running rest survives leaving the app: it is kept on the device with the workout it belongs to, so it is still
+  counting when the app comes back, even after the system reloaded it (iOS home-screen app, Android restart).
 
 ## History
 

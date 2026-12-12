@@ -79,6 +79,7 @@ const Ctx = createContext<SessionContextValue | null>(null);
 
 const DISMISSED_KEY = "aft.dismissed-progression";
 const FORGOTTEN_KEY = "aft.forgotten-prompt";
+const REST_KEY = "aft.rest-timer";
 let kv: KvStore | undefined;
 function store(): KvStore {
   return (kv ??= createKvStore());
@@ -100,6 +101,27 @@ function saveDismissed(sessionId: string, ids: ReadonlySet<string>) {
     store().set(DISMISSED_KEY, JSON.stringify({ sessionId, ids: [...ids] }));
   } catch {
     // stays dismissed in memory for this run
+  }
+}
+
+/** The running rest of the current workout: iOS reloads a home-screen app that was in the background, and Android can
+ * restart it, so the rest must survive leaving the app. */
+function loadRest(sessionId: string): RestTimer | null {
+  try {
+    const raw = store().get(REST_KEY);
+    const saved = raw ? (JSON.parse(raw) as { sessionId?: string; timer?: RestTimer | null }) : undefined;
+    const timer = saved?.sessionId === sessionId ? saved.timer : null;
+    return timer && typeof timer.startedAt === "number" && typeof timer.endAt === "number" ? timer : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveRest(sessionId: string, timer: RestTimer | null) {
+  try {
+    store().set(REST_KEY, JSON.stringify({ sessionId, timer }));
+  } catch {
+    // the rest keeps running in memory for this run
   }
 }
 
@@ -145,6 +167,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [forgottenAnswered, setForgottenAnswered] = useState(0);
   useEffect(() => {
     setForgottenAnswered(session?.id ? loadForgottenAnswered(session.id) : 0);
+  }, [session?.id]);
+  // Saving is declared before restoring: in the commit where the session appears, the restore must not be overwritten.
+  const restRestoredFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (session?.id && restRestoredFor.current === session.id) saveRest(session.id, restTimer);
+  }, [session?.id, restTimer]);
+  useEffect(() => {
+    if (!session?.id) return;
+    setRestTimer(loadRest(session.id));
+    restRestoredFor.current = session.id;
   }, [session?.id]);
   const [now, setNow] = useState(Date.now());
   const buzzed = useRef<number | null>(null);
