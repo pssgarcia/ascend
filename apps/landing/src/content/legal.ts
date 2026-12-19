@@ -75,8 +75,8 @@ export const privacy: LegalPage = {
       title: "Relatórios de uso e de erros",
       blocks: [
         "Uma vez por dia de uso, o app informa que foi aberto, em qual plataforma e versão, e se havia uma conta conectada. Quando acontece um erro, envia a mensagem técnica e a tela em que ocorreu. Esses relatórios usam um código aleatório do aparelho, sem nome, e-mail, treinos ou dieta. Se você enviar um feedback, ele leva o mesmo código, para ligarmos o problema que você contou aos erros daquele aparelho.",
-        "No navegador, o app também usa o Vercel Web Analytics, que conta as telas visitadas, o país, o tipo de aparelho e a página de origem, sem cookies de publicidade.",
-        "Esses relatórios fazem parte do app e hoje não podem ser desligados.",
+        "No navegador, o app e este site usam o Vercel Web Analytics, que conta as páginas visitadas, o país, o tipo de aparelho e a página de origem, sem cookies de publicidade.",
+        "Esses relatórios e essa contagem fazem parte do serviço e hoje não podem ser desligados.",
       ],
     },
     {
@@ -86,7 +86,7 @@ export const privacy: LegalPage = {
         {
           list: [
             "Supabase: contas e banco de dados.",
-            "Vercel: hospedagem do app e deste site, e a contagem de visitas do app.",
+            "Vercel: hospedagem e contagem de visitas do app e deste site.",
             "Resend: envio de e-mails, como os avisos de conta nova e de feedback que chegam à nossa equipe.",
             "Google: só se você escolher “Continuar com Google”, e o Gmail, que recebe as mensagens enviadas ao nosso contato.",
             "Expo: entrega das atualizações na versão instalada do app.",

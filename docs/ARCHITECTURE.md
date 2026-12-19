@@ -314,7 +314,7 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   that changes behaviour code (`src/` of packages and apps, migrations) updates `docs/specs/` or carries the commit
   trailer `Spec-Change: none (<reason>)`.
 
-- **Landing (D131):** `apps/landing`, a static Astro site (no client JS) in the npm workspaces, built by the second
+- **Landing (D131):** `apps/landing`, a static Astro site (no client JS except Vercel's Web Analytics script, page views only, added to Vercel builds) in the npm workspaces, built by the second
   Vercel project `ascend-landing` (root directory `apps/landing`, Astro preset; the root `vercel.json` is the app's
   and does not apply). Until the domain is live it is preview only: `noindex` meta plus an `X-Robots-Tag` header
   (`apps/landing/vercel.json`). The colours, spacing and the mark come from `packages/brand` (`@ascend/brand`, plain data with no

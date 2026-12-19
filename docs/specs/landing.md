@@ -124,12 +124,12 @@ Milestone: "Landing page" (#7).
 
 ## Measurement
 
-- L21 Web analytics on the landing (page views) plus two events, `cta_signup_click` and `cta_signin_click`, each with
-  the button's place (header, hero, final band). No personal data in events, no advertising pixels, no session
-  replay, no decorative cookie banner. `/privacidade` describes it.
-- L22 The landing measures up to the button click; account creation and first workout are counted by the app. An
+- L21 Web analytics on the landing counts page views only. Button clicks are not counted: Vercel records custom events
+  only on its paid plan, and sign-ups from the landing (L22) already show whether the page works. No personal data, no
+  advertising pixels, no session replay, no decorative cookie banner. `/privacidade` describes it.
+- L22 The landing measures visits; account creation and first workout are counted by the app. An
   account created from `/signup?from=landing` records `landing` as its sign-up source in the account metadata
-  (#145), so sign-ups from the landing can be counted next to the clicks. Sign-ins are not tagged, and neither is a
+  (#145), so sign-ups from the landing can be compared with its visits. Sign-ins are not tagged, and neither is a
   sign-up with Google (the source is lost on the way through Google), so the count is a floor.
 
 ## Quality bar
