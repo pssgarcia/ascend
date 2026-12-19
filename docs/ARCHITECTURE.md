@@ -321,7 +321,8 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   React Native), which the app's `theme.ts` also re-exports, so the site cannot drift from the app (the app's own
   folder is not imported: Vercel installs only the landing's dependencies, without Expo); Manrope comes from
   `@fontsource/manrope` (self-hosted, only the weights in use). The account buttons open `APP_ORIGIN`
-  (`src/lib/links.ts`, the current app host until `app.<domain>`). Lint, `astro check` (typecheck) and vitest run
+  (`src/lib/links.ts`, the current app host until `app.<domain>`). `/privacidade`, `/termos` and `/suporte` are data in
+  `src/content/legal.ts` rendered by one component (`LegalPage.astro`). Lint, `astro check` (typecheck) and vitest run
   with the root scripts. At launch (#154) the project takes the domain root, with `www` redirecting to it; the PWA
   moves to `app.<domain>`, and `*.vercel.app` keeps serving it without a redirect (installed apps and IndexedDB are
   per origin). Rules in `docs/specs/landing.md`.

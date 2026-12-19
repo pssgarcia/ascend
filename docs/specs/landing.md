@@ -1,7 +1,7 @@
 # Landing page: behavior rules
 
 **Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is being
-built in `apps/landing` (the sections of L12 are in place, #150; preview only at `ascend-treino.vercel.app`, `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
+built in `apps/landing` (the sections of L12, #150, and the privacy, terms and support pages, #151, are in place; preview only at `ascend-treino.vercel.app`, `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
 behaviors, or a public claim, updates this file in the same PR. The reasons live in `docs/DECISIONS.md` (D15, D23,
 D51, D69, D75, D77, D78, D95, D127, D130, D131); how the site is built is in `docs/ARCHITECTURE.md` ("Delivery").
 Milestone: "Landing page" (#7).
@@ -95,9 +95,11 @@ Milestone: "Landing page" (#7).
   the Coach sends to a no-retention model provider (`coach.md`); anonymous usage and error reports and web analytics
   (D68–D70); retention; the person's rights; how to delete the account. `/termos` covers acceptable use and that
   Ascend is not a medical or nutrition service. Both ship as clear drafts with the first version; legal review (#53)
-  happens before any charging.
+  happens before any charging. Each shows the date of its current text. `/privacidade` also names the companies that
+  process data, says the database is in the United States, and says the usage reports cannot be turned off (D70). A PR
+  that changes what is collected, sent or kept updates it (`apps/landing/src/content/legal.ts`).
 - L15 `/suporte` gives the public contact `ascend.the.app@gmail.com` (until an address on the domain exists), points to
-  in-app feedback, and links to account deletion.
+  in-app feedback and the password reset, and links to account deletion.
 
 ## Buttons
 

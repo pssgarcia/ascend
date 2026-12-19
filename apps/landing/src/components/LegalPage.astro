@@ -1,0 +1,93 @@
+---
+import type { LegalPage } from "../content/legal";
+import Base from "../layouts/Base.astro";
+import Footer from "./Footer.astro";
+import Header from "./Header.astro";
+
+interface Props {
+  page: LegalPage;
+}
+const { page } = Astro.props;
+---
+
+<Base title={`${page.title} · Ascend`} description={page.description}>
+  <Header />
+  <main id="conteudo" class="container legal">
+    <div class="intro">
+      <h1>{page.title}</h1>
+      <p class="lead">{page.lead}</p>
+      {page.updated && <p class="updated muted">Última atualização: {page.updated}</p>}
+    </div>
+    {
+      page.sections.map((section) => (
+        <section id={section.id} aria-labelledby={`${section.id}-titulo`}>
+          <h2 id={`${section.id}-titulo`}>{section.title}</h2>
+          {section.blocks.map((block) =>
+            typeof block === "string" ? (
+              <p>{block}</p>
+            ) : "list" in block ? (
+              <ul>
+                {block.list.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>
+                <a class="action" href={block.href}>
+                  {block.link}
+                </a>
+              </p>
+            ),
+          )}
+        </section>
+      ))
+    }
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .legal {
+    padding-block: clamp(40px, 8vw, 80px);
+    display: grid;
+    gap: clamp(32px, 5vw, 48px);
+  }
+  .legal > * {
+    max-width: 68ch;
+  }
+  .intro,
+  section {
+    display: grid;
+    gap: var(--space-md);
+  }
+  section {
+    scroll-margin-top: 88px;
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+  }
+  h2 {
+    font-size: 1.25rem;
+  }
+  .lead {
+    font-size: 1.125rem;
+  }
+  .updated {
+    font-size: 0.875rem;
+  }
+  ul {
+    margin: 0;
+    padding-left: 1.25em;
+    display: grid;
+    gap: var(--space-sm);
+  }
+  li::marker {
+    color: var(--color-accent);
+  }
+  .action {
+    display: inline-block;
+    padding-block: 10px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+</style>
