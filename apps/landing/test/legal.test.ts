@@ -17,6 +17,10 @@ describe("privacy, terms and support (landing.md L14, L15)", () => {
     expect(text).toContain("hoje não podem ser desligados");
   });
 
+  it("says this site counts visits too (L21)", () => {
+    expect(JSON.stringify(privacy)).toContain("o app e este site usam o Vercel Web Analytics");
+  });
+
   it("says Ascend is not a medical or nutrition service", () => {
     expect(terms.sections.map((s) => s.title)).toContain("Não é serviço médico nem de nutrição");
   });

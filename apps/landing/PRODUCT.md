@@ -45,7 +45,7 @@ Three things together, in this order of weight:
 
 ## Capabilities and Constraints
 
-- Static Astro site with no client JavaScript; deployed as the `ascend-landing` Vercel project with only the landing's
+- Static Astro site with no client JavaScript except Vercel's page-view script; deployed as the `ascend-landing` Vercel project with only the landing's
   dependencies installed (no Expo).
 - The page states only facts already true in the app and quotes the app's exact pt-BR strings (spec L7).
 - Never on the page (spec L8, L9): Ascend Pro, plans, prices, trials, routine limits; user counts, ratings,
