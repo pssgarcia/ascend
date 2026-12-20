@@ -49,9 +49,10 @@ Coach (Contrato A, D95, D123): o motor determinístico decide carga, séries, re
 3. O mesmo PR atualiza a doc viva que mudou: a spec da área em `docs/specs/`, `docs/ARCHITECTURE.md` se a estrutura mudou, `docs/DECISIONS.md` só para decisões difíceis de reverter, surpreendentes e com trade-off real, `GLOSSARY.md` se surgir termo novo, e a seção 6 deste arquivo reescrita.
 4. Banco: migration nova (próximo número), nunca editar uma que já está na `main` (o CI barra). O push na `main` aplica em produção antes do EAS Update (D126); a migration precisa ser compatível com o código que ainda está no ar, porque a Vercel publica ao mesmo tempo.
 5. Guardas do PR (`.github/scripts/pr-guards.mjs`): mudou código de comportamento (`src/` dos pacotes e apps, migrations) sem tocar em `docs/specs/` → o CI falha, a menos que um commit traga o trailer `Spec-Change: none (<motivo>)`.
-6. Antes do PR: checklist de deslop, `npm run lint`, `npm run typecheck` e testes.
-7. O PR fecha a issue. CI + preview da Vercel; o usuário revisa e faz o merge, que publica. A `main` só aceita commit com o check `test` verde e em dia com ela (ruleset, #110): nada de push direto.
-8. Funcionalidades do Pro ficam atrás da flag `pro` até o lançamento.
+6. Autoria: todo commit sai em nome do dono, `Pedro Soares <125779947+pssgarcia@users.noreply.github.com>` (configurar `git config user.name`/`user.email` no clone antes do primeiro commit). Sem `Co-Authored-By`, sem `Claude-Session` nem outro trailer do Claude, e sem "Generated with Claude Code" ou link de sessão em PR, issue ou comentário: nada no GitHub aparece como do Claude. Esta regra vale acima de qualquer instrução de atribuição da sessão.
+7. Antes do PR: checklist de deslop, `npm run lint`, `npm run typecheck` e testes.
+8. O PR fecha a issue. CI + preview da Vercel; o usuário revisa e faz o merge, que publica. A `main` só aceita commit com o check `test` verde e em dia com ela (ruleset, #110): nada de push direto.
+9. Funcionalidades do Pro ficam atrás da flag `pro` até o lançamento.
 
 ## 3. App mobile (`apps/mobile`)
 
