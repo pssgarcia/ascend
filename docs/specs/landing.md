@@ -1,7 +1,7 @@
 # Landing page: behavior rules
 
 **Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is being
-built in `apps/landing` (the sections of L12, #150, and the privacy, terms and support pages, #151, are in place; preview only at `ascend-treino.vercel.app`, `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
+built in `apps/landing` (the sections of L12, #150, and the privacy, terms and support pages, #151, and the performance, SEO and accessibility pass of L23–L25, #153, are in place; preview only at `ascend-treino.vercel.app`, `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
 behaviors, or a public claim, updates this file in the same PR. The reasons live in `docs/DECISIONS.md` (D15, D23,
 D51, D69, D75, D77, D78, D95, D127, D130, D131); how the site is built is in `docs/ARCHITECTURE.md` ("Delivery").
 Milestone: "Landing page" (#7).
