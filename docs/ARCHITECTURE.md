@@ -320,7 +320,10 @@ summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase
   (`apps/landing/vercel.json`). The colours, spacing and the mark come from `packages/brand` (`@ascend/brand`, plain data with no
   React Native), which the app's `theme.ts` also re-exports, so the site cannot drift from the app (the app's own
   folder is not imported: Vercel installs only the landing's dependencies, without Expo); Manrope comes from
-  `@fontsource/manrope` (self-hosted, only the weights in use). The account buttons open `APP_ORIGIN`
+  `@fontsource/manrope` (self-hosted, only the weights in use and only the Latin subset). The CSS is inlined in each
+  page (`inlineStylesheets: "always"`), so nothing blocks the first paint. `vercel.json` turns on `cleanUrls`: the
+  build names pages by file (`termos.html`) and the links, canonical URLs and sitemap use `/termos`.
+  `src/lib/seo.ts` builds the canonical URL, `robots.txt` and `sitemap.xml` from `SITE_ORIGIN`. The account buttons open `APP_ORIGIN`
   (`src/lib/links.ts`, the current app host until `app.<domain>`). `/privacidade`, `/termos` and `/suporte` are data in
   `src/content/legal.ts` rendered by one component (`LegalPage.astro`). Lint, `astro check` (typecheck) and vitest run
   with the root scripts. At launch (#154) the project takes the domain root, with `www` redirecting to it; the PWA

@@ -4,7 +4,7 @@ import Header from "../components/Header.astro";
 import Base from "../layouts/Base.astro";
 ---
 
-<Base title="Página não encontrada · Ascend" description="Esta página não existe. Volte para o início do Ascend.">
+<Base canonical={false} title="Página não encontrada · Ascend" description="Esta página não existe. Volte para o início do Ascend.">
   <Header />
   <main id="conteudo" class="container missing">
     <h1>Esta página não existe.</h1>

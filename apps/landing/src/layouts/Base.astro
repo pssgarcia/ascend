@@ -1,17 +1,21 @@
 ---
-import "@fontsource/manrope/400.css";
-import "@fontsource/manrope/700.css";
-import "@fontsource/manrope/800.css";
+// Latin only: Portuguese needs nothing else, and the other subsets were 88% of the page CSS (#153).
+import "@fontsource/manrope/latin-400.css";
+import "@fontsource/manrope/latin-700.css";
+import "@fontsource/manrope/latin-800.css";
 import "../styles/base.css";
 import { SITE_ORIGIN } from "../lib/links";
+import { canonicalUrl } from "../lib/seo";
 import { themeCss } from "../lib/tokens";
 
 interface Props {
   title: string;
   description: string;
+  /** The 404 page has no address of its own to point search engines at. */
+  canonical?: boolean;
 }
-const { title, description } = Astro.props;
-const url = new URL(Astro.url.pathname, SITE_ORIGIN).href;
+const { title, description, canonical = true } = Astro.props;
+const url = canonicalUrl(Astro.url.pathname);
 const image = new URL("/og.png", SITE_ORIGIN).href;
 ---
 
@@ -22,6 +26,7 @@ const image = new URL("/og.png", SITE_ORIGIN).href;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {canonical && <link rel="canonical" href={url} />}
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="Ascend" />

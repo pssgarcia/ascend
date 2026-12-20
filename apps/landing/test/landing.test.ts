@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { palettes } from "@ascend/brand";
 import { coach } from "../src/content/landing";
 import { CONTACT_EMAIL, loginHref, mailtoHref, signupHref } from "../src/lib/links";
+import { canonicalUrl, robotsTxt, sitemapXml } from "../src/lib/seo";
 import { themeCss } from "../src/lib/tokens";
 
 describe("landing tokens (landing.md L18)", () => {
@@ -55,5 +58,31 @@ describe("small accent text (landing.md L25, WCAG 2.2 AA)", () => {
       const wash = rgb(p.accentSoft).map((v, i) => v * a + rgb(p.bg)[i]! * (1 - a));
       expect(ratio(rgb(p.accentStrong), wash)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("search engine files (landing.md L24)", () => {
+  const origin = "https://example.com";
+
+  it("robots.txt allows crawling and points at the sitemap", () => {
+    expect(robotsTxt(origin)).toBe("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n");
+  });
+
+  it("the sitemap lists every public page on the site's own address, without the 404", () => {
+    const locs = [...sitemapXml(origin).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toEqual(["https://example.com/", "https://example.com/privacidade", "https://example.com/termos", "https://example.com/suporte"]);
+  });
+
+  it("canonical URLs sit on the site's address", () => {
+    expect(canonicalUrl("/termos", origin)).toBe("https://example.com/termos");
+    expect(canonicalUrl("/termos.html", origin)).toBe("https://example.com/termos");
+    expect(canonicalUrl("/index.html", origin)).toBe("https://example.com/");
+  });
+});
+
+describe("Vercel serves the pages at their links (landing.md L11, L24)", () => {
+  it("answers /privacidade from privacidade.html, the address the footer, sitemap and canonical use", () => {
+    const config = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { cleanUrls?: boolean };
+    expect(config.cleanUrls).toBe(true);
   });
 });
