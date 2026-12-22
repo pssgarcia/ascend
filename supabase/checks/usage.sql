@@ -74,6 +74,19 @@ order by ord;
 --   percentile_cont(0.5) within group (order by extract(epoch from first_workout - created_at) / 86400) as median_days_to_first
 -- from acc group by 1 order by 1;
 
+-- Activation by sign-up week (#183): share of accounts that logged a workout within 7 days of signing up. Weeks whose
+-- accounts have not all had their 7 days yet are left out
+-- with acc as (
+--   select date_trunc('week', u.created_at at time zone 'America/Sao_Paulo')::date as week, u.created_at,
+--     exists (select 1 from public.routines r where r.user_id = u.id and not r.deleted) as has_routine,
+--     (select min(started_at) from public.workouts w where w.user_id = u.id and not w.deleted and w.data is not null) as first_workout
+--   from auth.users u
+-- )
+-- select week, count(*) as accounts, count(*) filter (where has_routine) as with_routine,
+--   count(*) filter (where first_workout < created_at + interval '7 days') as trained_in_7d,
+--   round(100.0 * count(*) filter (where first_workout < created_at + interval '7 days') / count(*), 1) as trained_in_7d_pct
+-- from acc group by week having max(created_at) < now() - interval '7 days' order by week desc;
+
 -- Per account: workouts, last workout, routines, diet, coach questions (no names: e-mail only, handle as personal data)
 -- select u.email, u.created_at::date as since,
 --   (select count(*) from public.workouts w where w.user_id = u.id and not w.deleted and w.data is not null) as workouts,

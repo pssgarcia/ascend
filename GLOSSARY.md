@@ -12,6 +12,11 @@ _Avoid_: tier, subscription level
 **Free**:
 The **Plan** everyone has without paying: the full tracker, limited to five routines, without the **Coach**.
 
+**Starter plan**:
+A ready-made set of routines for 2, 3 or 4 days a week, offered to someone without routines. It is training content,
+not a commercial **Plan**.
+_Avoid_: template, default plan
+
 **Pro**:
 The paid **Plan**: the **Coach**, unlimited routines and the richer summaries.
 _Avoid_: premium, plus
