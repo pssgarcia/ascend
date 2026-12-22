@@ -139,7 +139,7 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   tombstoned by clients except CSV-imported ones (0002). Per-document size caps and a per-account quota of 20 000
   documents / 50 MB (`user_storage`, 0013).
 - **Other tables:** coach quota, tickets and call metrics (0006–0008), anonymous usage and error reports (0009),
-  in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017, 0020), account deletion
+  in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017, 0020–0021), account deletion
   (`delete_my_account`, 0019).
 - Migrations are applied by CI on the push to `main` (`supabase/migrate`, D126): every file not recorded in
   `private.schema_migrations` runs in order, one transaction each, with its SHA-256 recorded; a recorded checksum that
@@ -214,7 +214,7 @@ Rules live in `docs/specs/pro.md`; decisions D105–D123. Nothing about billing 
 not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 
 **Database** (`0015_billing.sql`, `0016_routine_limit.sql`, `0017_coach_by_plan.sql`,
-`0020_billing_checkout.sql`):
+`0020_billing_checkout.sql`, `0021_billing_reconcile.sql`):
 - `plans` (code, limits jsonb, features jsonb, prices jsonb; no policies). `free`: routines 5, no coach. `pro`:
   routines unlimited (null), `daily_coach` 10, `rolling_30d_coach` 150, `weekly_summary_retries` 1,
   `annual_bonus_coach` 100; prices 1490 / 9990 cents.
@@ -238,6 +238,8 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   which has no table privileges. `apply_billing_event` records the event once, locks per person, ignores a state read
   before the stored one and decides the period of a one-time purchase. `billing_events.payload` keeps the normalized
   state without the customer id, never the gateway's payload: it outlives a deleted account.
+- `billing_due`, `reconcile_subscription` (0021, `billing_server` only): the daily job's work list and its write. Both
+  writers go through the internal `billing_store_state`.
 - `app_flags` + internal `flag_on(key, user)` (0016, D120): the `pro` flag. Off for everyone but the seeded owner
   until launch: `update public.app_flags set enabled = true where key = 'pro'` turns it on without a deploy. While it
   is off for a person there is no routine limit, no trial, no coach, and `pro_available` is false.
@@ -256,7 +258,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 
 **Server** (`apps/api/src/billing`):
 - `provider.ts`: `PaymentProvider` (D110), the only thing that knows a gateway: `ensureCustomer`, `createCheckout`,
-  `cancelAtPeriodEnd`, `getSubscription`, `verifyWebhook`, `normalizeEvent`. A purchase is `recurring` or `one_time`.
+  `cancelAtPeriodEnd`, `getSubscription`, `changedSince`, `verifyWebhook`, `normalizeEvent`. A purchase is `recurring` or `one_time`.
 - `mockProvider.ts`: in-memory gateway. `config.ts` refuses it whenever `VERCEL_ENV` is set, previews included, because
   previews use the production database. There is no real gateway yet, so deployed servers answer 503 `not_configured`.
 - `store.ts`: the functions above over PostgREST; `begin_checkout` runs with the person's token, the others with
@@ -264,7 +266,12 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 - `POST /api/billing/checkout` (`api/billing/checkout.js` ← `vercel-billing-checkout.ts`): `{ interval }` → `{ url }`.
   401 `unauthorized`, 403 `pro_unavailable`, 409 `already_subscribed`, 429, 502 `checkout_failed`. Return addresses come
   from `APP_URL`, never from the request.
-- Tests: `apps/api/test/billing-checkout.test.ts`.
+- `POST /api/billing/webhook/<provider>` (`api/billing/webhook.js`, reached through a `vercel.json` rewrite): verifies
+  the raw request (401, nothing written), then stores the state read from the gateway, not the notification's. 500 asks
+  the gateway to retry; an event recorded as `failed` answers 200 and is left to the daily job.
+- `GET /api/billing/reconcile` (`api/billing/reconcile.js`): Vercel Cron, daily at 08:00 UTC, bearer `CRON_SECRET`. Stops
+  after 45 s; the longest unread come first the next day.
+- Tests: `apps/api/test/billing-checkout.test.ts`, `billing-webhook.test.ts`.
 
 **App** (`apps/mobile/src/core`, `src/screens`):
 - `entitlement.ts`: `parseEntitlement` reads `my_entitlement()` defensively (anything unexpected reads as Free);
@@ -278,7 +285,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 - `/plan` (`Plan.tsx`): plan, status and usage, read-only; reached from Settings only when `pro_available`.
 - `/coach` shows the Coach when `pro_available` and `features.coach`, otherwise `CoachSoon`.
 
-**Not built yet:** a real gateway behind `PaymentProvider`, webhooks (D110), the checkout screen, the trial button, weekly
+**Not built yet:** a real gateway behind `PaymentProvider` (D110), the checkout screen, the trial button, weekly
 summary (`/api/summary`, D109), post-workout summary, bonus granting on purchase.
 
 ## Mobile app (`apps/mobile`)

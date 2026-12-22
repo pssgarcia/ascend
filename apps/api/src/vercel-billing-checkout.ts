@@ -1,7 +1,8 @@
 // Vercel handler of POST /api/billing/checkout, deployed as api/billing/checkout.js (npm run bundle:vercel-tutor).
 import { createRateLimiter } from "@ascend/tutor/rate-limit";
-import { handleCheckout, notConfigured } from "./billing/checkout";
+import { handleCheckout } from "./billing/checkout";
 import { billingConfig } from "./billing/config";
+import { notConfigured } from "./billing/http";
 import { supabaseBillingStore } from "./billing/store";
 
 const allow = createRateLimiter(5, 60_000);

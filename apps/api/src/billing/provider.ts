@@ -43,6 +43,8 @@ export interface PaymentProvider {
   /** Stops the renewal. Access until the end of the paid period is kept by the database, also when the gateway only cancels at once. */
   cancelAtPeriodEnd(subscriptionId: string): Promise<void>;
   getSubscription(subscriptionId: string): Promise<SubscriptionState>;
+  /** Subscriptions and purchases created or changed at the gateway since then, also ones we never heard of. */
+  changedSince(since: Date): Promise<string[]>;
   /** True only when the raw request provably comes from the gateway. */
   verifyWebhook(headers: Headers, rawBody: string): boolean;
   normalizeEvent(rawBody: string): BillingEvent;

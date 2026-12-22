@@ -7,6 +7,7 @@ const MONTH_MS = 30 * 86_400_000;
 export class MockProvider implements PaymentProvider {
   readonly name = "web_mock";
   private readonly subscriptions = new Map<string, SubscriptionState>();
+  private readonly changedAt = new Map<string, number>();
   private next = 0;
 
   constructor(private readonly now: () => number = Date.now) {}
@@ -18,8 +19,7 @@ export class MockProvider implements PaymentProvider {
   async createCheckout({ customerId, purchase, successUrl }: CheckoutRequest) {
     const id = `mock_sub_${++this.next}`;
     const base = { subscriptionId: id, customerId, plan: purchase.plan, priceCents: purchase.priceCents, status: "pending" as const };
-    this.subscriptions.set(
-      id,
+    this.save(
       purchase.kind === "recurring"
         ? { ...base, kind: "recurring", interval: "month", currentPeriodStart: null, currentPeriodEnd: null, cancelAtPeriodEnd: false }
         : { ...base, kind: "one_time", interval: "year", paidAt: null },
@@ -30,13 +30,17 @@ export class MockProvider implements PaymentProvider {
   async cancelAtPeriodEnd(subscriptionId: string) {
     const s = await this.getSubscription(subscriptionId);
     if (s.kind !== "recurring") throw new Error("A one-time purchase has no renewal to cancel");
-    this.subscriptions.set(subscriptionId, { ...s, cancelAtPeriodEnd: true });
+    this.save({ ...s, cancelAtPeriodEnd: true });
   }
 
   async getSubscription(subscriptionId: string) {
     const s = this.subscriptions.get(subscriptionId);
     if (!s) throw new Error("Unknown subscription");
     return s;
+  }
+
+  async changedSince(since: Date) {
+    return [...this.changedAt].filter(([, at]) => at >= since.getTime()).map(([id]) => id);
   }
 
   verifyWebhook(headers: Headers) {
@@ -48,13 +52,17 @@ export class MockProvider implements PaymentProvider {
     return { id, type, subscriptionId: subscriptionId ?? null };
   }
 
+  private save(state: SubscriptionState) {
+    this.subscriptions.set(state.subscriptionId, state);
+    this.changedAt.set(state.subscriptionId, this.now());
+  }
+
   /** The person pays the checkout. */
   async pay(subscriptionId: string) {
     const s = await this.getSubscription(subscriptionId);
     const at = this.now();
     const paid = new Date(at).toISOString();
-    this.subscriptions.set(
-      subscriptionId,
+    this.save(
       s.kind === "recurring"
         ? { ...s, status: "active", currentPeriodStart: paid, currentPeriodEnd: new Date(at + MONTH_MS).toISOString() }
         : { ...s, status: "active", paidAt: paid },
@@ -62,6 +70,6 @@ export class MockProvider implements PaymentProvider {
   }
 
   async setStatus(subscriptionId: string, status: SubscriptionStatus) {
-    this.subscriptions.set(subscriptionId, { ...(await this.getSubscription(subscriptionId)), status });
+    this.save({ ...(await this.getSubscription(subscriptionId)), status });
   }
 }

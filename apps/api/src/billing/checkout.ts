@@ -1,3 +1,4 @@
+import { json, logFailure, refuse } from "./http";
 import type { PaymentProvider, Purchase } from "./provider";
 import type { BillingStore, CheckoutRefusal } from "./store";
 
@@ -15,12 +16,6 @@ export interface CheckoutDeps {
   /** Per person: every accepted request creates a checkout at the gateway. */
   allow: (userId: string) => boolean;
 }
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-const refuse = (status: number, error: string, message: string) => json(status, { error, message });
-
-export const notConfigured = () => refuse(503, "not_configured", "Payments are not available on this server");
 
 /** `POST /api/billing/checkout` with `{ interval }`: answers `{ url }`, the gateway page where the person pays. */
 export async function handleCheckout(request: Request, { provider, store, appUrl, allow }: CheckoutDeps): Promise<Response> {
@@ -50,7 +45,7 @@ export async function handleCheckout(request: Request, { provider, store, appUrl
     });
     return json(200, { url });
   } catch (e) {
-    console.error(JSON.stringify({ event: "billing_checkout_failed", provider: provider.name, reason: e instanceof Error ? e.message : "unknown" }));
+    logFailure("billing_checkout_failed", provider.name, e);
     return refuse(502, "checkout_failed", "Could not open the payment page. Try again.");
   }
 }

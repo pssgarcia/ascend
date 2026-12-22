@@ -311,16 +311,18 @@ Buying **[in effect on the server; the app has no checkout yet]** (D134):
 - Granted access and the trial do not block a purchase.
 - The app warns before the annual ends (in-app; a notification once they exist). **[launch target]**
 
-## 3.5 Payment notifications and consistency **[launch target]**
-
-The database side (each notification once, the newest state wins, no personal data in the log) is in effect; receiving
-notifications is not built.
+## 3.5 Payment notifications and consistency **[in effect on the server, with the simulated gateway only]**
 
 - Every gateway notification has its authenticity checked before anything else; if it is invalid, nothing is written.
 - Each notification is recorded once; a repeated one is not processed again.
 - **Notification order is not reliable:** on each notification, the server fetches the subscription's current state
   from the gateway and stores that state. Repeated or out-of-order notifications converge to the same result.
-- A daily reconciliation rereads recently changed subscriptions from the gateway, to cover lost notifications.
+- A daily reconciliation covers lost notifications: it asks the gateway what changed in the last 3 days (a purchase
+  whose first notification was lost is unknown to us), rereads every subscription that can still change, and tries
+  again the notifications that could not be stored.
+- A notification about a customer we do not know is recorded as failed, not refused, so the gateway does not stop
+  sending the others.
+- The notification log keeps no name, document or e-mail.
 - Notifications carry no one's sign-in; the server credential billing uses to write serves no other part of the app.
 
 ## 3.6 Security
@@ -332,7 +334,7 @@ notifications is not built.
   **[in effect]**
 - Gateway credentials only on the server. **[launch target]**
 - Audit trail: every payment notification is recorded and every granted access says who granted it.
-  **[in effect in the database; notifications: launch target]**
+  **[in effect]**
 - Isolation between people and attempts to manipulate the plan from the app are tested. **[in effect]**
 
 ## 3.7 Gateway and stores (D110) **[launch target]**

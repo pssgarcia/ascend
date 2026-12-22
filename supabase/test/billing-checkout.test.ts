@@ -167,10 +167,54 @@ describe("apply_billing_event", () => {
   });
 });
 
+describe("reconciliation", () => {
+  const due = () => as(db, "billing", async (tx) => (await tx.query<{ id: string }>("select public.billing_due('web_mock', 500) as id")).rows.map((r) => r.id));
+  const reconcile = (state: Record<string, unknown>) =>
+    as(db, "billing", async (tx) => (await tx.query<{ r: string }>("select public.reconcile_subscription('web_mock', $1::jsonb) as r", [JSON.stringify(state)])).rows[0]!.r);
+
+  it("lists what can still change and was not read today", async () => {
+    await apply(monthly({ fetched_at: days(-2) }));
+    expect(await due()).toContain(`sub_${user}`);
+    expect(await reconcile(monthly())).toBe("processed");
+    expect(await due()).not.toContain(`sub_${user}`);
+  });
+
+  it("leaves alone an annual that is over", async () => {
+    await apply(annual({ paid_at: days(-400), fetched_at: days(-2) }));
+    expect(await due()).not.toContain(`pay_${user}`);
+  });
+
+  it("does not store a state older than the one a notification brought", async () => {
+    await apply(monthly());
+    expect(await reconcile(monthly({ status: "refunded", fetched_at: days(-1) }))).toBe("stale");
+    expect((await stored())[0]!.status).toBe("active");
+  });
+
+  it("stores a purchase whose notification never came", async () => {
+    expect(await reconcile(annual())).toBe("processed");
+    expect((await entitlement()).plan).toBe("pro");
+  });
+
+  it("retries a failed notification and settles it once the customer is known", async () => {
+    const late = await newUser(db);
+    const state = monthly({ customer_id: `cus_${late}`, subscription_id: `sub_${late}` });
+    await apply(state, `evt_${late}`);
+    expect(await due()).toContain(`sub_${late}`);
+    expect(await reconcile(state)).toBe("failed");
+    await as(db, "billing", (tx) => tx.query("select public.billing_link_customer($1, 'web_mock', $2)", [late, `cus_${late}`]));
+    expect(await reconcile(state)).toBe("processed");
+    expect(await due()).not.toContain(`sub_${late}`);
+    expect(await apply(state, `evt_${late}`)).toBe("duplicate");
+  });
+});
+
 describe("billing_server", () => {
   it("is the only role that can run the billing functions", async () => {
     for (const caller of [{ user }, "anon", "service"] as Caller[]) {
       expect(await errorCode(() => apply(monthly(), "evt_x", caller))).toBe(FORBIDDEN);
+      for (const sql of ["select public.billing_due('web_mock', 1)", "select public.reconcile_subscription('web_mock', '{}')", "select public.billing_store_state('web_mock', '{}')"]) {
+        expect(await errorCode(() => as(db, caller, (tx) => tx.query(sql))), sql).toBe(FORBIDDEN);
+      }
       expect(await errorCode(() => as(db, caller, (tx) => tx.query("select public.billing_customer($1, 'web_mock')", [user])))).toBe(FORBIDDEN);
       expect(await errorCode(() => as(db, caller, (tx) => tx.query("select public.billing_link_customer($1, 'web_mock', 'x')", [user])))).toBe(FORBIDDEN);
     }
@@ -184,6 +228,7 @@ describe("billing_server", () => {
       "insert into public.entitlement_grants (user_id, plan_code, reason) values (gen_random_uuid(), 'pro', 'owner')",
       "select public.begin_checkout('year')",
       "select public.my_entitlement()",
+      "select public.billing_store_state('web_mock', '{}')",
     ]) {
       expect(await errorCode(() => as(db, "billing", (tx) => tx.query(sql))), sql).toBe(FORBIDDEN);
     }

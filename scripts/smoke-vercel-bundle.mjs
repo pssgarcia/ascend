@@ -27,6 +27,13 @@ const CHECKS = {
     const unconfigured = await mod.POST(new Request("http://smoke.local/api/billing/checkout", { method: "POST", body: "{}" }));
     expectStatus("POST checkout without the billing settings", unconfigured, 503);
   },
+  "api/billing/webhook.js": async (mod) => {
+    const unconfigured = await mod.POST(new Request("http://smoke.local/api/billing/webhook?provider=web_mock", { method: "POST", body: "{}" }));
+    expectStatus("POST webhook without the billing settings", unconfigured, 503);
+  },
+  "api/billing/reconcile.js": async (mod) => {
+    expectStatus("GET reconcile without the billing settings", await mod.GET(new Request("http://smoke.local/api/billing/reconcile")), 503);
+  },
 };
 
 function expectStatus(label, response, expected) {
@@ -44,7 +51,7 @@ if (process.env.SMOKE_CHILD) {
   await smoke(process.env.SMOKE_CHILD);
 } else {
   const files = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(CHECKS);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(TUTOR_|SUPABASE_|COACH_|BILLING_)/.test(k)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(TUTOR_|SUPABASE_|COACH_|BILLING_|CRON_)/.test(k)));
   let failed = false;
   for (const file of files) {
     const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { cwd: root, env: { ...env, SMOKE_CHILD: file }, encoding: "utf8" });
