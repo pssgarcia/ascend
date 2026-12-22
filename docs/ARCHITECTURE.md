@@ -305,7 +305,7 @@ summary (`/api/summary`, D109), post-workout summary.
 - **Routes** (`app/`) only re-export screens from `src/screens/`. Tabs (`app/(tabs)/`, headless `expo-router/ui`):
   Home, Workout, Diet, with the in-progress bar and the coach button (`CoachFab`). Stacked: `workout` (full-screen
   modal, singular), `coach`, `login`, `your-name`, `install-app` (modals), `profile`, `settings`, `plan`,
-  `statistics`, `exercises`, `exercise/[id]`, `history/[id]`, `routine/[id]`, `routine-detail/[id]`, `import-plan`,
+  `statistics`, `exercises`, `exercise/[id]`, `history/[id]`, `routine/[id]`, `routine-detail/[id]`, `import-plan`, `starter-plans`,
   `import-diet`, `feedback`, `credits`. From 900 px wide on the web, a side navigation replaces the tabs (D77).
 - **Providers** (`app/_layout.tsx`, outer to inner): `AppProvider` (runtime from `runtime.ts`, profile, theme,
   toast, exercise catalog in memory; remounts on language or theme change) → `CloudProvider` (Supabase session, device

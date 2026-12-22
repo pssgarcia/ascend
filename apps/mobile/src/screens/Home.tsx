@@ -3,12 +3,13 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { FlatList, Platform, Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
-import { canTrainHere, useContentColumn } from "../core/device";
+import { useContentColumn } from "../core/device";
 import { dismissInstallHint, installHintDismissed, useInstallApp } from "../core/installApp";
 import { t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
-import { Button, EmptyState, Screen, Spinner, T } from "../ui/kit";
+import { Screen, Spinner, T } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
+import { FirstSteps } from "../ui/FirstSteps";
 import { TabTitle } from "../ui/TopBar";
 import { WorkoutPost } from "../ui/WorkoutPost";
 
@@ -53,13 +54,7 @@ export default function Home() {
         </View>
       ) : null}
       {loading ? <Spinner /> : null}
-      {data && data.list.length === 0 ? (
-        <EmptyState
-          title={t("No workouts yet")}
-          body={t("Finished workouts appear here, with every set you logged.")}
-          action={<Button label={canTrainHere() ? t("Start a workout") : t("Plan a routine")} kind="primary" onPress={() => router.push("/train")} />}
-        />
-      ) : null}
+      {data && data.list.length === 0 ? <FirstSteps /> : null}
     </>
   );
 
