@@ -26,8 +26,9 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   muscle (primary muscle only) and equipment.
 - C6 Exercise pictures (D24, D128). A built-in exercise mapped to a RepDB image shows its start pose in list
   thumbnails and, on the exercise page, its start and peak poses crossfading in a loop with a short hold at each end.
-  Every other exercise shows the drawn figure (a still frame in thumbnails, animated on the exercise page), and so
-  does a mapped one whose image is not on the device yet while offline or fails to load.
+  Every other built-in shows a drawn figure of its own movement and equipment, never another exercise's (a still
+  frame in thumbnails, animated on the exercise page). A mapped exercise whose image is not on the device yet while
+  offline, or fails to load, also shows a drawn figure, which may be that of a close relative.
 - C7 Exercise images are downloaded on first view and kept on the device (phone: until the app is uninstalled or its
   data cleared; web: in the browser's offline cache). Once the routines are loaded, both poses of every exercise in
   the user's active routines are downloaded in the background, so a workout shows them offline.

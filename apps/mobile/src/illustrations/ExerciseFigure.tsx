@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
-import { draw, type FigureSpec, type Shape, type Tone } from "./figures";
+import { draw, type FigureSpec, type Shape, type Tone } from "./figureKit";
 
 // A studio look: light grey mannequin on a dark backdrop, the trained muscle glowing warm. The palette is
 // fixed (not themed) so the figure reads the same in light and dark mode, like a photo would.
@@ -106,7 +106,7 @@ function lineStyle(tone: Tone): { color: string; opacity?: number } {
     case "prop":
       return { color: "#C9CED5" };
     case "propSoft":
-      return { color: "#3D434C" };
+      return { color: "#5E6773" };
     case "accent":
       return { color: "#A9CCFF", opacity: 0.9 };
     case "floor":
@@ -124,7 +124,7 @@ function solidStyle(tone: Tone): { fill: string; edge?: string } {
     case "prop":
       return { fill: "#2C3036", edge: "#8A929C" };
     case "propSoft":
-      return { fill: "#30353D", edge: "#4D545E" };
+      return { fill: "#3C434E", edge: "#6A7380" };
     case "accent":
       return { fill: "#A9CCFF" };
     default:
