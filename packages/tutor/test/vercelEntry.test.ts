@@ -45,7 +45,7 @@ describe("root Vercel entry api/tutor", () => {
     expect(cmd).toMatch(/bundle:vercel-tutor/);
     expect(cmd.indexOf("bundle:vercel-tutor")).toBeLessThan(cmd.indexOf("build:web"));
     // Both coach functions state their own duration: the generation catch-all is not covered by the tutor.js rule.
-    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/tutor-generations.js", "api/tutor.js"]);
+    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/billing/checkout.js", "api/tutor-generations.js", "api/tutor.js"]);
     expect(vercel.functions["api/tutor.js"].maxDuration).toBe(60);
     expect(vercel.functions["api/tutor-generations.js"].maxDuration).toBe(60);
   });
@@ -69,6 +69,15 @@ describe("root Vercel entry api/tutor", () => {
     const { bundleVercelGenerations } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
     const fresh: string = await bundleVercelGenerations({ write: false });
     expect(fresh === js, "api/tutor-generations.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
+  }, 30_000);
+
+  it("ships an up-to-date checkout bundle that carries neither the coach nor the service key", async () => {
+    const js = read(resolve(root, "api/billing/checkout.js"));
+    expect(js).not.toMatch(/from\s*["'](@ascend\/|openai|@anthropic-ai)/);
+    expect(js).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
+    const { bundleVercelBillingCheckout } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
+    const fresh: string = await bundleVercelBillingCheckout({ write: false });
+    expect(fresh === js, "api/billing/checkout.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
   }, 30_000);
 
   // PROD-1: the platform routed only ONE path segment to api/tutor/[...path].js, so GET :id, POST :id/ack and POST :id/retry

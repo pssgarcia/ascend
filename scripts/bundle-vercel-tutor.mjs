@@ -1,4 +1,5 @@
-// Bundles the Vercel coach functions into api/tutor.js (synchronous answer) and api/tutor-generations.js (background generation).
+// Bundles the Vercel functions into api/tutor.js (synchronous coach answer), api/tutor-generations.js (background
+// generation) and api/billing/checkout.js.
 // Vercel does not transpile or ship workspace packages whose exports point at raw .ts, so @ascend/* is inlined
 // here; real npm dependencies stay external and are traced from node_modules by Vercel.
 // Both outputs are committed (Vercel detects functions from the source tree) and rebuilt by vercel.json's
@@ -13,6 +14,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const BUNDLES = {
   tutor: { entry: "apps/api/src/vercel-tutor.ts", out: "api/tutor.js" },
   generations: { entry: "apps/api/src/vercel-tutor-generations.ts", out: "api/tutor-generations.js" },
+  billingCheckout: { entry: "apps/api/src/vercel-billing-checkout.ts", out: "api/billing/checkout.js" },
 };
 
 /** Builds one bundle; with write=false returns its text instead of writing the file. */
@@ -43,7 +45,11 @@ export const bundleVercelTutor = ({ write = true } = {}) => bundle(BUNDLES.tutor
 /** The background generation function (api/tutor-generations.js). */
 export const bundleVercelGenerations = ({ write = true } = {}) => bundle(BUNDLES.generations, write);
 
+/** The checkout function (api/billing/checkout.js). */
+export const bundleVercelBillingCheckout = ({ write = true } = {}) => bundle(BUNDLES.billingCheckout, write);
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   console.log("wrote", await bundleVercelTutor());
   console.log("wrote", await bundleVercelGenerations());
+  console.log("wrote", await bundleVercelBillingCheckout());
 }

@@ -2607,6 +2607,26 @@ function postgrestRpc(supabaseUrl, serviceKey, fetchImpl = (...a) => fetch(...a)
   };
 }
 
+// packages/tutor/src/rateLimit.ts
+function createRateLimiter(max, windowMs, now = Date.now) {
+  const hits = /* @__PURE__ */ new Map();
+  let nextSweep = 0;
+  return (key2) => {
+    const t = now();
+    if (t >= nextSweep) {
+      for (const [k, v] of hits) if (t >= v.resetAt) hits.delete(k);
+      nextSweep = t + windowMs;
+    }
+    const cur = hits.get(key2);
+    if (!cur || t >= cur.resetAt) {
+      hits.set(key2, { count: 1, resetAt: t + windowMs });
+      return true;
+    }
+    cur.count += 1;
+    return cur.count <= max;
+  };
+}
+
 // packages/tutor/src/server.ts
 var DEFAULT_MODEL = "claude-opus-5-5";
 var DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1017";
@@ -2928,24 +2948,6 @@ function validateTutorInput(body) {
 function bearerToken(header) {
   const m = /^Bearer\s+(\S+)$/i.exec(header?.trim() ?? "");
   return m?.[1];
-}
-function createRateLimiter(max, windowMs, now = Date.now) {
-  const hits = /* @__PURE__ */ new Map();
-  let nextSweep = 0;
-  return (key2) => {
-    const t = now();
-    if (t >= nextSweep) {
-      for (const [k, v] of hits) if (t >= v.resetAt) hits.delete(k);
-      nextSweep = t + windowMs;
-    }
-    const cur = hits.get(key2);
-    if (!cur || t >= cur.resetAt) {
-      hits.set(key2, { count: 1, resetAt: t + windowMs });
-      return true;
-    }
-    cur.count += 1;
-    return cur.count <= max;
-  };
 }
 var TEMPORARILY_UNAVAILABLE = "The coach is temporarily unavailable; try again later";
 var UNAVAILABLE = "The coach is unavailable right now; try again later";

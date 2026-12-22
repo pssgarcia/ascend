@@ -146,9 +146,9 @@ covers access and quotas.
   person and renews at midnight São Paulo time. Each question is counted once; when the answer fails, the question is
   given back. The 30-day cap only shows in the app when about 20 are left. The quota comes from the plan; the app does
   not set it.
-- **Annual bonus (D116):** 100 questions per annual period, used only when the daily or 30-day quota runs out; an
+- **Annual bonus (D116):** 100 questions per annual purchase, used only when the daily or 30-day quota runs out; an
   answer that fails gives the question back to the bonus when the bonus paid for it. **[in effect]** Granted at
-  purchase and at each annual renewal; the balance expires at the end of the period and does not accumulate; a refund
+  each annual purchase (D134); the balance expires at the end of the period and does not accumulate; a refund
   within 7 days removes the bonus. Annual plan only. **[launch target]**
 - **Owner and testers [in effect]:** have Pro through granted access (3.2), not through an exception in the code.
 - **What the app shows:** on the Plan screen, what is left for the day, for the 30 days (near the cap) and in the
@@ -273,8 +273,8 @@ not depend on which gateway is used.
     later, Pro sponsored by a coaching business (D119). It may or may not have an end date.
 - The limits and features of each plan (routines, coach quotas, summary retries, annual bonus) are defined on the
   server, per plan.
-- Each subscription records the interval (monthly or annual), the price charged and whether it is a founder
-  subscription (D115).
+- Each subscription records the interval (monthly or annual), whether it renews (monthly) or was paid once (annual,
+  D134), the price charged and whether it is a founder subscription (D115).
 - Billing data is not a sync document: it does not go to the device the way workouts or routines do.
 
 ## 3.3 What the app shows **[in effect]**
@@ -291,7 +291,8 @@ read as Free, never as more access.
 States: pending, trialing, active, past due, cancelled, expired, refunded.
 
 Grants Pro access **[in effect]**:
-- Trialing and active.
+- Trialing and active. Access that does not renew (annual, or monthly with renewal turned off) ends with its period
+  even if the gateway never says so.
 - Cancelled while the paid period lasts (cancelled, but already paid up to the date).
 - Past due within the configured grace period (pending decision; until it is decided, no grace period).
 
@@ -301,7 +302,19 @@ Refund under the right of withdrawal (CDC, 7 days): full refund, access ends imm
 removed. After the 7 days (D117), cancelling turns renewal off; access lasts until the end of the paid period, with no
 pro-rata refund (for monthly and annual alike). The terms of use must say this clearly (3.8). **[launch target]**
 
+Buying **[in effect on the server; the app has no checkout yet]** (D134):
+- The server decides who may buy and the price; the app only says monthly or annual.
+- Someone with a renewing subscription, also with a late payment, cannot buy another one.
+- **The annual is 12 months paid once and never charges again by itself.** The next year can be bought in the last
+  30 days of the current one and starts when it ends, so no paid day is lost. Before that, or to switch to monthly with
+  paid time left, the purchase is refused.
+- Granted access and the trial do not block a purchase.
+- The app warns before the annual ends (in-app; a notification once they exist). **[launch target]**
+
 ## 3.5 Payment notifications and consistency **[launch target]**
+
+The database side (each notification once, the newest state wins, no personal data in the log) is in effect; receiving
+notifications is not built.
 
 - Every gateway notification has its authenticity checked before anything else; if it is invalid, nothing is written.
 - Each notification is recorded once; a repeated one is not processed again.
@@ -315,6 +328,8 @@ pro-rata refund (for monthly and annual alike). The terms of use must say this c
 - Only the server writes subscriptions, gateway customers, payment notifications, granted access and weekly summaries.
   Each person reads only their own billing data and writes none of it. **[in effect]**
 - The app never sets its own plan or its own limit. **[in effect]**
+- The billing server's database credential can only run the billing functions; it reads and writes no table.
+  **[in effect]**
 - Gateway credentials only on the server. **[launch target]**
 - Audit trail: every payment notification is recorded and every granted access says who granted it.
   **[in effect in the database; notifications: launch target]**
@@ -323,10 +338,12 @@ pro-rata refund (for monthly and annual alike). The terms of use must say this c
 ## 3.7 Gateway and stores (D110) **[launch target]**
 
 - Billing talks to the gateway through its own interface; switching gateways or adding a store does not change these
-  rules. Development and tests use a simulated gateway.
+  rules. Development and tests use a simulated gateway, which never runs on a deployed server.
 - Real gateway: Brazilian, with **recurring card and Pix Automático** (monthly) and, for annual, **upfront Pix or card
   in up to 12 interest-free installments** (D115; drops to 6 if the gateway's installment fee is high; the fee is part
-  of the selection criteria). Candidates: AbacatePay, Asaas, Pagar.me, Mercado Pago. The choice depends on the CNPJ.
+  of the selection criteria). Candidates: Asaas and AbacatePay first, then Pagar.me and Mercado Pago. The choice
+  depends on the CNPJ. Pix Automático needs a CNPJ active for at least 6 months (Asaas's requirement, reported as a
+  Central Bank rule), so a launch before that has the monthly plan by card only.
 - Stores: the model accepts App Store and Play Store as subscription sources, but purchases are not validated in this
   phase. Before publishing to the stores, check the rules in force (Apple 3.1.3(b), CADE decisions, Play Billing).
 
@@ -344,7 +361,8 @@ pro-rata refund (for monthly and annual alike). The terms of use must say this c
 |---|---|---|
 | Price | R$ 14,90/month | R$ 99,90/year (R$ 8,33/month, ~44% off) |
 | Payment | Recurring card or Pix Automático | Upfront Pix or card in up to 12 interest-free installments |
-| Founder price | — | Subscribed during the launch period: renews at R$ 99,90 while not cancelled |
+| Renewal | Automatic | None: the person buys the next year (D134) |
+| Founder price | — | Bought during the launch period: R$ 99,90 for the next years too, while each is bought before the current one ends |
 | "Founding member" badge | — | Yes (same rule as the founder price) |
 | Question bonus | — | 100 per year (2.1) |
 
