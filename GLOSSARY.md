@@ -25,6 +25,10 @@ The full-screen stop at app open for someone signed out: the create-account form
 shown during a workout.
 _Avoid_: login wall, paywall
 
+**Annual**:
+Twelve months of **Pro** paid once, by Pix or card installments; it never charges again by itself.
+_Avoid_: annual subscription, yearly renewal
+
 **Grant**:
 **Pro** access given without a subscription, for a stated reason (owner, tester, courtesy, **Trial**, **Sponsored Pro**).
 _Avoid_: comp, override, manual entitlement

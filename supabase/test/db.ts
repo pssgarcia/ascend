@@ -73,7 +73,7 @@ export async function newUser(db: PGlite, email = `user${++next}@example.com`): 
   return id;
 }
 
-export type Caller = { user: string } | "anon" | "service";
+export type Caller = { user: string } | "anon" | "service" | "billing";
 
 /**
  * Runs `fn` as the app does: the `authenticated` role with the user's id in the token claims, or `anon`. In a
@@ -86,6 +86,8 @@ export function as<T>(db: PGlite, caller: Caller, fn: (tx: Transaction) => Promi
     } else if (caller === "service") {
       // The coach server's service-role key: bypasses RLS, so every function predicates on the verified user id itself.
       await tx.exec("set local role service_role");
+    } else if (caller === "billing") {
+      await tx.exec("set local role billing_server");
     } else {
       await tx.exec("set local role authenticated");
       await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: caller.user, role: "authenticated" })]);
