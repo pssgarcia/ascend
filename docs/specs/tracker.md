@@ -46,8 +46,9 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
 - F3 Starter plans exist for 2, 3 and 4 days a week, for a gym with common machines and dumbbells. They use only
   built-in exercises, with sets, rep ranges and rest, and never a load. Choosing one creates one normal, editable
   routine per day, within the plan's routine limit (`pro.md` 2.2). The Workout tab offers them while it has no routine.
-- F4 These screens show movements with the animated drawn figure of the exercise itself; an exercise without its own
-  figure uses its picture (C6).
+- F4 These screens show movements with the exercise's picture, crossfading between its two poses (C6). Every exercise
+  of the starter plans has one. Home illustrates a routine with its first exercise that has a picture, else with the
+  drawn figure of its first exercise.
 
 ## Session (active workout)
 

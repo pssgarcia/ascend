@@ -37,7 +37,7 @@ export const STARTER_PLANS: readonly StarterPlan[] = [
   {
     daysPerWeek: 3,
     routines: [
-      { letter: "A", focus: "chest_shoulders_triceps", exercises: [main("dumbbell-bench-press"), main("incline-chest-press-machine"), main("shoulder-press-machine"), accessory("lateral-raise-dumbbell"), accessory("triceps-pushdown")] },
+      { letter: "A", focus: "chest_shoulders_triceps", exercises: [main("dumbbell-bench-press"), main("incline-dumbbell-press"), main("shoulder-press-machine"), accessory("lateral-raise-dumbbell"), accessory("triceps-pushdown")] },
       { letter: "B", focus: "back_biceps", exercises: [main("lat-pulldown"), main("seated-cable-row"), main("dumbbell-row"), accessory("reverse-fly-machine"), accessory("dumbbell-curl")] },
       { letter: "C", focus: "legs", exercises: [main("leg-press"), main("dumbbell-romanian-deadlift"), accessory("leg-extension"), accessory("leg-curl-seated"), accessory("standing-calf-raise")] },
     ],

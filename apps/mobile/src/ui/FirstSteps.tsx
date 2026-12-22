@@ -7,6 +7,7 @@ import { canTrainHere } from "../core/device";
 import { useRoutineLimit } from "../core/useRoutineLimit";
 import { useSession } from "../core/SessionProvider";
 import { useStartWorkout } from "../core/useStartWorkout";
+import { exercisePoses } from "../illustrations/exerciseMedia";
 import { t } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { loadTrainData, TRAIN_DATA_KEY } from "../screens/Train";
@@ -47,7 +48,8 @@ export function FirstSteps() {
   }
 
   if (routine) {
-    const cover = routine.exercises.map((e) => byId.get(e.exerciseId)).find((e) => !!e);
+    const known = routine.exercises.flatMap((e) => byId.get(e.exerciseId) ?? []);
+    const cover = known.find((e) => exercisePoses(e.id)) ?? known[0];
     return (
       <View style={{ paddingHorizontal: space.lg }}>
         <Card style={{ gap: space.lg }}>
