@@ -18,7 +18,7 @@ interface NavItem {
 const MAIN: NavItem[] = [
   { href: "/", label: () => t("Home"), icon: "home", within: ["/history/"] },
   // A computer only plans routines (D77), so the item is named after them there.
-  { href: "/train", label: () => (canTrainHere() ? t("Workout") : t("Routines")), icon: "dumbbell", within: ["/routine", "/import-plan"] },
+  { href: "/train", label: () => (canTrainHere() ? t("Workout") : t("Routines")), icon: "dumbbell", within: ["/routine", "/import-plan", "/starter-plans"] },
   { href: "/diet", label: () => t("Diet"), icon: "apple", within: ["/import-diet"] },
   { href: "/exercises", label: () => t("Exercises"), icon: "search", within: ["/exercise/"] },
   { href: "/statistics", label: () => t("Statistics"), icon: "chart" },

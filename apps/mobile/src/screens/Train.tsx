@@ -154,7 +154,8 @@ export default function Train() {
       {!hasRoutines && data ? (
         <EmptyState title={t("No routines yet")} body={t("Create a routine to plan your exercises, sets and rest times, then start it in one tap.")} action={
             <View style={{ gap: space.sm, alignSelf: "stretch" }}>
-              <Button label={t("Create a routine")} kind="primary" onPress={() => void newRoutine()} />
+              <Button label={t("Use a ready-made plan")} kind="primary" onPress={() => router.push("/starter-plans")} />
+              <Button label={t("Create a routine")} onPress={() => void newRoutine()} />
               <Button label={t("Import from a PDF")} onPress={() => router.push("/import-plan")} />
             </View>
           }

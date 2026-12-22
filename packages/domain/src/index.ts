@@ -13,6 +13,7 @@ export * from "./restTimer";
 export * from "./finish";
 export * from "./forgottenWorkout";
 export * from "./planning";
+export * from "./starterPlans";
 export * from "./analytics";
 export * from "./coaching";
 export * from "./swap";

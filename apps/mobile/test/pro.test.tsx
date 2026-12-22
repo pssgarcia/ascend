@@ -146,7 +146,7 @@ describe("notices", () => {
     fireEvent.press(await screen.findByTestId("pro-notice-dismiss"));
     await waitFor(() => expect(screen.queryByTestId("pro-notice")).toBeNull());
     await renderScreen(<Home />);
-    await screen.findByText("No workouts yet");
+    await screen.findByText("How do you want to start?");
     expect(screen.queryByTestId("pro-notice")).toBeNull();
   });
 });

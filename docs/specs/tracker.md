@@ -35,6 +35,21 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
 - C8 Settings has a Credits screen with the link "Exercise data by RepDB (repdb.co)", which the image licence
   requires. The credit appears nowhere else.
 
+## First workout
+
+- F1 While an account has no workout and no routine, Home asks how to start: a starter plan, the PDF import, building
+  a routine, or training now without one (not offered on a computer, D77). While the first sync of a device is still
+  running, Home waits for it, so someone who already trains is not treated as new.
+- F2 With a routine and no workout yet, Home shows the first routine that has exercises, ready to start. On a computer
+  it points to the phone instead. While the first workout is in progress, Home offers to resume it. From the first
+  finished workout on, Home is the feed.
+- F3 Starter plans exist for 2, 3 and 4 days a week, for a gym with common machines and dumbbells. They use only
+  built-in exercises, with sets, rep ranges and rest, and never a load. Choosing one creates one normal, editable
+  routine per day, within the plan's routine limit (`pro.md` 2.2). The Workout tab offers them while it has no routine.
+- F4 These screens show movements with the exercise's picture, crossfading between its two poses (C6). Every exercise
+  of the starter plans has one. Home illustrates a routine with its first exercise that has a picture, else with the
+  drawn figure of its first exercise.
+
 ## Session (active workout)
 
 - S1 At most one active workout. Starting a second one is refused; the app offers to resume or to discard and start.
