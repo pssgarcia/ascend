@@ -37,8 +37,15 @@ describe("Coach route", () => {
     expect(screen.queryByText("COMING SOON")).toBeNull();
   });
 
+  it("presents the coach as part of Pro to a Free person (#63)", async () => {
+    mockPlan = free;
+    await renderScreen(<CoachRoute />);
+    expect(await screen.findByText("See Ascend Pro")).toBeTruthy();
+    expect(screen.queryByText("COMING SOON")).toBeNull();
+    expect(screen.queryByLabelText("Message the coach")).toBeNull();
+  });
+
   it.each([
-    ["Free", free],
     ["a Pro grant while Pro is not launched for the person", notLaunched],
     ["no plan read (signed out)", undefined],
   ])("keeps %s on the coming-soon page", async (_label, plan) => {

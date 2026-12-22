@@ -1,4 +1,4 @@
-import { fmtDate, fmtNum, fmtTime, t } from "../i18n";
+import { fmtDate, fmtNum, fmtTime, getLang, t } from "../i18n";
 import { L } from "../i18n/labels";
 import {
   fromDisplayDistance,
@@ -196,4 +196,10 @@ export function parseLocalNumber(text: string): number | undefined {
   if (!/^-?\d*\.?\d+$|^-?\d+\.$/.test(t)) return undefined;
   const n = Number(t);
   return Number.isFinite(n) ? n : undefined;
+}
+
+/** Price in reais, whatever the app language. */
+export function formatBrl(cents: number): string {
+  const text = (cents / 100).toFixed(2);
+  return `R$\u00a0${getLang() === "pt" ? text.replace(".", ",") : text}`;
 }

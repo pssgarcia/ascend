@@ -33,7 +33,7 @@ describe("routine limit", () => {
     expect(await screen.findByText("Free plan: up to 5 routines")).toBeTruthy();
     expect(mockRouter.push).not.toHaveBeenCalledWith("/routine/new");
     fireEvent.press(screen.getByText("See plans"));
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/plan"));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/pro"));
   });
 
   it("counts archived routines", async () => {

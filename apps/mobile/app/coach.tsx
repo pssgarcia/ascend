@@ -6,5 +6,5 @@ import CoachSoon from "../src/screens/CoachSoon";
 // plan itself and answers 403 plan_required to anyone else.
 export default function CoachRoute() {
   const { entitlement } = useEntitlement();
-  return entitlement?.proAvailable && entitlement.features.coach ? <Coach /> : <CoachSoon />;
+  return entitlement?.proAvailable && entitlement.features.coach ? <Coach /> : <CoachSoon offer={entitlement?.proAvailable} />;
 }

@@ -66,4 +66,5 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   explains why the next load is that one, it can suggest swapping one exercise (when asked, or for pain or missing
   equipment) and the person confirms it, and the method decides the load, not the AI. The landing's section may
   detail these further, within AI1–AI16. It never says the coach decides or suggests loads, and never names Ascend
-  Pro, a plan, a subscription, a price or a date.
+  Pro, a plan, a subscription, a price or a date. While Pro is available to the person (`pro.md` 1.6), the same screen
+  presents the coach as part of Ascend Pro instead of "Coming soon", with the trial and a link to the Pro page.

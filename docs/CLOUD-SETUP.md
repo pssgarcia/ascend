@@ -60,6 +60,7 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
      Cron sends it) and register the webhook address `/api/billing/webhook/<provider>` at the gateway.
    - **0022**: life of a subscription (D135). At launch, set the published end of the founder period:
      `update public.plans set founder_until = '<date>' where code = 'pro';` (null: nobody becomes a founder).
+   - **0023**: what the plan screens read (offers, refund window, trial use). Nothing to set up.
 2a. **Migrations from CI (#122, D126).** GitHub → Settings → Environments → `production` → secrets:
    - `SUPABASE_DB_URL`: Supabase → Connect → **Session pooler** connection string (GitHub runners have no IPv6, so
      not the direct connection), user `postgres.<project-ref>`, with the database password.

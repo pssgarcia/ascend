@@ -5,13 +5,32 @@ import { FlatList, Platform, Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
 import { useContentColumn } from "../core/device";
 import { dismissInstallHint, installHintDismissed, useInstallApp } from "../core/installApp";
-import { t, tn } from "../i18n";
-import { Icon } from "../ui/graphics";
+import { useProNotice } from "../core/proNotice";
+import { fmtDate, t, tn } from "../i18n";
+import { Icon, type IconName } from "../ui/graphics";
 import { Screen, Spinner, T } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 import { FirstSteps } from "../ui/FirstSteps";
 import { TabTitle } from "../ui/TopBar";
 import { WorkoutPost } from "../ui/WorkoutPost";
+
+/** Dismissible hint above the feed. */
+function HintCard({ icon, title, body, onPress, onDismiss, testID }: { icon: IconName; title: string; body: string; onPress: () => void; onDismiss: () => void; testID: string }) {
+  return (
+    <View style={{ marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: colors.accentSoft, flexDirection: "row", alignItems: "center" }}>
+      <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => ({ flex: 1, padding: space.md, borderRadius: radius.lg, opacity: pressed ? 0.7 : 1, flexDirection: "row", alignItems: "center", gap: space.md })}>
+        <Icon name={icon} size={22} color={colors.accent} />
+        <View style={{ flex: 1 }}>
+          <T style={{ fontWeight: "600" }}>{title}</T>
+          <T v="small" color={colors.muted}>{body}</T>
+        </View>
+      </Pressable>
+      <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel={t("Dismiss")} hitSlop={8} testID={`${testID}-dismiss`} style={{ padding: space.md }}>
+        <Icon name="x" size={18} color={colors.muted} />
+      </Pressable>
+    </View>
+  );
+}
 
 /** Feed of finished workouts, newest first, laid out like a timeline (local only, no social features). */
 export default function Home() {
@@ -28,6 +47,8 @@ export default function Home() {
   // Web only: the APK is already installed.
   const showInstall = Platform.OS === "web" && !install.installed && !hintDismissed;
 
+  const { notice, dismiss: dismissNotice } = useProNotice();
+
   const open = useCallback((id: string) => router.push(`/history/${id}`), [router]);
   const renderItem = useCallback(
     ({ item, index }: { item: CompletedWorkout; index: number }) => <WorkoutPost workout={item} records={data?.records.get(item.id) ?? 0} profile={profile} separated={index > 0} onOpen={open} />,
@@ -40,18 +61,31 @@ export default function Home() {
         <TabTitle title={t("Home")} />
       </View>
       {showInstall ? (
-        <View style={{ marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: colors.accentSoft, flexDirection: "row", alignItems: "center" }}>
-          <Pressable onPress={() => router.push("/install-app")} accessibilityRole="button" testID="install-hint" style={({ pressed }) => ({ flex: 1, padding: space.md, borderRadius: radius.lg, opacity: pressed ? 0.7 : 1, flexDirection: "row", alignItems: "center", gap: space.md })}>
-            <Icon name="addSquare" size={22} color={colors.accent} />
-            <View style={{ flex: 1 }}>
-              <T style={{ fontWeight: "600" }}>{t("Add Ascend to your home screen")}</T>
-              <T v="small" color={colors.muted}>{t("Opens like an app and keeps your data safer. See how.")}</T>
-            </View>
-          </Pressable>
-          <Pressable onPress={() => { dismissInstallHint(); setHintDismissed(true); }} accessibilityRole="button" accessibilityLabel={t("Dismiss")} hitSlop={8} testID="install-hint-dismiss" style={{ padding: space.md }}>
-            <Icon name="x" size={18} color={colors.muted} />
-          </Pressable>
-        </View>
+        <HintCard
+          icon="addSquare"
+          title={t("Add Ascend to your home screen")}
+          body={t("Opens like an app and keeps your data safer. See how.")}
+          onPress={() => router.push("/install-app")}
+          onDismiss={() => {
+            dismissInstallHint();
+            setHintDismissed(true);
+          }}
+          testID="install-hint"
+        />
+      ) : null}
+      {notice?.where === "home" ? (
+        <HintCard
+          icon="star"
+          title={
+            notice.kind === "annual-ending"
+              ? t("Your Pro year ends on {date}", { date: fmtDate(notice.endsAt, { day: "numeric", month: "long" }) })
+              : t("Your Pro trial ends on {date}", { date: fmtDate(notice.endsAt, { day: "numeric", month: "long" }) })
+          }
+          body={notice.kind === "annual-ending" ? t("It does not renew by itself. Buy the next year without losing a day.") : t("Your routines and history stay either way. See the plans.")}
+          onPress={() => router.push("/pro")}
+          onDismiss={dismissNotice}
+          testID="pro-notice"
+        />
       ) : null}
       {loading ? <Spinner /> : null}
       {data && data.list.length === 0 ? <FirstSteps /> : null}
