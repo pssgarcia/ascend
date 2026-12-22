@@ -13,6 +13,10 @@ export interface BillingStore {
   linkCustomer(userId: string, provider: string, customerId: string): Promise<string>;
   /** `fetchedAt`: when the state was asked for, so an older read never overwrites a newer one. */
   applyEvent(provider: string, event: BillingEvent, state: SubscriptionState | null, fetchedAt: string): Promise<ApplyOutcome>;
+  /** Subscriptions the daily job should read again, longest unread first. */
+  due(provider: string, limit: number): Promise<string[]>;
+  /** Stores a state by the same rules as applyEvent, without a notification. */
+  reconcile(provider: string, state: SubscriptionState, fetchedAt: string): Promise<"processed" | "stale" | "failed">;
 }
 
 /** Billing functions of 0020 over PostgREST. `dbToken` carries the role `billing_server`. */
@@ -57,6 +61,12 @@ export function supabaseBillingStore(
         p_event_type: event.type,
         p_subscription: state && toRow(state, fetchedAt),
       })) as ApplyOutcome;
+    },
+    async due(provider, limit) {
+      return (await asServer("billing_due", { p_provider: provider, p_limit: limit })) as string[];
+    },
+    async reconcile(provider, state, fetchedAt) {
+      return (await asServer("reconcile_subscription", { p_provider: provider, p_subscription: toRow(state, fetchedAt) })) as "processed" | "stale" | "failed";
     },
   };
 }

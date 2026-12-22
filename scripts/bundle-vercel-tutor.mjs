@@ -1,5 +1,5 @@
 // Bundles the Vercel functions into api/tutor.js (synchronous coach answer), api/tutor-generations.js (background
-// generation) and api/billing/checkout.js.
+// generation) and api/billing/*.js (checkout, gateway notifications, daily reconciliation).
 // Vercel does not transpile or ship workspace packages whose exports point at raw .ts, so @ascend/* is inlined
 // here; real npm dependencies stay external and are traced from node_modules by Vercel.
 // Both outputs are committed (Vercel detects functions from the source tree) and rebuilt by vercel.json's
@@ -15,6 +15,8 @@ export const BUNDLES = {
   tutor: { entry: "apps/api/src/vercel-tutor.ts", out: "api/tutor.js" },
   generations: { entry: "apps/api/src/vercel-tutor-generations.ts", out: "api/tutor-generations.js" },
   billingCheckout: { entry: "apps/api/src/vercel-billing-checkout.ts", out: "api/billing/checkout.js" },
+  billingWebhook: { entry: "apps/api/src/vercel-billing-webhook.ts", out: "api/billing/webhook.js" },
+  billingReconcile: { entry: "apps/api/src/vercel-billing-reconcile.ts", out: "api/billing/reconcile.js" },
 };
 
 /** Builds one bundle; with write=false returns its text instead of writing the file. */
@@ -45,11 +47,15 @@ export const bundleVercelTutor = ({ write = true } = {}) => bundle(BUNDLES.tutor
 /** The background generation function (api/tutor-generations.js). */
 export const bundleVercelGenerations = ({ write = true } = {}) => bundle(BUNDLES.generations, write);
 
-/** The checkout function (api/billing/checkout.js). */
-export const bundleVercelBillingCheckout = ({ write = true } = {}) => bundle(BUNDLES.billingCheckout, write);
+/** The billing functions (api/billing/*.js), as one path or text per BUNDLES key. */
+export const bundleVercelBilling = async ({ write = true } = {}) => ({
+  billingCheckout: await bundle(BUNDLES.billingCheckout, write),
+  billingWebhook: await bundle(BUNDLES.billingWebhook, write),
+  billingReconcile: await bundle(BUNDLES.billingReconcile, write),
+});
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   console.log("wrote", await bundleVercelTutor());
   console.log("wrote", await bundleVercelGenerations());
-  console.log("wrote", await bundleVercelBillingCheckout());
+  console.log("wrote", ...Object.values(await bundleVercelBilling()));
 }

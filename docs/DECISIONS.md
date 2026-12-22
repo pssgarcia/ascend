@@ -162,6 +162,7 @@ Applied migrations are never edited; this maps each one to the decisions that ex
 | 0017_coach_by_plan.sql | D114, D116, D120, D123 |
 | 0019_delete_account.sql | D129 |
 | 0020_billing_checkout.sql | D107, D110, D134 |
+| 0021_billing_reconcile.sql | D110 |
 
 Headers of 0014, 0015 and 0016 point to files or sections removed in the docs cleanup
 (`docs/superpowers/specs|plans/...`, PRO-SPEC "section 5" and "PR-08"/"PR-15"); read those

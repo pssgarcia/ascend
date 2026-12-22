@@ -6,10 +6,14 @@
   "functions": {
     "api/tutor.js": { "maxDuration": 60 },
     "api/tutor-generations.js": { "maxDuration": 60 },
-    "api/billing/checkout.js": { "maxDuration": 30 }
+    "api/billing/checkout.js": { "maxDuration": 30 },
+    "api/billing/webhook.js": { "maxDuration": 30 },
+    "api/billing/reconcile.js": { "maxDuration": 60 }
   },
+  "crons": [{ "path": "/api/billing/reconcile", "schedule": "0 8 * * *" }],
   "rewrites": [
     { "source": "/api/tutor/generations/:path*", "destination": "/api/tutor-generations?path=:path*" },
+    { "source": "/api/billing/webhook/:provider", "destination": "/api/billing/webhook?provider=:provider" },
     { "source": "/((?!api/|_expo/|_vercel/|assets/|icons/|exercise-media/|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)", "destination": "/index.html" }],
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

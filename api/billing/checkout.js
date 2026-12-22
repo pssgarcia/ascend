@@ -20,6 +20,12 @@ function createRateLimiter(max, windowMs, now = Date.now) {
   };
 }
 
+// apps/api/src/billing/http.ts
+var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+var refuse = (status, error, message) => json(status, { error, message });
+var notConfigured = () => refuse(503, "not_configured", "Payments are not available on this server");
+var logFailure = (event, provider, e) => console.error(JSON.stringify({ event, provider, reason: e instanceof Error ? e.message : "unknown" }));
+
 // apps/api/src/billing/checkout.ts
 var MAX_INSTALLMENTS = 12;
 var REFUSED = {
@@ -27,9 +33,6 @@ var REFUSED = {
   pro_unavailable: { status: 403, message: "Ascend Pro is not available yet" },
   already_subscribed: { status: 409, message: "You already have Ascend Pro" }
 };
-var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-var refuse = (status, error, message) => json(status, { error, message });
-var notConfigured = () => refuse(503, "not_configured", "Payments are not available on this server");
 async function handleCheckout(request, { provider, store, appUrl, allow: allow2 }) {
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!token) return refuse(401, "unauthorized", REFUSED.unauthorized.message);
@@ -50,7 +53,7 @@ async function handleCheckout(request, { provider, store, appUrl, allow: allow2 
     });
     return json(200, { url });
   } catch (e) {
-    console.error(JSON.stringify({ event: "billing_checkout_failed", provider: provider.name, reason: e instanceof Error ? e.message : "unknown" }));
+    logFailure("billing_checkout_failed", provider.name, e);
     return refuse(502, "checkout_failed", "Could not open the payment page. Try again.");
   }
 }
@@ -64,6 +67,7 @@ var MockProvider = class {
   }
   name = "web_mock";
   subscriptions = /* @__PURE__ */ new Map();
+  changedAt = /* @__PURE__ */ new Map();
   next = 0;
   async ensureCustomer({ userId }) {
     return `mock_cus_${userId}`;
@@ -71,8 +75,7 @@ var MockProvider = class {
   async createCheckout({ customerId, purchase, successUrl }) {
     const id = `mock_sub_${++this.next}`;
     const base = { subscriptionId: id, customerId, plan: purchase.plan, priceCents: purchase.priceCents, status: "pending" };
-    this.subscriptions.set(
-      id,
+    this.save(
       purchase.kind === "recurring" ? { ...base, kind: "recurring", interval: "month", currentPeriodStart: null, currentPeriodEnd: null, cancelAtPeriodEnd: false } : { ...base, kind: "one_time", interval: "year", paidAt: null }
     );
     return { id, url: successUrl };
@@ -80,12 +83,15 @@ var MockProvider = class {
   async cancelAtPeriodEnd(subscriptionId) {
     const s = await this.getSubscription(subscriptionId);
     if (s.kind !== "recurring") throw new Error("A one-time purchase has no renewal to cancel");
-    this.subscriptions.set(subscriptionId, { ...s, cancelAtPeriodEnd: true });
+    this.save({ ...s, cancelAtPeriodEnd: true });
   }
   async getSubscription(subscriptionId) {
     const s = this.subscriptions.get(subscriptionId);
     if (!s) throw new Error("Unknown subscription");
     return s;
+  }
+  async changedSince(since) {
+    return [...this.changedAt].filter(([, at]) => at >= since.getTime()).map(([id]) => id);
   }
   verifyWebhook(headers) {
     return headers.get("x-mock-secret") === MOCK_WEBHOOK_SECRET;
@@ -94,18 +100,21 @@ var MockProvider = class {
     const { id, type, subscriptionId } = JSON.parse(rawBody);
     return { id, type, subscriptionId: subscriptionId ?? null };
   }
+  save(state) {
+    this.subscriptions.set(state.subscriptionId, state);
+    this.changedAt.set(state.subscriptionId, this.now());
+  }
   /** The person pays the checkout. */
   async pay(subscriptionId) {
     const s = await this.getSubscription(subscriptionId);
     const at = this.now();
     const paid = new Date(at).toISOString();
-    this.subscriptions.set(
-      subscriptionId,
+    this.save(
       s.kind === "recurring" ? { ...s, status: "active", currentPeriodStart: paid, currentPeriodEnd: new Date(at + MONTH_MS).toISOString() } : { ...s, status: "active", paidAt: paid }
     );
   }
   async setStatus(subscriptionId, status) {
-    this.subscriptions.set(subscriptionId, { ...await this.getSubscription(subscriptionId), status });
+    this.save({ ...await this.getSubscription(subscriptionId), status });
   }
 };
 
@@ -153,6 +162,12 @@ function supabaseBillingStore({ supabaseUrl, anonKey, dbToken }, fetchImpl = (..
         p_event_type: event.type,
         p_subscription: state && toRow(state, fetchedAt)
       });
+    },
+    async due(provider, limit) {
+      return await asServer("billing_due", { p_provider: provider, p_limit: limit });
+    },
+    async reconcile(provider, state, fetchedAt) {
+      return await asServer("reconcile_subscription", { p_provider: provider, p_subscription: toRow(state, fetchedAt) });
     }
   };
 }

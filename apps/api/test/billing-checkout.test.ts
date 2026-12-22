@@ -14,6 +14,8 @@ function setup(over: Partial<BillingStore> = {}, allow = () => true) {
     customer: vi.fn(async () => null),
     linkCustomer: vi.fn(async (_u, _p, id) => id),
     applyEvent: vi.fn(async () => "processed" as const),
+    due: vi.fn(async () => []),
+    reconcile: vi.fn(async () => "processed" as const),
     ...over,
   };
   const deps: CheckoutDeps = { provider, store, appUrl: "https://app.example", allow };

@@ -56,6 +56,8 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
      `billing_server`. Nothing to set up until the real gateway (#64). Then the Vercel project needs `BILLING_PROVIDER`,
      `APP_URL` and `BILLING_DB_TOKEN`: a JWT signed with the project's JWT key whose `role` claim is `billing_server`.
      It is a secret (server only), though it can only run the billing functions.
+   - **0021**: daily billing reconciliation. With the real gateway, also set `CRON_SECRET` (a long random value; Vercel
+     Cron sends it) and register the webhook address `/api/billing/webhook/<provider>` at the gateway.
 2a. **Migrations from CI (#122, D126).** GitHub → Settings → Environments → `production` → secrets:
    - `SUPABASE_DB_URL`: Supabase → Connect → **Session pooler** connection string (GitHub runners have no IPv6, so
      not the direct connection), user `postgres.<project-ref>`, with the database password.
