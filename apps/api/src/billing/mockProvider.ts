@@ -33,6 +33,10 @@ export class MockProvider implements PaymentProvider {
     this.save({ ...s, cancelAtPeriodEnd: true });
   }
 
+  async refund(subscriptionId: string) {
+    await this.setStatus(subscriptionId, "refunded");
+  }
+
   async getSubscription(subscriptionId: string) {
     const s = this.subscriptions.get(subscriptionId);
     if (!s) throw new Error("Unknown subscription");

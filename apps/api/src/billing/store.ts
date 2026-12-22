@@ -3,11 +3,14 @@ import type { BillingEvent, SubscriptionState } from "./provider";
 export type Interval = "month" | "year";
 export type CheckoutRefusal = "unauthorized" | "pro_unavailable" | "already_subscribed";
 export type CheckoutOffer = { userId: string; email: string; plan: "pro"; priceCents: number };
+export type CancelRefusal = "unauthorized" | "nothing_to_cancel" | "not_refundable";
 export type ApplyOutcome = "processed" | "duplicate" | "ignored" | "stale" | "failed";
 
 export interface BillingStore {
   /** Runs as the signed-in person: the database decides whether they may buy, and the price. */
   beginCheckout(accessToken: string, interval: Interval): Promise<CheckoutOffer | { refused: CheckoutRefusal }>;
+  /** Runs as the signed-in person: what they may cancel, or have refunded. */
+  beginCancel(accessToken: string, refund: boolean): Promise<{ provider: string; subscriptionId: string } | { refused: CancelRefusal }>;
   customer(userId: string, provider: string): Promise<string | null>;
   /** Returns the linked customer, which is another one when a concurrent checkout linked first. */
   linkCustomer(userId: string, provider: string, customerId: string): Promise<string>;
@@ -47,6 +50,15 @@ export function supabaseBillingStore(
       const { user_id, email, price_cents } = body;
       if (typeof user_id !== "string" || typeof email !== "string" || typeof price_cents !== "number") throw new Error("begin_checkout returned an unexpected answer");
       return { userId: user_id, email, plan: "pro", priceCents: price_cents };
+    },
+    async beginCancel(accessToken, refund) {
+      const res = await call("begin_cancel", accessToken, { p_refund: refund });
+      if (res.status === 401 || res.status === 403) return { refused: "unauthorized" };
+      const body = (await res.json()) as Record<string, unknown>;
+      if (body.message === "nothing_to_cancel" || body.message === "not_refundable") return { refused: body.message };
+      if (!res.ok) throw new Error(`begin_cancel failed (${res.status})`);
+      if (typeof body.provider !== "string" || typeof body.subscription_id !== "string") throw new Error("begin_cancel returned an unexpected answer");
+      return { provider: body.provider, subscriptionId: body.subscription_id };
     },
     async customer(userId, provider) {
       return (await asServer("billing_customer", { p_user: userId, p_provider: provider })) as string | null;

@@ -42,6 +42,8 @@ export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<{ id: string; url: string }>;
   /** Stops the renewal. Access until the end of the paid period is kept by the database, also when the gateway only cancels at once. */
   cancelAtPeriodEnd(subscriptionId: string): Promise<void>;
+  /** Gives the whole last payment back and ends the subscription or purchase now. */
+  refund(subscriptionId: string): Promise<void>;
   getSubscription(subscriptionId: string): Promise<SubscriptionState>;
   /** Subscriptions and purchases created or changed at the gateway since then, also ones we never heard of. */
   changedSince(since: Date): Promise<string[]>;

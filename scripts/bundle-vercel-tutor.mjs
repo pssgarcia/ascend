@@ -1,5 +1,5 @@
 // Bundles the Vercel functions into api/tutor.js (synchronous coach answer), api/tutor-generations.js (background
-// generation) and api/billing/*.js (checkout, gateway notifications, daily reconciliation).
+// generation) and api/billing/*.js (checkout, cancelling, gateway notifications, daily reconciliation).
 // Vercel does not transpile or ship workspace packages whose exports point at raw .ts, so @ascend/* is inlined
 // here; real npm dependencies stay external and are traced from node_modules by Vercel.
 // Both outputs are committed (Vercel detects functions from the source tree) and rebuilt by vercel.json's
@@ -15,6 +15,7 @@ export const BUNDLES = {
   tutor: { entry: "apps/api/src/vercel-tutor.ts", out: "api/tutor.js" },
   generations: { entry: "apps/api/src/vercel-tutor-generations.ts", out: "api/tutor-generations.js" },
   billingCheckout: { entry: "apps/api/src/vercel-billing-checkout.ts", out: "api/billing/checkout.js" },
+  billingCancel: { entry: "apps/api/src/vercel-billing-cancel.ts", out: "api/billing/cancel.js" },
   billingWebhook: { entry: "apps/api/src/vercel-billing-webhook.ts", out: "api/billing/webhook.js" },
   billingReconcile: { entry: "apps/api/src/vercel-billing-reconcile.ts", out: "api/billing/reconcile.js" },
 };
@@ -50,6 +51,7 @@ export const bundleVercelGenerations = ({ write = true } = {}) => bundle(BUNDLES
 /** The billing functions (api/billing/*.js), as one path or text per BUNDLES key. */
 export const bundleVercelBilling = async ({ write = true } = {}) => ({
   billingCheckout: await bundle(BUNDLES.billingCheckout, write),
+  billingCancel: await bundle(BUNDLES.billingCancel, write),
   billingWebhook: await bundle(BUNDLES.billingWebhook, write),
   billingReconcile: await bundle(BUNDLES.billingReconcile, write),
 });

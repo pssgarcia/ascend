@@ -11,6 +11,7 @@ function setup(over: Partial<BillingStore> = {}, allow = () => true) {
   const createCheckout = vi.spyOn(provider, "createCheckout");
   const store: BillingStore = {
     beginCheckout: vi.fn(async () => OFFER),
+    beginCancel: vi.fn(),
     customer: vi.fn(async () => null),
     linkCustomer: vi.fn(async (_u, _p, id) => id),
     applyEvent: vi.fn(async () => "processed" as const),

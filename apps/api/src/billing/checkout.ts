@@ -1,4 +1,4 @@
-import { json, logFailure, refuse } from "./http";
+import { bearerToken, json, logFailure, refuse } from "./http";
 import type { PaymentProvider, Purchase } from "./provider";
 import type { BillingStore, CheckoutRefusal } from "./store";
 
@@ -19,7 +19,7 @@ export interface CheckoutDeps {
 
 /** `POST /api/billing/checkout` with `{ interval }`: answers `{ url }`, the gateway page where the person pays. */
 export async function handleCheckout(request: Request, { provider, store, appUrl, allow }: CheckoutDeps): Promise<Response> {
-  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
+  const token = bearerToken(request);
   if (!token) return refuse(401, "unauthorized", REFUSED.unauthorized.message);
   const body = (await request.json().catch(() => null)) as { interval?: unknown } | null;
   const interval = body?.interval;
