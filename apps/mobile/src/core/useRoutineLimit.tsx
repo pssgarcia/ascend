@@ -34,7 +34,7 @@ export function useRoutineLimit() {
       confirmLabel: t("See plans"),
       cancelLabel: t("Not now"),
     });
-    if (see) router.push("/plan");
+    if (see) router.push("/pro");
     return false;
   };
 

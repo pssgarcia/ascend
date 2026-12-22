@@ -3,12 +3,13 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
+import { useEntitlement } from "../core/EntitlementProvider";
 import type { Runtime } from "../core/runtime";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { formatDuration } from "../lib/format";
 import { weeklyTotals } from "../lib/weekly";
 import { BarChart, Icon } from "../ui/graphics";
-import { Chip, EmptyState, IconButton, NavHeader, Row, Screen, Spinner, SurfaceButton, T } from "../ui/kit";
+import { Card, Chip, EmptyState, IconButton, NavHeader, Row, Screen, Spinner, SurfaceButton, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 import { WorkoutPost } from "../ui/WorkoutPost";
 
@@ -51,6 +52,8 @@ export default function Profile() {
         <Pressable onPress={() => router.push("/your-name")} accessibilityRole="button" accessibilityLabel={profile.displayName ? t("Change your name") : t("Add your name")} testID="profile-name">
           <T v="h2" color={profile.displayName ? colors.text : colors.accent}>{profile.displayName ?? t("Add your name")}</T>
         </Pressable>
+
+        <PlanCard />
 
         {loading || !data ? <Spinner /> : null}
 
@@ -108,6 +111,27 @@ export default function Profile() {
         </View>
       ) : null}
     </Screen>
+  );
+}
+
+/** The plan, or the invitation to Pro for Free people; nothing while Pro does not exist for the person (D120). */
+function PlanCard() {
+  const router = useRouter();
+  const { entitlement: e } = useEntitlement();
+  if (!e?.proAvailable) return null;
+  const pro = e.plan === "pro";
+  const title = pro ? t("Your plan: Pro") : "Ascend Pro";
+  const body = pro ? undefined : e.trialUsed ? t("AI coach and unlimited routines.") : t("AI coach and unlimited routines. Try it for 7 days, no card needed.");
+  return (
+    <Card accessibilityLabel={title} onPress={() => router.push(pro ? "/plan" : "/pro")} style={{ flexDirection: "row", alignItems: "center", gap: space.md, ...(pro ? null : { backgroundColor: colors.accentSoft, borderColor: "transparent" }) }}>
+      <Icon name="star" size={22} color={colors.accent} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <T v="h3">{title}</T>
+        {body ? <T v="small" color={colors.muted}>{body}</T> : null}
+        {e.founder ? <T v="small" color={colors.pr}>{t("Founding member")}</T> : null}
+      </View>
+      <Icon name="chevronRight" size={18} color={colors.muted} />
+    </Card>
   );
 }
 

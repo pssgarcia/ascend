@@ -1,9 +1,11 @@
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
+import { useEntitlement } from "../core/EntitlementProvider";
+import { useStartTrial } from "../core/useBilling";
 import { t } from "../i18n";
 import { Icon, type IconName } from "../ui/graphics";
-import { IconButton, Row, Screen, T, TitleBar } from "../ui/kit";
+import { Button, IconButton, Row, Screen, T, TitleBar } from "../ui/kit";
 import { colors, radius, space } from "../ui/theme";
 
 // Same promise as the landing's Coach section (docs/specs/landing.md L10): the method decides the load, not the AI (D95).
@@ -14,9 +16,14 @@ const FEATURES: Array<{ icon: IconName; title: string; body: string }> = [
   { icon: "check", title: "The method decides the load", body: "Weights, sets and reps come from Ascend's progression rules, the same ones you train with today. The AI explains them, it does not change them." },
 ];
 
-/** The Coach screen for accounts without the coach (#146). Never names a plan, a price or a date. */
-export default function CoachSoon() {
+/**
+ * The Coach screen for accounts without the coach (#146). It names no plan, price or date, unless Pro exists for the
+ * person (`offer`, D120): then it presents the coach and offers the trial (docs/specs/pro.md 1.6).
+ */
+export default function CoachSoon({ offer = false }: { offer?: boolean }) {
   const router = useRouter();
+  const { entitlement } = useEntitlement();
+  const trial = useStartTrial();
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -51,13 +58,25 @@ export default function CoachSoon() {
           </View>
         </View>
         <View style={{ backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 4 }}>
-          <T v="tiny" color={colors.accent} style={{ fontWeight: "800", letterSpacing: 1.2 }}>{t("COMING SOON")}</T>
+          <T v="tiny" color={colors.accent} style={{ fontWeight: "800", letterSpacing: 1.2 }}>{offer ? "ASCEND PRO" : t("COMING SOON")}</T>
         </View>
         <T v="title" style={{ textAlign: "center", fontSize: 26 }}>{t("Your AI training coach")}</T>
         <T color={colors.muted} style={{ textAlign: "center", fontSize: 16, paddingHorizontal: space.md }}>
-          {t("A coach that reads your history and explains your progress is on the way.")}
+          {offer ? t("A coach that reads your history and explains your progress.") : t("A coach that reads your history and explains your progress is on the way.")}
         </T>
       </View>
+
+      {offer ? (
+        <View style={{ gap: space.sm, paddingBottom: space.sm }}>
+          {entitlement?.plan === "free" && !entitlement.trialUsed ? (
+            <>
+              <Button label={t("Try Pro for 7 days")} kind="primary" disabled={trial.busy} onPress={() => void trial.start()} />
+              <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("Free, no card needed.")}</T>
+            </>
+          ) : null}
+          <Button label={t("See Ascend Pro")} kind={entitlement?.trialUsed ? "primary" : "secondary"} onPress={() => router.push("/pro")} />
+        </View>
+      ) : null}
 
       <View style={{ gap: space.sm }}>
         {FEATURES.map((f) => (
@@ -73,9 +92,11 @@ export default function CoachSoon() {
         ))}
       </View>
 
-      <T v="small" color={colors.faint} style={{ textAlign: "center", paddingHorizontal: space.lg, paddingTop: space.md }}>
-        {t("Meanwhile, keep logging your workouts: the coach will read every one of them.")}
-      </T>
+      {offer ? null : (
+        <T v="small" color={colors.faint} style={{ textAlign: "center", paddingHorizontal: space.lg, paddingTop: space.md }}>
+          {t("Meanwhile, keep logging your workouts: the coach will read every one of them.")}
+        </T>
+      )}
     </Screen>
   );
 }

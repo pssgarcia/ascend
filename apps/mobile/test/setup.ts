@@ -9,13 +9,14 @@ jest.mock("expo-haptics", () => ({
 }));
 jest.mock("react-native-safe-area-context", () => require("react-native-safe-area-context/jest/mock").default);
 jest.mock("expo-router", () => {
-  const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
+  const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true), dismissTo: jest.fn(), setParams: jest.fn() };
   const params: { current: Record<string, string> } = { current: {} };
   const pathname = { current: "/" };
   return {
     __router: router,
     __params: params,
     __pathname: pathname,
+    Redirect: () => null,
     useRouter: () => router,
     usePathname: () => pathname.current,
     useLocalSearchParams: () => params.current,

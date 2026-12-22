@@ -66,21 +66,21 @@ General rules **[in effect]**:
 ## 1.3 Trial (D111)
 
 - 7 days of Pro, **once per account** (also when the person taps several times at once), without asking for a card or
-  Pix, with the **full Pro quota** (10/day, D114). **[in effect on the server; the app does not offer the button yet:
-  launch target]**
+  Pix, with the **full Pro quota** (10/day, D114). **[in effect]**
 - It starts when the person taps "Try Pro for 7 days" (at one of the entry points in 1.6 or on the Plan screen), not at
   sign-up: people who already use the app get the trial too, and it starts when they are interested.
-  **[launch target]**
+  **[in effect]**
 - Someone who already has Pro cannot start a trial. **[in effect]**
 - The weekly summary must show up during the trial: since it is on demand (2.3), someone who trained the previous week
   sees the summary on day one; a new user gets at least one Monday within the 7 days. The summary screen shows the
   week in progress ("your summary is ready on Monday") to someone without a full week yet. **[launch target]**
 - End of trial = normal downgrade: nothing is deleted; routines created during the trial stay, but no new ones can be
-  created above 5. **[in effect]** In-app notice 2 days before and on the last day (a notification once they exist; see
-  the Notifications milestone). **[launch target]**
-- Subscribing during the trial ends the trial (the subscription takes over). **[launch target]**
+  created above 5. **[in effect]** A card on Home 2 days before, which the person can dismiss (a notification once they exist;
+  see the Notifications milestone). **[in effect]**
+- Subscribing during the trial ends the trial (the subscription takes over). **[in effect]**
 - On the last day and when it ends, the app opens the pricing card (3.9) with the annual plan selected and shows what
-  the person used during the trial (coach questions, summaries generated) (D117). **[launch target]**
+  the person used during the trial (D117): coach questions **[in effect]**, summaries generated **[launch target]**.
+  Each opens by itself once per device, never during a workout, and not more than 7 days after the end.
 
 ## 1.4 Required account (D106, D127) **[in effect]**
 
@@ -111,20 +111,22 @@ Where Pro shows up for the person. **All of this appears only while Pro is avail
 controlled on the server, D120); until then, the app shows no plan, limit, trial or invitation. **[in effect]**
 
 Contextual (shown when the person hits a limit or a Pro feature):
-- When trying to create the 6th routine (create, duplicate or import): explains the limit and leads to the Plan
-  screen. **[in effect]**
-- When a Free user taps the Coach: an introduction to the Coach and "Try Pro for 7 days". **[launch target]**
+- When trying to create the 6th routine (create, duplicate or import): explains the limit and leads to the Pro
+  page. **[in effect]**
+- When a Free user taps the Coach: an introduction to the Coach and "Try Pro for 7 days". **[in effect]**
 - In the post-workout summary: the Pro part appears locked, with an invitation to the trial (2.4). **[launch target]**
 - In the weekly summary: a locked preview for Free users. **[launch target]**
-- On the last day of the trial and when it ends: pricing card (1.3, 3.9). **[launch target]**
+- On the last day of the trial and when it ends: pricing card (1.3, 3.9). **[in effect]**
 
 Fixed and discreet:
 - A "Plan" row in Settings, with the current plan, opening the Plan screen (plan, status, routine and coach usage).
   **[in effect]**
-- A card at the top of Profile: for Free users, an invitation with the trial; for Pro users, "Your plan: Pro".
-  **[launch target]**
-- A "Pro" button on the Train tab. The behavior for people who already have Pro or are on the trial will be proposed
-  before the checkout work, following the rule below. **[launch target]**
+- A card at the top of Profile: for Free users, an invitation with the trial; for Pro users, "Your plan: Pro"
+  and the founder badge. **[in effect]**
+- The Pro page: what changes from Free to Pro, the trial and the pricing card (3.9). It lists only what already exists;
+  each summary joins it when built. **[in effect]**
+- A "Pro" button on the Train tab. The behavior for people who already have Pro or are on the trial is still to be
+  decided, following the rule below. **[launch target]**
 
 Rules:
 - Someone who already pays never sees an invitation to pay.
@@ -281,7 +283,9 @@ not depend on which gateway is used.
 
 The app asks the server for the person's plan: plan, status, source, end of the period or trial, whether renewal was
 cancelled, interval, whether it is a founder, whether the trial was already used, features, limits and usage (questions
-left for the day, the 30 days and the bonus; routines in use).
+left for the day, the 30 days and the bonus; routines in use). Also what the person may buy now and for how much (the
+same rule that charges, so the app never shows another price), until when a refund is open, and whether a renewal is
+unpaid or a payment is being confirmed.
 
 The app keeps the last response to show offline; it never unlocks anything on the server. Any unexpected response is
 read as Free, never as more access.
@@ -304,17 +308,24 @@ purchase, the person asks and gets it without anyone's approval (D135). Full ref
 annual bonus is removed. A monthly renewal does not open a new 7 days.
 
 After the 7 days (D117), cancelling turns renewal off; access lasts until the end of the paid period, with no
-pro-rata refund (for monthly and annual alike). **[in effect on the server; no screen yet]** The terms of use must say
+pro-rata refund (for monthly and annual alike). Both are on the Plan screen, one confirmation away. **[in effect]** The terms of use must say
 this clearly (3.8). **[launch target]**
 
-Buying **[in effect on the server; the app has no checkout yet]** (D134):
+Late payment on the Plan screen **[in effect]**: during the 7 days, until when Pro stays on; after them, that the account
+is Free and that cancelling the renewal frees the person to choose a plan again.
+
+Buying **[in effect; no real gateway yet, so the app answers that payments are not open]** (D134):
 - The server decides who may buy and the price; the app only says monthly or annual.
 - Someone with a renewing subscription, also with a late payment, cannot buy another one.
 - **The annual is 12 months paid once and never charges again by itself.** The next year can be bought in the last
   30 days of the current one and starts when it ends, so no paid day is lost. Before that, or to switch to monthly with
   paid time left, the purchase is refused.
 - Granted access and the trial do not block a purchase.
-- The app warns before the annual ends (in-app; a notification once they exist). **[launch target]**
+- Payment happens on the gateway's page. Until the server confirms it (Pix takes a while), the Plan screen says it is
+  waiting and checks by itself; coming back from the page is never taken as proof of payment. The person can say they did
+  not pay, and the wait ends by itself after a day.
+- The app warns before the annual ends: a card on Home in its last 30 days, which the person can dismiss (a notification
+  once they exist).
 
 ## 3.5 Payment notifications and consistency **[in effect on the server, with the simulated gateway only]**
 
@@ -378,10 +389,12 @@ revisited after measuring the real cost per Pro user. The end of the founder per
 (a published date); until it is set, nobody is a founder. The server applies the founder price and badge. **[in effect on
 the server]**
 
-Pricing card **[launch target]**:
+Pricing card **[in effect]**:
 - Annual **preselected**, labeled "Best value", price shown as "R$ 8,33/month" with "R$ 99,90 per year" below,
-  "Save 44%" and the benefits (founder, badge, +100 bonus questions).
-- Monthly next to it, not highlighted.
+  "Save 44%" and the benefits (+100 bonus questions; founder price and badge only while there is a founder period, with
+  its date).
+- Monthly below it, not highlighted.
+- For someone who can still try Pro, the trial is the main button and subscribing the second one.
 - No countdown and no false urgency.
 
 Margin control (D118): track the AI cost per Pro user per month and in total, against net revenue. Target: AI cost below

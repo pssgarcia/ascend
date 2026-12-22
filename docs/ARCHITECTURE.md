@@ -139,7 +139,7 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   tombstoned by clients except CSV-imported ones (0002). Per-document size caps and a per-account quota of 20 000
   documents / 50 MB (`user_storage`, 0013).
 - **Other tables:** coach quota, tickets and call metrics (0006–0008), anonymous usage and error reports (0009),
-  in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017, 0020–0022), account deletion
+  in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017, 0020–0023), account deletion
   (`delete_my_account`, 0019).
 - Migrations are applied by CI on the push to `main` (`supabase/migrate`, D126): every file not recorded in
   `private.schema_migrations` runs in order, one transaction each, with its SHA-256 recorded; a recorded checksum that
@@ -215,7 +215,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 
 **Database** (`0015_billing.sql`, `0016_routine_limit.sql`, `0017_coach_by_plan.sql`,
 `0020_billing_checkout.sql`, `0021_billing_reconcile.sql`,
-`0022_billing_lifecycle.sql`):
+`0022_billing_lifecycle.sql`, `0023_billing_app.sql`):
 - `plans` (code, limits jsonb, features jsonb, prices jsonb; no policies). `free`: routines 5, no coach. `pro`:
   routines unlimited (null), `daily_coach` 10, `rolling_30d_coach` 150, `weekly_summary_retries` 1,
   `annual_bonus_coach` 100; prices 1490 / 9990 cents.
@@ -230,11 +230,13 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 - `effective_entitlement(uid)` (internal): the best access-giving subscription (trialing, active, canceled until the
   period ends, past_due for `plans.past_due_days` after `past_due_since`), else a valid grant, else Free. The plan is derived, never stored (D107).
 - `my_entitlement()` (signed in): plan, status, source, period end, interval, founder, `trial_used`, features,
-  limits, usage (coach left today / in 30 days / bonus, routines kept) and `pro_available`.
+  limits, usage (coach left today / in 30 days / bonus, routines kept), `pro_available`, `trial` (end, questions asked) and
+  `billing` (0023: `offers` in cents per interval, `founder_until`, `refundable_until`, `renews`, `overdue`, `pending`).
 - `start_trial()` (signed in): a 7-day `trial` grant, once per account; refuses `already_pro`, `trial_used` and
   `pro_unavailable`.
 - `begin_checkout(interval)` (signed in): whether the person may buy, and the price from `plans.prices`; refuses
-  `pro_unavailable`, `already_subscribed`, `invalid_interval`.
+  `pro_unavailable`, `already_subscribed`, `invalid_interval`. The rule is the internal `billing_offer(user, interval)`
+  (0023), which `my_entitlement()` also uses.
 - `billing_customer`, `billing_link_customer`, `apply_billing_event`: executable only by the role `billing_server`,
   which has no table privileges. `apply_billing_event` records the event once, locks per person, ignores a state read
   before the stored one and decides the period of a one-time purchase. `billing_events.payload` keeps the normalized
@@ -259,7 +261,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   credit (`coach_tickets.bonus_credit_id`, no foreign key). A bonus question is not added to `coach_usage`.
   `p_limit` / `COACH_DAILY_LIMIT` can only lower the daily limit. Failures are refunded to the bonus or to the day.
   The mailbox tables' SELECT policies are `user_id = auth.uid()`.
-- Tests: `supabase/test/billing.test.ts`, `billing-checkout.test.ts`, `billing-lifecycle.test.ts`, `routine-limit.test.ts`, `coach-plan.test.ts` (PGlite).
+- Tests: `supabase/test/billing.test.ts`, `billing-checkout.test.ts`, `billing-lifecycle.test.ts`, `billing-app.test.ts`, `routine-limit.test.ts`, `coach-plan.test.ts` (PGlite).
 
 **Server** (`apps/api/src/billing`):
 - `provider.ts`: `PaymentProvider` (D110), the only thing that knows a gateway: `ensureCustomer`, `createCheckout`,
@@ -288,12 +290,20 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   `useEntitlement()`. Display only: it never unlocks anything.
 - `useRoutineLimit().ensureRoom(n)`: the UX check before creating, duplicating or importing routines (Train,
   RoutineDetail, WorkoutDetail, ImportPlan, Settings CSV import); a no-op while `pro_available` is false or the plan
-  has no limit; offers the Plan screen.
+  has no limit; offers the Pro page.
 - Train marks routines the last sync refused for the plan limit ("Not synced: Free plan limit").
-- `/plan` (`Plan.tsx`): plan, status and usage, read-only; reached from Settings only when `pro_available`.
-- `/coach` shows the Coach when `pro_available` and `features.coach`, otherwise `CoachSoon`.
+- `billing.ts` (HTTP client, error texts, the checkout this device opened, kept in the key-value store for a day) and
+  `useBilling.ts` (trial, checkout, cancel). On the web the gateway's page replaces the app (`location.assign`, with no
+  navigation before it: an async history change would undo it); on the phone it opens in the browser.
+- `/plan` (`Plan.tsx`): plan, status, usage, cancel and refund; while a payment is open it rereads the plan every 5 s for
+  5 min. Reached from Settings and Profile only when `pro_available`.
+- `/pro` (`Pro.tsx`): trial, pricing card, Free × Pro; goes to Home while Pro does not exist for the person.
+- `proNotice.ts`: which end-of-trial or end-of-year notice is due; the card is in `Home.tsx`, the automatic opening in the
+  tabs layout (`TrialPrompt`).
+- Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.
+- `/coach` shows the Coach when `pro_available` and `features.coach`, otherwise `CoachSoon` (with the trial and the link to `/pro` when `pro_available`).
 
-**Not built yet:** a real gateway behind `PaymentProvider` (D110), the checkout screen, the trial button, weekly
+**Not built yet:** a real gateway behind `PaymentProvider` (D110), weekly
 summary (`/api/summary`, D109), post-workout summary.
 
 ## Mobile app (`apps/mobile`)

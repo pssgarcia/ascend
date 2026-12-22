@@ -10,6 +10,8 @@ import { loadProfileData, PROFILE_DATA_KEY } from "../../src/screens/Profile";
 import { loadTrainData, TRAIN_DATA_KEY } from "../../src/screens/Train";
 import { useWide } from "../../src/core/device";
 import { namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
+import { useProNotice } from "../../src/core/proNotice";
+import { useSession } from "../../src/core/SessionProvider";
 import { prefetchExerciseMedia } from "../../src/illustrations/exerciseMedia";
 import { t } from "../../src/i18n";
 import { ActiveWorkoutBar } from "../../src/ui/ActiveWorkoutBar";
@@ -75,6 +77,23 @@ function NamePrompt() {
   return null;
 }
 
+/** Opens the pricing card once on the last day of the trial and once when it is over (D117), never during a workout. */
+function TrialPrompt() {
+  const router = useRouter();
+  const { session } = useSession();
+  const { notice, dismiss } = useProNotice();
+  const due = notice?.where === "pricing" && !session;
+  React.useEffect(() => {
+    if (!due) return;
+    const id = setTimeout(() => {
+      dismiss();
+      router.push("/pro");
+    }, 600);
+    return () => clearTimeout(id);
+  }, [due, dismiss, router]);
+  return null;
+}
+
 /**
  * Loads the other tabs' data (and the profile page and the picker's recent exercises) once the first screen is up, so
  * they open already filled instead of showing a spinner; then downloads the exercise images of the user's routines.
@@ -117,6 +136,7 @@ export default function TabsLayout() {
         {wide ? null : <CoachFab />}
       </View>
       <NamePrompt />
+      <TrialPrompt />
       <Prefetch />
       <ActiveWorkoutBar />
       <TabList style={{ display: wide ? "none" : "flex", flexDirection: "row", backgroundColor: colors.tabBar, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingBottom: Math.max(insets.bottom, 4) }}>
