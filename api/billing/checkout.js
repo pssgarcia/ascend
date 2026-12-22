@@ -24,6 +24,7 @@ function createRateLimiter(max, windowMs, now = Date.now) {
 var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 var refuse = (status, error, message) => json(status, { error, message });
 var notConfigured = () => refuse(503, "not_configured", "Payments are not available on this server");
+var bearerToken = (request) => /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
 var logFailure = (event, provider, e) => console.error(JSON.stringify({ event, provider, reason: e instanceof Error ? e.message : "unknown" }));
 
 // apps/api/src/billing/checkout.ts
@@ -34,7 +35,7 @@ var REFUSED = {
   already_subscribed: { status: 409, message: "You already have Ascend Pro" }
 };
 async function handleCheckout(request, { provider, store, appUrl, allow: allow2 }) {
-  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
+  const token = bearerToken(request);
   if (!token) return refuse(401, "unauthorized", REFUSED.unauthorized.message);
   const body = await request.json().catch(() => null);
   const interval = body?.interval;
@@ -84,6 +85,9 @@ var MockProvider = class {
     const s = await this.getSubscription(subscriptionId);
     if (s.kind !== "recurring") throw new Error("A one-time purchase has no renewal to cancel");
     this.save({ ...s, cancelAtPeriodEnd: true });
+  }
+  async refund(subscriptionId) {
+    await this.setStatus(subscriptionId, "refunded");
   }
   async getSubscription(subscriptionId) {
     const s = this.subscriptions.get(subscriptionId);
@@ -148,6 +152,15 @@ function supabaseBillingStore({ supabaseUrl, anonKey, dbToken }, fetchImpl = (..
       const { user_id, email, price_cents } = body;
       if (typeof user_id !== "string" || typeof email !== "string" || typeof price_cents !== "number") throw new Error("begin_checkout returned an unexpected answer");
       return { userId: user_id, email, plan: "pro", priceCents: price_cents };
+    },
+    async beginCancel(accessToken, refund) {
+      const res = await call("begin_cancel", accessToken, { p_refund: refund });
+      if (res.status === 401 || res.status === 403) return { refused: "unauthorized" };
+      const body = await res.json();
+      if (body.message === "nothing_to_cancel" || body.message === "not_refundable") return { refused: body.message };
+      if (!res.ok) throw new Error(`begin_cancel failed (${res.status})`);
+      if (typeof body.provider !== "string" || typeof body.subscription_id !== "string") throw new Error("begin_cancel returned an unexpected answer");
+      return { provider: body.provider, subscriptionId: body.subscription_id };
     },
     async customer(userId, provider) {
       return await asServer("billing_customer", { p_user: userId, p_provider: provider });

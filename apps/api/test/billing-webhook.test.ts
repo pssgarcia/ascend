@@ -20,6 +20,7 @@ beforeEach(async () => {
   provider = new MockProvider(() => clock);
   store = {
     beginCheckout: vi.fn(),
+    beginCancel: vi.fn(),
     customer: vi.fn(),
     linkCustomer: vi.fn(),
     applyEvent: vi.fn(async () => "processed" as const),

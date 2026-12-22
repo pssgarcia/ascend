@@ -148,8 +148,8 @@ covers access and quotas.
   not set it.
 - **Annual bonus (D116):** 100 questions per annual purchase, used only when the daily or 30-day quota runs out; an
   answer that fails gives the question back to the bonus when the bonus paid for it. **[in effect]** Granted at
-  each annual purchase (D134); the balance expires at the end of the period and does not accumulate; a refund
-  within 7 days removes the bonus. Annual plan only. **[launch target]**
+  each annual purchase (D134), ready to use at once; the balance expires at the end of that purchase's period; a refund
+  removes the bonus. Annual plan only. **[in effect on the server]**
 - **Owner and testers [in effect]:** have Pro through granted access (3.2), not through an exception in the code.
 - **What the app shows:** on the Plan screen, what is left for the day, for the 30 days (near the cap) and in the
   bonus. **[in effect]** With each answer and when the quota runs out, what is left and when the quota renews.
@@ -294,13 +294,18 @@ Grants Pro access **[in effect]**:
 - Trialing and active. Access that does not renew (annual, or monthly with renewal turned off) ends with its period
   even if the gateway never says so.
 - Cancelled while the paid period lasts (cancelled, but already paid up to the date).
-- Past due within the configured grace period (pending decision; until it is decided, no grace period).
+- Past due, for 7 days from the first failed renewal (D135). A new payment ends the lateness. Someone who never paid
+  (first charge refused) gets nothing.
 
 Does not grant access: pending, expired, refunded, cancelled after the end of the period. **[in effect]**
 
-Refund under the right of withdrawal (CDC, 7 days): full refund, access ends immediately and the annual bonus is
-removed. After the 7 days (D117), cancelling turns renewal off; access lasts until the end of the paid period, with no
-pro-rata refund (for monthly and annual alike). The terms of use must say this clearly (3.8). **[launch target]**
+Refund under the right of withdrawal (CDC): within 7 days of the first payment of a subscription, or of each annual
+purchase, the person asks and gets it without anyone's approval (D135). Full refund, access ends immediately and the
+annual bonus is removed. A monthly renewal does not open a new 7 days.
+
+After the 7 days (D117), cancelling turns renewal off; access lasts until the end of the paid period, with no
+pro-rata refund (for monthly and annual alike). **[in effect on the server; no screen yet]** The terms of use must say
+this clearly (3.8). **[launch target]**
 
 Buying **[in effect on the server; the app has no checkout yet]** (D134):
 - The server decides who may buy and the price; the app only says monthly or annual.
@@ -370,7 +375,8 @@ Buying **[in effect on the server; the app has no checkout yet]** (D134):
 
 Prices are in the server's plan **[in effect]**; charging is a **[launch target]**. The price is a starting point,
 revisited after measuring the real cost per Pro user. The end of the founder period is set at launch and must be real
-(a published date).
+(a published date); until it is set, nobody is a founder. The server applies the founder price and badge. **[in effect on
+the server]**
 
 Pricing card **[launch target]**:
 - Annual **preselected**, labeled "Best value", price shown as "R$ 8,33/month" with "R$ 99,90 per year" below,

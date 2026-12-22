@@ -27,6 +27,10 @@ const CHECKS = {
     const unconfigured = await mod.POST(new Request("http://smoke.local/api/billing/checkout", { method: "POST", body: "{}" }));
     expectStatus("POST checkout without the billing settings", unconfigured, 503);
   },
+  "api/billing/cancel.js": async (mod) => {
+    const unconfigured = await mod.POST(new Request("http://smoke.local/api/billing/cancel", { method: "POST", body: "{}" }));
+    expectStatus("POST cancel without the billing settings", unconfigured, 503);
+  },
   "api/billing/webhook.js": async (mod) => {
     const unconfigured = await mod.POST(new Request("http://smoke.local/api/billing/webhook?provider=web_mock", { method: "POST", body: "{}" }));
     expectStatus("POST webhook without the billing settings", unconfigured, 503);

@@ -45,7 +45,7 @@ describe("root Vercel entry api/tutor", () => {
     expect(cmd).toMatch(/bundle:vercel-tutor/);
     expect(cmd.indexOf("bundle:vercel-tutor")).toBeLessThan(cmd.indexOf("build:web"));
     // Both coach functions state their own duration: the generation catch-all is not covered by the tutor.js rule.
-    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/billing/checkout.js", "api/billing/reconcile.js", "api/billing/webhook.js", "api/tutor-generations.js", "api/tutor.js"]);
+    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/billing/cancel.js", "api/billing/checkout.js", "api/billing/reconcile.js", "api/billing/webhook.js", "api/tutor-generations.js", "api/tutor.js"]);
     expect(vercel.functions["api/tutor.js"].maxDuration).toBe(60);
     expect(vercel.functions["api/tutor-generations.js"].maxDuration).toBe(60);
   });
