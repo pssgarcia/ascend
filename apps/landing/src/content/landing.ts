@@ -23,7 +23,7 @@ export const SHOT_ALT: Record<Shot, string> = {
   "hora-de-subir":
     "Treino em andamento no Ascend: no Hack squat, o aviso “Hora de subir: 72,5 kg. Você fez 2×9 com 70 kg no último treino.” e o botão “Usar 72,5 kg”.",
   "meta-mais-uma-rep":
-    "Treino em andamento: na Elevação lateral, “Meta de hoje: 1 rep a mais que no último treino.” e, na série concluída, “+1 rep em relação ao último treino” e “Melhor 1RM”.",
+    "Treino em andamento: na Elevação lateral, “Meta de hoje: 1 rep a mais que no último treino.” e, na série concluída, “+1 rep em relação ao último treino”.",
   "subir-carga":
     "Treino em andamento: na Elevação pélvica, “Hora de subir: 202,5 kg. Você fez 1×9 com 200 kg no último treino.” e o botão “Usar 202,5 kg”.",
   "dieta-importar":
@@ -50,7 +50,7 @@ export const hero = {
     { label: "Repetição", value: "+1 rep", body: "Meta de hoje: 1 rep a mais que no último treino." },
     { label: "Carga", value: "72,5 kg", body: "Bateu o topo da faixa em todas as séries? Aparece “Hora de subir” com a carga nova." },
     // 93 kg = the app's estimateOneRepMax(72.5, 9) (92,9), the same set as the 72,5 kg step.
-    { label: "Recorde", value: "93 kg", body: "1RM estimado com 72,5 kg × 9; recordes e volume atualizados a cada treino." },
+    { label: "Força", value: "93 kg", body: "1RM estimado com 72,5 kg × 9, no gráfico de cada exercício." },
   ],
 };
 

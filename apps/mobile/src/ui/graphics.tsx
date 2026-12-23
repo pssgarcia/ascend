@@ -133,7 +133,8 @@ export function LineChart({
       </View>
     );
   }
-  const pad = { l: 36, r: 8, t: 10, b: 10 };
+  /** The top leaves room for the value written above the last point when it is the highest. */
+  const pad = { l: 36, r: 8, t: 22, b: 10 };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const minX = Math.min(...xs);
