@@ -4,7 +4,7 @@ import Header from "../components/Header.astro";
 import Phone from "../components/Phone.astro";
 import Section from "../components/Section.astro";
 import SignupCta from "../components/SignupCta.astro";
-import { benefits, coach, diet, faq, finalBand, founder, hero, howItWorks, pdfImport, type Shot } from "../content/landing";
+import { athletes, benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport, type Shot } from "../content/landing";
 import Base from "../layouts/Base.astro";
 import mark from "@ascend/brand/mark.svg?raw";
 import { deleteAccountHref, mailtoHref } from "../lib/links";
@@ -22,7 +22,7 @@ const dietCaption: Record<string, string> = {
 
 <Base
   title="Ascend: saiba o que fazer no próximo treino"
-  description="Rastreador de treino que mostra a meta de cada série para você superar o último treino. Grátis, funciona sem sinal e importa o PDF do seu treinador."
+  description="Feito por um atleta, para quem treina em busca de alta performance: a meta de cada série para superar o último treino. Grátis e funciona sem sinal."
 >
   <div class="rail" aria-hidden="true">
     <span><i class="rail-mark" set:html={mark} /></span>
@@ -33,7 +33,7 @@ const dietCaption: Record<string, string> = {
       <div class="container hero-grid">
       <div class="hero-copy">
         <h1 id="hero-title">{hero.title}</h1>
-        <p class="lead muted">{hero.lead}</p>
+        <p class="lead muted"><strong>{hero.audience}</strong> {hero.lead}</p>
         <SignupCta place="hero" />
       </div>
       <ol class="stairs" aria-label="O que o app mostra a cada treino">
@@ -50,6 +50,19 @@ const dietCaption: Record<string, string> = {
       </ol>
       </div>
     </section>
+
+    <Section id="para-atletas" title={athletes.title}>
+      <div class="athletes">
+        {
+          athletes.items.map((item) => (
+            <div>
+              <h3>{item.title}</h3>
+              <p class="muted">{item.body}</p>
+            </div>
+          ))
+        }
+      </div>
+    </Section>
 
     <Section id="como-funciona" title={howItWorks.title}>
       <ol class="steps">
@@ -167,10 +180,6 @@ const dietCaption: Record<string, string> = {
       </div>
     </Section>
 
-    <Section id="quem-faz" title={founder.title}>
-      <p class="text muted">{founder.body}</p>
-    </Section>
-
     <Section id="perguntas" title={faq.title}>
       <div class="faq">
         {
@@ -285,6 +294,17 @@ const dietCaption: Record<string, string> = {
     margin: var(--space-lg) 0 var(--space-xl);
     font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
     max-width: 34ch;
+  }
+  .lead strong {
+    color: var(--color-text);
+  }
+  .athletes {
+    display: grid;
+    gap: var(--space-xl);
+  }
+  .athletes p {
+    max-width: 52ch;
+    font-size: 1.125rem;
   }
 
   .stairs {
@@ -682,6 +702,10 @@ const dietCaption: Record<string, string> = {
       grid-row: 1 / -1;
       height: 330px;
       max-height: 100%;
+    }
+    .athletes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 56px;
     }
     .split {
       grid-template-columns: 1fr minmax(0, 420px);

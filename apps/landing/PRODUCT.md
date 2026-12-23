@@ -3,7 +3,7 @@
 <!-- impeccable:product-schema 1 -->
 
 Scope: the public landing site in `apps/landing`. The rules this file summarizes live in `docs/specs/landing.md`
-(L1–L25); when the two differ, the spec wins and this file is updated.
+(L1–L26); when the two differ, the spec wins and this file is updated.
 
 ## Platform
 
@@ -11,7 +11,8 @@ web
 
 ## Users
 
-People who lift weights at the gym and want to progress: they try to beat their last workout every time. The
+People who train for high performance, athletes first: they try to beat their last workout every time. Anyone can train
+this way, and the page says so; it never sounds closed to people who do not compete. The
 highlighted group trains from a trainer's plan or follows a nutritionist's protocol, both delivered as PDF. They reach
 the page from a shared link or a search on their phone, decide in a few seconds whether the app is worth an account,
 and create one. The page is in Portuguese (Brazil) only for now.

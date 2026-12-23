@@ -10,7 +10,8 @@ Milestone: "Landing page" (#7).
 
 - L1 The landing exists to bring new people to the free tracker. It is the product's public address, and the address
   the app stores ask for (privacy, support, product site) when Ascend is listed (D130). It does not log workouts.
-- L2 Audience: people who lift and want to progress. The highlighted difference is for people who train from a
+- L2 Audience: people who train for high performance, athletes first. The page says so at the top (L6, L26) and says
+  right after that nobody needs to compete to train this way: the method is the same for everyone. The highlighted difference is for people who train from a
   trainer's plan or a nutritionist's protocol in PDF: both import on the device, and the diet is followed, never
   prescribed.
 - L3 Portuguese (Brazil) only in the first version (D15). English comes later.
@@ -29,7 +30,8 @@ Milestone: "Landing page" (#7).
 ## Promise and what the page may say
 
 - L6 The `h1` promises the next step in the workout: "Saiba exatamente o que fazer no próximo treino." (final wording
-  in the content issue, same idea). The supporting line names the pain of training without a next step: "Caderno,
+  in the content issue, same idea). The supporting line opens with who it is for, "Feito por um atleta, para atletas.",
+  and names the pain of training without a next step: "Caderno,
   planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para
   superar o último." The AI Coach is not the headline.
 - L7 The page states only facts already true in the app, and quotes the app's exact pt-BR strings when it names an
@@ -84,11 +86,11 @@ Milestone: "Landing page" (#7).
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button and a staircase
   of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
-  load with "Hora de subir", and records); how it works (three steps, each a real screenshot with the app's words);
+  load with "Hora de subir", and records); who it is for and who makes it (L26); how it works (three steps, each a real screenshot with the app's words);
   PDF import of the trainer's and the nutritionist's plans (the workout and the diet review screens side by side),
   closing with the CSV import from another app; benefits, each tied to an L7 fact, beside the real still of the active workout
   showing a hint; diet (adherence, not prescription), right after the training sections because it is the
-  second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; who makes Ascend (L26); FAQ; final band with the
+  second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
   primary button; footer. The page reads as a climb: each block is a step up from the one before.
 - L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
   my trainer's or nutritionist's PDF (and that a scanned one is not read); can I bring my workouts from another app; does the app write my diet; does it work on the computer (L7); is there an
@@ -145,6 +147,8 @@ Milestone: "Landing page" (#7).
   no rating or review count.
 - L25 Keyboard reaches every button, focus is visible, text and accent colours meet contrast in both themes, alt text
   describes what the screenshot shows.
-- L26 A short section says who makes Ascend: "O Ascend é feito por um atleta de fisiculturismo natural que registra
+- L26 Right after the hero, "Para quem treina em busca de alta performance" says two things. Who makes Ascend: "O Ascend é feito por um atleta de fisiculturismo natural que registra
   cada treino nele. As capturas desta página vêm desses treinos." It states facts about the maker only (L19 makes the
-  second sentence true), with a photo of the owner when one is supplied; never a quote from a user.
+  second sentence true), with a photo of the owner when one is supplied; never a quote from a user. And that anyone can train this way: "Você não precisa competir
+  para treinar assim", because the goal comes from the person's own loads. It never says the method is proven better than
+  others or promises a result.

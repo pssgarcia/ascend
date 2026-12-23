@@ -252,7 +252,7 @@ for buttons, FAQ questions, short labels (diet captions, Coach terms, step-name 
 
 ## Layout
 
-A single centred column, 1120px wide at most with 16px side padding. Section order: hero, progression (`#como-funciona`), PDF import,
+A single centred column, 1120px wide at most with 16px side padding. Section order: hero, who it is for (`#para-atletas`, two text columns from 900px, no cards), progression (`#como-funciona`), PDF import,
 benefits, diet, Coach ("Em breve"), FAQ, final band. Sections breathe with clamp(56px, 8vw, 96px) above and
 below and a hairline rule on top; the final band takes clamp(64px, 9vw, 112px).
 
