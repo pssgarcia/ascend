@@ -11,17 +11,17 @@ beforeEach(() => setLang("en"));
 
 describe("praise", () => {
   it("celebrates only what is rare", () => {
-    expect(praiseFor(facts({ workouts: 1, previousAt: undefined, comparisons: [] }))).toMatchObject({ title: "Your first workout is done.", big: true });
-    expect(praiseFor(facts({ workouts: 50 }))).toMatchObject({ title: "50 workouts done.", big: true });
+    expect(praiseFor(facts({ workouts: 1, previousAt: undefined, comparisons: [] }))).toMatchObject({ title: "Your first workout is done!", big: true });
+    expect(praiseFor(facts({ workouts: 50 }))).toMatchObject({ title: "50 workouts done!", big: true });
     expect(praiseFor(facts({ heaviest: { exercise: "Squat", weight: "100 kg" } }))).toMatchObject({ body: "Squat: 100 kg, the heaviest you have logged.", big: true });
-    expect(praiseFor(facts({ comparisons: c("more_reps", "more_load") }))).toMatchObject({ title: "You beat yourself in everything.", big: true });
+    expect(praiseFor(facts({ comparisons: c("more_reps", "more_load") }))).toMatchObject({ title: "You beat yourself in everything!", big: true });
     expect(praiseFor(facts({ comparisons: c("more_reps") })).big).toBe(false);
   });
 
   it("measures its words by how many exercises went up", () => {
-    expect(praiseFor(facts({ comparisons: c("more_reps", "more_load", "same") }))).toMatchObject({ title: "You came back better.", big: false });
+    expect(praiseFor(facts({ comparisons: c("more_reps", "more_load", "same") }))).toMatchObject({ title: "You came back better!", big: false });
     const one = praiseFor(facts({ comparisons: c("more_reps", "same", "below") }));
-    expect(one).toEqual({ title: "One more step forward.", body: "You went further in 1 exercise than on December 16, and every rep counts.", big: false });
+    expect(one).toEqual({ title: "One more step forward!", body: "You went further in 1 exercise than on December 16, and every rep counts.", big: false });
   });
 
   it("does not dress up a workout below the last one", () => {
@@ -29,7 +29,7 @@ describe("praise", () => {
   });
 
   it("knows when there is nothing to compare with", () => {
-    expect(praiseFor(facts({ previousAt: undefined, comparisons: [] })).title).toBe("This is your starting point.");
-    expect(praiseFor(facts({ fromRoutine: false, previousAt: undefined, comparisons: [] }))).toEqual({ title: "One more in the bank.", big: false });
+    expect(praiseFor(facts({ previousAt: undefined, comparisons: [] })).title).toBe("This is your starting point!");
+    expect(praiseFor(facts({ fromRoutine: false, previousAt: undefined, comparisons: [] }))).toEqual({ title: "One more in the bank!", big: false });
   });
 });
