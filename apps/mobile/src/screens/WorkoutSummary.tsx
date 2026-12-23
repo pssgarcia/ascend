@@ -104,6 +104,7 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
               <Row gap={space.xl}>
                 <Pop><AppIcon app="Instagram" onPress={() => setSharing(true)} /></Pop>
                 <Pop delay={150}><AppIcon app="WhatsApp" onPress={() => setSharing(true)} /></Pop>
+                <Pop delay={300}><AppIcon app="X" onPress={() => setSharing(true)} /></Pop>
               </Row>
             </View>
           </Reveal>

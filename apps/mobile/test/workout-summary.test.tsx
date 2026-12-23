@@ -175,7 +175,7 @@ describe("workout summary", () => {
 
   it("opens the picture from either app icon", async () => {
     await show(today, [last]);
-    fireEvent.press(await screen.findByLabelText("WhatsApp"));
+    fireEvent.press(await screen.findByLabelText("X"));
     expect(await screen.findByLabelText("Pile of plates")).toBeTruthy();
     expect(screen.getByLabelText("My photo")).toBeTruthy();
   });

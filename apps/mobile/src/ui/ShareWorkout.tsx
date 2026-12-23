@@ -179,11 +179,12 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
         <Swatch label={t("My photo")} on={backdrop === "photo"} icon="camera" onPress={() => void pickPhoto()} />
         <Swatch label={t("No background")} on={backdrop === "none"} icon="layers" onPress={() => setBackdrop("none")} />
       </Row>
-      <Row gap={space.xs} style={{ justifyContent: "center", alignItems: "flex-start", opacity: picture ? 1 : 0.5 }}>
+      <Row gap={0} style={{ justifyContent: "space-evenly", alignItems: "flex-start", opacity: picture ? 1 : 0.5 }}>
         {opensShareSheet() ? (
           <>
             <AppIcon app="Instagram" disabled={!picture} onPress={send} />
             <AppIcon app="WhatsApp" disabled={!picture} onPress={send} />
+            <AppIcon app="X" disabled={!picture} onPress={send} />
           </>
         ) : null}
         <Action icon="download" label={t("Download")} disabled={!picture} onPress={() => void run(() => savePicture(picture!))} />
@@ -209,7 +210,7 @@ function Swatch({ label, on, color, icon, onPress }: { label: string; on: boolea
 
 function Action({ icon, label, disabled, onPress }: { icon: "download" | "copy"; label: string; disabled: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ alignItems: "center", gap: 6, width: 76, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ alignItems: "center", gap: 6, width: 64, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       <View style={{ width: 60, height: 60, borderRadius: 14, backgroundColor: colors.surface3, alignItems: "center", justifyContent: "center" }}>
         <Icon name={icon} size={26} color={colors.text} />
       </View>

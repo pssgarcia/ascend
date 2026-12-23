@@ -330,7 +330,7 @@ For everyone, from the end of a workout and from the share button or the menu of
 - No picture shows what went below last time: that plate has the best set instead.
 - The person sees the result before sharing. The picture is made on the device; neither it nor the photo goes to
   Ascend's servers.
-- Instagram and WhatsApp are the apps shown, but both open the phone's share sheet, where the
+- Instagram, WhatsApp and X are the apps shown, but all of them open the phone's share sheet, where the
   person picks the app: a browser cannot send a picture straight to one of them. Where there is no share sheet (most
   computers) they are not shown and the picture is downloaded. On an iPhone, downloading also opens the share sheet,
   which has "Save Image".
