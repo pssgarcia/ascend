@@ -131,14 +131,14 @@ export function KeyboardScrollView({ children, contentContainerStyle, onScroll, 
  * `fullWidth` leaves the desktop column (D77) to the screen itself, e.g. a list that should scroll from anywhere in
  * the window and centres its own content.
  */
-export function Screen({ children, scroll = true, padded = true, fullWidth, style, footer }: { children: React.ReactNode; scroll?: boolean; padded?: boolean; fullWidth?: boolean; style?: StyleProp<ViewStyle>; footer?: React.ReactNode }) {
+export function Screen({ children, scroll = true, scrollProps, padded = true, fullWidth, style, footer }: { children: React.ReactNode; scroll?: boolean; scrollProps?: Pick<React.ComponentProps<typeof ScrollView>, "onScroll" | "onLayout">; padded?: boolean; fullWidth?: boolean; style?: StyleProp<ViewStyle>; footer?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const column = useContentColumn();
   const body = [padded ? { padding: space.lg, gap: space.md, paddingBottom: space.xxl } : undefined, fullWidth ? undefined : column];
   return (
     <View style={[getStyles().screen, { paddingTop: insets.top }, style]}>
       {scroll ? (
-        <KeyboardScrollView contentContainerStyle={body} style={{ flex: 1 }}>
+        <KeyboardScrollView {...scrollProps} contentContainerStyle={body} style={{ flex: 1 }}>
           {children}
         </KeyboardScrollView>
       ) : (

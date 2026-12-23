@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, Easing, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { colors } from "./theme";
 
 /** The system's "reduce motion" setting; undefined until it is known, so nothing starts moving before that. */
@@ -16,17 +16,22 @@ export function useReduceMotion(): boolean | undefined {
   return reduce;
 }
 
+/** Whether the block around is on screen yet (`Reveal`); movements inside it wait for that. */
+const Shown = createContext(true);
+
 /** 0 to 1, once. With reduced motion it is 1 from the start. */
 export function useOnce(duration: number, delay: number, easing: (v: number) => number, native = true): Animated.Value {
   const value = useRef(new Animated.Value(0)).current;
   const reduce = useReduceMotion();
+  const shown = useContext(Shown);
   useEffect(() => {
     if (reduce === undefined) return;
     if (reduce) return value.setValue(1);
+    if (!shown) return;
     const run = Animated.timing(value, { toValue: 1, duration, delay, easing, useNativeDriver: native });
     run.start();
     return () => run.stop();
-  }, [value, reduce, duration, delay, easing, native]);
+  }, [value, reduce, shown, duration, delay, easing, native]);
   return value;
 }
 
@@ -38,6 +43,65 @@ const EASE_IN_OUT = Easing.inOut(Easing.quad);
 export function Appear({ delay = 0, children }: { delay?: number; children: React.ReactNode }) {
   const v = useOnce(450, delay, EASE_OUT);
   return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
+}
+
+interface RevealScroll {
+  /** How far down the content has been on screen; it never goes back up. */
+  reached: number;
+  listeners: Set<() => void>;
+}
+const RevealContext = createContext<RevealScroll | undefined>(undefined);
+/** How much of a block has to be on screen for it to come in. */
+const REVEAL_PEEK = 30;
+
+/** Lets the blocks of a scrolling screen come in as they are reached: give `scroll` to the list and wrap it in `Scope`. */
+export function useReveal() {
+  return useMemo(() => {
+    const state: RevealScroll = { reached: 0, listeners: new Set() };
+    let height = 0;
+    let offset = 0;
+    const update = () => {
+      if (offset + height <= state.reached) return;
+      state.reached = offset + height;
+      state.listeners.forEach((l) => l());
+    };
+    return {
+      Scope: ({ children }: { children: React.ReactNode }) => <RevealContext.Provider value={state}>{children}</RevealContext.Provider>,
+      scroll: {
+        onLayout: (e: LayoutChangeEvent) => {
+          height = e.nativeEvent.layout.height;
+          update();
+        },
+        onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          offset = e.nativeEvent.contentOffset.y;
+          update();
+        },
+      },
+    };
+  }, []);
+}
+
+/** A direct child of the list that rises in the first time it is on screen, once `ready`. */
+export function Reveal({ ready = true, children, testID }: { ready?: boolean; children: React.ReactNode; testID?: string }) {
+  const scroll = useContext(RevealContext);
+  const [top, setTop] = useState<number>();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!scroll || !ready || top === undefined || shown) return;
+    const check = () => {
+      if (scroll.reached >= top + REVEAL_PEEK) setShown(true);
+    };
+    check();
+    scroll.listeners.add(check);
+    return () => void scroll.listeners.delete(check);
+  }, [scroll, ready, top, shown]);
+  return (
+    <View testID={testID} onLayout={(e) => setTop(e.nativeEvent.layout.y)}>
+      <Shown.Provider value={shown}>
+        <Appear>{children}</Appear>
+      </Shown.Provider>
+    </View>
+  );
 }
 
 /** Its content pops in, a little past its size and back. */

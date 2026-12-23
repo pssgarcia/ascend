@@ -36,7 +36,7 @@ const HEADLINE = { fontSize: 40, lineHeight: 46, fontWeight: "800" } as const;
 /** Noon, so the date is the same day in any time zone the phone is in. */
 const dayMs = (date: string) => new Date(`${date}T12:00:00`).getTime();
 
-/** Opened from Home and from the end of a workout. Only while Pro exists for the person (D120). */
+/** Opened from Home. Only while Pro exists for the person (D120). */
 export default function WeeklySummary() {
   const router = useRouter();
   const cloud = useCloud();

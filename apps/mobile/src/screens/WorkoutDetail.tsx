@@ -12,6 +12,7 @@ import { ActionSheet, Button, CellInput, Card, IconButton, NavHeader, Row, Scree
 import { colors, radius, space } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { DurationPicker } from "../ui/DurationPicker";
+import { ShareWorkout } from "../ui/ShareWorkout";
 import { useRoutineLimit } from "../core/useRoutineLimit";
 
 /** Width of the set column: fits "SÉRIE" in the header and the set labels below it. */
@@ -31,6 +32,7 @@ export default function WorkoutDetail() {
   const [saveRoutine, setSaveRoutine] = useState(false);
   const [routineName, setRoutineName] = useState("");
   const [menu, setMenu] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [durationOpen, setDurationOpen] = useState(false);
   const [records, setRecords] = useState<Map<string, PRType[]>>(new Map());
 
@@ -236,12 +238,14 @@ export default function WorkoutDetail() {
 
       </View>
 
+      <ShareWorkout workout={workout} visible={sharing} onClose={() => setSharing(false)} />
       <ActionSheet
         visible={menu}
         onClose={() => setMenu(false)}
         title={workout.title}
         actions={[
           { label: t("Edit workout"), icon: <Icon name="edit" size={22} />, onPress: () => setEditing(structuredClone(workout)) },
+          { label: t("Share workout"), icon: <Icon name="share" size={22} />, onPress: () => setSharing(true) },
           { label: t("Save as routine"), icon: <Icon name="clipboard" size={22} />, onPress: () => setSaveRoutine(true) },
           {
             label: t("Delete workout"),
