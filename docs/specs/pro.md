@@ -330,9 +330,10 @@ For everyone, from the end of a workout and from the share button or the menu of
 - No picture shows what went below last time: that plate has the best set instead.
 - The person sees the result before sharing. The picture is made on the device; neither it nor the photo goes to
   Ascend's servers.
-- Instagram, WhatsApp and X open that app itself. A web page cannot attach a file there, so the picture is copied and the
-  person pastes it; WhatsApp and X open with the text and the link (2.6) already written, Instagram on the story camera.
-  Instagram is not offered on a computer.
+- WhatsApp and X open that app itself, with the text and the link (2.6) already written. A web page cannot attach a file
+  there, so the picture is copied and the person pastes it.
+- Instagram opens the phone's share sheet with only the picture, and the person picks Instagram there: that is the only
+  way a web page gets the picture into it. Where there is no share sheet (a computer) it is not offered.
 - "Other apps" opens the phone's share sheet with the picture, the text and the link. Downloading saves the picture; on
   an iPhone it opens the share sheet, which has "Save Image".
 - The workout can also be copied as text: title, date, each exercise with its sets and what went up.
@@ -342,7 +343,7 @@ For everyone, from the end of a workout and from the share button or the menu of
 For everyone. Sharing to WhatsApp, X or other apps, or copying the text, also sends a link, `ascendlift.app/t/<token>`, that opens the
 workout. There is nothing to turn on: sharing creates the page, and only whoever has the link can open it (the token is
 random and search engines are told not to index it). Downloading the picture or
-opening Instagram creates no page and sends no link.
+sharing to Instagram creates no page and sends no link.
 
 - **What it shows**, with or without an account: the first name of whoever shared it, the date, the title, time, volume,
   sets, each exercise with its sets, and which exercises were a weight record. Never notes, RPE, body weight, other

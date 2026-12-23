@@ -185,7 +185,20 @@ describe("sharing sends the link", () => {
     expect(appAddress("X", "a", "android")).toBe("https://x.com/intent/post?text=a");
     expect(appAddress("WhatsApp", "a", "ios")).toBe("whatsapp://send?text=a");
     expect(appAddress("WhatsApp", "a", "desktop")).toBe("https://wa.me/?text=a");
-    expect(appAddress("Instagram", "a", "ios")).toBe("instagram://story-camera");
+  });
+
+  it("hands Instagram the picture alone, through the share sheet", async () => {
+    const { openShareApp } = jest.requireActual("../src/core/shareImage.ts") as typeof import("../src/core/shareImage");
+    const nav = { userAgent: "iPhone", maxTouchPoints: 5, canShare: () => true, share: jest.fn(async () => {}) };
+    const before = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { value: nav, configurable: true });
+    try {
+      const picture = new File([""], "ascend.png", { type: "image/png" });
+      expect(await openShareApp("Instagram", picture, "text")).toEqual({ copied: false });
+      expect(nav.share).toHaveBeenCalledWith({ files: [picture] });
+    } finally {
+      if (before) Object.defineProperty(globalThis, "navigator", before);
+    }
   });
 
   it("not when the picture is only downloaded or goes to Instagram, nor without an account", async () => {

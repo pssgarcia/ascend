@@ -123,23 +123,27 @@ export async function savePicture(picture: SharePicture): Promise<void> {
 export type ShareApp = "Instagram" | "WhatsApp" | "X";
 
 const platform = () => detectInstallEnv(navigator.userAgent, navigator.maxTouchPoints).platform;
-/** A computer has no Instagram to open. */
-export const shareApps = (): ShareApp[] => (typeof navigator === "undefined" || platform() === "desktop" ? ["WhatsApp", "X"] : ["Instagram", "WhatsApp", "X"]);
+/** Instagram only takes the picture from a phone's share sheet. */
+export const shareApps = (): ShareApp[] => (opensShareSheet() && platform() !== "desktop" ? ["Instagram", "WhatsApp", "X"] : ["WhatsApp", "X"]);
 
 /** On an iPhone, an https address opened from the home-screen app stays in a browser inside it; the app's own scheme leaves. */
-export function appAddress(app: ShareApp, text: string, on: "ios" | "android" | "desktop"): string {
+export function appAddress(app: Exclude<ShareApp, "Instagram">, text: string, on: "ios" | "android" | "desktop"): string {
   const q = encodeURIComponent(text);
-  if (app === "Instagram") return "instagram://story-camera";
   if (app === "WhatsApp") return on === "desktop" ? `https://wa.me/?text=${q}` : `whatsapp://send?text=${q}`;
   return on === "ios" ? `twitter://post?message=${q}` : `https://x.com/intent/post?text=${q}`;
 }
 
 /**
- * Opens the app itself. A web page cannot attach a file there, so the picture goes on the clipboard, to be pasted. The
+ * Opens the app itself, except Instagram: its address opens an empty camera, so the share sheet takes the picture there,
+ * with no text, which could leave Instagram out of the list. In the others a web page cannot attach a file there, so the picture goes on the clipboard, to be pasted. The
  * copy comes first: Safari only allows it right from the tap. `ready` is the page of the link being created: a phone may
  * freeze this app as soon as the other one opens, so it gets a moment to finish.
  */
 export async function openShareApp(app: ShareApp, picture: SharePicture, text: string, ready?: Promise<unknown>): Promise<{ copied: boolean }> {
+  if (app === "Instagram") {
+    await sharePicture(picture);
+    return { copied: false };
+  }
   const copied = await navigator.clipboard.write([new ClipboardItem({ "image/png": picture })]).then(() => true, () => false);
   const on = platform();
   const address = appAddress(app, text, on);

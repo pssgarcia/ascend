@@ -1306,6 +1306,7 @@ const pt: Record<string, string> = {
   "{name} trained on {date}": "{name} treinou em {date}",
   "Picture copied. Paste it in {app}.": "Imagem copiada. É só colar no {app}.",
   "Other apps": "Outros",
+  "Instagram: choose it in the window that opens. WhatsApp and X: paste the picture.": "Instagram: escolha na janela que abrir. WhatsApp e X: é só colar a imagem.",
   "The app opens with the picture copied: just paste it.": "O app abre com a imagem copiada: é só colar.",
   "Pile of plates": "Pilha de anilhas",
   "Exercises and muscles": "Exercícios e músculos",

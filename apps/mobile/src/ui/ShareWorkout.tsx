@@ -86,7 +86,7 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
     return shareDeckOf(all, workout, profile, pro ? routineEvolution(all, workout) : undefined);
   }, [workout.id, pro]);
   // The choices below the pictures must fit on a small phone too.
-  const height = Math.round(Math.max(220, Math.min(340, useWindowDimensions().height * 0.36)));
+  const height = Math.round(Math.max(220, Math.min(340, useWindowDimensions().height * 0.32)));
   const pictureWidth = (height * CARD_WIDTH) / CARD_HEIGHT;
   const step = pictureWidth + space.md;
   const [width, setWidth] = useState(0);
@@ -214,7 +214,7 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
         {copyText ? <Action icon="copy" label={t("Copy text")} disabled={!deck} onPress={copy} /> : null}
       </Row>
       <T v="small" color={colors.muted} style={{ textAlign: "center" }}>
-        {backdrop === "photo" ? t("The picture is made on your device. Your photo is not sent to Ascend.") : t("The app opens with the picture copied: just paste it.")}
+        {backdrop === "photo" ? t("The picture is made on your device. Your photo is not sent to Ascend.") : shareApps().includes("Instagram") ? t("Instagram: choose it in the window that opens. WhatsApp and X: paste the picture.") : t("The app opens with the picture copied: just paste it.")}
       </T>
     </View>
   );
