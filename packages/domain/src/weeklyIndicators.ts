@@ -49,8 +49,8 @@ export interface WeekRecord {
 }
 
 export interface WeeklyIndicators extends WeekTotals {
-  /** Days with at least one workout, to compare with `goalDays` (the profile's training days per week). */
-  days: number;
+  /** Days with at least one workout (YYYY-MM-DD), to compare with `goalDays` (the profile's training days per week). */
+  trainedDays: string[];
   goalDays?: number;
   /** Weeks in a row with a workout, up to and including this one; 0 when this one had none. */
   streakWeeks: number;
@@ -92,7 +92,7 @@ export function weeklyIndicators(workouts: readonly CompletedWorkout[], week: Su
 
   return {
     ...totals(week),
-    days: new Set(done.map((w) => localDate(w.endedAt))).size,
+    trainedDays: [...new Set(done.map((w) => localDate(w.endedAt)))],
     ...(profile.trainingDaysPerWeek !== undefined ? { goalDays: profile.trainingDaysPerWeek } : {}),
     streakWeeks: done.length ? weeklyStreak(history, week.to - 1, MONDAY, OFFSET_MINUTES) : 0,
     previous,
