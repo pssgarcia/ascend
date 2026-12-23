@@ -96,7 +96,7 @@ Suggested priority: RIR per set → weekly volume per muscle vs target (suggeste
 ### Integrations and sharing
 - **Health Connect** (Android): weight, steps, sleep. Native app only; not possible in the iPhone PWA
   (Apple Health would need a native iOS build).
-- **Share workout as an image** (summary + records) for WhatsApp/stories.
+- ~~**Share workout as an image** (summary + records) for WhatsApp/stories.~~ (done: #71, `pro.md` 2.5)
 - **Social feed** (user request, 2026-11-20): follow friends, see their finished workouts in a feed, react/comment,
   share a workout or routine by link. Needs: public profile + privacy settings (private by default; health data is
   sensitive under LGPD), opt-in per workout, moderation/blocking, and server-side tables outside the sync model

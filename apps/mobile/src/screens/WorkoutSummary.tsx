@@ -1,73 +1,64 @@
 import type { FinishReport } from "@ascend/app";
-import {
-  PR_TYPES,
-  compareWithPrevious,
-  matchPrevious,
-  previousOfRoutine,
-  routineEvolution,
-  toDisplayWeight,
-  workoutSetRecords,
-  workoutVolume,
-  type CompletedExercise,
-  type ExerciseComparison,
-  type PRType,
-  type RoutineEvolution,
-} from "@ascend/domain";
+import { routineEvolution, toDisplayWeight, workoutVolume, type RoutineEvolution } from "@ascend/domain";
 import { useRouter } from "expo-router";
-import React from "react";
-import { View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
 import { useStartTrial } from "../core/useBilling";
-import { fmtDate, fmtNum, t, tn } from "../i18n";
-import { L } from "../i18n/labels";
+import { fmtNum, t, tn } from "../i18n";
 import { formatDuration, formatWeightUnit, setsLine } from "../lib/format";
 import { exerciseName } from "../lib/names";
 import { nextWorkout, type NextExercise } from "../lib/nextWorkout";
+import { heaviestRecord, platesOf, workoutLines, type Plate } from "../lib/pile";
 import { isBetter, praiseFor } from "../lib/praise";
-import { Appear, Confetti, Draw, TALLY_DELAY_MS, TALLY_STEP_MS, TallyBar, useTally } from "../ui/celebrate";
+import { AppIcon } from "../ui/appIcons";
+import { Appear, Confetti, Draw, Pop, Reveal, useReveal } from "../ui/celebrate";
 import { Icon, TrendCurve } from "../ui/graphics";
 import { Button, Card, Divider, Row, Screen, Section, T } from "../ui/kit";
-import { colors, space } from "../ui/theme";
+import { PlatePile } from "../ui/PlatePile";
+import { ShareWorkout } from "../ui/ShareWorkout";
+import { colors, MIN_TOUCH, space } from "../ui/theme";
 
-interface Line {
-  exercise: CompletedExercise;
-  before?: CompletedExercise;
-  comparison?: ExerciseComparison;
-  record?: PRType;
-}
+/** The blocks below the pile wait this long after the share icons. */
+const BLOCKS_AFTER_MS = 350;
+/** A curve starts once its card has risen. */
+const CURVE_DELAY_MS = 250;
+const ROW_STEP_MS = 130;
 
 /** The end of a workout (docs/specs/pro.md 2.4). Everyone: did I beat last time? Pro: am I getting stronger, and what do I do next? */
 export default function WorkoutSummary({ report, onDone, onView }: { report: FinishReport; onDone: () => void; onView: () => void }) {
   const { profile, exercises } = useApp();
   const { entitlement } = useEntitlement();
-  const router = useRouter();
   const { workout } = report;
   const full = !!entitlement?.proAvailable && entitlement.features.fullPostWorkoutSummary;
   const locked = !!entitlement?.proAvailable && !full && !entitlement.billing.overdue;
+  const { Scope, scroll } = useReveal();
+  const [landed, setLanded] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  useEffect(() => {
+    if (!landed) return;
+    const timer = setTimeout(() => setSettled(true), BLOCKS_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [landed]);
 
   const { data } = useData(async (rt) => {
     const all = await rt.app.history.list();
-    const previous = previousOfRoutine(all, workout);
-    const before = matchPrevious(workout, previous);
-    const comparisons = compareWithPrevious(workout, previous);
-    const records = workoutSetRecords(all, workout.id, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
-    const lines = workout.exercises.map((exercise, i): Line => {
-      const set = [...records.entries()].filter(([at]) => at.startsWith(`${i}:`)).flatMap(([, types]) => types);
-      return { exercise, before: before[i], comparison: comparisons[i], record: PR_TYPES.find((r) => set.includes(r)) };
-    });
+    const { previous, lines } = workoutLines(all, workout, profile);
+    const comparisons = lines.flatMap((l) => l.comparison ?? []);
+    const heaviest = heaviestRecord(lines, profile);
     const preview = workout.routineRef && (await rt.app.session.preview(workout.routineRef.id));
-    const heaviest = lines.find((l) => l.record === "best_weight" && l.exercise.exercise.kind === "weight_reps")?.exercise;
-    const topKg = heaviest && Math.max(...heaviest.sets.filter((s) => s.type !== "warmup" || profile.warmupSetsCount).map((s) => s.weightKg ?? 0));
     return {
-      previous,
-      lines,
+      plates: platesOf(lines, profile),
+      better: comparisons.filter(isBetter).length,
+      compared: comparisons.length,
       praise: praiseFor({
         workouts: all.filter((w) => !w.deleted).length,
         fromRoutine: !!workout.routineRef,
         previousAt: previous?.endedAt,
-        comparisons: comparisons.filter((c) => c !== undefined),
-        heaviest: heaviest && topKg ? { exercise: exerciseName(heaviest.exercise.exerciseId, heaviest.exercise.name), weight: formatWeightUnit(topKg, profile.weightUnit) } : undefined,
+        comparisons,
+        heaviest: heaviest && { exercise: exerciseName(heaviest.exercise.exercise.exerciseId, heaviest.exercise.exercise.name), weight: formatWeightUnit(heaviest.weightKg, profile.weightUnit) },
       }),
       evolution: routineEvolution(all, workout),
       next: preview ? nextWorkout(preview, { workouts: all, programs: await rt.app.routines.programs(), exercises, profile, now: workout.endedAt }) : [],
@@ -78,17 +69,15 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
   const sets = workout.exercises.reduce((n, e) => n + e.sets.length, 0);
   const facts = [formatDuration(workout.durationSeconds), tn(sets, "{n} set", "{n} sets")];
   if (volume > 0) facts.push(`${fmtNum(Math.round(toDisplayWeight(volume, profile.weightUnit)))} ${profile.weightUnit}`);
-  const compared = data?.lines.filter((l) => l.comparison) ?? [];
   const program = report.programAdvanced;
-  const better = compared.filter((l) => isBetter(l.comparison)).length;
-  const tallied = TALLY_DELAY_MS + better * TALLY_STEP_MS;
 
   return (
-    <View style={{ flex: 1 }}>
+    <Scope>
       <Screen
+        scrollProps={scroll}
         footer={
           <View style={{ padding: space.lg }}>
-            <Button label={t("Done")} kind="primary" onPress={onDone} testID="summary-done" />
+            <Button label={t("Done")} onPress={onDone} testID="summary-done" />
           </View>
         }
       >
@@ -107,83 +96,43 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
           {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
         </View>
 
-        {better > 0 ? <Score better={better} total={compared.length} /> : null}
-        {full && data?.evolution ? <Evolution evolution={data.evolution} delay={tallied} /> : null}
-        {full && data?.next.length ? <Next exercises={data.next} /> : null}
-        {full && entitlement?.features.coach ? <AskCoach /> : null}
-        {full && entitlement?.features.weeklySummary ? <Button label={t("See your weekly summary")} onPress={() => router.push("/week")} /> : null}
-        {data?.previous && compared.length > 0 ? <Today lines={data.lines} previousAt={data.previous.endedAt} /> : null}
-        {data && locked ? <LockedPart evolution={data.evolution} delay={tallied} /> : null}
-
-        {program ? <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: program.name, label: program.slots[program.nextIndex]?.label ?? "" })}</T> : null}
-        {report.routineUpdated ? <T v="small" color={colors.muted}>{t("The routine now uses today's weights.")}</T> : null}
-        <Button label={t("View workout")} kind="ghost" onPress={onView} />
+        {data ? <PlatePile plates={data.plates} onDone={() => setLanded(true)} onPress={onView} label={pileLabel(data)} /> : null}
+        {data ? (
+          <Reveal ready={landed}>
+            <View style={{ alignItems: "center", gap: space.sm }}>
+              <T style={{ fontWeight: "700" }}>{t("Share it:")}</T>
+              <Row gap={space.xl}>
+                <Pop><AppIcon app="Instagram" onPress={() => setSharing(true)} /></Pop>
+                <Pop delay={150}><AppIcon app="WhatsApp" onPress={() => setSharing(true)} /></Pop>
+              </Row>
+            </View>
+          </Reveal>
+        ) : null}
+        {full && data?.evolution ? <Reveal ready={settled}><Evolution evolution={data.evolution} /></Reveal> : null}
+        {full && (data?.next.length || entitlement?.features.coach) ? <Reveal ready={settled}><Next exercises={data?.next ?? []} coach={!!entitlement?.features.coach} /></Reveal> : null}
+        {data && locked ? <Reveal ready={settled}><LockedPart evolution={data.evolution} /></Reveal> : null}
+        {program || report.routineUpdated ? (
+          <Reveal ready={settled}>
+            {program ? <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: program.name, label: program.slots[program.nextIndex]?.label ?? "" })}</T> : null}
+            {report.routineUpdated ? <T v="small" color={colors.muted}>{t("The routine now uses today's weights.")}</T> : null}
+          </Reveal>
+        ) : null}
       </Screen>
-      {data?.praise.big ? <Confetti delay={tallied} /> : null}
-    </View>
+      {data?.praise.big && landed ? <Confetti /> : null}
+      <ShareWorkout workout={workout} visible={sharing} onClose={() => setSharing(false)} />
+    </Scope>
   );
 }
 
-/** The answer in one glance: how many exercises went above last time. Left out when none did: the list below already says it. */
-function Score({ better, total }: { better: number; total: number }) {
-  const count = useTally(better);
-  return (
-    <View style={{ gap: space.md, paddingVertical: space.md }} testID="summary-score">
-      <Row gap={space.md}>
-        <T style={{ fontSize: 56, lineHeight: 60, fontWeight: "800" }} color={colors.accent} accessibilityLabel={String(better)}>{String(count)}</T>
-        <T v="h2" style={{ flex: 1 }}>{tn(total, "of {n} exercise above your last workout", "of {n} exercises above your last workout")}</T>
-      </Row>
-      <Row gap={4}>
-        {Array.from({ length: total }, (_, i) => (
-          <TallyBar key={i} filled={i < count} />
-        ))}
-      </Row>
-    </View>
-  );
-}
-
-function Today({ lines, previousAt }: { lines: Line[]; previousAt: number }) {
-  const { profile } = useApp();
-  const sign = (n: number) => (n > 0 ? "+" : "-");
-  const delta = (c: ExerciseComparison): string => {
-    if (c.weightKg !== undefined) return `${sign(c.weightKg)}${formatWeightUnit(Math.abs(c.weightKg), profile.weightUnit)}`;
-    if (c.reps !== undefined) return `${sign(c.reps)}${tn(Math.abs(c.reps), "{n} rep", "{n} reps")}`;
-    if (c.seconds !== undefined) return `${sign(c.seconds)}${formatDuration(Math.abs(c.seconds))}`;
-    if (c.sets !== undefined) return `${sign(c.sets)}${tn(Math.abs(c.sets), "{n} set", "{n} sets")}`;
-    return t("Same");
-  };
-  const working = (e: CompletedExercise) => setsLine(e.exercise.kind, e.sets.filter((s) => s.type !== "warmup"), profile);
-  const ordered = [...lines.filter((l) => isBetter(l.comparison)), ...lines.filter((l) => !isBetter(l.comparison))];
-  return (
-    <Section title={t("Today against {date}", { date: fmtDate(previousAt, { day: "numeric", month: "long" }) })}>
-      <Card style={{ gap: space.md }}>
-        {ordered.map(({ exercise: e, before, comparison: c, record }, k) => (
-          <React.Fragment key={k}>
-            {k > 0 ? <Divider /> : null}
-            <Row gap={space.md} style={{ alignItems: "flex-start" }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T style={{ fontWeight: "600" }}>{exerciseName(e.exercise.exerciseId, e.exercise.name)}</T>
-                <T v="small">{working(e)}</T>
-                {before && c && c.outcome !== "same" ? <T v="small" color={colors.muted}>{t("before: {sets}", { sets: working(before) })}</T> : null}
-                {record ? (
-                  <Row gap={4}>
-                    <Icon name="medal" size={16} color={colors.pr} />
-                    <T v="small" color={colors.pr} style={{ fontWeight: "600" }}>{t("Record: {what}", { what: L.pr(record).toLowerCase() })}</T>
-                  </Row>
-                ) : null}
-              </View>
-              {c ? <T color={isBetter(c) ? colors.accent : colors.muted} style={{ fontWeight: "700" }}>{delta(c)}</T> : null}
-            </Row>
-          </React.Fragment>
-        ))}
-      </Card>
-    </Section>
-  );
+/** The pile is a drawing, so a screen reader hears it as one sentence. Pressing it opens the workout. */
+function pileLabel({ plates, better, compared }: { plates: Plate[]; better: number; compared: number }): string {
+  const summary = better > 0 ? [tn(compared, "{better} of {n} exercise above your last workout", "{better} of {n} exercises above your last workout", { better })] : [];
+  return [...summary, ...[...plates].reverse().map((p) => [p.name, p.value].filter(Boolean).join(": ")), t("View workout")].join(". ");
 }
 
 const percent = (gain: number) => `+${fmtNum(gain * 100, gain < 0.1 ? 1 : 0)}%`;
 
-function Evolution({ evolution, delay }: { evolution: RoutineEvolution; delay: number }) {
+function Evolution({ evolution }: { evolution: RoutineEvolution }) {
   const { gain, weeks, top, points } = evolution;
   return (
     <Card style={{ gap: space.md, backgroundColor: colors.accentSoft, borderColor: "transparent" }}>
@@ -195,7 +144,7 @@ function Evolution({ evolution, delay }: { evolution: RoutineEvolution; delay: n
       ) : (
         <T v="h3">{tn(weeks, "Your best marks in this routine have not moved in {n} week", "Your best marks in this routine have not moved in {n} weeks")}</T>
       )}
-      <Draw delay={delay}>
+      <Draw delay={CURVE_DELAY_MS}>
         <TrendCurve values={points.map((p) => p.value)} />
       </Draw>
       {top ? <T v="small">{t("Growing the most: {exercise}, {gain}", { exercise: exerciseName(top.exerciseId, top.name), gain: percent(top.gain) })}</T> : null}
@@ -204,7 +153,7 @@ function Evolution({ evolution, delay }: { evolution: RoutineEvolution; delay: n
   );
 }
 
-function Next({ exercises }: { exercises: NextExercise[] }) {
+function Next({ exercises, coach }: { exercises: NextExercise[]; coach: boolean }) {
   const { profile } = useApp();
   const text = (n: NextExercise): { target: string; why?: string } => {
     if (!n.change) return { target: setsLine(n.exercise.kind, n.sets, profile) };
@@ -215,45 +164,55 @@ function Next({ exercises }: { exercises: NextExercise[] }) {
       why: n.change.kind === "stalled" ? t("No progress in the last workouts. Take a step back to go up again.") : t("The last workouts were below your best. Take a step back to go up again."),
     };
   };
-  return (
-    <Section title={t("Your next workout")}>
-      <Card style={{ gap: space.md }}>
-        {exercises.map((n, k) => {
-          const { target, why } = text(n);
-          const up = n.change?.kind === "up";
-          const color = up ? colors.accent : n.change ? colors.warn : undefined;
-          return (
-            <React.Fragment key={k}>
-              {k > 0 ? <Divider /> : null}
-              <Row gap={space.md} style={{ alignItems: "flex-start" }}>
-                <Icon name={up ? "arrowUp" : n.change ? "arrowDown" : "chevronRight"} size={20} color={color ?? colors.faint} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <T v="small" color={colors.muted}>{exerciseName(n.exercise.exerciseId, n.exercise.name)}</T>
-                  <T style={{ fontWeight: "700" }} color={color}>{target}</T>
-                  {why ? <T v="small">{why}</T> : null}
-                </View>
-              </Row>
-            </React.Fragment>
-          );
-        })}
-      </Card>
-    </Section>
+  const rows = exercises.map((n) => {
+    const { target, why } = text(n);
+    const up = n.change?.kind === "up";
+    const color = up ? colors.accent : n.change ? colors.warn : undefined;
+    return (
+      <Row gap={space.md} style={{ alignItems: "flex-start" }}>
+        <Icon name={up ? "arrowUp" : n.change ? "arrowDown" : "chevronRight"} size={20} color={color ?? colors.faint} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T v="small" color={colors.muted}>{exerciseName(n.exercise.exerciseId, n.exercise.name)}</T>
+          <T style={{ fontWeight: "700" }} color={color}>{target}</T>
+          {why ? <T v="small">{why}</T> : null}
+        </View>
+      </Row>
+    );
+  });
+  if (coach) rows.push(<AskCoach />);
+  const card = (
+    <Card style={{ gap: space.md }}>
+      {rows.map((row, k) => (
+        <Appear key={k} delay={(k + 1) * ROW_STEP_MS}>
+          <View style={{ gap: space.md }}>
+            {k > 0 ? <Divider /> : null}
+            {row}
+          </View>
+        </Appear>
+      ))}
+    </Card>
   );
+  return exercises.length ? <Section title={t("Your next workout")}>{card}</Section> : card;
 }
 
 function AskCoach() {
   const router = useRouter();
   return (
-    <Button
-      label={t("Ask the coach about this workout")}
-      icon={<Icon name="spark" size={18} color={colors.accent} />}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("Ask the coach")}
       onPress={() => router.push({ pathname: "/coach", params: { ask: t("How was my workout today, and what should I focus on in the next one?") } })}
-    />
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: MIN_TOUCH, marginVertical: -space.sm, opacity: pressed ? 0.7 : 1 })}
+    >
+      <Icon name="spark" size={20} color={colors.accent} />
+      <T color={colors.accent} style={{ flex: 1, fontWeight: "700" }}>{t("Ask the coach")}</T>
+      <Icon name="chevronRight" size={20} color={colors.accent} />
+    </Pressable>
   );
 }
 
 /** The Pro part for Free people (docs/specs/pro.md 1.6): their own curve, without the numbers. Starting the trial opens it right here. */
-function LockedPart({ evolution, delay }: { evolution?: RoutineEvolution; delay: number }) {
+function LockedPart({ evolution }: { evolution?: RoutineEvolution }) {
   const router = useRouter();
   const { entitlement } = useEntitlement();
   const trial = useStartTrial();
@@ -266,7 +225,7 @@ function LockedPart({ evolution, delay }: { evolution?: RoutineEvolution; delay:
       </Row>
       <T v="h2">{grew ? t("You got stronger in this routine. See how much.") : t("Know what to do in your next workout")}</T>
       {grew ? (
-        <Draw delay={delay}>
+        <Draw delay={CURVE_DELAY_MS}>
           <TrendCurve values={evolution.points.map((p) => p.value)} height={72} />
         </Draw>
       ) : null}
