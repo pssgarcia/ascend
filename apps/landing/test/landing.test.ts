@@ -77,6 +77,7 @@ describe("search engine files (landing.md L24)", () => {
     expect(canonicalUrl("/termos", origin)).toBe("https://example.com/termos");
     expect(canonicalUrl("/termos.html", origin)).toBe("https://example.com/termos");
     expect(canonicalUrl("/index.html", origin)).toBe("https://example.com/");
+    expect(canonicalUrl("/termos.html")).toBe("https://ascendlift.app/termos");
   });
 });
 
