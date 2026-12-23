@@ -131,7 +131,8 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   heaviest weight. Records are derived from history, never stored as truth.
 - A4 Live record badge during a workout: there must already be a stored best of that type (a first-ever lift is not a
   record); the set must beat it by more than 0.0075; no other completed set of the workout may already beat it; only
-  the first qualifying set is flagged; never while editing a saved workout.
+  the first qualifying set is flagged; never while editing a saved workout. The 1RM record is always labelled as
+  estimated: one more rep raises the estimate, not a lift the person did.
 - A5 Weekly streak: with a user-chosen first day of the week, the number of consecutive previous weeks with at least
   one workout, plus 1 if the current week has one.
 - A6 Muscle distribution: the primary muscle counts 1 and each secondary 0.5; a full-body primary gives 1/6 to each

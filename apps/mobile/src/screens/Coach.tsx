@@ -1,7 +1,7 @@
 import type { Recommendation } from "@ascend/domain";
 import { GatewayError } from "@ascend/tutor";
 import * as Crypto from "expo-crypto";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -99,7 +99,9 @@ export default function Coach() {
   useEffect(() => rt.chats.subscribe(() => setStoreRev((v) => v + 1)), [rt]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- storeRev re-reads the chat store when it changes.
   const chat = useMemo(() => (openChatId ? (rt.chats.get(openChatId) ?? null) : null), [rt, openChatId, storeRev]);
-  const [draft, setDraft] = useState("");
+  const { ask } = useLocalSearchParams<{ ask?: string }>();
+  /** `ask`: a question another screen wrote for the person, who still sends it. */
+  const [draft, setDraft] = useState(ask ?? "");
   /** The coach question the next message answers (set by Reply, shown as a quote in the composer). Never carried to another conversation. */
   const [activeReply, setActiveReply] = useState<Reply | null>(null);
   /** Conversations waiting for an answer through the synchronous endpoint (the screen waits for those itself). */

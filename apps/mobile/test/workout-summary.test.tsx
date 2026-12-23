@@ -15,7 +15,7 @@ const mockRpc = jest.fn(async (_name: string) => ({ data: {}, error: null }));
 jest.mock("../src/core/cloud", () => ({ ...jest.requireActual("../src/core/cloud"), supabase: () => ({ rpc: (n: string) => mockRpc(n) }) }));
 
 const plan = (over: object = {}) => parseEntitlement({ pro_available: true, plan: "free", status: "none", ...over });
-const PRO = plan({ plan: "pro", status: "granted", features: { full_post_workout_summary: true } });
+const PRO = plan({ plan: "pro", status: "granted", features: { full_post_workout_summary: true, coach: true } });
 
 const BENCH = "lib:barbell-bench-press";
 const SQUAT = "lib:back-squat";
@@ -41,11 +41,15 @@ const workout = (id: string, daysAgo: number, sets: Record<string, Array<[number
   schemaVersion: 1,
 });
 
-const show = (last: CompletedWorkout, before: CompletedWorkout[] = [], language: "en" | "pt" = "en") =>
+const show = (last: CompletedWorkout, before: CompletedWorkout[] = [], language: "en" | "pt" = "en", routine?: Record<string, number>) =>
   renderScreen(<WorkoutSummary report={{ workout: last, warnings: [], alreadySaved: false }} onDone={() => {}} onView={() => {}} />, {
     language,
     seed: async (rt) => {
       for (const w of [...before, last]) await rt.storage.history.append(w);
+      if (routine) {
+        const exercises = Object.entries(routine).map(([exerciseId, weightKg]) => ({ exerciseId, notes: "", restSeconds: 90, sets: [{ type: "normal" as const, target: { weightKg, repRange: { min: 8, max: 12 } } }] }));
+        last.routineRef!.id = (await rt.app.routines.create({ name: "Push", exercises })).id;
+      }
     },
   });
 
@@ -57,22 +61,36 @@ beforeEach(() => {
 const today = workout("today", 0, { [BENCH]: [[62.5, 8]], [SQUAT]: [[100, 5]] });
 const last = workout("last", 2, { [BENCH]: [[60, 8]], [SQUAT]: [[100, 6]] });
 
+const older = [workout("a", 16, { [BENCH]: [[60, 6]], [SQUAT]: [[100, 6]] }), workout("b", 9, { [BENCH]: [[60, 7]], [SQUAT]: [[100, 6]] })];
+
 describe("workout summary", () => {
-  it("compares each exercise with the last workout of the routine and names the records", async () => {
+  it("answers whether the last workout was beaten, exercise by exercise", async () => {
     await show(today, [last]);
-    expect(await screen.findByText("You beat your last workout in 1 of 2 exercises.")).toBeTruthy();
+    expect(await screen.findByText("of 2 exercises above your last workout")).toBeTruthy();
     expect(screen.getByText("+2.5 kg")).toBeTruthy();
     expect(screen.getByText("-1 rep")).toBeTruthy();
-    expect(screen.getByText(/Heaviest weight/)).toBeTruthy();
+    expect(screen.getByText("before: 60 kg x 8")).toBeTruthy();
+    expect(screen.getByText("Record: heaviest weight")).toBeTruthy();
     // Before launch nothing about Pro shows.
     expect(screen.queryByText("ASCEND PRO")).toBeNull();
-    expect(screen.queryByText("Muscles today")).toBeNull();
+    expect(screen.queryByText("Your next workout")).toBeNull();
+  });
+
+  it("does not call one more rep a 1RM record", async () => {
+    await show(workout("reps", 0, { [BENCH]: [[60, 9]] }), [last]);
+    expect(await screen.findByText("+1 rep")).toBeTruthy();
+    expect(screen.queryByText(/1RM/)).toBeNull();
+  });
+
+  it("says it plainly when nothing went up", async () => {
+    await show(workout("less", 0, { [BENCH]: [[60, 7]] }), [last]);
+    expect(await screen.findByText("No exercise went above your last workout today")).toBeTruthy();
   });
 
   it("shows only the day's numbers when there is nothing to compare with", async () => {
     await show(today);
     expect(await screen.findByText("Next time you do this routine, you will see here what you beat.")).toBeTruthy();
-    expect(screen.queryByText("Compared with last time")).toBeNull();
+    expect(screen.queryByTestId("summary-score")).toBeNull();
     expect(screen.getByText("Workout saved")).toBeTruthy();
   });
 
@@ -80,34 +98,34 @@ describe("workout summary", () => {
     mockPlan = plan();
     await show(workout("free", 0, { [BENCH]: [[60, 9]] }, false), [last]);
     expect(await screen.findByText("ASCEND PRO")).toBeTruthy();
-    expect(screen.queryByText("Compared with last time")).toBeNull();
+    expect(screen.queryByTestId("summary-score")).toBeNull();
     expect(screen.queryByText(/Next time you do this routine/)).toBeNull();
   });
 
-  it("adds trend, muscles and week with Pro", async () => {
+  it("shows the growth and hands the question to the coach with Pro", async () => {
     mockPlan = PRO;
-    await show(today, [workout("a", 9, { [BENCH]: [[60, 6]], [SQUAT]: [[100, 6]] }), workout("b", 7, { [BENCH]: [[60, 7]], [SQUAT]: [[100, 6]] }), last]);
-    expect(await screen.findByText("Trend: going up")).toBeTruthy();
-    expect(screen.getByText("Trend: flat")).toBeTruthy();
-    expect(screen.getByText("Muscles today")).toBeTruthy();
-    // Bench: chest today and on Monday; last week's two workouts stay out.
-    expect(screen.getByText("Chest")).toBeTruthy();
-    expect(screen.getAllByText("1 set · 2 this week").length).toBeGreaterThan(0);
-    expect(screen.getByText("Today: 50% of the sets and 48% of the volume.")).toBeTruthy();
-    expect(screen.queryByText("See the full summary")).toBeNull();
+    await show(today, [...older, last]);
+    expect(await screen.findByText("stronger in this routine in 2 weeks")).toBeTruthy();
+    expect(screen.getByText(/^Growing the most: Bench Press/)).toBeTruthy();
+    expect(screen.queryByText("ASCEND PRO")).toBeNull();
+    fireEvent.press(screen.getByText("Ask the coach about this workout"));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/coach", params: { ask: "How was my workout today, and what should I focus on in the next one?" } });
   });
 
-  it("says when the trend starts, for Pro without enough workouts", async () => {
+  it("plans the next workout with Pro: up at the top of the range, one more rep below it", async () => {
     mockPlan = PRO;
-    await show(today);
-    expect(await screen.findByText("The trend of an exercise shows up after 3 workouts with it.")).toBeTruthy();
+    const done = workout("done", 0, { [BENCH]: [[60, 12]], [SQUAT]: [[100, 9]] });
+    await show(done, [], "en", { [BENCH]: 60, [SQUAT]: 100 });
+    expect(await screen.findByText("Your next workout")).toBeTruthy();
+    expect(screen.getByText("Go up to 62.5 kg")).toBeTruthy();
+    expect(screen.getByText("100 kg x 10")).toBeTruthy();
   });
 
-  it("locks the Pro part for Free and starts the trial from it", async () => {
+  it("locks the growth for Free, without the number, and starts the trial from it", async () => {
     mockPlan = plan();
-    await show(today, [last]);
-    expect(await screen.findByText("See the full summary")).toBeTruthy();
-    expect(screen.queryByText("Muscles today")).toBeNull();
+    await show(today, [...older, last]);
+    expect(await screen.findByText("You got stronger in this routine. See how much.")).toBeTruthy();
+    expect(screen.queryByText(/stronger in this routine in/)).toBeNull();
     fireEvent.press(screen.getByText("Try Pro for 7 days"));
     await waitFor(() => expect(mockRpc).toHaveBeenCalledWith("start_trial"));
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
@@ -124,12 +142,12 @@ describe("workout summary", () => {
     mockPlan = plan({ trial_used: true, billing: { overdue: true } });
     await show(today, [last]);
     await screen.findByText("+2.5 kg");
-    expect(screen.queryByText("See the full summary")).toBeNull();
+    expect(screen.queryByText("ASCEND PRO")).toBeNull();
   });
 
   it("speaks Portuguese", async () => {
     await show(today, [last], "pt");
-    expect(await screen.findByText("Você superou o último treino em 1 de 2 exercícios.")).toBeTruthy();
+    expect(await screen.findByText("de 2 exercícios acima do último treino")).toBeTruthy();
     expect(screen.getByText("+2,5 kg")).toBeTruthy();
   });
 });

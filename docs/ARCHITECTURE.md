@@ -299,7 +299,8 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   5 min. Reached from Settings and Profile only when `pro_available`.
 - `/pro` (`Pro.tsx`): trial, pricing card, Free × Pro; goes to Home while Pro does not exist for the person.
 - `WorkoutSummary.tsx` (end of a workout, `pro.md` 2.4): `compareWithPrevious` (`packages/domain`) for everyone; with
-  `features.fullPostWorkoutSummary` in the cached plan, also `exerciseSignal` (`packages/tutor`), muscles and week.
+  `features.fullPostWorkoutSummary` in the cached plan, also `routineEvolution` (`packages/domain`) and `nextWorkout`
+  (`src/lib`: `session.preview` for the targets, the engine rows of `buildTrainingContext` for the load changes).
 - `proNotice.ts`: which end-of-trial or end-of-year notice is due; the card is in `Home.tsx`, the automatic opening in the
   tabs layout (`TrialPrompt`).
 - Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.

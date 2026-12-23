@@ -332,7 +332,7 @@ describe("Active workout", () => {
     void fireEvent.press(screen.getByTestId("finish"));
     await fireEvent.press(await screen.findByText("Save"));
     expect(await screen.findByText("Workout saved")).toBeTruthy();
-    expect(screen.getByText("Routine updated")).toBeTruthy();
+    expect(screen.getByText("The routine now uses today's weights.")).toBeTruthy();
 
     const history = await runtime().app.history.list();
     expect(history).toHaveLength(1);

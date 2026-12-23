@@ -238,22 +238,28 @@ Acceptance criteria:
 The end-of-workout screen shows, **without AI**:
 
 **Free (basic):**
-- Duration, completed sets and volume.
-- Records set in the workout.
+- The answer first: how many of the compared exercises beat the last workout. Duration, sets and volume are one line.
+- Records a person recognises: heaviest weight, most reps, longest time or distance, at most one per exercise. Best set
+  volume and best estimated 1RM are left out: they move with almost every extra rep.
 - Per exercise, a comparison with the previous workout of the same routine: +load, +reps, same or below (same rule as
   the engine: one more rep at the same load is progression, `progression.md` P2). Working sets are compared in order
   and warm-ups are left out. More load counts as progress whatever the reps; on assisted exercises, less help is more
   load. With the same load and reps, fewer sets than last time is below. Timed holds compare time. Runs, stairs and
-  other cardio, and exercises that were not in the previous workout, get no comparison.
-- How many of the compared exercises beat the last workout.
+  other cardio, and exercises that were not in the previous workout, get no comparison. Today's sets show next to the
+  ones of last time.
 
 **Pro (full), on top of basic:**
-- The trend of each exercise over recent sessions (up, flat, down), with the engine signals (`progression.md` P8 to
-  P10). No trend for cardio, for assisted exercises or before the engine has enough sessions.
-- Sets per muscle group for the workout and for the week so far; a secondary muscle counts half (`tracker.md`, muscle
-  distribution).
-- How much the workout added to the week: workouts, sets and volume so far, and today's share of them. The week starts
-  on the day set in the profile. A link to the weekly summary comes with it (2.3) **[launch target]**.
+- **Am I getting stronger?** How much the person grew in this routine over the last 12 weeks, as a percentage and a
+  curve: for each loaded exercise of the workout, the best estimated 1RM so far against its first workout in the
+  window, averaged. It follows the best so far, so fewer reps right after a load step do not lower it. It needs 3
+  workouts of the routine, names the exercise that grew the most and says the number is an estimate. With no growth it
+  says so.
+- **What do I do next?** The next workout of the routine, exercise by exercise, as the engine sees it now: go up, go
+  back (with the reason) or the reps to aim for (`progression.md` P1, P2, P9 to P11). Changes come first. It is
+  advice: the routine is not changed by it.
+- **Ask the coach**: opens the Coach with a question about the workout already written; the person sends it, and only
+  then does it use the quota.
+- A link to the weekly summary comes with it (2.3) **[launch target]**.
 - After v1: a coach comment on the workout, on demand (button), using the quota; never automatic.
 
 The target for the next session ("+1 rep" / "Time to go up", `progression.md`) already shows during the workout in
@@ -261,7 +267,8 @@ Free and stays there.
 
 Rules: computed on the device, works offline, zero cost. A workout with no comparable previous workout shows only the
 day's numbers (and, when it came from a routine, a line saying the comparison starts next time). For Free users, the
-Pro part appears as a locked preview with an invitation to the trial (1.6); starting the trial there opens it in place.
+Pro part appears locked, with their own curve but not the number, and an invitation to the trial (1.6); starting the
+trial there opens it in place.
 Someone with an unpaid renewal sees no invitation, and while Pro is not available to the person the summary is only the
 basic one. It becomes the base for "share workout as an image" (Social milestone).
 

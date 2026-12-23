@@ -73,18 +73,23 @@ function compareExercise(now: CompletedExercise, before: CompletedExercise): Exe
   return missing < 0 ? { outcome: "below", sets: missing } : { outcome: "same" };
 }
 
+/** Each exercise of a workout as it was done in the previous one (the same occurrence, when it repeats). */
+export function matchPrevious(workout: CompletedWorkout, previous: CompletedWorkout | undefined): Array<CompletedExercise | undefined> {
+  const seen = new Map<string, number>();
+  return workout.exercises.map((e) => {
+    const id = e.exercise.exerciseId;
+    const occurrence = seen.get(id) ?? 0;
+    seen.set(id, occurrence + 1);
+    return previous?.exercises.filter((x) => x.exercise.exerciseId === id)[occurrence];
+  });
+}
+
 /**
  * Each exercise of a workout against the previous workout of the same routine (docs/specs/pro.md 2.4), by the rule of
  * the engine (D50): more load is progress whatever the reps, and so is one more rep at the same load. One entry per
  * exercise, undefined when there is nothing to compare with.
  */
 export function compareWithPrevious(workout: CompletedWorkout, previous: CompletedWorkout | undefined): Array<ExerciseComparison | undefined> {
-  const seen = new Map<string, number>();
-  return workout.exercises.map((e) => {
-    const id = e.exercise.exerciseId;
-    const occurrence = seen.get(id) ?? 0;
-    seen.set(id, occurrence + 1);
-    const before = previous?.exercises.filter((x) => x.exercise.exerciseId === id)[occurrence];
-    return before && compareExercise(e, before);
-  });
+  const before = matchPrevious(workout, previous);
+  return workout.exercises.map((e, i) => before[i] && compareExercise(e, before[i]));
 }

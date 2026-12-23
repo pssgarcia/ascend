@@ -163,6 +163,25 @@ export function LineChart({
   );
 }
 
+/** A bare curve with the area under it: the shape is the message, so no axes or values. */
+export function TrendCurve({ values, height = 96, color = colors.accent }: { values: number[]; height?: number; color?: string }) {
+  const width = 320;
+  const pad = 8;
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  const x = (i: number) => pad + (i / Math.max(1, values.length - 1)) * (width - 2 * pad);
+  const y = (v: number) => pad + (1 - (v - min) / span) * (height - 2 * pad);
+  const line = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  const last = values.length - 1;
+  return (
+    <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Path d={`M${line.join("L")}L${x(last)},${height}L${x(0)},${height}Z`} fill={color} opacity={0.16} />
+      <Polyline points={line.join(" ")} fill="none" stroke={color} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+      <Circle cx={x(last)} cy={y(values[last]!)} r={6} fill={color} />
+    </Svg>
+  );
+}
+
 export function BarChart({ values, labels, height = 120, color = colors.accent, width = 320, highlightLast = true, showValues = true }: { values: number[]; labels?: string[]; height?: number; color?: string; width?: number; highlightLast?: boolean; showValues?: boolean }) {
   const max = Math.max(1, ...values);
   const gap = 8;

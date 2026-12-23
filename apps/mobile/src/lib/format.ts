@@ -145,6 +145,15 @@ export function setSummary(kind: ExerciseKind, s: SetValues, profile: Units): st
   return parts.join(" · ");
 }
 
+/** Sets of one exercise in a line: "20 kg x 12, 11, 10" when they share the load, set by set otherwise. */
+export function setsLine(kind: ExerciseKind, sets: readonly SetValues[], profile: Units): string {
+  const [first] = sets;
+  const oneLoad = !!first && FIELDS_BY_KIND[kind].includes("reps") && sets.every((s) => s.reps !== undefined && (s.weightKg ?? 0) === (first.weightKg ?? 0));
+  if (!oneLoad) return sets.map((s) => setSummary(kind, s, profile)).join(", ");
+  if (!first.weightKg) return `${sets.map((s) => s.reps).join(", ")} ${t("reps")}`;
+  return [setSummary(kind, first, profile), ...sets.slice(1).map((s) => s.reps)].join(", ");
+}
+
 /** Muscle or equipment label in the app language. */
 export const MUSCLE_LABEL = (m: string) => L.muscle(m);
 export const EQUIPMENT_LABEL = (e: string) => L.equipment(e);

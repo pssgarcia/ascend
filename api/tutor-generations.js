@@ -1187,6 +1187,9 @@ function doubleProgressionStep(input) {
   return { fromKg, toKg: roundKg(fromKg + incrementKg) };
 }
 
+// packages/domain/src/routineEvolution.ts
+var WEEK_MS = 7 * 864e5;
+
 // packages/domain/src/schemas.ts
 import { z } from "zod";
 var INT32_MAX = 2147483647;

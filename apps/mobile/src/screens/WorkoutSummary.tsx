@@ -1,6 +1,17 @@
 import type { FinishReport } from "@ascend/app";
-import { SIMPLIFIED_GROUPS, compareWithPrevious, muscleDistribution, previousOfRoutine, toDisplayWeight, workoutSetRecords, workoutVolume, type CompletedWorkout, type ExerciseComparison, type ExerciseKind, type PRType } from "@ascend/domain";
-import { exerciseSignal, type ProgressSignalKind } from "@ascend/tutor";
+import {
+  compareWithPrevious,
+  matchPrevious,
+  previousOfRoutine,
+  routineEvolution,
+  toDisplayWeight,
+  workoutSetRecords,
+  workoutVolume,
+  type CompletedExercise,
+  type ExerciseComparison,
+  type PRType,
+  type RoutineEvolution,
+} from "@ascend/domain";
 import { useRouter } from "expo-router";
 import React from "react";
 import { View } from "react-native";
@@ -9,44 +20,59 @@ import { useEntitlement } from "../core/EntitlementProvider";
 import { useStartTrial } from "../core/useBilling";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
-import { formatDuration, formatWeightUnit } from "../lib/format";
+import { formatDuration, formatWeightUnit, setsLine } from "../lib/format";
 import { exerciseName } from "../lib/names";
-import { weekStart } from "../lib/weekly";
-import { Icon, ProgressBar, type IconName } from "../ui/graphics";
+import { nextWorkout, type NextExercise } from "../lib/nextWorkout";
+import { Icon, TrendCurve } from "../ui/graphics";
 import { Button, Card, Divider, Row, Screen, Section, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
-/** The engine reads more load, reps or time as better: not true of help on assisted exercises, nor of runs. */
-const TREND_KINDS: readonly ExerciseKind[] = ["weight_reps", "reps_only", "bodyweight_reps", "duration", "weight_duration"];
+/** Records a person recognises as one. Best set volume and estimated 1RM move with almost every extra rep. */
+const SHOWN_RECORDS: readonly PRType[] = ["best_weight", "best_reps", "best_duration", "best_distance"];
 
-const setCount = (w: CompletedWorkout) => w.exercises.reduce((n, e) => n + e.sets.length, 0);
+interface Line {
+  exercise: CompletedExercise;
+  before?: CompletedExercise;
+  comparison?: ExerciseComparison;
+  record?: PRType;
+}
 
-/** The end of a workout (docs/specs/pro.md 2.4): the day's numbers, what beat the last time and, with Pro, trend, muscles and week. */
+const beat = (c: ExerciseComparison | undefined) => c?.outcome === "more_load" || c?.outcome === "more_reps";
+
+/** The end of a workout (docs/specs/pro.md 2.4). Everyone: did I beat last time? Pro: am I getting stronger, and what do I do next? */
 export default function WorkoutSummary({ report, onDone, onView }: { report: FinishReport; onDone: () => void; onView: () => void }) {
-  const { profile } = useApp();
+  const { profile, exercises } = useApp();
   const { entitlement } = useEntitlement();
   const { workout } = report;
   const full = !!entitlement?.proAvailable && entitlement.features.fullPostWorkoutSummary;
   const locked = !!entitlement?.proAvailable && !full && !entitlement.billing.overdue;
-  const volumeOf = (w: CompletedWorkout) => workoutVolume(w, { includeWarmups: profile.warmupSetsCount, doubleDumbbell: profile.doubleDumbbellVolume, bodyweightKg: profile.bodyweightKg });
-  const volumeText = (kg: number) => `${fmtNum(Math.round(toDisplayWeight(kg, profile.weightUnit)))} ${profile.weightUnit}`;
 
   const { data } = useData(async (rt) => {
     const all = await rt.app.history.list();
     const previous = previousOfRoutine(all, workout);
-    const records = workout.exercises.map(() => [] as PRType[]);
-    for (const [at, types] of workoutSetRecords(all, workout.id, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg })) records[Number(at.split(":")[0])]!.push(...types);
-    const week = weekStart(workout.endedAt, profile.weekStartsOn);
+    const before = matchPrevious(workout, previous);
+    const comparisons = compareWithPrevious(workout, previous);
+    const records = workoutSetRecords(all, workout.id, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
+    const lines = workout.exercises.map((exercise, i): Line => {
+      const set = [...records.entries()].filter(([at]) => at.startsWith(`${i}:`)).flatMap(([, types]) => types);
+      return { exercise, before: before[i], comparison: comparisons[i], record: SHOWN_RECORDS.find((r) => set.includes(r)) };
+    });
+    const preview = workout.routineRef && (await rt.app.session.preview(workout.routineRef.id));
     return {
       previous,
-      comparisons: compareWithPrevious(workout, previous),
-      records,
-      trends: workout.exercises.map((e): ProgressSignalKind => (TREND_KINDS.includes(e.exercise.kind) ? exerciseSignal(all, e.exercise.exerciseId, workout.endedAt).kind : "insufficient_data")),
-      week: all.filter((w) => w.endedAt <= workout.endedAt && weekStart(w.endedAt, profile.weekStartsOn) === week),
+      lines,
+      evolution: routineEvolution(all, workout),
+      next: preview ? nextWorkout(preview, { workouts: all, programs: await rt.app.routines.programs(), exercises, profile, now: workout.endedAt }) : [],
     };
   }, [workout.id]);
 
-  const recordCount = data?.records.flat().length ?? 0;
+  const volume = workoutVolume(workout, { includeWarmups: profile.warmupSetsCount, doubleDumbbell: profile.doubleDumbbellVolume, bodyweightKg: profile.bodyweightKg });
+  const sets = workout.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const facts = [formatDuration(workout.durationSeconds), tn(sets, "{n} set", "{n} sets")];
+  if (volume > 0) facts.push(`${fmtNum(Math.round(toDisplayWeight(volume, profile.weightUnit)))} ${profile.weightUnit}`);
+  const compared = data?.lines.filter((l) => l.comparison) ?? [];
+  const program = report.programAdvanced;
+
   return (
     <Screen
       footer={
@@ -55,182 +81,176 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
         </View>
       }
     >
-      <View style={{ alignItems: "center", paddingVertical: space.lg, gap: space.sm }}>
-        <Icon name="check" size={48} color={colors.accent} strokeWidth={3} />
-        <T v="title">{report.alreadySaved ? t("Already saved") : t("Workout saved")}</T>
-        <T color={colors.muted}>{workout.title}</T>
-      </View>
-      <Card>
-        <Row style={{ justifyContent: "space-around" }}>
-          <Stat label={t("Duration")} value={formatDuration(workout.durationSeconds)} />
-          <Stat label={t("Sets")} value={String(setCount(workout))} />
-          <Stat label={t("Volume")} value={volumeText(volumeOf(workout))} />
-          {recordCount > 0 ? <Stat label={t("Records")} value={String(recordCount)} color={colors.pr} /> : null}
+      <View style={{ gap: 4, paddingTop: space.md }}>
+        <Row gap={6}>
+          <Icon name="check" size={18} color={colors.accent} strokeWidth={3} />
+          <T color={colors.accent} style={{ fontWeight: "700" }}>{report.alreadySaved ? t("Already saved") : t("Workout saved")}</T>
         </Row>
-      </Card>
-      {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
+        <T v="title">{workout.title}</T>
+        <T color={colors.muted}>{facts.join(" · ")}</T>
+        {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
+      </View>
 
-      {data ? <Exercises workout={workout} previous={data.previous} comparisons={data.comparisons} records={data.records} trends={full ? data.trends : undefined} /> : null}
-      {data && full ? <Muscles workout={workout} week={data.week} /> : null}
-      {data && full ? <Week workout={workout} week={data.week} volumeOf={volumeOf} volumeText={volumeText} /> : null}
-      {locked ? <LockedPart /> : null}
+      {compared.length > 0 ? <Score lines={compared} /> : null}
+      {data && workout.routineRef && !data.previous ? <T color={colors.muted}>{t("Next time you do this routine, you will see here what you beat.")}</T> : null}
+      {full && data?.evolution ? <Evolution evolution={data.evolution} /> : null}
+      {full && data?.next.length ? <Next exercises={data.next} /> : null}
+      {full && entitlement?.features.coach ? <AskCoach /> : null}
+      {data?.previous && compared.length > 0 ? <Today lines={data.lines} previousAt={data.previous.endedAt} /> : null}
+      {data && locked ? <LockedPart evolution={data.evolution} /> : null}
 
-      {report.routineUpdated ? (
-        <Card style={{ backgroundColor: colors.infoSoft, borderColor: colors.info }}>
-          <T v="h3">{t("Routine updated")}</T>
-          <T v="small" color={colors.muted}>{t('"{name}" now uses the weights from this workout (version {version}). Earlier versions are kept, and this workout is unchanged by future edits.', { name: report.routineUpdated.name, version: report.routineUpdated.version })}</T>
-        </Card>
-      ) : null}
-      {report.programAdvanced ? (
-        <Card>
-          <T v="h3">{t("Program advanced")}</T>
-          <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: report.programAdvanced.name, label: report.programAdvanced.slots[report.programAdvanced.nextIndex]?.label ?? "" })}</T>
-        </Card>
-      ) : null}
-      <Button label={t("View workout")} onPress={onView} />
+      {program ? <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: program.name, label: program.slots[program.nextIndex]?.label ?? "" })}</T> : null}
+      {report.routineUpdated ? <T v="small" color={colors.muted}>{t("The routine now uses today's weights.")}</T> : null}
+      <Button label={t("View workout")} kind="ghost" onPress={onView} />
     </Screen>
   );
 }
 
-const beat = (c: ExerciseComparison | undefined) => c?.outcome === "more_load" || c?.outcome === "more_reps";
+/** The answer in one glance: how many exercises went above last time. */
+function Score({ lines }: { lines: Line[] }) {
+  const better = lines.filter((l) => beat(l.comparison)).length;
+  return (
+    <View style={{ gap: space.md, paddingVertical: space.md }} testID="summary-score">
+      {better > 0 ? (
+        <Row gap={space.md}>
+          <T style={{ fontSize: 56, lineHeight: 60, fontWeight: "800" }} color={colors.accent}>{String(better)}</T>
+          <T v="h2" style={{ flex: 1 }}>{tn(lines.length, "of {n} exercise above your last workout", "of {n} exercises above your last workout")}</T>
+        </Row>
+      ) : (
+        <T v="h2">{t("No exercise went above your last workout today")}</T>
+      )}
+      <Row gap={4}>
+        {lines.map((_, i) => (
+          <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < better ? colors.accent : colors.surface3 }} />
+        ))}
+      </Row>
+    </View>
+  );
+}
 
-function Exercises({ workout, previous, comparisons, records, trends }: { workout: CompletedWorkout; previous?: CompletedWorkout; comparisons: Array<ExerciseComparison | undefined>; records: PRType[][]; trends?: ProgressSignalKind[] }) {
+function Today({ lines, previousAt }: { lines: Line[]; previousAt: number }) {
   const { profile } = useApp();
-  const compared = comparisons.filter(Boolean).length;
-  const better = comparisons.filter(beat).length;
-  const trendOf = (i: number) => (trends ? TREND[trends[i]!] : undefined);
-  const rows = workout.exercises.flatMap((e, i) => (comparisons[i] || records[i]!.length || trendOf(i) ? [{ e, i }] : []));
-
-  const deltaText = (c: ExerciseComparison): string => {
-    const sign = (n: number) => (n > 0 ? "+" : "-");
+  const sign = (n: number) => (n > 0 ? "+" : "-");
+  const delta = (c: ExerciseComparison): string => {
     if (c.weightKg !== undefined) return `${sign(c.weightKg)}${formatWeightUnit(Math.abs(c.weightKg), profile.weightUnit)}`;
     if (c.reps !== undefined) return `${sign(c.reps)}${tn(Math.abs(c.reps), "{n} rep", "{n} reps")}`;
     if (c.seconds !== undefined) return `${sign(c.seconds)}${formatDuration(Math.abs(c.seconds))}`;
     if (c.sets !== undefined) return `${sign(c.sets)}${tn(Math.abs(c.sets), "{n} set", "{n} sets")}`;
     return t("Same");
   };
-
+  const working = (e: CompletedExercise) => setsLine(e.exercise.kind, e.sets.filter((s) => s.type !== "warmup"), profile);
+  const ordered = [...lines.filter((l) => beat(l.comparison)), ...lines.filter((l) => !beat(l.comparison))];
   return (
-    <>
-      {rows.length > 0 ? (
-        <Section title={compared > 0 ? t("Compared with last time") : t("Exercises")}>
-          {compared > 0 ? (
-            <T color={better > 0 ? colors.accent : colors.muted} style={{ fontWeight: "600" }} testID="summary-better">
-              {better > 0
-                ? tn(compared, "You beat your last workout in {better} of {n} exercise.", "You beat your last workout in {better} of {n} exercises.", { better })
-                : t("No exercise went above last time today.")}
-            </T>
-          ) : null}
-          {previous && compared > 0 ? <T v="small" color={colors.muted}>{t("Last time: {date}", { date: fmtDate(previous.endedAt, { day: "numeric", month: "long" }) })}</T> : null}
-          <Card style={{ gap: space.sm }}>
-            {rows.map(({ e, i }, k) => {
-              const c = comparisons[i];
-              const trend = trendOf(i);
-              return (
-                <View key={i} style={{ gap: space.sm }}>
-                  {k > 0 ? <Divider /> : null}
-                  <Row gap={space.md} style={{ alignItems: "flex-start" }}>
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <T style={{ fontWeight: "600" }}>{exerciseName(e.exercise.exerciseId, e.exercise.name)}</T>
-                      {records[i]!.length ? <Note icon="medal" color={colors.pr} text={records[i]!.map(L.pr).join(", ")} /> : null}
-                      {trend ? <Note icon={trend.icon} color={colors.muted} text={t(trend.label)} /> : null}
-                    </View>
-                    {c ? <T color={beat(c) ? colors.accent : colors.muted} style={{ fontWeight: "700" }}>{deltaText(c)}</T> : null}
+    <Section title={t("Today against {date}", { date: fmtDate(previousAt, { day: "numeric", month: "long" }) })}>
+      <Card style={{ gap: space.md }}>
+        {ordered.map(({ exercise: e, before, comparison: c, record }, k) => (
+          <React.Fragment key={k}>
+            {k > 0 ? <Divider /> : null}
+            <Row gap={space.md} style={{ alignItems: "flex-start" }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T style={{ fontWeight: "600" }}>{exerciseName(e.exercise.exerciseId, e.exercise.name)}</T>
+                <T v="small">{working(e)}</T>
+                {before && c && c.outcome !== "same" ? <T v="small" color={colors.muted}>{t("before: {sets}", { sets: working(before) })}</T> : null}
+                {record ? (
+                  <Row gap={4}>
+                    <Icon name="medal" size={16} color={colors.pr} />
+                    <T v="small" color={colors.pr} style={{ fontWeight: "600" }}>{t("Record: {what}", { what: L.pr(record).toLowerCase() })}</T>
                   </Row>
-                </View>
-              );
-            })}
-          </Card>
-        </Section>
-      ) : null}
-      {trends && !trends.some((k) => TREND[k]) ? <T v="small" color={colors.muted}>{t("The trend of an exercise shows up after 3 workouts with it.")}</T> : null}
-      {workout.routineRef && !previous ? <T v="small" color={colors.muted}>{t("Next time you do this routine, you will see here what you beat.")}</T> : null}
-    </>
-  );
-}
-
-const TREND: Partial<Record<ProgressSignalKind, { icon: IconName; label: string }>> = {
-  progressing: { icon: "arrowUp", label: "Trend: going up" },
-  stalled: { icon: "minus", label: "Trend: flat" },
-  regressing: { icon: "arrowDown", label: "Trend: going down" },
-};
-
-function Note({ icon, color, text }: { icon: IconName; color: string; text: string }) {
-  return (
-    <Row gap={6}>
-      <Icon name={icon} size={16} color={color} />
-      <T v="small" color={color} style={{ flex: 1 }}>{text}</T>
-    </Row>
-  );
-}
-
-function Muscles({ workout, week }: { workout: CompletedWorkout; week: CompletedWorkout[] }) {
-  const { profile } = useApp();
-  const opts = { includeWarmups: profile.warmupSetsCount };
-  const today = muscleDistribution([workout], opts);
-  const total = muscleDistribution(week, opts);
-  const groups = SIMPLIFIED_GROUPS.filter((g) => today[g] > 0).sort((a, b) => today[b] - today[a]);
-  if (groups.length === 0) return null;
-  const top = Math.max(...groups.map((g) => today[g]));
-  return (
-    <Section title={t("Muscles today")}>
-      <Card style={{ gap: space.md }}>
-        {groups.map((g) => (
-          <View key={g} style={{ gap: 6 }}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <T style={{ fontWeight: "600" }}>{L.group(g)}</T>
-              <T v="small" color={colors.muted}>{tn(today[g], "{sets} set · {week} this week", "{sets} sets · {week} this week", { sets: fmtNum(today[g], 1), week: fmtNum(total[g], 1) })}</T>
+                ) : null}
+              </View>
+              {c ? <T color={beat(c) ? colors.accent : colors.muted} style={{ fontWeight: "700" }}>{delta(c)}</T> : null}
             </Row>
-            <ProgressBar value={today[g] / top} />
-          </View>
+          </React.Fragment>
         ))}
-        <T v="small" color={colors.muted}>{t("A set counts half for the secondary muscles.")}</T>
       </Card>
     </Section>
   );
 }
 
-function Week({ workout, week, volumeOf, volumeText }: { workout: CompletedWorkout; week: CompletedWorkout[]; volumeOf: (w: CompletedWorkout) => number; volumeText: (kg: number) => string }) {
-  const sum = (of: (w: CompletedWorkout) => number) => week.reduce((n, w) => n + of(w), 0);
-  const sets = sum(setCount);
-  const volume = sum(volumeOf);
+const percent = (gain: number) => `+${fmtNum(gain * 100, gain < 0.1 ? 1 : 0)}%`;
+
+function Evolution({ evolution }: { evolution: RoutineEvolution }) {
+  const { gain, weeks, top, points } = evolution;
   return (
-    <Section title={t("Your week so far")}>
+    <Card style={{ gap: space.md, backgroundColor: colors.accentSoft, borderColor: "transparent" }}>
+      {gain > 0 ? (
+        <View>
+          <T style={{ fontSize: 40, lineHeight: 46, fontWeight: "800" }} color={colors.accent}>{percent(gain)}</T>
+          <T style={{ fontWeight: "600" }}>{tn(weeks, "stronger in this routine in {n} week", "stronger in this routine in {n} weeks")}</T>
+        </View>
+      ) : (
+        <T v="h3">{tn(weeks, "Your best marks in this routine have not moved in {n} week", "Your best marks in this routine have not moved in {n} weeks")}</T>
+      )}
+      <TrendCurve values={points.map((p) => p.value)} />
+      {top ? <T v="small">{t("Growing the most: {exercise}, {gain}", { exercise: exerciseName(top.exerciseId, top.name), gain: percent(top.gain) })}</T> : null}
+      <T v="small" color={colors.muted}>{t("Average of the best estimated 1RM of each exercise, from the weights and reps you logged.")}</T>
+    </Card>
+  );
+}
+
+function Next({ exercises }: { exercises: NextExercise[] }) {
+  const { profile } = useApp();
+  const text = (n: NextExercise): { target: string; why?: string } => {
+    if (!n.change) return { target: setsLine(n.exercise.kind, n.sets, profile) };
+    const weight = formatWeightUnit(n.change.toKg, profile.weightUnit);
+    if (n.change.kind === "up") return { target: t("Go up to {weight}", { weight }), why: t("You reached the top of the rep range in every set.") };
+    return {
+      target: t("Go back to {weight}", { weight }),
+      why: n.change.kind === "stalled" ? t("No progress in the last workouts. Take a step back to go up again.") : t("The last workouts were below your best. Take a step back to go up again."),
+    };
+  };
+  return (
+    <Section title={t("Your next workout")}>
       <Card style={{ gap: space.md }}>
-        <Row style={{ justifyContent: "space-around" }}>
-          <Stat label={t("Workouts")} value={String(week.length)} />
-          <Stat label={t("Sets")} value={String(sets)} />
-          <Stat label={t("Volume")} value={volumeText(volume)} />
-        </Row>
-        {week.length > 1 ? (
-          <T v="small" color={colors.muted} style={{ textAlign: "center" }}>
-            {volume > 0
-              ? t("Today: {sets}% of the sets and {volume}% of the volume.", { sets: Math.round((setCount(workout) / sets) * 100), volume: Math.round((volumeOf(workout) / volume) * 100) })
-              : t("Today: {sets}% of the sets.", { sets: Math.round((setCount(workout) / sets) * 100) })}
-          </T>
-        ) : null}
+        {exercises.map((n, k) => {
+          const { target, why } = text(n);
+          const up = n.change?.kind === "up";
+          const color = up ? colors.accent : n.change ? colors.warn : undefined;
+          return (
+            <React.Fragment key={k}>
+              {k > 0 ? <Divider /> : null}
+              <Row gap={space.md} style={{ alignItems: "flex-start" }}>
+                <Icon name={up ? "arrowUp" : n.change ? "arrowDown" : "chevronRight"} size={20} color={color ?? colors.faint} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="small" color={colors.muted}>{exerciseName(n.exercise.exerciseId, n.exercise.name)}</T>
+                  <T style={{ fontWeight: "700" }} color={color}>{target}</T>
+                  {why ? <T v="small">{why}</T> : null}
+                </View>
+              </Row>
+            </React.Fragment>
+          );
+        })}
       </Card>
     </Section>
   );
 }
 
-/** The Pro part for Free people (docs/specs/pro.md 1.6). Starting the trial opens it right here. */
-function LockedPart() {
+function AskCoach() {
+  const router = useRouter();
+  return (
+    <Button
+      label={t("Ask the coach about this workout")}
+      icon={<Icon name="spark" size={18} color={colors.accent} />}
+      onPress={() => router.push({ pathname: "/coach", params: { ask: t("How was my workout today, and what should I focus on in the next one?") } })}
+    />
+  );
+}
+
+/** The Pro part for Free people (docs/specs/pro.md 1.6): their own curve, without the numbers. Starting the trial opens it right here. */
+function LockedPart({ evolution }: { evolution?: RoutineEvolution }) {
   const router = useRouter();
   const { entitlement } = useEntitlement();
   const trial = useStartTrial();
+  const grew = !!evolution && evolution.gain > 0;
   return (
     <Card style={{ gap: space.md }}>
-      <View style={{ gap: 2 }}>
+      <Row gap={6}>
+        <Icon name="lock" size={16} color={colors.accent} />
         <T v="tiny" color={colors.accent}>ASCEND PRO</T>
-        <T v="h3">{t("See the full summary")}</T>
-      </View>
-      {[t("The trend of each exercise: up, flat or down"), t("Sets per muscle, today and this week"), t("How much today added to your week")].map((text) => (
-        <Row key={text} gap={space.md}>
-          <Icon name="lock" size={18} color={colors.muted} />
-          <T style={{ flex: 1 }}>{text}</T>
-        </Row>
-      ))}
+      </Row>
+      <T v="h2">{grew ? t("You got stronger in this routine. See how much.") : t("Know what to do in your next workout")}</T>
+      {grew ? <TrendCurve values={evolution.points.map((p) => p.value)} height={72} /> : null}
+      <T color={colors.muted}>{t("Pro shows how much you grew, when to go up, hold or step back in each exercise, and has a coach to ask about it.")}</T>
       {entitlement?.trialUsed ? (
         <Button label={t("See Ascend Pro")} onPress={() => router.push("/pro")} />
       ) : (
@@ -240,14 +260,5 @@ function LockedPart() {
         </>
       )}
     </Card>
-  );
-}
-
-function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <View style={{ alignItems: "center" }}>
-      <T v="h2" color={color}>{value}</T>
-      <T v="tiny" color={colors.muted}>{label.toUpperCase()}</T>
-    </View>
   );
 }
