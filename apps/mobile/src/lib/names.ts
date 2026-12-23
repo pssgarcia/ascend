@@ -1,5 +1,5 @@
 import { builtinNamePt, type ExerciseDefinition } from "@ascend/domain";
-import { getLang } from "../i18n";
+import { getLang, t } from "../i18n";
 
 // Custom exercises can carry both names (imports fill them). Snapshots in workouts only keep the name they
 // were saved with, so keep a small id -> names map for display; AppProvider refreshes it.
@@ -15,6 +15,8 @@ export const exerciseName = (id: string, fallback: string): string => {
   if (getLang() === "pt") return builtinNamePt(id) ?? c?.namePt ?? c?.name ?? fallback;
   return c?.name ?? fallback;
 };
+/** A workout started without a routine is stored as "Workout" (packages/domain/src/finish.ts). */
+export const workoutTitle = (w: { title: string }): string => (w.title === "Workout" ? t("Workout") : w.title);
 export const defName = (d: ExerciseDefinition): string => (getLang() === "pt" ? (d.namePt ?? d.name) : d.name);
 
 // One collator per language: `localeCompare(other, locale)` builds a new one on every call, which is slow on Hermes.

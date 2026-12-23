@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { errorMessage, useApp, useAction } from "../core/AppProvider";
 import { fmtDate, fmtTime, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
-import { exerciseName } from "../lib/names";
+import { exerciseName, workoutTitle } from "../lib/names";
 import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatWeightUnit, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
 import { Icon } from "../ui/graphics";
 import { ActionSheet, Button, CellInput, Card, IconButton, NavHeader, Row, Screen, Section, Sheet, Spinner, T, TextField, setTypeColor, useConfirm } from "../ui/kit";
@@ -43,7 +43,7 @@ export default function WorkoutDetail() {
       if (!alive) return;
       setWorkout(w && !w.deleted ? w : null);
       if (w) setRevisions(await rt.storage.history.listRevisions(id));
-      if (w) setRoutineName(w.title);
+      if (w) setRoutineName(workoutTitle(w));
       if (w) {
         const all = await rt.app.history.list();
         if (alive) setRecords(workoutSetRecords(all, id, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }));
@@ -111,17 +111,24 @@ export default function WorkoutDetail() {
         title={t("Workout detail")}
         onBack={() => router.back()}
         backIcon={<Icon name="arrowLeft" size={26} />}
-        right={editing ? undefined : <IconButton icon={<Icon name="more" size={24} strokeWidth={3} />} label={t("More options")} onPress={() => setMenu(true)} />}
+        right={
+          editing ? undefined : (
+            <Row gap={0}>
+              <IconButton icon={<Icon name="share" size={22} />} label={t("Share workout")} onPress={() => setSharing(true)} />
+              <IconButton icon={<Icon name="more" size={24} strokeWidth={3} />} label={t("More options")} onPress={() => setMenu(true)} />
+            </Row>
+          )
+        }
       />
       <View style={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
       <View style={{ gap: 4 }}>
         <T color={colors.muted}>{`${fmtDate(view.endedAt, { weekday: "long", day: "numeric", month: "short", year: "numeric" })} - ${fmtTime(view.startedAt)}`}</T>
-        {editing ? null : <T v="h2" style={{ fontSize: 22 }}>{view.title}</T>}
+        {editing ? null : <T v="h2" style={{ fontSize: 22 }}>{workoutTitle(view)}</T>}
       </View>
 
       {editing ? (
         <>
-          <TextField label={t("Title")} value={editing.title} onChangeText={(v) => setEditing({ ...editing, title: v })} />
+          <TextField label={t("Title")} value={workoutTitle(editing)} onChangeText={(v) => setEditing({ ...editing, title: v })} />
           <TextField label={t("Notes")} value={editing.notes} onChangeText={(v) => setEditing({ ...editing, notes: v })} multiline />
         </>
       ) : null}
@@ -242,7 +249,7 @@ export default function WorkoutDetail() {
       <ActionSheet
         visible={menu}
         onClose={() => setMenu(false)}
-        title={workout.title}
+        title={workoutTitle(workout)}
         actions={[
           { label: t("Edit workout"), icon: <Icon name="edit" size={22} />, onPress: () => setEditing(structuredClone(workout)) },
           { label: t("Share workout"), icon: <Icon name="share" size={22} />, onPress: () => setSharing(true) },

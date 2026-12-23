@@ -5,7 +5,7 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import { useAction, useApp } from "../core/AppProvider";
 import { fmtNum, t } from "../i18n";
 import { L } from "../i18n/labels";
-import { defName } from "../lib/names";
+import { defName, workoutTitle } from "../lib/names";
 import { formatDate, formatDateShort, setSummary } from "../lib/format";
 import { Icon, LineChart } from "../ui/graphics";
 import { Button, Card, Chip, EmptyState, Header, Row, Screen, Section, Sheet, Spinner, T, TextField, useConfirm } from "../ui/kit";
@@ -157,7 +157,7 @@ export default function ExerciseDetail() {
         {sessions.map(({ w, sets, kind }, i) => (
           <Card key={`${w.id}-${i}`} onPress={() => router.push(`/history/${w.id}`)}>
             <Row style={{ justifyContent: "space-between" }}>
-              <T v="h3">{w.title}</T>
+              <T v="h3">{workoutTitle(w)}</T>
               <T v="small" color={colors.muted}>{formatDate(w.endedAt)}</T>
             </Row>
             {sets.map((s, j) => (

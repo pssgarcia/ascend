@@ -3,7 +3,7 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { fmtAgo, fmtDate, t, tn } from "../i18n";
 import { formatDuration, formatWeightUnit } from "../lib/format";
-import { exerciseName } from "../lib/names";
+import { exerciseName, workoutTitle } from "../lib/names";
 import { Icon } from "./graphics";
 import { Row, T } from "./kit";
 import { colors, radius, space } from "./theme";
@@ -32,11 +32,11 @@ function WorkoutPostView({ workout: w, records, profile, onOpen, separated }: { 
       <Pressable
         onPress={() => onOpen(w.id)}
         accessibilityRole="button"
-        accessibilityLabel={t("Workout {name}", { name: w.title })}
+        accessibilityLabel={t("Workout {name}", { name: workoutTitle(w) })}
         style={({ pressed }) => ({ padding: space.lg, gap: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: pressed ? colors.surface : colors.card })}
       >
         <View style={{ gap: 2 }}>
-          <T v="h2" numberOfLines={2}>{w.title}</T>
+          <T v="h2" numberOfLines={2}>{workoutTitle(w)}</T>
           <T v="small" color={colors.muted}>{`${fmtAgo(w.endedAt)} · ${fmtDate(w.endedAt, { weekday: "long" })}`}</T>
         </View>
         <Row gap={space.xl}>

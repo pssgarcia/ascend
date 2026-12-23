@@ -309,19 +309,32 @@ trial there opens it in place.
 Someone with an unpaid renewal sees no invitation, and while Pro is not available to the person the summary is only the
 basic one.
 
-## 2.5 Share a workout as an image (#71) **[in effect]**
+## 2.5 Share a workout as an image (#71, #198) **[in effect]**
 
-For everyone, from the end of a workout and from the menu of any workout in the history (`tracker.md` H5).
+For everyone, from the end of a workout and from the share button or the menu of any workout in the history (`tracker.md` H5).
 
-- A vertical 1080 × 1920 picture, always dark: routine and date, a headline in the person's own voice, the same pile of
-  plates, the Ascend mark and `ascendlift.app`. The headline is the heaviest-load record of the day ("22 kg. My record:
+- Vertical 1080 × 1920 pictures, swiped sideways. Each appears only when the workout has something to say in it:
+  1. the pile of plates with a headline in the person's own voice;
+  2. the exercises, and the muscles they work on a body seen from the front and the back (secondary muscles fainter);
+  3. the numbers: time, total weight, sets, exercises that went up, records;
+  4. the heaviest-load record of the day;
+  5. before and today: the load that grew the most since the first workout of the last 12 weeks, only when today is the
+     heaviest of them. The two piles keep the real proportion between the loads;
+  6. the total weight compared with something no heavier than it (a fridge, 100 kg; a piano, 250 kg; a car, 1,100 kg;
+     a bus, 12 t). Under 100 kg there is no comparison and no picture;
+  7. the growth in the routine, for those whose plan has the full post-workout summary (2.4), only when it is positive;
+  8. only time, total weight and sets, made for a photo.
+- The background is dark, light, a photo of the person's own, or none (a transparent picture to place over something).
+- The headline of the pile is the heaviest-load record of the day ("22 kg. My record:
   Dumbbell bench press"); without one, how many exercises beat the last workout; without that, the sets done.
-- The picture shows nothing that went below last time: that plate has the best set instead.
-- The person can put a photo of their own behind it and sees the result before sharing. The picture is made on the
-  device; neither it nor the photo goes to Ascend's servers.
-- Instagram and WhatsApp are the apps shown, but both open the same preview and then the phone's share sheet, where the
+- No picture shows what went below last time: that plate has the best set instead.
+- The person sees the result before sharing. The picture is made on the device; neither it nor the photo goes to
+  Ascend's servers.
+- Instagram, WhatsApp and X are the apps shown, but all of them open the phone's share sheet, where the
   person picks the app: a browser cannot send a picture straight to one of them. Where there is no share sheet (most
-  computers) the picture is downloaded.
+  computers) they are not shown and the picture is downloaded. On an iPhone, downloading also opens the share sheet,
+  which has "Save Image".
+- The workout can also be copied as text: title, date, each exercise with its sets and what went up.
 
 ---
 

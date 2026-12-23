@@ -1,6 +1,6 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { CARD_HEIGHT, CARD_WIDTH } from "../ui/pileShapes";
+import { CARD_HEIGHT, CARD_WIDTH } from "../ui/shareShapes";
 import { base64ToBytes } from "./files";
 import type { PictureSource } from "./shareImage";
 
@@ -24,3 +24,9 @@ export const opensShareSheet = (): boolean => true;
 export async function sharePicture(picture: SharePicture): Promise<void> {
   await Sharing.shareAsync(picture, { mimeType: "image/png" });
 }
+
+/** The share sheet has the option to save the picture. */
+export const savePicture = sharePicture;
+
+// No clipboard module in the native app.
+export const copyText: ((text: string) => Promise<void>) | undefined = undefined;
