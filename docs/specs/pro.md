@@ -246,8 +246,7 @@ The end-of-workout screen shows, **without AI**:
   none did. Duration, sets and volume are one line.
 - Confetti only for the first four cases of the praise. With the system's reduced motion setting on, nothing moves:
   the words and the numbers are the same.
-- Records a person recognises: heaviest weight, most reps, longest time or distance, at most one per exercise. Best set
-  volume and best estimated 1RM are left out: they move with almost every extra rep.
+- Records of the day, at most one per exercise (`tracker.md` A3).
 - Per exercise, a comparison with the previous workout of the same routine: +load, +reps, same or below (same rule as
   the engine: one more rep at the same load is progression, `progression.md` P2). Working sets are compared in order
   and warm-ups are left out. More load counts as progress whatever the reps; on assisted exercises, less help is more

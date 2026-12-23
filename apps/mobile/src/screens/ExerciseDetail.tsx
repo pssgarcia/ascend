@@ -1,4 +1,4 @@
-import { formatClock, roundTo, toDisplayDistance, toDisplayWeight, type CompletedWorkout, type ExerciseDefinition, type ExerciseRecords, type ProgressMetric, type ProgressPoint } from "@ascend/domain";
+import { celebratedPRTypes, formatClock, roundTo, toDisplayDistance, toDisplayWeight, type CompletedWorkout, type ExerciseDefinition, type ExerciseRecords, type ProgressMetric, type ProgressPoint } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
@@ -93,6 +93,7 @@ export default function ExerciseDetail() {
     return `${fmtNum(roundTo(toDisplayWeight(v, profile.weightUnit), 1), 1)} ${profile.weightUnit}`;
   };
   const metrics = METRICS_BY_KIND[def.kind] ?? ["weight"];
+  const shownRecords = celebratedPRTypes(def.kind).flatMap((type) => records[type] ?? []);
 
   return (
     <Screen>
@@ -131,19 +132,19 @@ export default function ExerciseDetail() {
       </Section>
 
       <Section title={t("Personal records")}>
-        {Object.keys(records).length === 0 ? (
+        {shownRecords.length === 0 ? (
           <T color={colors.muted}>{t("No records yet. They appear after you log this exercise.")}</T>
         ) : (
           <Card>
-            {Object.values(records).map((r) => (
-              <Row key={r!.type} style={{ justifyContent: "space-between" }}>
+            {shownRecords.map((r) => (
+              <Row key={r.type} style={{ justifyContent: "space-between" }}>
                 <Row>
                   <Icon name="trophy" size={16} color={colors.pr} />
-                  <T>{L.pr(r!.type)}</T>
+                  <T>{L.pr(r.type)}</T>
                 </Row>
                 <View style={{ alignItems: "flex-end" }}>
-                  <T style={{ fontWeight: "700" }}>{fmtRecord(r!.type, r!.value)}</T>
-                  <T v="small" color={colors.faint}>{formatDateShort(r!.achievedAt)}</T>
+                  <T style={{ fontWeight: "700" }}>{fmtRecord(r.type, r.value)}</T>
+                  <T v="small" color={colors.faint}>{formatDateShort(r.achievedAt)}</T>
                 </View>
               </Row>
             ))}

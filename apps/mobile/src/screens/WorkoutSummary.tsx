@@ -1,5 +1,6 @@
 import type { FinishReport } from "@ascend/app";
 import {
+  PR_TYPES,
   compareWithPrevious,
   matchPrevious,
   previousOfRoutine,
@@ -29,9 +30,6 @@ import { Icon, TrendCurve } from "../ui/graphics";
 import { Button, Card, Divider, Row, Screen, Section, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
 
-/** Records a person recognises as one. Best set volume and estimated 1RM move with almost every extra rep. */
-const SHOWN_RECORDS: readonly PRType[] = ["best_weight", "best_reps", "best_duration", "best_distance"];
-
 interface Line {
   exercise: CompletedExercise;
   before?: CompletedExercise;
@@ -55,7 +53,7 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
     const records = workoutSetRecords(all, workout.id, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
     const lines = workout.exercises.map((exercise, i): Line => {
       const set = [...records.entries()].filter(([at]) => at.startsWith(`${i}:`)).flatMap(([, types]) => types);
-      return { exercise, before: before[i], comparison: comparisons[i], record: SHOWN_RECORDS.find((r) => set.includes(r)) };
+      return { exercise, before: before[i], comparison: comparisons[i], record: PR_TYPES.find((r) => set.includes(r)) };
     });
     const preview = workout.routineRef && (await rt.app.session.preview(workout.routineRef.id));
     const heaviest = lines.find((l) => l.record === "best_weight" && l.exercise.exercise.kind === "weight_reps")?.exercise;
