@@ -66,6 +66,7 @@ export const privacy: LegalPage = {
       title: "Coach de IA (em breve)",
       blocks: [
         "O Coach ainda não foi lançado para todos. Para quem tem acesso, cada pergunta envia a um provedor de IA a própria pergunta, as últimas mensagens da conversa e um resumo do treino: rotinas, treinos recentes, recordes e o perfil de treino, incluindo peso, lesões e observações, se você os preencheu. O resumo não leva o seu nome, o seu e-mail nem a sua dieta, mas o que você escreve na pergunta vai junto.",
+        "O texto do resumo da semana também é escrito por IA, quando alguém com acesso abre o resumo. Para isso, enviamos os números da semana calculados pelo app: dias treinados, séries, volume, recordes e como está cada exercício. Vão sem o seu nome, o seu e-mail nem a sua dieta.",
         "Só usamos provedores que não guardam esses dados nem treinam modelos com eles. Se nenhum estiver disponível, a pergunta falha em vez de ir para outro.",
         "As conversas ficam no seu aparelho. Uma resposta pode esperar no nosso servidor até o app recebê-la. Também guardamos, ligados à sua conta, números de uso, como a quantidade de perguntas e o tempo de resposta, sem o texto da conversa.",
       ],
@@ -90,7 +91,7 @@ export const privacy: LegalPage = {
             "Resend: envio de e-mails, como os avisos de conta nova e de feedback que chegam à nossa equipe.",
             "Google: só se você escolher “Continuar com Google”, e o Gmail, que recebe as mensagens enviadas ao nosso contato.",
             "Expo: entrega das atualizações na versão instalada do app.",
-            "OpenRouter e os provedores de IA que ele aciona: só para as perguntas ao Coach.",
+            "OpenRouter e os provedores de IA que ele aciona: só para as perguntas ao Coach e o texto do resumo da semana.",
           ],
         },
         "O banco de dados fica nos Estados Unidos, e outros fornecedores também podem processar dados fora do Brasil. Fora desses serviços, só entregamos dados se a lei obrigar.",
