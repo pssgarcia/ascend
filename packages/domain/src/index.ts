@@ -26,6 +26,7 @@ export * from "./repGoal";
 export * from "./workoutComparison";
 export * from "./routineEvolution";
 export * from "./diet";
+export * from "./weeklyIndicators";
 export * from "./dietImport";
 export * from "./dietTables";
 export * from "./schemas";
