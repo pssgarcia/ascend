@@ -388,19 +388,19 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 
 - **Landing (D131):** `apps/landing`, a static Astro site (no client JS except Vercel's Web Analytics script, page views only, added to Vercel builds) in the npm workspaces, built by the second
   Vercel project `ascend-landing` (root directory `apps/landing`, Astro preset; the root `vercel.json` is the app's
-  and does not apply). Until the domain is live it is preview only: `noindex` meta plus an `X-Robots-Tag` header
-  (`apps/landing/vercel.json`). The colours, spacing and the mark come from `packages/brand` (`@ascend/brand`, plain data with no
+  and does not apply). It answers at `ascendlift.app` (`www` redirects with a 308; DNS at Hostinger: `A` on the root and `CNAME` on
+  `www`, both to Vercel) and is open to search engines only there: every other host gets an `X-Robots-Tag: noindex` header
+  (`missing` host rule in `apps/landing/vercel.json`). The colours, spacing and the mark come from `packages/brand` (`@ascend/brand`, plain data with no
   React Native), which the app's `theme.ts` also re-exports, so the site cannot drift from the app (the app's own
   folder is not imported: Vercel installs only the landing's dependencies, without Expo); Manrope comes from
   `@fontsource/manrope` (self-hosted, only the weights in use and only the Latin subset). The CSS is inlined in each
   page (`inlineStylesheets: "always"`), so nothing blocks the first paint. `vercel.json` turns on `cleanUrls`: the
   build names pages by file (`termos.html`) and the links, canonical URLs and sitemap use `/termos`.
   `src/lib/seo.ts` builds the canonical URL, `robots.txt` and `sitemap.xml` from `SITE_ORIGIN`. The account buttons open `APP_ORIGIN`
-  (`src/lib/links.ts`, the current app host until `app.<domain>`). `/privacidade`, `/termos` and `/suporte` are data in
+  (`src/lib/links.ts`, the PWA's `*.vercel.app` host). `/privacidade`, `/termos` and `/suporte` are data in
   `src/content/legal.ts` rendered by one component (`LegalPage.astro`). Lint, `astro check` (typecheck) and vitest run
-  with the root scripts. At launch (#154) the project takes the domain root, with `www` redirecting to it; the PWA
-  moves to `app.<domain>`, and `*.vercel.app` keeps serving it without a redirect (installed apps and IndexedDB are
-  per origin). Rules in `docs/specs/landing.md`.
+  with the root scripts. The PWA has no address on the domain (D137): `*.vercel.app` keeps serving it, without a
+  redirect (installed apps and IndexedDB are per origin). Rules in `docs/specs/landing.md`.
 
 ## Security properties and where they are tested
 
