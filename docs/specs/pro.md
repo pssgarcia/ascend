@@ -207,11 +207,21 @@ Flow:
 1. A Pro user opens the summary. The week covered is the last full week, Monday to Sunday, São Paulo time.
 2. The app syncs before asking (the summary uses only data that is in the cloud).
 3. The server checks the plan and reserves that week's generation for the person, once.
-4. The indicators are computed deterministically from the week's workouts and the 4 before it: workouts, consistency,
-   sets, volume, records, engine signals.
+4. The indicators are computed deterministically from the workouts logged up to the end of that week (see below).
 5. The AI interprets the indicators (strengths, points of attention, focus for next week), under the same rules as
    Contract A (`coach.md`): it does not decide load or sets.
 6. The result is validated and stored. Later openings show what was stored.
+
+Indicators (the calculation exists; nothing shows it yet):
+- Consistency: workouts, days with a workout against the profile's training days per week (when set), and weeks in a
+  row with a workout. Two workouts on the same day are one day.
+- Work done: sets and volume, with the profile's counting options, next to each of the 4 weeks before. The usual week is
+  the average of those that had a workout, and weeks before the person's first workout ever are left out.
+- Records: the ones the app celebrated in the week's workouts (`tracker.md` A3, A4), at most one per exercise, from the
+  best before to the best of the week. They are checked against the whole history, not only the 4 weeks.
+- Engine signals: progressing, stalled or regressing (`progression.md` P9, P10) for each exercise trained in the week, as
+  it stood when the week ended. Exercises without enough data are left out.
+- Workouts after the week never change its numbers. A workout belongs to the week in which it ended.
 
 Rules:
 - One generation per person per week and at most one retry, only if the first one failed (D114). The limit is against

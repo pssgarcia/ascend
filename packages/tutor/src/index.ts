@@ -3,6 +3,7 @@ export * from "./contracts";
 export * from "./signals";
 export * from "./context";
 export * from "./rules";
+export * from "./weekly";
 export * from "./guardrails";
 export * from "./gateway";
 export * from "./generationProtocol";
