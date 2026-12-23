@@ -136,5 +136,8 @@ describe("sharing from the workout detail", () => {
     await open("pt", workout("free", 0, { [BENCH]: [[60, 8]] }, "Workout"));
     expect((await screen.findAllByText("Treino")).length).toBe(2);
     expect(screen.queryByText("Workout")).toBeNull();
+    fireEvent.press(screen.getByText("Editar treino"));
+    expect(await screen.findByDisplayValue("Treino")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Workout")).toBeNull();
   });
 });

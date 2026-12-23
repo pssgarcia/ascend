@@ -43,7 +43,7 @@ export default function WorkoutDetail() {
       if (!alive) return;
       setWorkout(w && !w.deleted ? w : null);
       if (w) setRevisions(await rt.storage.history.listRevisions(id));
-      if (w) setRoutineName(w.title);
+      if (w) setRoutineName(workoutTitle(w));
       if (w) {
         const all = await rt.app.history.list();
         if (alive) setRecords(workoutSetRecords(all, id, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg }));
@@ -128,7 +128,7 @@ export default function WorkoutDetail() {
 
       {editing ? (
         <>
-          <TextField label={t("Title")} value={editing.title} onChangeText={(v) => setEditing({ ...editing, title: v })} />
+          <TextField label={t("Title")} value={workoutTitle(editing)} onChangeText={(v) => setEditing({ ...editing, title: v })} />
           <TextField label={t("Notes")} value={editing.notes} onChangeText={(v) => setEditing({ ...editing, notes: v })} multiline />
         </>
       ) : null}
@@ -249,7 +249,7 @@ export default function WorkoutDetail() {
       <ActionSheet
         visible={menu}
         onClose={() => setMenu(false)}
-        title={workout.title}
+        title={workoutTitle(workout)}
         actions={[
           { label: t("Edit workout"), icon: <Icon name="edit" size={22} />, onPress: () => setEditing(structuredClone(workout)) },
           { label: t("Share workout"), icon: <Icon name="share" size={22} />, onPress: () => setSharing(true) },
