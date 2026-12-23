@@ -43,7 +43,6 @@ export const SHOT_ALT: Record<Shot, string> = {
 
 export const hero = {
   title: "Saiba exatamente o que fazer no próximo treino.",
-  audience: "Feito por um atleta, para atletas.",
   lead: "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para superar o último.",
   cta: "Criar conta grátis",
   /** The hero's staircase: each step is a rule the app applies, in its own words (L7). */
@@ -138,7 +137,7 @@ export const athletes = {
   title: "Para quem treina em busca de alta performance",
   items: [
     {
-      title: "Feito por quem treina com ele",
+      title: "Feito por um atleta, para atletas",
       body: "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
     },
     {

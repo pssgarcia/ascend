@@ -10,8 +10,8 @@ Milestone: "Landing page" (#7).
 
 - L1 The landing exists to bring new people to the free tracker. It is the product's public address, and the address
   the app stores ask for (privacy, support, product site) when Ascend is listed (D130). It does not log workouts.
-- L2 Audience: people who train for high performance, athletes first. The page says so at the top (L6, L26) and says
-  right after that nobody needs to compete to train this way: the method is the same for everyone. The highlighted difference is for people who train from a
+- L2 Audience: people who train for high performance, athletes first. The page says so right after the hero (L26), not in it,
+  and adds that nobody needs to compete to train this way: the method is the same for everyone. The highlighted difference is for people who train from a
   trainer's plan or a nutritionist's protocol in PDF: both import on the device, and the diet is followed, never
   prescribed.
 - L3 Portuguese (Brazil) only in the first version (D15). English comes later.
@@ -30,8 +30,7 @@ Milestone: "Landing page" (#7).
 ## Promise and what the page may say
 
 - L6 The `h1` promises the next step in the workout: "Saiba exatamente o que fazer no próximo treino." (final wording
-  in the content issue, same idea). The supporting line opens with who it is for, "Feito por um atleta, para atletas.",
-  and names the pain of training without a next step: "Caderno,
+  in the content issue, same idea). The supporting line names the pain of training without a next step: "Caderno,
   planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para
   superar o último." The AI Coach is not the headline.
 - L7 The page states only facts already true in the app, and quotes the app's exact pt-BR strings when it names an
@@ -147,7 +146,7 @@ Milestone: "Landing page" (#7).
   no rating or review count.
 - L25 Keyboard reaches every button, focus is visible, text and accent colours meet contrast in both themes, alt text
   describes what the screenshot shows.
-- L26 Right after the hero, "Para quem treina em busca de alta performance" says two things. Who makes Ascend: "O Ascend é feito por um atleta de fisiculturismo natural que registra
+- L26 Right after the hero, "Para quem treina em busca de alta performance" says two things. "Feito por um atleta, para atletas": "O Ascend é feito por um atleta de fisiculturismo natural que registra
   cada treino nele. As capturas desta página vêm desses treinos." It states facts about the maker only (L19 makes the
   second sentence true), with a photo of the owner when one is supplied; never a quote from a user. And that anyone can train this way: "Você não precisa competir
   para treinar assim", because the goal comes from the person's own loads. It never says the method is proven better than

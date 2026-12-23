@@ -33,7 +33,7 @@ const dietCaption: Record<string, string> = {
       <div class="container hero-grid">
       <div class="hero-copy">
         <h1 id="hero-title">{hero.title}</h1>
-        <p class="lead muted"><strong>{hero.audience}</strong> {hero.lead}</p>
+        <p class="lead muted">{hero.lead}</p>
         <SignupCta place="hero" />
       </div>
       <ol class="stairs" aria-label="O que o app mostra a cada treino">
@@ -294,9 +294,6 @@ const dietCaption: Record<string, string> = {
     margin: var(--space-lg) 0 var(--space-xl);
     font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
     max-width: 34ch;
-  }
-  .lead strong {
-    color: var(--color-text);
   }
   .athletes {
     display: grid;
