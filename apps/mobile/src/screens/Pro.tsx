@@ -184,6 +184,7 @@ function Comparison() {
     { label: t("Diet"), free: yes, pro: yes },
     { label: t("Routines"), free: t("Up to {n}", { n: 5 }), pro: t("No limit") },
     { label: t("AI coach"), free: "—", pro: t("{n} questions a day", { n: 10 }) },
+    { label: t("Workout summary"), free: t("Basic"), pro: t("Full") },
   ];
   const cell = (v: React.ReactNode, strong?: boolean) => (
     <View style={{ width: 84, alignItems: "center" }}>

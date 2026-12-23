@@ -27,7 +27,7 @@ Everything the app does today, with one restriction:
 - Diet (protocol adherence, `diet.md`).
 - Backup and sync.
 - **Basic post-workout summary** without AI: the day's records and a comparison with the previous workout (see 2.4).
-  **[launch target]**
+  **[in effect]**
 - **Body measurements** (new feature, requested by a user; own spec, outside billing; see 1.5).
 
 ### Ascend Pro
@@ -35,7 +35,7 @@ Everything in Free, plus:
 1. **AI coach**: 10 questions a day, at most 150 in 30 days (2.1). **[in effect]**
 2. **Unlimited routines.** **[in effect]**
 3. **Smart weekly summary.** **[launch target]**
-4. **Full post-workout summary** (2.4). **[launch target]**
+4. **Full post-workout summary** (2.4). **[in effect]**
 
 Free has no coach quota: the trial is how people try the coach (1.3). v1 gets no more Pro features; new training tools
 (plate calculator, warm-up generator) go to Free when built, and AI-assisted PDF import is decided after launch, with
@@ -50,7 +50,7 @@ usage data (D113).
 | Routines (archived ones count) | 5 | Unlimited | Yes | in effect |
 | AI coach | No | 10/day, 150 in 30 days (+ annual bonus) | Yes | in effect |
 | Weekly summary | No | 1 per week (+1 retry if it fails) | Yes | launch target |
-| Post-workout summary | Basic | Full | No (computed locally, no cost) | launch target |
+| Post-workout summary | Basic | Full | No (computed locally, no cost) | in effect |
 | Diet, backup, sync, body measurements | Yes | Yes | — | in effect (measurements: target) |
 
 General rules **[in effect]**:
@@ -114,7 +114,7 @@ Contextual (shown when the person hits a limit or a Pro feature):
 - When trying to create the 6th routine (create, duplicate or import): explains the limit and leads to the Pro
   page. **[in effect]**
 - When a Free user taps the Coach: an introduction to the Coach and "Try Pro for 7 days". **[in effect]**
-- In the post-workout summary: the Pro part appears locked, with an invitation to the trial (2.4). **[launch target]**
+- In the post-workout summary: the Pro part appears locked, with an invitation to the trial (2.4). **[in effect]**
 - In the weekly summary: a locked preview for Free users. **[launch target]**
 - On the last day of the trial and when it ends: pricing card (1.3, 3.9). **[in effect]**
 
@@ -233,7 +233,7 @@ Acceptance criteria:
 - Model failure: indicators available; retry possible.
 - Indicators match the logged workouts.
 
-## 2.4 Post-workout summary (D112, split in D113) **[launch target]**
+## 2.4 Post-workout summary (D112, split in D113) **[in effect]**
 
 The end-of-workout screen shows, **without AI**:
 
@@ -241,20 +241,29 @@ The end-of-workout screen shows, **without AI**:
 - Duration, completed sets and volume.
 - Records set in the workout.
 - Per exercise, a comparison with the previous workout of the same routine: +load, +reps, same or below (same rule as
-  the engine: one more rep at the same load is progression, `progression.md` P2).
+  the engine: one more rep at the same load is progression, `progression.md` P2). Working sets are compared in order
+  and warm-ups are left out. More load counts as progress whatever the reps; on assisted exercises, less help is more
+  load. With the same load and reps, fewer sets than last time is below. Timed holds compare time. Runs, stairs and
+  other cardio, and exercises that were not in the previous workout, get no comparison.
+- How many of the compared exercises beat the last workout.
 
 **Pro (full), on top of basic:**
-- The trend of each exercise over recent sessions (up, flat, down), with the engine signals (`progression.md`).
-- Volume per muscle group for the workout.
-- How much the workout added to the week (sets and volume for the week so far), linking to the weekly summary.
+- The trend of each exercise over recent sessions (up, flat, down), with the engine signals (`progression.md` P8 to
+  P10). No trend for cardio, for assisted exercises or before the engine has enough sessions.
+- Sets per muscle group for the workout and for the week so far; a secondary muscle counts half (`tracker.md`, muscle
+  distribution).
+- How much the workout added to the week: workouts, sets and volume so far, and today's share of them. The week starts
+  on the day set in the profile. A link to the weekly summary comes with it (2.3) **[launch target]**.
 - After v1: a coach comment on the workout, on demand (button), using the quota; never automatic.
 
 The target for the next session ("+1 rep" / "Time to go up", `progression.md`) already shows during the workout in
 Free and stays there.
 
 Rules: computed on the device, works offline, zero cost. A workout with no comparable previous workout shows only the
-day's numbers. For Free users, the Pro part appears as a locked preview with an invitation to the trial (1.6). It
-becomes the base for "share workout as an image" (Social milestone).
+day's numbers (and, when it came from a routine, a line saying the comparison starts next time). For Free users, the
+Pro part appears as a locked preview with an invitation to the trial (1.6); starting the trial there opens it in place.
+Someone with an unpaid renewal sees no invitation, and while Pro is not available to the person the summary is only the
+basic one. It becomes the base for "share workout as an image" (Social milestone).
 
 ---
 

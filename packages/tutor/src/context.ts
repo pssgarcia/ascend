@@ -15,11 +15,13 @@ import {
   type Routine,
   type UserProfile,
 } from "@ascend/domain";
-import type { ExerciseSummary, RoutineSummary, SessionSummary, TrainingContext } from "./contracts";
+import type { ExerciseSummary, ProgressSignal, RoutineSummary, SessionSummary, TrainingContext } from "./contracts";
 import { deterministicProgression } from "./rules";
 import { analyzeProgress } from "./signals";
 
 const DAY = 86_400_000;
+const WINDOW_WEEKS = 12;
+const RECENT_SESSIONS = 6;
 /** Most exercise summaries a context carries; the coach server accepts no more (`contextShape` in server.ts). */
 export const MAX_ROUTINE_EXERCISES = 60;
 
@@ -70,6 +72,20 @@ function summarizeSession(w: CompletedWorkout, e: CompletedExercise): SessionSum
   };
 }
 
+/** Sessions of one exercise, in the order of `workouts`. A repeated exercise counts by its first occurrence (rare). */
+function sessionsOf(workouts: readonly CompletedWorkout[], exerciseId: string): SessionSummary[] {
+  return workouts.flatMap((w) => {
+    const performed = w.exercises.find((e) => e.exercise.exerciseId === exerciseId);
+    return performed ? [summarizeSession(w, performed)] : [];
+  });
+}
+
+/** The engine's progress signal of one exercise as of `now`, the same the coach reads (docs/specs/progression.md P8 to P10). */
+export function exerciseSignal(workouts: readonly CompletedWorkout[], exerciseId: string, now: EpochMs): ProgressSignal {
+  const inWindow = workouts.filter((w) => !w.deleted && w.endedAt <= now && w.endedAt >= now - WINDOW_WEEKS * 7 * DAY).sort((a, b) => a.endedAt - b.endedAt);
+  return analyzeProgress(sessionsOf(inWindow, exerciseId).slice(-RECENT_SESSIONS));
+}
+
 /** Pure: builds the bounded, JSON-serializable snapshot the tutor reasons over (SPEC AI1). */
 export function buildTrainingContext(input: ContextInput): TrainingContext {
   const base = buildBaseContext(input);
@@ -79,7 +95,7 @@ export function buildTrainingContext(input: ContextInput): TrainingContext {
 
 function buildBaseContext(input: ContextInput): Omit<TrainingContext, "deterministicProgression"> {
   const { profile, now } = input;
-  const windowWeeks = input.windowWeeks ?? 12;
+  const windowWeeks = input.windowWeeks ?? WINDOW_WEEKS;
   const from = now - windowWeeks * 7 * DAY;
   const all = input.workouts.filter((w) => !w.deleted).sort((a, b) => a.endedAt - b.endedAt);
   const inWindow = all.filter((w) => w.endedAt >= from);
@@ -87,7 +103,7 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
   /** Exercise name in the user's language (built-in exercises have Portuguese names). */
   const label = (id: string, fallback: string) =>
     profile.language === "pt" ? (builtinNamePt(id) ?? defs.get(id)?.name ?? fallback) : (defs.get(id)?.name ?? fallback);
-  const perSession = input.recentSessionsPerExercise ?? 6;
+  const perSession = input.recentSessionsPerExercise ?? RECENT_SESSIONS;
 
   // Exercises ordered by how often they were done recently.
   const freq = new Map<string, { count: number; sample: CompletedExercise }>();
@@ -107,13 +123,7 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
   const ranked = byFrequency.filter(([id]) => keep.has(id));
 
   const exercises: ExerciseSummary[] = ranked.map(([exerciseId, { sample }]) => {
-    const sessions: SessionSummary[] = [];
-    for (const w of inWindow) {
-      const performed = w.exercises.filter((e) => e.exercise.exerciseId === exerciseId);
-      if (performed.length === 0) continue;
-      // Merge repeated occurrences by taking the first (rare; keeps the summary small).
-      sessions.push(summarizeSession(w, performed[0]!));
-    }
+    const sessions = sessionsOf(inWindow, exerciseId);
     const recent = sessions.slice(-perSession);
     const records = computeRecords(all, exerciseId, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
     const recOut: ExerciseSummary["records"] = {};

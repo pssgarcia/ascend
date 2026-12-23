@@ -298,13 +298,15 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 - `/plan` (`Plan.tsx`): plan, status, usage, cancel and refund; while a payment is open it rereads the plan every 5 s for
   5 min. Reached from Settings and Profile only when `pro_available`.
 - `/pro` (`Pro.tsx`): trial, pricing card, Free × Pro; goes to Home while Pro does not exist for the person.
+- `WorkoutSummary.tsx` (end of a workout, `pro.md` 2.4): `compareWithPrevious` (`packages/domain`) for everyone; with
+  `features.fullPostWorkoutSummary` in the cached plan, also `exerciseSignal` (`packages/tutor`), muscles and week.
 - `proNotice.ts`: which end-of-trial or end-of-year notice is due; the card is in `Home.tsx`, the automatic opening in the
   tabs layout (`TrialPrompt`).
 - Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.
 - `/coach` shows the Coach when `pro_available` and `features.coach`, otherwise `CoachSoon` (with the trial and the link to `/pro` when `pro_available`).
 
 **Not built yet:** a real gateway behind `PaymentProvider` (D110), weekly
-summary (`/api/summary`, D109), post-workout summary.
+summary (`/api/summary`, D109).
 
 ## Mobile app (`apps/mobile`)
 

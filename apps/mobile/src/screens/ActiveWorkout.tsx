@@ -7,7 +7,6 @@ import {
   SET_TYPES,
   suggestedForgottenDurationSeconds,
   setLabels,
-  workoutVolume,
   type ActiveSession,
   type CompletedSet,
   type ExerciseKind,
@@ -28,11 +27,12 @@ import { exerciseName } from "../lib/names";
 import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatWeightUnit, formatRest, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
 import { Icon, ProgressBar } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
-import { ActionSheet, Button, CellInput, KeyboardScrollView, Card, IconButton, Row, Screen, Sheet, T, TextField, commitActiveCell, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
+import { ActionSheet, Button, CellInput, KeyboardScrollView, IconButton, Row, Screen, Sheet, T, TextField, commitActiveCell, setTypeColor, useConfirm, type SheetAction } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
 import { WorkoutTimeSheet } from "../ui/WorkoutTimeSheet";
+import WorkoutSummary from "./WorkoutSummary";
 
 
 export default function ActiveWorkout() {
@@ -58,7 +58,7 @@ export default function ActiveWorkout() {
     if (ready && !session && !report) router.replace("/");
   }, [ready, session, report, router]);
 
-  if (report) return <Summary report={report} onDone={() => router.replace("/")} onView={() => router.replace(`/history/${report.workout.id}`)} />;
+  if (report) return <WorkoutSummary report={report} onDone={() => router.replace("/")} onView={() => router.replace(`/history/${report.workout.id}`)} />;
   if (!session) return <Screen><View /></Screen>;
 
   const addExercises = async () => {
@@ -552,44 +552,6 @@ function ClusterStrip({ ex, set, i, j, prev }: { ex: SessionExercise; set: Sessi
   );
 }
 
-function Summary({ report, onDone, onView }: { report: FinishReport; onDone: () => void; onView: () => void }) {
-  const { profile } = useApp();
-  const w = report.workout;
-  const sets = w.exercises.reduce((n, e) => n + e.sets.length, 0);
-  const volume = workoutVolume(w, { includeWarmups: profile.warmupSetsCount, doubleDumbbell: profile.doubleDumbbellVolume, bodyweightKg: profile.bodyweightKg });
-  return (
-    <Screen>
-      <View style={{ alignItems: "center", paddingVertical: space.xl, gap: space.sm }}>
-        <Icon name="check" size={48} color={colors.accent} strokeWidth={3} />
-        <T v="title">{report.alreadySaved ? t("Already saved") : t("Workout saved")}</T>
-        <T color={colors.muted}>{w.title}</T>
-      </View>
-      <Card>
-        <Row style={{ justifyContent: "space-around" }}>
-          <Stat label={t("Duration")} value={formatDuration(w.durationSeconds)} />
-          <Stat label={t("Sets")} value={String(sets)} />
-          <Stat label={t("Volume")} value={`${fmtNum(Math.round(profile.weightUnit === "kg" ? volume : volume * 2.20462))} ${profile.weightUnit}`} />
-        </Row>
-      </Card>
-      {report.routineUpdated ? (
-        <Card style={{ backgroundColor: colors.infoSoft, borderColor: colors.info }}>
-          <T v="h3">{t("Routine updated")}</T>
-          <T v="small" color={colors.muted}>{t('"{name}" now uses the weights from this workout (version {version}). Earlier versions are kept, and this workout is unchanged by future edits.', { name: report.routineUpdated.name, version: report.routineUpdated.version })}</T>
-        </Card>
-      ) : null}
-      {report.programAdvanced ? (
-        <Card>
-          <T v="h3">{t("Program advanced")}</T>
-          <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: report.programAdvanced.name, label: report.programAdvanced.slots[report.programAdvanced.nextIndex]?.label ?? "" })}</T>
-        </Card>
-      ) : null}
-      {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
-      <Button label={t("View workout")} onPress={onView} />
-      <Button label={t("Done")} kind="primary" onPress={onDone} testID="summary-done" />
-    </Screen>
-  );
-}
-
 function LiveStat({ label, value, color, testID, onPress, accessibilityLabel }: { label: string; value: string; color?: string; testID?: string; onPress?: () => void; accessibilityLabel?: string }) {
   const body = (
     <>
@@ -605,14 +567,5 @@ function LiveStat({ label, value, color, testID, onPress, accessibilityLabel }: 
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={8} style={({ pressed }) => ({ flex: 1, gap: 2, opacity: pressed ? 0.6 : 1 })}>
       {body}
     </Pressable>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ alignItems: "center" }}>
-      <T v="h2">{value}</T>
-      <T v="tiny" color={colors.muted}>{label.toUpperCase()}</T>
-    </View>
   );
 }

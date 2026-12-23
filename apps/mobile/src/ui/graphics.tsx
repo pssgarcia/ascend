@@ -49,6 +49,7 @@ const PATHS = {
   ruler: "M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2",
   server: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
   database: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  lock: "M7 11V8a5 5 0 0110 0v3M5 11h14v9H5z",
   medal: "M8 3l4 6 4-6M12 21a6 6 0 100-12 6 6 0 000 12zM12 13v4",
   caretDown: "M6 9l6 6 6-6z",
   caretRight: "M9 6l6 6-6 6z",
