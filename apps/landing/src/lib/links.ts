@@ -1,11 +1,8 @@
-/**
- * Where the app answers. Becomes `https://app.<domain>` when the domain is live (#154, D131); until then the preview
- * opens the current app host. The site never prints this address (landing.md L5).
- */
+/** Where the app answers until the store listings exist (D137). The site never prints this address (landing.md L5). */
 export const APP_ORIGIN = "https://ascend-one-amber.vercel.app";
 
-/** Where this site answers, for absolute URLs in link previews. Becomes the domain in #154. */
-export const SITE_ORIGIN = "https://ascend-treino.vercel.app";
+/** Where this site answers, for the canonical URL, the sitemap and link previews. */
+export const SITE_ORIGIN = "https://ascendlift.app";
 
 /** Public contact until an address on the domain exists (landing.md L15). */
 export const CONTACT_EMAIL = "ascend.the.app@gmail.com";

@@ -1,9 +1,9 @@
 # Landing page: behavior rules
 
 **Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is being
-built in `apps/landing` (the sections of L12, #150, and the privacy, terms and support pages, #151, and the performance, SEO and accessibility pass of L23–L25, #153, are in place; preview only at `ascend-treino.vercel.app`, `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
+built in `apps/landing` (the sections of L12, #150, and the privacy, terms and support pages, #151, and the performance, SEO and accessibility pass of L23–L25, #153, are in place; its address is `ascendlift.app`, still `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
 behaviors, or a public claim, updates this file in the same PR. The reasons live in `docs/DECISIONS.md` (D15, D23,
-D51, D69, D75, D77, D78, D95, D127, D130, D131); how the site is built is in `docs/ARCHITECTURE.md` ("Delivery").
+D51, D69, D75, D77, D78, D95, D127, D130, D131, D137); how the site is built is in `docs/ARCHITECTURE.md` ("Delivery").
 Milestone: "Landing page" (#7).
 
 ## Role and audience
@@ -17,11 +17,13 @@ Milestone: "Landing page" (#7).
 
 ## Addresses
 
-- L4 The landing lives on the root of Ascend's own domain (`www` redirects to it); the app lives on `app.<domain>`
-  (D131). Until the domain is bought, the landing exists only on preview URLs, which are `noindex`.
-- L5 The current app host (`*.vercel.app`) keeps serving the app as it does today and is never redirected: installed
+- L4 The landing lives at `ascendlift.app` (`www` redirects to it). The domain is the landing's only: the app gets no
+  address on it (D137). Every page is `noindex` until the owner opens the site to search engines (#154).
+- L5 The current app host (`*.vercel.app`) keeps serving the app as it does today, stays up after the app reaches the
+  stores, and is never redirected: installed
   home-screen apps and data on the device are tied to that address. People who use the app today never meet the
-  landing. The `.vercel.app` host, the Supabase host and any internal URL never appear in public copy.
+  landing. The `.vercel.app` host, the Supabase host and any internal URL never appear in public copy; the landing's
+  buttons and links open the app host without printing it.
 
 ## Promise and what the page may say
 
@@ -75,7 +77,7 @@ Milestone: "Landing page" (#7).
 
 - L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: the Ascend mark
   and name, privacy, terms, support, the public contact e-mail (L15) and "© {year} Ascend. Todos os direitos
-  reservados."; account deletion (`app.<domain>/delete-account`) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
+  reservados."; account deletion (`/delete-account` on the app host) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
   starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
@@ -105,8 +107,9 @@ Milestone: "Landing page" (#7).
 
 - L16 Header: "Entrar" (quiet) and "Criar conta" (primary). Hero, the end of "how it works", the end of the PDF import
   section (after the CSV import) and the final band: "Criar conta grátis". Same buttons on phone and computer.
-- L17 "Criar conta" opens `app.<domain>/signup?from=landing`; "Entrar" opens `app.<domain>/login?from=landing`. The app
-  opens the account gate on the matching form (`sync.md` Y12; app issue #145).
+- L17 "Criar conta" opens `/signup?from=landing` on the app host (L5); "Entrar" opens `/login?from=landing`. The app
+  opens the account gate on the matching form (`sync.md` Y12; app issue #145). When the store listings exist, the
+  sign-up buttons lead to them (D137), and this rule, L8 and L13 change in the same PR.
 
 ## Look
 

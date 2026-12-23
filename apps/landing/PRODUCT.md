@@ -39,9 +39,9 @@ Three things together, in this order of weight:
 ## Operating Context
 
 - Visitors arrive mostly on a phone, often at or near the gym; the layout is read on phone first and on a computer too.
-- The app lives on a separate host (`app.<domain>` once the domain exists; today `ascend-one-amber.vercel.app`). The
+- The app lives on a separate host (`ascend-one-amber.vercel.app`, until the app is in the stores; D137). The
   landing's buttons open its sign-up and sign-in forms.
-- Until the domain is bought the site exists only on preview URLs (`ascend-treino.vercel.app`) and is `noindex`.
+- The site's address is `ascendlift.app`; it stays `noindex` until the owner opens it to search engines (#154).
 
 ## Capabilities and Constraints
 
