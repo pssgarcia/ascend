@@ -12,6 +12,8 @@ import { GatewayError, type CoachQuestion } from "./gateway";
 import { remainingBudgetMs, type ModelExecution, type ModelGateway, type ModelResult, type TutorRequest } from "./model";
 import { exceptionClassOf, summarizeIssues, traceStage, upstreamFacts, type CoachErrorCategory, type CoachObserver, type CoachStage, type ExceptionClass } from "./observability";
 import { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } from "./prompt";
+import { WeekReadingSchema } from "./weekly";
+import { WEEKLY_PROMPT_VERSION, WEEKLY_SYSTEM_PROMPT, renderWeek, type WeeklyGateway, type WeeklyRequest, type WeeklyResult } from "./weeklyReading";
 
 // Server-only entry (@ascend/tutor/server). Holds the API key, the prompt and the coach loop; never import this
 // from app code (test/boundary.test.ts and scripts/check-web-bundle.mjs enforce it).
@@ -22,6 +24,8 @@ export * from "./observability";
 export * from "./generations";
 export * from "./generationRepository";
 export { PROMPT_VERSION, SYSTEM_PROMPT, renderUserTurn, renderUserTurnParts } from "./prompt";
+export * from "./weeklyReading";
+export * from "./weeklySummary";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
@@ -160,11 +164,18 @@ function failCall(ctx: CallContext, e: unknown, provider: TutorProvider): unknow
   return new GatewayError(classified.code, classified.message, undefined, status === undefined ? undefined : { httpStatus: status });
 }
 
+/** One structured answer asked of a model, whatever it is about. */
+interface StructuredCall<T> {
+  promptVersion: string;
+  schema: z.ZodType<T>;
+}
+type Answered<T> = Omit<ModelResult, "output"> & { output: T };
+
 /**
  * Anthropic implementation. Server-side only (holds the API key). Uses structured outputs, so forced
  * tool use is not needed (it is rejected by the current models).
  */
-export class AnthropicGateway implements ModelGateway {
+export class AnthropicGateway implements ModelGateway, WeeklyGateway {
   readonly info: ModelInfo;
   private client: Anthropic;
   private model: string;
@@ -179,17 +190,28 @@ export class AnthropicGateway implements ModelGateway {
   }
 
   async generate(req: TutorRequest, execution?: ModelExecution): Promise<ModelResult> {
-    const { ctx, budgetMs } = beginCall("anthropic", this.model, this.timeoutMs, execution);
     // Prompt caching (D67): breakpoints after the training context (reused by the next questions of the chat while the
     // data is unchanged) and after the request (reused by the retry). The system prompt is part of both prefixes.
+    return this.call({ promptVersion: PROMPT_VERSION, schema: TutorModelOutputSchema }, SYSTEM_PROMPT, () => {
+      const parts = renderUserTurnParts(req.context, req.request, req.priorIssues, req.history, req.replyContext);
+      const content: Anthropic.TextBlockParam[] = [
+        { type: "text", text: parts.context, cache_control: { type: "ephemeral" } },
+        { type: "text", text: parts.turn, cache_control: { type: "ephemeral" } },
+      ];
+      if (parts.problems) content.push({ type: "text", text: parts.problems });
+      return content;
+    }, execution);
+  }
+
+  async readWeek(req: WeeklyRequest, execution?: ModelExecution): Promise<WeeklyResult> {
+    return this.call({ promptVersion: WEEKLY_PROMPT_VERSION, schema: WeekReadingSchema }, WEEKLY_SYSTEM_PROMPT, () => [{ type: "text", text: renderWeek(req) }], execution);
+  }
+
+  private async call<T>({ promptVersion, schema }: StructuredCall<T>, system: string, render: () => Anthropic.TextBlockParam[], execution?: ModelExecution): Promise<Answered<T>> {
+    const { ctx, budgetMs } = beginCall("anthropic", this.model, this.timeoutMs, execution);
     const build = traceStage(ctx.observer, "prompt_build", ctx.base);
-    const parts = renderUserTurnParts(req.context, req.request, req.priorIssues, req.history, req.replyContext);
-    const content: Anthropic.TextBlockParam[] = [
-      { type: "text", text: parts.context, cache_control: { type: "ephemeral" } },
-      { type: "text", text: parts.turn, cache_control: { type: "ephemeral" } },
-    ];
-    if (parts.problems) content.push({ type: "text", text: parts.problems });
-    build.end({ prompt_version: PROMPT_VERSION });
+    const content = render();
+    build.end({ prompt_version: promptVersion });
     ctx.request = traceStage(ctx.observer, "provider_request", ctx.base);
     let response;
     try {
@@ -198,9 +220,9 @@ export class AnthropicGateway implements ModelGateway {
           {
             model: this.model,
             max_tokens: 16000,
-            system: SYSTEM_PROMPT,
+            system,
             messages: [{ role: "user", content }],
-            output_config: { effort: "high", format: zodOutputFormat(TutorModelOutputSchema) },
+            output_config: { effort: "high", format: zodOutputFormat(schema) },
           },
           { timeout: budgetMs, signal: AbortSignal.timeout(budgetMs + 500) },
         ),
@@ -254,7 +276,7 @@ export interface OpenAIGatewayOptions {
  * OpenAI-compatible implementation (Responses API with a strict structured output): OpenAI itself, or OpenRouter. Same
  * prompt and contract as Anthropic. The client never retries (maxRetries 0) and has a timeout.
  */
-export class OpenAIGateway implements ModelGateway {
+export class OpenAIGateway implements ModelGateway, WeeklyGateway {
   readonly info: ModelInfo;
   private client: OpenAI;
   private model: string;
@@ -288,26 +310,42 @@ export class OpenAIGateway implements ModelGateway {
 
   /** The request body, exposed for tests: what leaves for the provider. */
   buildParams(req: TutorRequest) {
-    const key = cacheSessionKey(req.context);
+    const input = renderUserTurn(req.context, req.request, req.priorIssues, req.history, req.replyContext);
+    return this.params(TutorModelOutputSchema, "coach_reply", SYSTEM_PROMPT, input, cacheSessionKey(req.context));
+  }
+
+  buildWeekParams(req: WeeklyRequest) {
+    return this.params(WeekReadingSchema, "week_reading", WEEKLY_SYSTEM_PROMPT, renderWeek(req));
+  }
+
+  private params<T>(schema: z.ZodType<T>, name: string, instructions: string, input: string, cacheKey?: string) {
     return {
       model: this.model,
       max_output_tokens: this.maxOutputTokens,
-      instructions: SYSTEM_PROMPT,
-      input: renderUserTurn(req.context, req.request, req.priorIssues, req.history, req.replyContext),
-      text: { format: zodTextFormat(TutorModelOutputSchema, "coach_reply") },
+      instructions,
+      input,
+      text: { format: zodTextFormat(schema, name) },
       // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
-      ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY }, session_id: key } : {}),
-      ...(this.provider === "openai" ? { prompt_cache_key: key } : {}),
+      ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY }, ...(cacheKey ? { session_id: cacheKey } : {}) } : {}),
+      ...(this.provider === "openai" && cacheKey ? { prompt_cache_key: cacheKey } : {}),
     };
   }
 
   async generate(req: TutorRequest, execution?: ModelExecution): Promise<ModelResult> {
+    return this.call({ promptVersion: PROMPT_VERSION, schema: TutorModelOutputSchema }, () => this.buildParams(req), execution);
+  }
+
+  async readWeek(req: WeeklyRequest, execution?: ModelExecution): Promise<WeeklyResult> {
+    return this.call({ promptVersion: WEEKLY_PROMPT_VERSION, schema: WeekReadingSchema }, () => this.buildWeekParams(req), execution);
+  }
+
+  private async call<T>({ promptVersion }: StructuredCall<T>, render: () => ReturnType<typeof this.params<T>>, execution?: ModelExecution): Promise<Answered<T>> {
     const { ctx, budgetMs } = beginCall(this.provider, this.model, this.timeoutMs, execution);
     const build = traceStage(ctx.observer, "prompt_build", ctx.base);
-    let params: ReturnType<OpenAIGateway["buildParams"]>;
+    let params: ReturnType<typeof render>;
     try {
-      params = this.buildParams(req);
-      build.end({ prompt_version: PROMPT_VERSION });
+      params = render();
+      build.end({ prompt_version: promptVersion });
     } catch (e) {
       build.fail({ exception_class: exceptionClassOf(e) });
       throw e;
@@ -442,7 +480,7 @@ export function quotaOf(raw: unknown): CoachQuota {
   };
 }
 
-const authConfigured = (env: TutorEnv) => Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
+export const authConfigured = (env: TutorEnv) => Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY);
 
 export type TutorProvider = "openrouter" | "openai" | "anthropic";
 /** The configured provider; undefined for an unrecognized TUTOR_PROVIDER (fail closed rather than guess). */
@@ -450,7 +488,7 @@ export function providerOf(env: TutorEnv): TutorProvider | undefined {
   const p = (env.TUTOR_PROVIDER?.trim().toLowerCase() || "openrouter") as string;
   return p === "openrouter" || p === "openai" || p === "anthropic" ? p : undefined;
 }
-const providerKey = (env: TutorEnv) => (providerOf(env) ? env.TUTOR_API_KEY : undefined);
+export const providerKey = (env: TutorEnv) => (providerOf(env) ? env.TUTOR_API_KEY : undefined);
 
 const positiveInt = (v: string | undefined): number | undefined => {
   const n = Number(v);
@@ -458,7 +496,7 @@ const positiveInt = (v: string | undefined): number | undefined => {
 };
 
 /** The model gateway for the configured provider. */
-export function createGateway(env: TutorEnv): ModelGateway {
+export function createGateway(env: TutorEnv): ModelGateway & WeeklyGateway {
   const provider = providerOf(env);
   if (!provider) throw new GatewayError("api", "Unknown TUTOR_PROVIDER");
   const model = env.TUTOR_MODEL?.trim() || undefined;

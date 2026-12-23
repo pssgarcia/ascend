@@ -22,14 +22,20 @@ export interface SummaryWeek {
 
 const localDate = (t: EpochMs) => new Date(t + OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
 
-function weekFrom(start: string): SummaryWeek {
+/** The week that starts on the Monday `start` (YYYY-MM-DD). */
+export function summaryWeek(start: string): SummaryWeek {
   const from = Date.parse(`${start}T00:00:00Z`) - OFFSET_MINUTES * 60_000;
   return { start, from, to: from + 7 * DAY_MS };
 }
 
 /** The week the summary covers when it is opened at `now`: the last one that is over. */
 export function lastFullWeek(now: EpochMs): SummaryWeek {
-  return weekFrom(addDays(weekStartOf(localDate(now), MONDAY), -7));
+  return summaryWeek(addDays(currentWeek(now).start, -7));
+}
+
+/** The week `now` is in. */
+export function currentWeek(now: EpochMs): SummaryWeek {
+  return summaryWeek(weekStartOf(localDate(now), MONDAY));
 }
 
 export interface WeekTotals {
@@ -84,7 +90,7 @@ export function weeklyIndicators(workouts: readonly CompletedWorkout[], week: Su
 
   const done = within(week);
   const first = history[0];
-  const previous = Array.from({ length: COMPARED_WEEKS }, (_, i) => weekFrom(addDays(week.start, -7 * (COMPARED_WEEKS - i))))
+  const previous = Array.from({ length: COMPARED_WEEKS }, (_, i) => summaryWeek(addDays(week.start, -7 * (COMPARED_WEEKS - i))))
     .filter((x) => first !== undefined && first.endedAt < x.to)
     .map(totals);
   const trained = previous.filter((x) => x.workouts > 0);

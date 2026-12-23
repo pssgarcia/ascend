@@ -34,7 +34,7 @@ Everything the app does today, with one restriction:
 Everything in Free, plus:
 1. **AI coach**: 10 questions a day, at most 150 in 30 days (2.1). **[in effect]**
 2. **Unlimited routines.** **[in effect]**
-3. **Smart weekly summary.** **[launch target]**
+3. **Smart weekly summary.** **[in effect]**
 4. **Full post-workout summary** (2.4). **[in effect]**
 
 Free has no coach quota: the trial is how people try the coach (1.3). v1 gets no more Pro features; new training tools
@@ -73,13 +73,13 @@ General rules **[in effect]**:
 - Someone who already has Pro cannot start a trial. **[in effect]**
 - The weekly summary must show up during the trial: since it is on demand (2.3), someone who trained the previous week
   sees the summary on day one; a new user gets at least one Monday within the 7 days. The summary screen shows the
-  week in progress ("your summary is ready on Monday") to someone without a full week yet. **[launch target]**
+  week in progress ("your summary is ready on Monday") to someone without a full week yet. **[in effect]**
 - End of trial = normal downgrade: nothing is deleted; routines created during the trial stay, but no new ones can be
   created above 5. **[in effect]** A card on Home 2 days before, which the person can dismiss (a notification once they exist;
   see the Notifications milestone). **[in effect]**
 - Subscribing during the trial ends the trial (the subscription takes over). **[in effect]**
 - On the last day and when it ends, the app opens the pricing card (3.9) with the annual plan selected and shows what
-  the person used during the trial (D117): coach questions **[in effect]**, summaries generated **[launch target]**.
+  the person used during the trial (D117): coach questions and summaries generated **[in effect]**.
   Each opens by itself once per device, never during a workout, and not more than 7 days after the end.
 
 ## 1.4 Required account (D106, D127) **[in effect]**
@@ -115,7 +115,7 @@ Contextual (shown when the person hits a limit or a Pro feature):
   page. **[in effect]**
 - When a Free user taps the Coach: an introduction to the Coach and "Try Pro for 7 days". **[in effect]**
 - In the post-workout summary: the Pro part appears locked, with an invitation to the trial (2.4). **[in effect]**
-- In the weekly summary: a locked preview for Free users. **[launch target]**
+- In the weekly summary: a locked preview for Free users. **[in effect]**
 - On the last day of the trial and when it ends: pricing card (1.3, 3.9). **[in effect]**
 
 Fixed and discreet:
@@ -199,20 +199,33 @@ Acceptance criteria:
 - Two concurrent creations with 4 routines: one goes through, the other is refused.
 - Someone who already had 7 routines: edits and deletes normally; cannot create.
 
-## 2.3 Smart weekly summary (D109) **[launch target]**
+## 2.3 Smart weekly summary (D109, D136) **[in effect]**
 
-**Generated on demand**, not on a schedule.
+**Generated on demand**, not on a schedule. It covers the last full week, Monday to Sunday, São Paulo time.
+
+What the person sees: full-screen slides, one question each, like stories.
+- **Days**: did I show up? A circle per day, against the planned days when set, and the weeks in a row.
+- **Exercises**: how many are moving up; only the stalled and regressing ones are named.
+- **Records** of the week, when there are any.
+- **Pace**: sets of the week next to the ones before and to the usual week.
+- **Focus**: the only slide the AI writes: one thing to pay attention to in the week that has just started, and why. From
+  here the person can open the Coach with a question about it already written; they send it, and only then does it use the
+  quota.
+- A slide with nothing to say is left out. The slides move on by themselves; tap to go on, tap the left edge to go back,
+  hold or press pause to stop. With the system's reduced motion setting on, or a screen reader, nothing moves by itself.
 
 Flow:
-1. A Pro user opens the summary. The week covered is the last full week, Monday to Sunday, São Paulo time.
-2. The app syncs before asking (the summary uses only data that is in the cloud).
+1. The app computes the numbers from the workouts on the device and shows them at once, offline too.
+2. For a Pro user it syncs and asks the server for the text while the person goes through the slides (the server uses
+   only data that is in the cloud).
 3. The server checks the plan and reserves that week's generation for the person, once.
-4. The indicators are computed deterministically from the workouts logged up to the end of that week (see below).
-5. The AI interprets the indicators (strengths, points of attention, focus for next week), under the same rules as
-   Contract A (`coach.md`): it does not decide load or sets.
-6. The result is validated and stored. Later openings show what was stored.
+4. It computes the same indicators from the whole history in the cloud (see below).
+5. The AI interprets them, under the same rules as Contract A (`coach.md`): it does not decide load, sets or reps. The
+   text has no numbers (the slides before it have them), no advice to raise or lower a load, no deload and at most two
+   sentences. A text that breaks a rule is written again once, then refused.
+6. Text and numbers are stored. Later openings show what was stored.
 
-Indicators (the calculation exists; nothing shows it yet):
+Indicators:
 - Consistency: workouts, days with a workout against the profile's training days per week (when set), and weeks in a
   row with a workout. Two workouts on the same day are one day.
 - Work done: sets and volume, with the profile's counting options, next to each of the 4 weeks before. The usual week is
@@ -227,15 +240,21 @@ Rules:
 - One generation per person per week and at most one retry, only if the first one failed (D114). The limit is against
   abuse, not about cost.
 - Its own budget: it does not use the coach's daily quota.
-- If the AI fails, the numeric indicators are stored and shown anyway, with a notice; the interpretation can be retried
-  later.
-- Weeks without workouts: a summary with indicators only, without a model call.
-- Summaries of past weeks stay readable after a downgrade.
-- For Free users: locked preview (1.6).
+- If the AI fails, the numbers are stored and shown anyway, with a notice; the person can ask for the retry.
+- Without internet, or while workouts of that week are still missing in the cloud, the last slide says so and no try is
+  used: the one text of the week is never written about half of it.
+- A week without workouts shows only the days and makes no model call.
+- Someone whose first full week is not over yet sees the week in progress and "your summary is ready on Monday".
+- Summaries already generated stay readable after a downgrade. The app opens the last full week only.
+- Free users see the slide with their days and then a locked one with the invitation to the trial (1.6). Starting the
+  trial there opens the summary in place.
 
-What the person feels from it being on demand: the first opening of the week waits a few seconds and there is no "your
-summary is here" notification. A scheduled delivery can be added later, once there are native push notifications,
-without changing these rules.
+Where it opens from:
+- A card on Home when last week had a workout, until the person opens the summary or dismisses the card on that device.
+- A button at the end of a workout, for Pro (2.4).
+
+There is no "your summary is here" notification. A scheduled delivery can be added later, once there are native push
+notifications, without changing these rules.
 
 Acceptance criteria:
 - Free: refused.
@@ -275,7 +294,7 @@ The end-of-workout screen shows, **without AI**:
   advice: the routine is not changed by it.
 - **Ask the coach**: opens the Coach with a question about the workout already written; the person sends it, and only
   then does it use the quota.
-- A link to the weekly summary comes with it (2.3) **[launch target]**.
+- A link to the weekly summary (2.3).
 - After v1: a coach comment on the workout, on demand (button), using the quota; never automatic.
 
 The target for the next session ("+1 rep" / "Time to go up", `progression.md`) already shows during the workout in
@@ -375,8 +394,10 @@ Buying **[in effect; no real gateway yet, so the app answers that payments are n
 
 ## 3.6 Security
 
-- Only the server writes subscriptions, gateway customers, payment notifications, granted access and weekly summaries.
+- Only the server writes subscriptions, gateway customers, payment notifications and granted access.
   Each person reads only their own billing data and writes none of it. **[in effect]**
+- Weekly summaries are written only through the functions that count the tries, and each person reads only their own.
+  **[in effect]**
 - The app never sets its own plan or its own limit. **[in effect]**
 - The billing server's database credential can only run the billing functions; it reads and writes no table.
   **[in effect]**

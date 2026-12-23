@@ -45,7 +45,7 @@ describe("root Vercel entry api/tutor", () => {
     expect(cmd).toMatch(/bundle:vercel-tutor/);
     expect(cmd.indexOf("bundle:vercel-tutor")).toBeLessThan(cmd.indexOf("build:web"));
     // Both coach functions state their own duration: the generation catch-all is not covered by the tutor.js rule.
-    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/billing/cancel.js", "api/billing/checkout.js", "api/billing/reconcile.js", "api/billing/webhook.js", "api/tutor-generations.js", "api/tutor.js"]);
+    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/billing/cancel.js", "api/billing/checkout.js", "api/billing/reconcile.js", "api/billing/webhook.js", "api/summary.js", "api/tutor-generations.js", "api/tutor.js"]);
     expect(vercel.functions["api/tutor.js"].maxDuration).toBe(60);
     expect(vercel.functions["api/tutor-generations.js"].maxDuration).toBe(60);
   });
@@ -69,6 +69,16 @@ describe("root Vercel entry api/tutor", () => {
     const { bundleVercelGenerations } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
     const fresh: string = await bundleVercelGenerations({ write: false });
     expect(fresh === js, "api/tutor-generations.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
+  }, 30_000);
+
+  it("ships an up-to-date weekly summary bundle, as long-lived as the coach and without the service key", async () => {
+    const js = read(resolve(root, "api/summary.js"));
+    expect(js).not.toMatch(/from\s*["']@ascend\//);
+    expect(js).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
+    expect(vercel.functions["api/summary.js"].maxDuration).toBe(60);
+    const { bundleVercelSummary } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
+    const fresh: string = await bundleVercelSummary({ write: false });
+    expect(fresh === js, "api/summary.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
   }, 30_000);
 
   it("ships up-to-date billing bundles that carry neither the coach nor the service key", async () => {

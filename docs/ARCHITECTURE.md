@@ -140,7 +140,7 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   documents / 50 MB (`user_storage`, 0013).
 - **Other tables:** coach quota, tickets and call metrics (0006–0008), anonymous usage and error reports (0009),
   in-app feedback (0010), new-account e-mail (0003), coach mailbox (0014), billing (0015–0017, 0020–0023), account deletion
-  (`delete_my_account`, 0019).
+  (`delete_my_account`, 0019), weekly summaries (0024).
 - Migrations are applied by CI on the push to `main` (`supabase/migrate`, D126): every file not recorded in
   `private.schema_migrations` runs in order, one transaction each, with its SHA-256 recorded; a recorded checksum that
   no longer matches its file stops the deploy, and `.github/scripts/pr-guards.mjs` rejects a PR that edits, deletes or
@@ -208,6 +208,28 @@ sends it, with the question and the last turns, to the coach server. Behavior ru
   backoff, writes the answer into its chat and only then acknowledges it. The transport is chosen from
   `GET /api/tutor` before the first request.
 
+## Weekly summary
+
+Rules: `docs/specs/pro.md` 2.3. The facts come from one function, `weeklyFacts` (`packages/tutor/src/weekly.ts`), run on
+the device for the slides and on the server for the model.
+
+- **Database** (0024): `weekly_summaries` (one row per person and week: status generating | ready | failed | empty,
+  attempts, `facts`, `reading`, `call` with model, tokens and cost). `claim_weekly_summary(retry)` picks the week, checks
+  the flag and the plan, counts the try before the model runs and returns a claim; `finish_weekly_summary(claim, summary)`
+  closes it once. `empty` gives the try back. A claim older than 90 s reads as a failed try. The claim column is not readable by
+  the person, who otherwise could give back a try the server is spending.
+- **Server**: `POST /api/summary` (`api/summary.js` ← `apps/api/src/vercel-summary.ts`, 60 s; also in `dev-server.ts`)
+  → `handleSummaryRequest` (`weeklySummary.ts`). Everything runs with the person's token: no service key. Body
+  `{ retry, workouts }`, where `workouts` is how many the device has in the week; fewer in the cloud answers 409 and gives
+  the try back. 200 with `status` ready | failed | empty, 202 generating, 401, 403 `plan_required`, 429, 502, 503.
+- **Model** (`weeklyReading.ts`): its own prompt (`WEEKLY_PROMPT_VERSION`) and schema (`{ focus, text }`) through the same
+  gateways, privacy policy and error taxonomy as the coach (`WeeklyGateway`). `weekReadingIssues` refuses digits,
+  prescriptions, Markdown and a third sentence; one repair, then `invalid_output`.
+- **App**: `src/core/weeklySummary.ts` (`useWeek`: facts, sync, request, polling every 3 s while another opening writes;
+  `useNewWeek`: the Home card), `src/screens/WeeklySummary.tsx` (route `/week`), `src/ui/stories.tsx` (the slides).
+- Tests: `supabase/test/weekly-summary.test.ts`, `packages/tutor/test/weeklySummary.test.ts`,
+  `apps/mobile/test/weekly-summary.test.tsx`.
+
 ## Billing (Ascend Pro)
 
 Rules live in `docs/specs/pro.md`; decisions D105–D123. Nothing about billing is a sync document: these tables are
@@ -215,7 +237,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 
 **Database** (`0015_billing.sql`, `0016_routine_limit.sql`, `0017_coach_by_plan.sql`,
 `0020_billing_checkout.sql`, `0021_billing_reconcile.sql`,
-`0022_billing_lifecycle.sql`, `0023_billing_app.sql`):
+`0022_billing_lifecycle.sql`, `0023_billing_app.sql`; `my_entitlement()` was last redefined in 0024):
 - `plans` (code, limits jsonb, features jsonb, prices jsonb; no policies). `free`: routines 5, no coach. `pro`:
   routines unlimited (null), `daily_coach` 10, `rolling_30d_coach` 150, `weekly_summary_retries` 1,
   `annual_bonus_coach` 100; prices 1490 / 9990 cents.
@@ -230,7 +252,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 - `effective_entitlement(uid)` (internal): the best access-giving subscription (trialing, active, canceled until the
   period ends, past_due for `plans.past_due_days` after `past_due_since`), else a valid grant, else Free. The plan is derived, never stored (D107).
 - `my_entitlement()` (signed in): plan, status, source, period end, interval, founder, `trial_used`, features,
-  limits, usage (coach left today / in 30 days / bonus, routines kept), `pro_available`, `trial` (end, questions asked) and
+  limits, usage (coach left today / in 30 days / bonus, routines kept), `pro_available`, `trial` (end, questions asked, summaries written) and
   `billing` (0023: `offers` in cents per interval, `founder_until`, `refundable_until`, `renews`, `overdue`, `pending`).
 - `start_trial()` (signed in): a 7-day `trial` grant, once per account; refuses `already_pro`, `trial_used` and
   `pro_unavailable`.
@@ -308,8 +330,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 - Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.
 - `/coach` shows the Coach when `pro_available` and `features.coach`, otherwise `CoachSoon` (with the trial and the link to `/pro` when `pro_available`).
 
-**Not built yet:** a real gateway behind `PaymentProvider` (D110), weekly
-summary (`/api/summary`, D109).
+**Not built yet:** a real gateway behind `PaymentProvider` (D110).
 
 ## Mobile app (`apps/mobile`)
 

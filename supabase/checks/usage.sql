@@ -108,6 +108,11 @@ order by ord;
 --   count(*) filter (where history_turns > 0 and cached_input_tokens > 0) as follow_ups_cached
 -- from public.coach_calls where status = 'ok' group by 1, 2 order by 1 desc, 2 limit 30;
 
+-- Weekly summaries per week: how many people opened one, failures, cost (#66)
+-- select week_start, count(*) as people, count(*) filter (where status = 'ready') as written,
+--   count(*) filter (where status = 'failed') as failed, sum(attempts) as tries, sum((call ->> 'cost_usd')::numeric) as last_try_usd
+-- from public.weekly_summaries group by 1 order by 1 desc limit 12;
+
 -- Most frequent errors
 -- select message, screen, occurrences, installs, fatal, versions, last_seen from public.app_error_groups order by last_seen desc limit 20;
 

@@ -13,20 +13,7 @@
 import { createGenerationRepository, createRateLimiter, generationRequestPath, handleGenerationRequest, parseGenerationRoute, postgrestRpc } from "@ascend/tutor/server";
 import { waitUntil } from "@vercel/functions";
 import { callerOf, openScope, platformDeadlineMs } from "./coachHttp";
-
-const env = () => ({
-  TUTOR_PROVIDER: process.env.TUTOR_PROVIDER || undefined,
-  TUTOR_API_KEY: process.env.TUTOR_API_KEY,
-  TUTOR_BASE_URL: process.env.TUTOR_BASE_URL || undefined,
-  TUTOR_MODEL: process.env.TUTOR_MODEL || undefined,
-  TUTOR_TIMEOUT_MS: process.env.TUTOR_TIMEOUT_MS || undefined,
-  TUTOR_MAX_OUTPUT_TOKENS: process.env.TUTOR_MAX_OUTPUT_TOKENS || undefined,
-  TUTOR_HTTP_REFERER: process.env.TUTOR_HTTP_REFERER || undefined,
-  TUTOR_APP_TITLE: process.env.TUTOR_APP_TITLE || undefined,
-  SUPABASE_URL: process.env.SUPABASE_URL,
-  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
-  COACH_DAILY_LIMIT: process.env.COACH_DAILY_LIMIT || undefined,
-});
+import { tutorEnv } from "./tutorEnv";
 
 // Sends are limited like the synchronous endpoint; polling (a few requests every few seconds per open chat) has its own, higher ceiling.
 const allowSend = createRateLimiter(30, 60_000);
@@ -41,7 +28,7 @@ async function dispatch(request: Request): Promise<Response> {
   const poll = route.kind === "get";
   if (!allowInstance("*") || !(poll ? allowPoll : allowSend)(callerOf(request))) return respond(429, { error: "rate_limited", message: "Too many requests; try again in a minute" }, { failedStage: "request_received", errorCategory: "rate_limited", attempts: 0 });
 
-  const settings = env();
+  const settings = tutorEnv();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey || !settings.SUPABASE_URL) return respond(503, { error: "not_configured", message: "The coach is not configured on this server (missing generation store settings)." }, { failedStage: "request_validate", errorCategory: "not_configured", attempts: 0 });
 

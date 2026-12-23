@@ -23,6 +23,11 @@ const CHECKS = {
     const unconfigured = await mod.GET(new Request("http://smoke.local/api/tutor-generations?path=6f1c0b3e-8a52-4d1e-9d63-2f4a7c9e1b10"));
     expectStatus("GET generation without the store settings", unconfigured, 503);
   },
+  "api/summary.js": async (mod) => {
+    const post = (body) => mod.POST(new Request("http://smoke.local/api/summary", { method: "POST", body }));
+    expectStatus("POST /api/summary with invalid JSON", await post("{"), 400);
+    expectStatus("POST /api/summary without the settings", await post("{}"), 503);
+  },
   "api/billing/checkout.js": async (mod) => {
     const unconfigured = await mod.POST(new Request("http://smoke.local/api/billing/checkout", { method: "POST", body: "{}" }));
     expectStatus("POST checkout without the billing settings", unconfigured, 503);

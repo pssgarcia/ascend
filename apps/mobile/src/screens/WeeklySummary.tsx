@@ -1,31 +1,24 @@
 import { addDays, toDisplayWeight, type WeekRecord } from "@ascend/domain";
 import type { WeeklyFacts, WeekSignal } from "@ascend/tutor";
-import React from "react";
+import { Redirect, useRouter } from "expo-router";
+import React, { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { useApp } from "../core/AppProvider";
+import { useCloud } from "../core/CloudProvider";
+import { useEntitlement } from "../core/EntitlementProvider";
+import { useStartTrial } from "../core/useBilling";
+import { useNewWeek, useWeek, type WeekView } from "../core/weeklySummary";
 import { fmtDate, fmtNum, getLang, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
 import { formatDuration } from "../lib/format";
 import { exerciseName } from "../lib/names";
 import { Appear, Confetti, GrowBar, Pop, TALLY_DELAY_MS, TALLY_STEP_MS, TallyBar, useRoll, useTally } from "../ui/celebrate";
 import { Icon, type IconName } from "../ui/graphics";
-import { Button, Row, T } from "../ui/kit";
+import { Button, Row, Screen, Spinner, T } from "../ui/kit";
 import { Stories, type Slide } from "../ui/stories";
 import { colors, MIN_TOUCH, palettes, radius, space } from "../ui/theme";
 
-/** What the AI wrote about the week. It explains the facts; it never sets a load, sets or reps (coach.md, Contract A). */
-export interface WeekReading {
-  focus: string;
-  /** What the week means, in two sentences at most. */
-  text: string;
-}
-
-export type WeekState =
-  | { kind: "writing" }
-  | { kind: "ready"; reading: WeekReading }
-  | { kind: "failed"; canRetry: boolean }
-  | { kind: "locked"; trialUsed: boolean }
-  | { kind: "in_progress" };
+export type WeekState = Exclude<WeekView["state"], { kind: "locked" }> | { kind: "locked"; trialUsed: boolean };
 
 interface Actions {
   onClose: () => void;
@@ -42,6 +35,38 @@ const HEADLINE = { fontSize: 40, lineHeight: 46, fontWeight: "800" } as const;
 
 /** Noon, so the date is the same day in any time zone the phone is in. */
 const dayMs = (date: string) => new Date(`${date}T12:00:00`).getTime();
+
+/** Opened from Home and from the end of a workout. Only while Pro exists for the person (D120). */
+export default function WeeklySummary() {
+  const router = useRouter();
+  const cloud = useCloud();
+  const { entitlement: e, error } = useEntitlement();
+  const { busy, start } = useStartTrial();
+  const week = useWeek();
+  const { markOpened } = useNewWeek(undefined);
+  const seen = !!week && week.state.kind !== "in_progress";
+  useEffect(() => {
+    if (seen) markOpened();
+  }, [seen, markOpened]);
+
+  if ((cloud.ready && !cloud.userId) || (e ? !e.proAvailable : error)) return <Redirect href="/" />;
+  if (!e || !week) return <Screen><Spinner /></Screen>;
+  const { facts, state, retry } = week;
+  const noTrial = e.trialUsed || e.billing.overdue;
+  return (
+    <WeekStories
+      facts={facts}
+      state={state.kind === "locked" ? { ...state, trialUsed: noTrial } : state}
+      onClose={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      onAsk={() => router.push({ pathname: "/coach", params: { ask: t("About my weekly summary (\"{focus}\"): where do I start?", { focus: state.kind === "ready" ? state.reading.focus : "" }) } })}
+      onRetry={retry}
+      onPro={() => {
+        if (noTrial) router.push("/pro");
+        else if (!busy) void start();
+      }}
+    />
+  );
+}
 
 /** The weekly summary (docs/specs/pro.md 2.3), one question per slide. The numbers come first, so the coach has time to write. */
 export function WeekStories({ facts, state, onClose, onAsk, onRetry, onPro }: { facts: WeeklyFacts; state: WeekState } & Actions) {
@@ -245,9 +270,15 @@ function Focus({ state, onAsk, onRetry, onClose }: { state: WeekState } & Omit<A
   }
   if (state.kind !== "ready") {
     const canRetry = state.kind === "failed" && state.canRetry;
+    const message =
+      state.kind === "failed" && state.unreachable
+        ? t("The coach needs your workouts in your account to write. Check your internet and try again.")
+        : canRetry
+          ? t("The coach could not write about your week. You can try once more.")
+          : t("The coach could not write about your week.");
     return (
       <View style={{ gap: space.xl }}>
-        <T color={ink} style={{ fontSize: 28, lineHeight: 35, fontWeight: "800" }}>{canRetry ? t("The coach could not write about your week. You can try once more.") : t("The coach could not write about your week.")}</T>
+        <T color={ink} style={{ fontSize: 28, lineHeight: 35, fontWeight: "800" }}>{message}</T>
         {canRetry ? <InkButton label={t("Try again")} onPress={onRetry} testID="week-retry" /> : null}
         <InkButton label={t("Done")} outline={canRetry} onPress={onClose} />
       </View>

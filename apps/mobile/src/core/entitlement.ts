@@ -23,7 +23,7 @@ export interface Entitlement {
   founder: boolean;
   trialUsed: boolean;
   /** The person's only trial, running or over. */
-  trial: { endsAt: number; coachQuestions: number } | null;
+  trial: { endsAt: number; coachQuestions: number; weeklySummaries: number } | null;
   features: { coach: boolean; unlimitedRoutines: boolean; weeklySummary: boolean; fullPostWorkoutSummary: boolean };
   /** null routines: no limit. */
   limits: { routines: number | null; dailyCoach: number; rolling30dCoach: number };
@@ -85,7 +85,7 @@ export function parseEntitlement(raw: unknown): Entitlement {
     interval: r.interval === "month" || r.interval === "year" ? r.interval : null,
     founder: bool(r.founder),
     trialUsed: bool(r.trial_used),
-    trial: trialEnd === null ? null : { endsAt: trialEnd, coachQuestions: num(trial.coach_questions) },
+    trial: trialEnd === null ? null : { endsAt: trialEnd, coachQuestions: num(trial.coach_questions), weeklySummaries: num(trial.weekly_summaries) },
     features: {
       coach: bool(features.coach),
       unlimitedRoutines: bool(features.unlimited_routines),
@@ -157,7 +157,7 @@ function fromEntitlement(e: Entitlement): Record<string, unknown> {
     interval: e.interval,
     founder: e.founder,
     trial_used: e.trialUsed,
-    trial: e.trial && { ends_at: iso(e.trial.endsAt), coach_questions: e.trial.coachQuestions },
+    trial: e.trial && { ends_at: iso(e.trial.endsAt), coach_questions: e.trial.coachQuestions, weekly_summaries: e.trial.weeklySummaries },
     features: {
       coach: e.features.coach,
       unlimited_routines: e.features.unlimitedRoutines,
