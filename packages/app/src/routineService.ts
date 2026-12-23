@@ -29,7 +29,9 @@ import {
   renameFolder,
   reviseRoutine,
   type ActiveSession,
+  type CompletedExercise,
   type CompletedWorkout,
+  type ExerciseDefinition,
   type Program,
   type Routine,
   type RoutineFolder,
@@ -38,6 +40,8 @@ import {
 } from "@ascend/domain";
 import type { AppDeps } from "./deps";
 import { IMPORTED_EXERCISE_PREFIX } from "./historyService";
+
+const norm = (n: string) => n.trim().toLowerCase();
 
 export interface PlanDraftExercise extends PlanExercise {
   /** Library exercises it may be, best first. */
@@ -161,7 +165,6 @@ export class RoutineService {
     opts: { replace?: readonly string[] } = {},
   ): Promise<{ created: string[]; replaced: string[]; kept: string[]; exercisesCreated: number }> {
     const plan = planCsvRoutines(await this.csvPlan(text), titles, defaultRestSeconds);
-    const norm = (n: string) => n.trim().toLowerCase();
     const existing = new Map((await this.list()).map((r) => [norm(r.name), r]));
     const replace = new Set((opts.replace ?? []).map(norm));
     const todo = plan.routines.filter((r) => !existing.has(norm(r.name)) || replace.has(norm(r.name)));
@@ -248,7 +251,6 @@ export class RoutineService {
     folderName?: string;
     replace?: readonly string[];
   }): Promise<{ created: string[]; replaced: string[]; kept: string[]; exercisesCreated: number }> {
-    const norm = (n: string) => n.trim().toLowerCase();
     const existing = new Map((await this.list()).map((r) => [norm(r.name), r]));
     const replace = new Set((input.replace ?? []).map(norm));
     const chosen = input.routines.filter((r) => r.exercises.length > 0 && r.name.trim());
@@ -308,6 +310,37 @@ export class RoutineService {
         })),
       })),
     });
+  }
+
+  /**
+   * Keeps a workout someone else shared as a routine: exercises, sets and reps, without that person's loads. An exercise
+   * they created is matched by name with the ones here, or created.
+   */
+  async createFromShared(workout: CompletedWorkout, name: string): Promise<Routine> {
+    const library = [...BUILTIN_EXERCISES, ...(await this.deps.storage.exercises.list())];
+    const created: ExerciseDefinition[] = [];
+    const idOf = ({ exercise }: CompletedExercise): string => {
+      const known = [...library, ...created];
+      const found = known.find((d) => d.id === exercise.exerciseId) ?? known.find((d) => d.kind === exercise.kind && [d.name, d.namePt].some((n) => n && norm(n) === norm(exercise.name)));
+      if (found) return found.id;
+      const custom = createCustomExercise(exercise, this.deps.ids);
+      created.push(custom);
+      return custom.id;
+    };
+    const input = {
+      name,
+      exercises: workout.exercises.map((e) => ({
+        exerciseId: idOf(e),
+        restSeconds: e.restSeconds,
+        notes: "",
+        supersetGroup: e.supersetGroup,
+        sets: e.sets.map((s) => ({ type: s.type, target: { reps: s.reps, distanceMeters: s.distanceMeters, durationSeconds: s.durationSeconds } })),
+      })),
+    };
+    // Checked before anything is written, so a routine that is refused leaves no exercise behind.
+    createRoutine(input, { clock: this.deps.clock, ids: { next: () => "check" } });
+    for (const e of created) await this.deps.storage.exercises.save(e);
+    return this.create(input);
   }
 
   folders(): Promise<RoutineFolder[]> {

@@ -46,6 +46,8 @@ export interface ShareDeck {
   cards: ShareCard[];
   /** The workout in words, to paste in a chat. */
   text: string;
+  /** What the page behind the link shows and cannot work out by itself (docs/specs/pro.md 2.6). */
+  facts: { volumeKg: number; records: string[] };
 }
 
 const MAX_ROWS = 7;
@@ -182,7 +184,8 @@ export function shareDeckOf(all: CompletedWorkout[], workout: CompletedWorkout, 
     title,
     date,
     cards: cards.filter((c) => c !== undefined),
-    text: [`${title} · ${date}`, ...workout.exercises.map((e, i) => `${e.sets.length}× ${names[i]}${plateNote(plates, names[i]!)}`), "ascendlift.app"].join("\n"),
+    text: [`${title} · ${date}`, ...workout.exercises.map((e, i) => `${e.sets.length}× ${names[i]}${plateNote(plates, names[i]!)}`)].join("\n"),
+    facts: { volumeKg, records: lines.filter((l) => l.record === "best_weight").map((l) => l.exercise.exercise.exerciseId) },
   };
 }
 

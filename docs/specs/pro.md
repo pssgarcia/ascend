@@ -330,11 +330,29 @@ For everyone, from the end of a workout and from the share button or the menu of
 - No picture shows what went below last time: that plate has the best set instead.
 - The person sees the result before sharing. The picture is made on the device; neither it nor the photo goes to
   Ascend's servers.
-- Instagram, WhatsApp and X are the apps shown, but all of them open the phone's share sheet, where the
-  person picks the app: a browser cannot send a picture straight to one of them. Where there is no share sheet (most
-  computers) they are not shown and the picture is downloaded. On an iPhone, downloading also opens the share sheet,
-  which has "Save Image".
+- Instagram, WhatsApp and X open that app itself. A web page cannot attach a file there, so the picture is copied and the
+  person pastes it; WhatsApp and X open with the text and the link (2.6) already written, Instagram on the story camera.
+  Instagram is not offered on a computer.
+- "Other apps" opens the phone's share sheet with the picture, the text and the link. Downloading saves the picture; on
+  an iPhone it opens the share sheet, which has "Save Image".
 - The workout can also be copied as text: title, date, each exercise with its sets and what went up.
+
+## 2.6 The link of a shared workout (#72) **[in effect]**
+
+For everyone. Sharing to WhatsApp, X or other apps, or copying the text, also sends a link, `ascendlift.app/t/<token>`, that opens the
+workout. There is nothing to turn on: sharing creates the page, and only whoever has the link can open it (the token is
+random and search engines are told not to index it). Downloading the picture or
+opening Instagram creates no page and sends no link.
+
+- **What it shows**, with or without an account: the first name of whoever shared it, the date, the title, time, volume,
+  sets, each exercise with its sets, and which exercises were a weight record. Never notes, RPE, body weight, other
+  workouts or the e-mail.
+- It shows the workout as it is now: a correction appears there, and deleting the workout or the account ends the link.
+- **Save this workout to my routines** keeps exercises, sets and reps, without the other person's loads. An exercise they
+  created is matched by name or created. It counts toward the routine limit (2.1 of the plan). Without an account the
+  person creates one first and comes back to the workout; the account gets `signup_source = workout`.
+- Without a connection the picture goes without a link. Some apps drop the text that comes with a picture. The native app
+  sends only the picture.
 
 ---
 

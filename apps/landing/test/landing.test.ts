@@ -96,4 +96,10 @@ describe("Vercel serves the pages at their links (landing.md L11, L24)", () => {
     const config = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { cleanUrls?: boolean };
     expect(config.cleanUrls).toBe(true);
   });
+
+  it("sends the link of a shared workout on to the app (pro.md 2.6)", () => {
+    const config = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { redirects: unknown };
+    const app = readFileSync(resolve(__dirname, "../../mobile/src/core/publicBaseUrl.ts"), "utf8").match(/"(https:[^"]+)"/)![1];
+    expect(config.redirects).toEqual([{ source: "/t/:token", destination: `${app}/t/:token`, permanent: false }]);
+  });
 });

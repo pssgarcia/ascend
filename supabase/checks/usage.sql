@@ -49,10 +49,15 @@ order by ord;
 -- New accounts per week
 -- select date_trunc('week', created_at at time zone 'America/Sao_Paulo')::date as week, count(*) from auth.users group by 1 order by 1 desc;
 
--- New accounts per week and sign-up source ("landing" = created from the landing's button, #145; empty = elsewhere)
+-- New accounts per week and sign-up source ("landing" = created from the landing's button, #145; "workout" = from a shared
+-- workout's link, #72; empty = elsewhere)
 -- select date_trunc('week', created_at at time zone 'America/Sao_Paulo')::date as week,
 --   coalesce(raw_user_meta_data->>'signup_source', '') as source, count(*)
 -- from auth.users group by 1, 2 order by 1 desc, 2;
+
+-- Workouts shared with a link per week, and by how many people (#72)
+-- select date_trunc('week', created_at at time zone 'America/Sao_Paulo')::date as week, count(*) as links, count(distinct user_id) as people
+-- from public.shared_workouts group by 1 order by 1 desc;
 
 -- Activation funnel: where accounts stop (no routine, a routine but no workout, 1 workout, 2-4, 5+), with how many of
 -- each stage logged a workout in the last 14 days and the median days from sign-up to the first workout

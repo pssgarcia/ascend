@@ -10,14 +10,14 @@ with
 own_tables(name) as (values ('profiles'), ('custom_exercises'), ('routine_folders'), ('routines'),
   ('routine_versions'), ('programs'), ('workouts'), ('workout_revisions'), ('recommendations'), ('diet_protocols'),
   ('diet_days')),
--- Tables only functions write; people read at most their own rows (0006-0010, 0013, 0015, 0024).
+-- Tables only functions write; people read at most their own rows (0006-0010, 0013, 0015, 0024, 0026).
 owner_tables(name, readable) as (values ('coach_usage', true), ('coach_calls', true), ('coach_tickets', false),
   ('coach_model_prices', false), ('app_pings', false), ('app_errors', false), ('app_feedback', false),
   ('user_storage', false), ('plans', false), ('billing_customers', false), ('billing_events', false),
   ('subscriptions', true), ('entitlement_grants', true), ('coach_bonus_credits', true), ('app_flags', false),
-  ('weekly_summaries', true)),
--- Functions anyone may call without signing in (0009-0011).
-anon_functions(name) as (values ('app_ping'), ('app_report_error'), ('app_submit_feedback')),
+  ('weekly_summaries', true), ('shared_workouts', false)),
+-- Functions anyone may call without signing in (0009-0011, 0026).
+anon_functions(name) as (values ('app_ping'), ('app_report_error'), ('app_submit_feedback'), ('shared_workout')),
 public_tables as (
   select c.oid, c.relname as name, c.relrowsecurity as rls
   from pg_class c join pg_namespace n on n.oid = c.relnamespace

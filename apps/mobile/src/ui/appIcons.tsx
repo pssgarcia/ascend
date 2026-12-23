@@ -18,7 +18,7 @@ const SIZE = 60;
 /** An app as it looks on the phone's home screen. */
 export function AppIcon({ app, disabled, onPress }: { app: keyof typeof GLYPHS; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={app} style={({ pressed }) => ({ alignItems: "center", gap: 6, minWidth: 64, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={app} style={({ pressed }) => ({ alignItems: "center", gap: 6, minWidth: 72, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
       <View style={{ borderRadius: 14, overflow: "hidden", borderWidth: app === "X" ? 1 : 0, borderColor: colors.surface3 }}>
         <Svg width={SIZE} height={SIZE} viewBox="0 0 60 60">
           <Defs>

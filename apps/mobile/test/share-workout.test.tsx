@@ -95,7 +95,7 @@ describe("what the pictures say (#198)", () => {
 
   it("writes the workout as text, without what went below last time", async () => {
     const deck = shareDeckOf([old, last, today], today, await profile());
-    expect(deck.text.split("\n").slice(1)).toEqual(["1× Bench Press (+2.5 kg)", "1× Squat", "ascendlift.app"]);
+    expect(deck.text.split("\n").slice(1)).toEqual(["1× Bench Press (+2.5 kg)", "1× Squat"]);
   });
 
   it("keeps every text and drawing inside the picture, on any background", async () => {

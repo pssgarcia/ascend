@@ -31,6 +31,7 @@ async function fullAccount(email: string): Promise<string> {
     for (const [table, columns, values] of ENTITY_ROWS) await tx.exec(`insert into public.${table} (${columns}) values (${values})`);
     await tx.query("select public.app_submit_feedback($1)", [JSON.stringify({ kind: "problem", message: "hi", install_id: crypto.randomUUID(), platform: "web", app_version: "1", language: "pt" })]);
     await tx.query("select public.start_trial()");
+    await tx.query("select public.share_workout($1, 'w1', 100, '{}')", [crypto.randomUUID()]);
   });
   await db.query("insert into public.coach_usage (user_id, day, calls) values ($1, current_date, 1)", [user]);
   return user;

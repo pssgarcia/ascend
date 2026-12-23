@@ -331,6 +331,10 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   image cannot use the page's fonts (`shareImage.native.ts` reads the SVG on screen instead). The pictures are drawn in `src/ui/shareShapes.ts`, the body and
   the objects in `src/ui/shareObjects.ts`. `ShareWorkout.tsx` makes
   the file before the tap: Safari only opens the share sheet right from one.
+- Shared workout link (`pro.md` 2.6, D139): `src/core/sharedWorkout.ts` (publish, fetch, validate, and the link kept while
+  someone creates an account; `AccountGate` brings them back), `/t/[token]` (`SharedWorkout.tsx`, outside the gate).
+  Database: `shared_workouts`, `share_workout()` and `shared_workout()`, the only read open to `anon` (0026). The landing
+  redirects `ascendlift.app/t/*` to the app (`apps/landing/vercel.json`).
 - `proNotice.ts`: which end-of-trial or end-of-year notice is due; the card is in `Home.tsx`, the automatic opening in the
   tabs layout (`TrialPrompt`).
 - Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.
