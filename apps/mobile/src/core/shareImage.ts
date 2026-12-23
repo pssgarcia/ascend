@@ -1,6 +1,8 @@
 import type { RefObject } from "react";
 import type Svg from "react-native-svg";
-import { CARD_COLOR, CARD_HEIGHT, CARD_WIDTH, shapeFont, UNIT_GAP, type CardDrawing } from "../ui/pileShapes";
+import { shapeFont, UNIT_GAP } from "../ui/pileShapes";
+import { CARD_HEIGHT, CARD_WIDTH, PHOTO_COLOR, type CardDrawing } from "../ui/shareShapes";
+import { detectInstallEnv } from "./installApp";
 
 /** The finished picture, ready to leave the app. */
 export type SharePicture = File;
@@ -21,13 +23,15 @@ async function loadPhoto(uri: string): Promise<HTMLImageElement> {
 }
 
 /** Draws the picture on a canvas: an SVG turned into an image cannot use the page's fonts. */
-export async function makePicture({ drawing: { layers, fade }, photo }: PictureSource): Promise<SharePicture> {
+export async function makePicture({ drawing: { layers, background, fade }, photo }: PictureSource): Promise<SharePicture> {
   const canvas = document.createElement("canvas");
   canvas.width = CARD_WIDTH;
   canvas.height = CARD_HEIGHT;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = CARD_COLOR;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  }
   if (photo) {
     const img = await loadPhoto(photo);
     const k = Math.max(CARD_WIDTH / img.naturalWidth, CARD_HEIGHT / img.naturalHeight);
@@ -36,8 +40,8 @@ export async function makePicture({ drawing: { layers, fade }, photo }: PictureS
   }
   if (fade) {
     const shade = ctx.createLinearGradient(0, fade.from, 0, fade.to);
-    shade.addColorStop(0, `${CARD_COLOR}00`);
-    shade.addColorStop(1, `${CARD_COLOR}E6`);
+    shade.addColorStop(0, `${PHOTO_COLOR}00`);
+    shade.addColorStop(1, `${PHOTO_COLOR}E6`);
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   }
@@ -61,7 +65,7 @@ export async function makePicture({ drawing: { layers, fade }, photo }: PictureS
         continue;
       }
       ctx.fillStyle = s.fill;
-      ctx.textAlign = s.anchor ?? "start";
+      ctx.textAlign = s.anchor === "middle" ? "center" : (s.anchor ?? "start");
       ctx.font = `${s.size}px "${shapeFont(s.weight)}"`;
       ctx.letterSpacing = `${s.spacing ?? 0}px`;
       ctx.fillText(s.text, s.x, s.y);
@@ -95,6 +99,10 @@ export async function sharePicture(picture: SharePicture): Promise<void> {
     }
     return;
   }
+  downloadPicture(picture);
+}
+
+function downloadPicture(picture: SharePicture): void {
   const url = URL.createObjectURL(picture);
   const a = document.createElement("a");
   a.href = url;
@@ -102,3 +110,13 @@ export async function sharePicture(picture: SharePicture): Promise<void> {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** On an iPhone the way to save a picture is "Save Image" in the share sheet; an installed app has no downloads. */
+export async function savePicture(picture: SharePicture): Promise<void> {
+  const ios = detectInstallEnv(navigator.userAgent, navigator.maxTouchPoints).platform === "ios";
+  if (ios) await sharePicture(picture);
+  else downloadPicture(picture);
+}
+
+/** Missing where the app cannot reach the clipboard. */
+export const copyText: ((text: string) => Promise<void>) | undefined = typeof navigator !== "undefined" && navigator.clipboard ? (text) => navigator.clipboard.writeText(text) : undefined;

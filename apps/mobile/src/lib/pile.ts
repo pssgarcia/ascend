@@ -2,7 +2,6 @@ import {
   PR_TYPES,
   compareWithPrevious,
   previousOfRoutine,
-  toDisplayWeight,
   workoutSetRecords,
   type CompletedExercise,
   type CompletedWorkout,
@@ -10,7 +9,7 @@ import {
   type PRType,
   type UserProfile,
 } from "@ascend/domain";
-import { fmtDate, fmtNum, t, tn } from "../i18n";
+import { t, tn } from "../i18n";
 import { formatDuration, formatWeightUnit, setSummary } from "./format";
 import { exerciseName } from "./names";
 import { isBetter } from "./praise";
@@ -72,8 +71,8 @@ function bestSet(e: CompletedExercise, profile: UserProfile): string {
 }
 
 /** The equipment in brackets does not fit on a plate; it stays when two exercises would end up with the same name. */
-function plateNames(lines: WorkoutLine[]): string[] {
-  const full = lines.map((l) => exerciseName(l.exercise.exercise.exerciseId, l.exercise.exercise.name));
+export function plateNames(exercises: CompletedExercise[]): string[] {
+  const full = exercises.map((e) => exerciseName(e.exercise.exerciseId, e.exercise.name));
   const short = full.map((n) => n.replace(/\s*\([^)]*\)$/, "") || n);
   return short.map((n, i) => (short.some((other, k) => other === n && full[k] !== full[i]) ? full[i]! : n));
 }
@@ -82,10 +81,10 @@ const HEIGHT: Record<PlateTone, number> = { plain: 0, up: 1, record: 2 };
 
 /**
  * The plates from the bottom of the pile to the top: what did not go up, what went up, then the records. The person
- * sees what went below last time; `shared` leaves it out and shows the best set instead.
+ * sees what went below last time; `shared` leaves it out and shows the best set instead. `all` joins none of them.
  */
-export function platesOf(lines: WorkoutLine[], profile: UserProfile, { shared = false } = {}): Plate[] {
-  const names = plateNames(lines);
+export function platesOf(lines: WorkoutLine[], profile: UserProfile, { shared = false, all = false } = {}): Plate[] {
+  const names = plateNames(lines.map((l) => l.exercise));
   const plates = lines
     .map(({ exercise, comparison: c, record }, i): Plate => ({
       name: names[i]!,
@@ -93,37 +92,7 @@ export function platesOf(lines: WorkoutLine[], profile: UserProfile, { shared = 
       tone: record ? "record" : isBetter(c) ? "up" : "plain",
     }))
     .sort((a, b) => HEIGHT[a.tone] - HEIGHT[b.tone]);
-  if (plates.length <= MAX_PLATES) return plates;
+  if (all || plates.length <= MAX_PLATES) return plates;
   const hidden = plates.length - (MAX_PLATES - 1);
   return [{ name: tn(hidden, "{n} more exercise", "{n} more exercises"), value: "", tone: "plain" }, ...plates.slice(hidden)];
-}
-
-export interface ShareCardData {
-  plates: Plate[];
-  title: string;
-  date: string;
-  headline: { value: string; unit: string; text: string; tone: PlateTone };
-}
-
-/** What the shared picture says, in the person's own voice: the record, how many went up, or the work done. */
-export function shareCardOf(all: CompletedWorkout[], workout: CompletedWorkout, profile: UserProfile): ShareCardData {
-  const { lines } = workoutLines(all, workout, profile);
-  const compared = lines.filter((l) => l.comparison);
-  const better = compared.filter((l) => isBetter(l.comparison)).length;
-  const heaviest = heaviestRecord(lines, profile);
-  const sets = workout.exercises.reduce((n, e) => n + e.sets.length, 0);
-  const headline = (): ShareCardData["headline"] => {
-    if (heaviest) {
-      const [exercise] = plateNames([{ exercise: heaviest.exercise }]);
-      return { value: fmtNum(toDisplayWeight(heaviest.weightKg, profile.weightUnit), 2), unit: profile.weightUnit, text: t("My record: {exercise}", { exercise: exercise! }), tone: "record" };
-    }
-    if (better > 0) return { value: String(better), unit: t("of {n}", { n: compared.length }), text: tn(compared.length, "exercise above my last workout", "exercises above my last workout"), tone: "up" };
-    return { value: String(sets), unit: sets === 1 ? t("set") : t("sets"), text: t("One more workout in the bank"), tone: "plain" };
-  };
-  return {
-    plates: platesOf(lines, profile, { shared: true }),
-    title: workout.title,
-    date: fmtDate(workout.endedAt, { day: "numeric", month: "short" }),
-    headline: headline(),
-  };
 }

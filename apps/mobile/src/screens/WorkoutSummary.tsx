@@ -8,7 +8,7 @@ import { useEntitlement } from "../core/EntitlementProvider";
 import { useStartTrial } from "../core/useBilling";
 import { fmtNum, t, tn } from "../i18n";
 import { formatDuration, formatWeightUnit, setsLine } from "../lib/format";
-import { exerciseName } from "../lib/names";
+import { exerciseName, workoutTitle } from "../lib/names";
 import { nextWorkout, type NextExercise } from "../lib/nextWorkout";
 import { heaviestRecord, platesOf, workoutLines, type Plate } from "../lib/pile";
 import { isBetter, praiseFor } from "../lib/praise";
@@ -92,7 +92,7 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
               {data.praise.body ? <T style={{ marginTop: space.sm }}>{data.praise.body}</T> : null}
             </Appear>
           ) : null}
-          <T v="small" color={colors.muted} style={{ marginTop: space.sm }}>{[workout.title, ...facts].join(" · ")}</T>
+          <T v="small" color={colors.muted} style={{ marginTop: space.sm }}>{[workoutTitle(workout), ...facts].join(" · ")}</T>
           {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
         </View>
 

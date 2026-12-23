@@ -4,7 +4,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { AccessibilityInfo } from "react-native";
 import { type Entitlement, parseEntitlement } from "../src/core/entitlement";
-import { platesOf, shareCardOf, workoutLines } from "../src/lib/pile";
+import { platesOf, workoutLines } from "../src/lib/pile";
 import WorkoutSummary from "../src/screens/WorkoutSummary";
 import { mockRouter, renderScreen, runtime } from "./harness";
 
@@ -176,8 +176,8 @@ describe("workout summary", () => {
   it("opens the picture from either app icon", async () => {
     await show(today, [last]);
     fireEvent.press(await screen.findByLabelText("WhatsApp"));
-    expect(await screen.findByLabelText("62.5 kg. My record: Bench Press")).toBeTruthy();
-    expect(screen.getByText("Use a photo of mine")).toBeTruthy();
+    expect(await screen.findByLabelText("Pile of plates")).toBeTruthy();
+    expect(screen.getByLabelText("My photo")).toBeTruthy();
   });
 });
 
@@ -193,20 +193,6 @@ describe("plates (#71)", () => {
     const before = three("p", 2, [60, 8], [100, 6], [70, 8]);
     const now = three("n", 0, [62.5, 8], [100, 6], [70, 9]);
     expect(platesOf(workoutLines([before, now], now, p).lines, p).map((x) => [x.tone, x.value])).toEqual([["plain", "Same"], ["up", "+1 rep"], ["record", "+2.5 kg"]]);
-  });
-
-  it("does not tell others what went below last time", async () => {
-    const p = await profile();
-    const card = shareCardOf([last, today], today, p);
-    expect(card.plates.map((x) => x.value)).toEqual(["100 kg x 5", "+2.5 kg"]);
-    expect(card.headline).toMatchObject({ value: "62.5", unit: "kg", text: "My record: Bench Press" });
-  });
-
-  it("speaks of the exercises that went up, or of the work done, when there is no record", async () => {
-    const p = await profile();
-    const up = workout("up", 0, { [BENCH]: [[60, 9]], [SQUAT]: [[100, 6]] });
-    expect(shareCardOf([last, up], up, p).headline).toMatchObject({ value: "1", unit: "of 2", text: "exercises above my last workout" });
-    expect(shareCardOf([last], last, p).headline).toMatchObject({ value: "2", unit: "sets", text: "One more workout in the bank" });
   });
 
   it("joins the exercises that do not fit into the bottom plate", async () => {

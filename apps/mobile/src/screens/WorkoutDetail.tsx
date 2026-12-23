@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { errorMessage, useApp, useAction } from "../core/AppProvider";
 import { fmtDate, fmtTime, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
-import { exerciseName } from "../lib/names";
+import { exerciseName, workoutTitle } from "../lib/names";
 import { FIELDS_BY_KIND, FIELD_TO_VALUE_KEY, fieldLabel, formatDuration, formatWeightUnit, fromFieldText, setSummary, toFieldText, type FieldKey } from "../lib/format";
 import { Icon } from "../ui/graphics";
 import { ActionSheet, Button, CellInput, Card, IconButton, NavHeader, Row, Screen, Section, Sheet, Spinner, T, TextField, setTypeColor, useConfirm } from "../ui/kit";
@@ -111,12 +111,19 @@ export default function WorkoutDetail() {
         title={t("Workout detail")}
         onBack={() => router.back()}
         backIcon={<Icon name="arrowLeft" size={26} />}
-        right={editing ? undefined : <IconButton icon={<Icon name="more" size={24} strokeWidth={3} />} label={t("More options")} onPress={() => setMenu(true)} />}
+        right={
+          editing ? undefined : (
+            <Row gap={0}>
+              <IconButton icon={<Icon name="share" size={22} />} label={t("Share workout")} onPress={() => setSharing(true)} />
+              <IconButton icon={<Icon name="more" size={24} strokeWidth={3} />} label={t("More options")} onPress={() => setMenu(true)} />
+            </Row>
+          )
+        }
       />
       <View style={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }}>
       <View style={{ gap: 4 }}>
         <T color={colors.muted}>{`${fmtDate(view.endedAt, { weekday: "long", day: "numeric", month: "short", year: "numeric" })} - ${fmtTime(view.startedAt)}`}</T>
-        {editing ? null : <T v="h2" style={{ fontSize: 22 }}>{view.title}</T>}
+        {editing ? null : <T v="h2" style={{ fontSize: 22 }}>{workoutTitle(view)}</T>}
       </View>
 
       {editing ? (
