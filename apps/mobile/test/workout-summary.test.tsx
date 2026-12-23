@@ -2,6 +2,7 @@ import type { CompletedSet, CompletedWorkout } from "@ascend/domain";
 import { BUILTIN_EXERCISES, toSnapshot } from "@ascend/domain";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { AccessibilityInfo } from "react-native";
 import { type Entitlement, parseEntitlement } from "../src/core/entitlement";
 import WorkoutSummary from "../src/screens/WorkoutSummary";
 import { mockRouter, renderScreen } from "./harness";
@@ -56,6 +57,7 @@ const show = (last: CompletedWorkout, before: CompletedWorkout[] = [], language:
 beforeEach(() => {
   mockPlan = undefined;
   jest.clearAllMocks();
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
 });
 
 const today = workout("today", 0, { [BENCH]: [[62.5, 8]], [SQUAT]: [[100, 5]] });
@@ -76,19 +78,37 @@ describe("workout summary", () => {
     expect(screen.queryByText("Your next workout")).toBeNull();
   });
 
+  it("celebrates a load never lifted before", async () => {
+    await show(today, [last]);
+    expect(await screen.findByText("You have never lifted this much.")).toBeTruthy();
+    expect(screen.getByText("Bench Press (Barbell): 62.5 kg, the heaviest you have logged.")).toBeTruthy();
+    expect(await screen.findByTestId("confetti", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("keeps the words and drops the movement with reduced motion", async () => {
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    await show(today, [last]);
+    expect(await screen.findByText("You have never lifted this much.")).toBeTruthy();
+    expect(await screen.findByText("1")).toBeTruthy();
+    expect(screen.queryByTestId("confetti", { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("is kind and honest when nothing went up: no confetti, no empty score", async () => {
+    await show(workout("less", 0, { [BENCH]: [[60, 7]] }), [last]);
+    expect(await screen.findByText("You showed up, and that counts.")).toBeTruthy();
+    expect(screen.getByText("-1 rep")).toBeTruthy();
+    expect(screen.queryByTestId("summary-score")).toBeNull();
+    expect(screen.queryByTestId("confetti", { includeHiddenElements: true })).toBeNull();
+  });
+
   it("does not call one more rep a 1RM record", async () => {
     await show(workout("reps", 0, { [BENCH]: [[60, 9]] }), [last]);
     expect(await screen.findByText("+1 rep")).toBeTruthy();
     expect(screen.queryByText(/1RM/)).toBeNull();
   });
 
-  it("says it plainly when nothing went up", async () => {
-    await show(workout("less", 0, { [BENCH]: [[60, 7]] }), [last]);
-    expect(await screen.findByText("No exercise went above your last workout today")).toBeTruthy();
-  });
-
   it("shows only the day's numbers when there is nothing to compare with", async () => {
-    await show(today);
+    await show(today, [workout("other", 2, { [BENCH]: [[70, 5]] }, false)]);
     expect(await screen.findByText("Next time you do this routine, you will see here what you beat.")).toBeTruthy();
     expect(screen.queryByTestId("summary-score")).toBeNull();
     expect(screen.getByText("Workout saved")).toBeTruthy();

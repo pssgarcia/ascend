@@ -23,6 +23,8 @@ import { L } from "../i18n/labels";
 import { formatDuration, formatWeightUnit, setsLine } from "../lib/format";
 import { exerciseName } from "../lib/names";
 import { nextWorkout, type NextExercise } from "../lib/nextWorkout";
+import { isBetter, praiseFor } from "../lib/praise";
+import { Appear, Confetti, Draw, TALLY_DELAY_MS, TALLY_STEP_MS, TallyBar, useTally } from "../ui/celebrate";
 import { Icon, TrendCurve } from "../ui/graphics";
 import { Button, Card, Divider, Row, Screen, Section, T } from "../ui/kit";
 import { colors, space } from "../ui/theme";
@@ -36,8 +38,6 @@ interface Line {
   comparison?: ExerciseComparison;
   record?: PRType;
 }
-
-const beat = (c: ExerciseComparison | undefined) => c?.outcome === "more_load" || c?.outcome === "more_reps";
 
 /** The end of a workout (docs/specs/pro.md 2.4). Everyone: did I beat last time? Pro: am I getting stronger, and what do I do next? */
 export default function WorkoutSummary({ report, onDone, onView }: { report: FinishReport; onDone: () => void; onView: () => void }) {
@@ -58,9 +58,18 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
       return { exercise, before: before[i], comparison: comparisons[i], record: SHOWN_RECORDS.find((r) => set.includes(r)) };
     });
     const preview = workout.routineRef && (await rt.app.session.preview(workout.routineRef.id));
+    const heaviest = lines.find((l) => l.record === "best_weight" && l.exercise.exercise.kind === "weight_reps")?.exercise;
+    const topKg = heaviest && Math.max(...heaviest.sets.filter((s) => s.type !== "warmup" || profile.warmupSetsCount).map((s) => s.weightKg ?? 0));
     return {
       previous,
       lines,
+      praise: praiseFor({
+        workouts: all.filter((w) => !w.deleted).length,
+        fromRoutine: !!workout.routineRef,
+        previousAt: previous?.endedAt,
+        comparisons: comparisons.filter((c) => c !== undefined),
+        heaviest: heaviest && topKg ? { exercise: exerciseName(heaviest.exercise.exerciseId, heaviest.exercise.name), weight: formatWeightUnit(topKg, profile.weightUnit) } : undefined,
+      }),
       evolution: routineEvolution(all, workout),
       next: preview ? nextWorkout(preview, { workouts: all, programs: await rt.app.routines.programs(), exercises, profile, now: workout.endedAt }) : [],
     };
@@ -72,56 +81,61 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
   if (volume > 0) facts.push(`${fmtNum(Math.round(toDisplayWeight(volume, profile.weightUnit)))} ${profile.weightUnit}`);
   const compared = data?.lines.filter((l) => l.comparison) ?? [];
   const program = report.programAdvanced;
+  const better = compared.filter((l) => isBetter(l.comparison)).length;
+  const tallied = TALLY_DELAY_MS + better * TALLY_STEP_MS;
 
   return (
-    <Screen
-      footer={
-        <View style={{ padding: space.lg }}>
-          <Button label={t("Done")} kind="primary" onPress={onDone} testID="summary-done" />
+    <View style={{ flex: 1 }}>
+      <Screen
+        footer={
+          <View style={{ padding: space.lg }}>
+            <Button label={t("Done")} kind="primary" onPress={onDone} testID="summary-done" />
+          </View>
+        }
+      >
+        <View style={{ gap: 4, paddingTop: space.md }}>
+          <Row gap={6}>
+            <Icon name="check" size={18} color={colors.accent} strokeWidth={3} />
+            <T color={colors.accent} style={{ fontWeight: "700" }}>{report.alreadySaved ? t("Already saved") : t("Workout saved")}</T>
+          </Row>
+          {data ? (
+            <Appear>
+              <T style={{ fontSize: 32, lineHeight: 38, fontWeight: "800" }} accessibilityRole="header">{data.praise.title}</T>
+              {data.praise.body ? <T style={{ marginTop: space.sm }}>{data.praise.body}</T> : null}
+            </Appear>
+          ) : null}
+          <T v="small" color={colors.muted} style={{ marginTop: space.sm }}>{[workout.title, ...facts].join(" · ")}</T>
+          {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
         </View>
-      }
-    >
-      <View style={{ gap: 4, paddingTop: space.md }}>
-        <Row gap={6}>
-          <Icon name="check" size={18} color={colors.accent} strokeWidth={3} />
-          <T color={colors.accent} style={{ fontWeight: "700" }}>{report.alreadySaved ? t("Already saved") : t("Workout saved")}</T>
-        </Row>
-        <T v="title">{workout.title}</T>
-        <T color={colors.muted}>{facts.join(" · ")}</T>
-        {report.warnings.includes("too_short") ? <T v="small" color={colors.warn}>{t("This workout was very short.")}</T> : null}
-      </View>
 
-      {compared.length > 0 ? <Score lines={compared} /> : null}
-      {data && workout.routineRef && !data.previous ? <T color={colors.muted}>{t("Next time you do this routine, you will see here what you beat.")}</T> : null}
-      {full && data?.evolution ? <Evolution evolution={data.evolution} /> : null}
-      {full && data?.next.length ? <Next exercises={data.next} /> : null}
-      {full && entitlement?.features.coach ? <AskCoach /> : null}
-      {data?.previous && compared.length > 0 ? <Today lines={data.lines} previousAt={data.previous.endedAt} /> : null}
-      {data && locked ? <LockedPart evolution={data.evolution} /> : null}
+        {better > 0 ? <Score better={better} total={compared.length} /> : null}
+        {full && data?.evolution ? <Evolution evolution={data.evolution} delay={tallied} /> : null}
+        {full && data?.next.length ? <Next exercises={data.next} /> : null}
+        {full && entitlement?.features.coach ? <AskCoach /> : null}
+        {data?.previous && compared.length > 0 ? <Today lines={data.lines} previousAt={data.previous.endedAt} /> : null}
+        {data && locked ? <LockedPart evolution={data.evolution} delay={tallied} /> : null}
 
-      {program ? <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: program.name, label: program.slots[program.nextIndex]?.label ?? "" })}</T> : null}
-      {report.routineUpdated ? <T v="small" color={colors.muted}>{t("The routine now uses today's weights.")}</T> : null}
-      <Button label={t("View workout")} kind="ghost" onPress={onView} />
-    </Screen>
+        {program ? <T v="small" color={colors.muted}>{t('Next up in "{name}": {label}.', { name: program.name, label: program.slots[program.nextIndex]?.label ?? "" })}</T> : null}
+        {report.routineUpdated ? <T v="small" color={colors.muted}>{t("The routine now uses today's weights.")}</T> : null}
+        <Button label={t("View workout")} kind="ghost" onPress={onView} />
+      </Screen>
+      {data?.praise.big ? <Confetti delay={tallied} /> : null}
+    </View>
   );
 }
 
-/** The answer in one glance: how many exercises went above last time. */
-function Score({ lines }: { lines: Line[] }) {
-  const better = lines.filter((l) => beat(l.comparison)).length;
+/** The answer in one glance: how many exercises went above last time. Left out when none did: the list below already says it. */
+function Score({ better, total }: { better: number; total: number }) {
+  const count = useTally(better);
   return (
     <View style={{ gap: space.md, paddingVertical: space.md }} testID="summary-score">
-      {better > 0 ? (
-        <Row gap={space.md}>
-          <T style={{ fontSize: 56, lineHeight: 60, fontWeight: "800" }} color={colors.accent}>{String(better)}</T>
-          <T v="h2" style={{ flex: 1 }}>{tn(lines.length, "of {n} exercise above your last workout", "of {n} exercises above your last workout")}</T>
-        </Row>
-      ) : (
-        <T v="h2">{t("No exercise went above your last workout today")}</T>
-      )}
+      <Row gap={space.md}>
+        <T style={{ fontSize: 56, lineHeight: 60, fontWeight: "800" }} color={colors.accent} accessibilityLabel={String(better)}>{String(count)}</T>
+        <T v="h2" style={{ flex: 1 }}>{tn(total, "of {n} exercise above your last workout", "of {n} exercises above your last workout")}</T>
+      </Row>
       <Row gap={4}>
-        {lines.map((_, i) => (
-          <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < better ? colors.accent : colors.surface3 }} />
+        {Array.from({ length: total }, (_, i) => (
+          <TallyBar key={i} filled={i < count} />
         ))}
       </Row>
     </View>
@@ -139,7 +153,7 @@ function Today({ lines, previousAt }: { lines: Line[]; previousAt: number }) {
     return t("Same");
   };
   const working = (e: CompletedExercise) => setsLine(e.exercise.kind, e.sets.filter((s) => s.type !== "warmup"), profile);
-  const ordered = [...lines.filter((l) => beat(l.comparison)), ...lines.filter((l) => !beat(l.comparison))];
+  const ordered = [...lines.filter((l) => isBetter(l.comparison)), ...lines.filter((l) => !isBetter(l.comparison))];
   return (
     <Section title={t("Today against {date}", { date: fmtDate(previousAt, { day: "numeric", month: "long" }) })}>
       <Card style={{ gap: space.md }}>
@@ -158,7 +172,7 @@ function Today({ lines, previousAt }: { lines: Line[]; previousAt: number }) {
                   </Row>
                 ) : null}
               </View>
-              {c ? <T color={beat(c) ? colors.accent : colors.muted} style={{ fontWeight: "700" }}>{delta(c)}</T> : null}
+              {c ? <T color={isBetter(c) ? colors.accent : colors.muted} style={{ fontWeight: "700" }}>{delta(c)}</T> : null}
             </Row>
           </React.Fragment>
         ))}
@@ -169,7 +183,7 @@ function Today({ lines, previousAt }: { lines: Line[]; previousAt: number }) {
 
 const percent = (gain: number) => `+${fmtNum(gain * 100, gain < 0.1 ? 1 : 0)}%`;
 
-function Evolution({ evolution }: { evolution: RoutineEvolution }) {
+function Evolution({ evolution, delay }: { evolution: RoutineEvolution; delay: number }) {
   const { gain, weeks, top, points } = evolution;
   return (
     <Card style={{ gap: space.md, backgroundColor: colors.accentSoft, borderColor: "transparent" }}>
@@ -181,7 +195,9 @@ function Evolution({ evolution }: { evolution: RoutineEvolution }) {
       ) : (
         <T v="h3">{tn(weeks, "Your best marks in this routine have not moved in {n} week", "Your best marks in this routine have not moved in {n} weeks")}</T>
       )}
-      <TrendCurve values={points.map((p) => p.value)} />
+      <Draw delay={delay}>
+        <TrendCurve values={points.map((p) => p.value)} />
+      </Draw>
       {top ? <T v="small">{t("Growing the most: {exercise}, {gain}", { exercise: exerciseName(top.exerciseId, top.name), gain: percent(top.gain) })}</T> : null}
       <T v="small" color={colors.muted}>{t("Average of the best estimated 1RM of each exercise, from the weights and reps you logged.")}</T>
     </Card>
@@ -237,7 +253,7 @@ function AskCoach() {
 }
 
 /** The Pro part for Free people (docs/specs/pro.md 1.6): their own curve, without the numbers. Starting the trial opens it right here. */
-function LockedPart({ evolution }: { evolution?: RoutineEvolution }) {
+function LockedPart({ evolution, delay }: { evolution?: RoutineEvolution; delay: number }) {
   const router = useRouter();
   const { entitlement } = useEntitlement();
   const trial = useStartTrial();
@@ -249,7 +265,11 @@ function LockedPart({ evolution }: { evolution?: RoutineEvolution }) {
         <T v="tiny" color={colors.accent}>ASCEND PRO</T>
       </Row>
       <T v="h2">{grew ? t("You got stronger in this routine. See how much.") : t("Know what to do in your next workout")}</T>
-      {grew ? <TrendCurve values={evolution.points.map((p) => p.value)} height={72} /> : null}
+      {grew ? (
+        <Draw delay={delay}>
+          <TrendCurve values={evolution.points.map((p) => p.value)} height={72} />
+        </Draw>
+      ) : null}
       <T color={colors.muted}>{t("Pro shows how much you grew, when to go up, hold or step back in each exercise, and has a coach to ask about it.")}</T>
       {entitlement?.trialUsed ? (
         <Button label={t("See Ascend Pro")} onPress={() => router.push("/pro")} />

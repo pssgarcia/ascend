@@ -301,6 +301,8 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 - `WorkoutSummary.tsx` (end of a workout, `pro.md` 2.4): `compareWithPrevious` (`packages/domain`) for everyone; with
   `features.fullPostWorkoutSummary` in the cached plan, also `routineEvolution` (`packages/domain`) and `nextWorkout`
   (`src/lib`: `session.preview` for the targets, the engine rows of `buildTrainingContext` for the load changes).
+  The praise is `src/lib/praise.ts` (pure) and the movement `src/ui/celebrate.tsx` (React Native `Animated`, no native
+  module, off with reduced motion).
 - `proNotice.ts`: which end-of-trial or end-of-year notice is due; the card is in `Home.tsx`, the automatic opening in the
   tabs layout (`TrialPrompt`).
 - Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.

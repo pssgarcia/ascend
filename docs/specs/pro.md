@@ -238,7 +238,13 @@ Acceptance criteria:
 The end-of-workout screen shows, **without AI**:
 
 **Free (basic):**
-- The answer first: how many of the compared exercises beat the last workout. Duration, sets and volume are one line.
+- Praise first, one line the log can prove, the rarest first: the first workout ever, a milestone (10, 25 and every 50
+  workouts), the heaviest load ever logged in an exercise, every compared exercise above last time, at least half of
+  them, some of them. A workout with nothing above the last one is told so kindly, never as a win.
+- How many of the compared exercises beat the last workout, counted up one by one with a light vibration; left out when
+  none did. Duration, sets and volume are one line.
+- Confetti only for the first four cases of the praise. With the system's reduced motion setting on, nothing moves:
+  the words and the numbers are the same.
 - Records a person recognises: heaviest weight, most reps, longest time or distance, at most one per exercise. Best set
   volume and best estimated 1RM are left out: they move with almost every extra rep.
 - Per exercise, a comparison with the previous workout of the same routine: +load, +reps, same or below (same rule as
