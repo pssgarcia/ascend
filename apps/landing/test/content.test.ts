@@ -43,13 +43,15 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(copy.coach.items.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("names the pain in the hero and says who makes Ascend in the agreed words (L6, L26)", () => {
+  it("names the pain in the hero and says who Ascend is for and who makes it in the agreed words (L6, L26)", () => {
+    expect(copy.athletes.items[0]?.title).toBe("Feito por um atleta, para atletas");
     expect(copy.hero.lead).toBe(
       "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para superar o último.",
     );
-    expect(copy.founder.body).toBe(
+    expect(copy.athletes.items[0]?.body).toBe(
       "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
     );
+    expect(copy.athletes.items[1]?.title).toBe("Você não precisa competir para treinar assim");
   });
 
   it("covers the FAQ topics of L13", () => {

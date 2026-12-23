@@ -132,10 +132,19 @@ export const coach = {
   },
 };
 
-/** L26: who makes Ascend, a fact about the maker and not a testimonial (L8). */
-export const founder = {
-  title: "Feito por quem treina com ele",
-  body: "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
+/** L26: who Ascend is for and who makes it: facts about the maker, not a testimonial (L8). */
+export const athletes = {
+  title: "Para quem treina em busca de alta performance",
+  items: [
+    {
+      title: "Feito por um atleta, para atletas",
+      body: "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
+    },
+    {
+      title: "Você não precisa competir para treinar assim",
+      body: "Atleta ou não, o método é o mesmo: superar o último treino. A meta sai das suas próprias cargas, seja o seu primeiro mês de academia ou a preparação para um campeonato.",
+    },
+  ],
 };
 
 export const pdfImport = {
