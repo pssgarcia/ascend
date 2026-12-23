@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { palettes } from "@ascend/brand";
 import { coach } from "../src/content/landing";
-import { CONTACT_EMAIL, loginHref, mailtoHref, signupHref } from "../src/lib/links";
+import { CONTACT_EMAIL, loginHref, mailtoHref, signupHref, SITE_ORIGIN } from "../src/lib/links";
 import { canonicalUrl, robotsTxt, sitemapXml } from "../src/lib/seo";
 import { themeCss } from "../src/lib/tokens";
 
@@ -78,6 +78,16 @@ describe("search engine files (landing.md L24)", () => {
     expect(canonicalUrl("/termos.html", origin)).toBe("https://example.com/termos");
     expect(canonicalUrl("/index.html", origin)).toBe("https://example.com/");
     expect(canonicalUrl("/termos.html")).toBe("https://ascendlift.app/termos");
+  });
+});
+
+describe("open to search engines (landing.md L4)", () => {
+  it("only the domain is indexed: every other host the project answers on is noindex", () => {
+    const config = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { headers: unknown };
+    expect(config.headers).toEqual([
+      { source: "/(.*)", missing: [{ type: "host", value: new URL(SITE_ORIGIN).host }], headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+    ]);
+    expect(readFileSync(resolve(__dirname, "../src/layouts/Base.astro"), "utf8")).not.toContain("noindex");
   });
 });
 
