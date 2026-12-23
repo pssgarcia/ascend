@@ -415,11 +415,13 @@ Buying **[in effect; no real gateway yet, so the app answers that payments are n
   of the selection criteria). Candidates: Asaas and AbacatePay first, then Pagar.me and Mercado Pago. The choice
   depends on the CNPJ. Pix Automático needs a CNPJ active for at least 6 months (Asaas's requirement, reported as a
   Central Bank rule), so a launch before that has the monthly plan by card only.
-- **Pro is sold through Google Play and the App Store (D138).** The model accepts both as subscription sources; buying
-  through them and validating their purchases are not built yet. The gateway above was the plan before D138.
-- To decide before building it (#52), because the stores run the charge: whether the annual renews by itself, the
-  installments, who handles the 7-day refund, the trial and the founder price. Until then 3.4 and 3.9 describe the
-  gateway rules. Check the store rules in force before publishing (Apple 3.1.3(b), CADE decisions, Play Billing).
+- **At first Pro is sold only through Google Play and the App Store (D138, #197).** The model accepts both as
+  subscription sources; buying through them and validating their purchases are not built yet. The gateway above waits
+  for demand (#64). Someone who uses the web subscribes in the store app, and Pro works on both.
+- **In the stores the annual renews by itself, and the app says so clearly:** the price and the date of the next charge
+  next to the buy button and on the Plan screen, how to cancel, and a warning 30 days before the renewal.
+- To decide before building it (#197): installments, who handles the 7-day refund, the trial and the founder price.
+  Until it is built, 3.4 and 3.9 describe the gateway rules, which the app still shows. Check the store rules in force before publishing (Apple 3.1.3(b), CADE decisions, Play Billing).
 
 ## 3.8 Legal requirements (before real charging) **[launch target]**
 
