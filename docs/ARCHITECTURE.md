@@ -324,7 +324,12 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   `features.fullPostWorkoutSummary` in the cached plan, also `routineEvolution` (`packages/domain`) and `nextWorkout`
   (`src/lib`: `session.preview` for the targets, the engine rows of `buildTrainingContext` for the load changes).
   The praise is `src/lib/praise.ts` (pure) and the movement `src/ui/celebrate.tsx` (React Native `Animated`, no native
-  module, off with reduced motion).
+  module, off with reduced motion); `useReveal`/`Reveal` there bring the blocks in on scroll.
+- Plate pile and shared image (`pro.md` 2.4, 2.5): `src/lib/pile.ts` (pure: exercises → plates and the picture's texts),
+  `src/ui/pileShapes.ts` (pure: the drawing as a list of paths and texts), drawn by `src/ui/PlatePile.tsx` with
+  `react-native-svg` on screen and by `src/core/shareImage.ts` on a canvas for the web file, because an SVG turned into an
+  image cannot use the page's fonts (`shareImage.native.ts` reads the SVG on screen instead). `ShareWorkout.tsx` makes
+  the file before the tap: Safari only opens the share sheet right from one.
 - `proNotice.ts`: which end-of-trial or end-of-year notice is due; the card is in `Home.tsx`, the automatic opening in the
   tabs layout (`TrialPrompt`).
 - Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.

@@ -249,9 +249,8 @@ Rules:
 - Free users see the slide with their days and then a locked one with the invitation to the trial (1.6). Starting the
   trial there opens the summary in place.
 
-Where it opens from:
-- A card on Home when last week had a workout, until the person opens the summary or dismisses the card on that device.
-- A button at the end of a workout, for Pro (2.4).
+It opens from a card on Home when last week had a workout, until the person opens the summary or dismisses the card on
+that device.
 
 There is no "your summary is here" notification. A scheduled delivery can be added later, once there are native push
 notifications, without changing these rules.
@@ -271,17 +270,21 @@ The end-of-workout screen shows, **without AI**:
   workouts), the heaviest load ever logged in an exercise (called the best
   workout so far only when at least half of the exercises went up too), every compared exercise above last time, at least half of
   them, some of them. A workout with nothing above the last one is told so kindly, never as a win.
-- How many of the compared exercises beat the last workout, counted up one by one with a light vibration; left out when
-  none did. Duration, sets and volume are one line.
-- Confetti only for the first four cases of the praise. With the system's reduced motion setting on, nothing moves:
-  the words and the numbers are the same.
-- Records of the day, at most one per exercise (`tracker.md` A3).
+  Duration, sets and volume are one line.
+- The workout as a pile of weight plates, one per exercise, falling one by one with a light vibration. At the bottom
+  and gray, what did not go up; above, what went up; on top and last to fall, the records of the day (`tracker.md`
+  A3). Each plate has the exercise and what changed ("+2.5 kg", "+1 rep", "same", "-1 rep"), or its best set when there
+  is nothing to compare with. With more than 10 exercises, the ones that did not fit share the bottom plate. A screen
+  reader hears it as one sentence. Pressing it opens the workout.
+- Once the last plate lands, the two apps to share to (2.5) come in; the blocks below come in as the person scrolls to
+  them, each one once. "Done" is there from the start.
+- Confetti only for the first four cases of the praise, after the last plate. With the system's reduced motion setting
+  on, nothing moves: the pile is already there and the words and the numbers are the same.
 - Per exercise, a comparison with the previous workout of the same routine: +load, +reps, same or below (same rule as
   the engine: one more rep at the same load is progression, `progression.md` P2). Working sets are compared in order
   and warm-ups are left out. More load counts as progress whatever the reps; on assisted exercises, less help is more
   load. With the same load and reps, fewer sets than last time is below. Timed holds compare time. Runs, stairs and
-  other cardio, and exercises that were not in the previous workout, get no comparison. Today's sets show next to the
-  ones of last time.
+  other cardio, and exercises that were not in the previous workout, get no comparison.
 
 **Pro (full), on top of basic:**
 - **Am I getting stronger?** How much the person grew in this routine over the last 12 weeks, as a percentage and a
@@ -292,9 +295,8 @@ The end-of-workout screen shows, **without AI**:
 - **What do I do next?** The next workout of the routine, exercise by exercise, as the engine sees it now: go up, go
   back (with the reason) or the reps to aim for (`progression.md` P1, P2, P9 to P11). Changes come first. It is
   advice: the routine is not changed by it.
-- **Ask the coach**: opens the Coach with a question about the workout already written; the person sends it, and only
-  then does it use the quota.
-- A link to the weekly summary (2.3).
+- **Ask the coach**, the last row of the next workout: opens the Coach with a question about the workout already
+  written; the person sends it, and only then does it use the quota.
 - After v1: a coach comment on the workout, on demand (button), using the quota; never automatic.
 
 The target for the next session ("+1 rep" / "Time to go up", `progression.md`) already shows during the workout in
@@ -305,7 +307,21 @@ day's numbers (and, when it came from a routine, a line saying the comparison st
 Pro part appears locked, with their own curve but not the number, and an invitation to the trial (1.6); starting the
 trial there opens it in place.
 Someone with an unpaid renewal sees no invitation, and while Pro is not available to the person the summary is only the
-basic one. It becomes the base for "share workout as an image" (Social milestone).
+basic one.
+
+## 2.5 Share a workout as an image (#71) **[in effect]**
+
+For everyone, from the end of a workout and from the menu of any workout in the history (`tracker.md` H5).
+
+- A vertical 1080 × 1920 picture, always dark: routine and date, a headline in the person's own voice, the same pile of
+  plates, the Ascend mark and `ascendlift.app`. The headline is the heaviest-load record of the day ("22 kg. My record:
+  Dumbbell bench press"); without one, how many exercises beat the last workout; without that, the sets done.
+- The picture shows nothing that went below last time: that plate has the best set instead.
+- The person can put a photo of their own behind it and sees the result before sharing. The picture is made on the
+  device; neither it nor the photo goes to Ascend's servers.
+- Instagram and WhatsApp are the apps shown, but both open the same preview and then the phone's share sheet, where the
+  person picks the app: a browser cannot send a picture straight to one of them. Where there is no share sheet (most
+  computers) the picture is downloaded.
 
 ---
 

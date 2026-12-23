@@ -116,6 +116,7 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
 - H3 Saving the same workout id twice is a no-op.
 - H4 Deleting a workout is a user-only soft delete recorded as a revision. The one exception is undoing a CSV history
   import (`imports.md` I5): the imported workouts are removed for good.
+- H5 Any completed workout can be shared as an image from its menu (`pro.md` 2.5). Sharing changes nothing in it.
 
 ## Analytics
 

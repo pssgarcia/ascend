@@ -1,0 +1,104 @@
+import type { RefObject } from "react";
+import type Svg from "react-native-svg";
+import { CARD_COLOR, CARD_HEIGHT, CARD_WIDTH, shapeFont, UNIT_GAP, type CardDrawing } from "../ui/pileShapes";
+
+/** The finished picture, ready to leave the app. */
+export type SharePicture = File;
+export interface PictureSource {
+  drawing: CardDrawing;
+  photo?: string;
+  /** The drawing on screen; only the native app reads the picture from it. */
+  svg: RefObject<Svg | null>;
+}
+
+const FILE_NAME = "ascend.png";
+
+async function loadPhoto(uri: string): Promise<HTMLImageElement> {
+  const img = new window.Image();
+  img.src = uri;
+  await img.decode();
+  return img;
+}
+
+/** Draws the picture on a canvas: an SVG turned into an image cannot use the page's fonts. */
+export async function makePicture({ drawing: { layers, fade }, photo }: PictureSource): Promise<SharePicture> {
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_WIDTH;
+  canvas.height = CARD_HEIGHT;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = CARD_COLOR;
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  if (photo) {
+    const img = await loadPhoto(photo);
+    const k = Math.max(CARD_WIDTH / img.naturalWidth, CARD_HEIGHT / img.naturalHeight);
+    const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
+    ctx.drawImage(img, (CARD_WIDTH - w) / 2, (CARD_HEIGHT - h) / 2, w, h);
+  }
+  if (fade) {
+    const shade = ctx.createLinearGradient(0, fade.from, 0, fade.to);
+    shade.addColorStop(0, `${CARD_COLOR}00`);
+    shade.addColorStop(1, `${CARD_COLOR}E6`);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  }
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const layer of layers) {
+    ctx.setTransform(layer.scale, 0, 0, layer.scale, layer.x, layer.y);
+    for (const s of layer.shapes) {
+      ctx.globalAlpha = s.kind === "path" ? (s.opacity ?? 1) : 1;
+      if (s.kind === "path") {
+        const path = new Path2D(s.d);
+        if (s.fill) {
+          ctx.fillStyle = s.fill;
+          ctx.fill(path);
+        }
+        if (s.stroke) {
+          ctx.strokeStyle = s.stroke;
+          ctx.lineWidth = s.strokeWidth ?? 1;
+          ctx.stroke(path);
+        }
+        continue;
+      }
+      ctx.fillStyle = s.fill;
+      ctx.textAlign = s.anchor ?? "start";
+      ctx.font = `${s.size}px "${shapeFont(s.weight)}"`;
+      ctx.letterSpacing = `${s.spacing ?? 0}px`;
+      ctx.fillText(s.text, s.x, s.y);
+      if (s.unit) {
+        const x = s.x + ctx.measureText(s.text).width + UNIT_GAP;
+        ctx.font = `${s.unit.size}px "${shapeFont(s.weight)}"`;
+        ctx.letterSpacing = "0px";
+        ctx.fillText(s.unit.text, x, s.y);
+      }
+    }
+  }
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+  if (!blob) throw new Error("The picture could not be created.");
+  return new File([blob], FILE_NAME, { type: "image/png" });
+}
+
+/** Whether this browser opens the phone's share sheet with a picture; without it (most computers) the picture is downloaded. */
+export function opensShareSheet(): boolean {
+  if (typeof navigator === "undefined" || !navigator.canShare) return false;
+  return navigator.canShare({ files: [new File([""], FILE_NAME, { type: "image/png" })] });
+}
+
+/** Must run right from the tap: Safari refuses the share sheet after waiting for something else. */
+export async function sharePicture(picture: SharePicture): Promise<void> {
+  if (opensShareSheet()) {
+    try {
+      await navigator.share({ files: [picture] });
+    } catch (e) {
+      // The person closed the share sheet.
+      if ((e as Error).name !== "AbortError") throw e;
+    }
+    return;
+  }
+  const url = URL.createObjectURL(picture);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = FILE_NAME;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
