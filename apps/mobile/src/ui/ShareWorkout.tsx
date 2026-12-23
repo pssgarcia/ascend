@@ -213,9 +213,6 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
         <Action icon="download" label={t("Download")} disabled={!picture} onPress={() => void run(() => savePicture(picture!))} />
         {copyText ? <Action icon="copy" label={t("Copy text")} disabled={!deck} onPress={copy} /> : null}
       </Row>
-      <T v="small" color={colors.muted} style={{ textAlign: "center" }}>
-        {backdrop === "photo" ? t("The picture is made on your device. Your photo is not sent to Ascend.") : shareApps().includes("Instagram") ? t("Instagram: choose it in the window that opens. WhatsApp and X: paste the picture.") : t("The app opens with the picture copied: just paste it.")}
-      </T>
     </View>
   );
 }
