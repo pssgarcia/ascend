@@ -41,7 +41,7 @@ Three things together, in this order of weight:
 - Visitors arrive mostly on a phone, often at or near the gym; the layout is read on phone first and on a computer too.
 - The app lives on a separate host (`ascend-one-amber.vercel.app`, until the app is in the stores; D137). The
   landing's buttons open its sign-up and sign-in forms.
-- The site's address is `ascendlift.app`; it stays `noindex` until the owner opens it to search engines (#154).
+- The site's address is `ascendlift.app` and is open to search engines; previews and `*.vercel.app` stay `noindex`.
 
 ## Capabilities and Constraints
 

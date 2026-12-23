@@ -368,8 +368,8 @@ summary (`/api/summary`, D109).
 - **Landing (D131):** `apps/landing`, a static Astro site (no client JS except Vercel's Web Analytics script, page views only, added to Vercel builds) in the npm workspaces, built by the second
   Vercel project `ascend-landing` (root directory `apps/landing`, Astro preset; the root `vercel.json` is the app's
   and does not apply). It answers at `ascendlift.app` (`www` redirects with a 308; DNS at Hostinger: `A` on the root and `CNAME` on
-  `www`, both to Vercel) and stays `noindex` until the owner opens it (#154): a meta tag plus an `X-Robots-Tag` header
-  (`apps/landing/vercel.json`). The colours, spacing and the mark come from `packages/brand` (`@ascend/brand`, plain data with no
+  `www`, both to Vercel) and is open to search engines only there: every other host gets an `X-Robots-Tag: noindex` header
+  (`missing` host rule in `apps/landing/vercel.json`). The colours, spacing and the mark come from `packages/brand` (`@ascend/brand`, plain data with no
   React Native), which the app's `theme.ts` also re-exports, so the site cannot drift from the app (the app's own
   folder is not imported: Vercel installs only the landing's dependencies, without Expo); Manrope comes from
   `@fontsource/manrope` (self-hosted, only the weights in use and only the Latin subset). The CSS is inlined in each

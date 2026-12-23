@@ -1,7 +1,7 @@
 # Landing page: behavior rules
 
-**Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is being
-built in `apps/landing` (the sections of L12, #150, and the privacy, terms and support pages, #151, and the performance, SEO and accessibility pass of L23–L25, #153, are in place; its address is `ascendlift.app`, still `noindex`): until it ships, these rules are the target the first version must meet. A PR that changes one of these
+**Living spec.** It states the rules for the public site that presents Ascend (not the workout app). The site is
+built in `apps/landing` (the sections of L12, #150, and the privacy, terms and support pages, #151, and the performance, SEO and accessibility pass of L23–L25, #153, are in place; its address is `ascendlift.app`, open to search engines since #154). These rules are in effect. A PR that changes one of these
 behaviors, or a public claim, updates this file in the same PR. The reasons live in `docs/DECISIONS.md` (D15, D23,
 D51, D69, D75, D77, D78, D95, D127, D130, D131, D137); how the site is built is in `docs/ARCHITECTURE.md` ("Delivery").
 Milestone: "Landing page" (#7).
@@ -18,7 +18,8 @@ Milestone: "Landing page" (#7).
 ## Addresses
 
 - L4 The landing lives at `ascendlift.app` (`www` redirects to it). The domain is the landing's only: the app gets no
-  address on it (D137). Every page is `noindex` until the owner opens the site to search engines (#154).
+  address on it (D137). Search engines may index the site on
+  that address only; previews and the project's `*.vercel.app` addresses are `noindex`.
 - L5 The current app host (`*.vercel.app`) keeps serving the app as it does today, stays up after the app reaches the
   stores, and is never redirected: installed
   home-screen apps and data on the device are tied to that address. People who use the app today never meet the
