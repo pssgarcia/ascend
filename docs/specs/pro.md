@@ -415,8 +415,11 @@ Buying **[in effect; no real gateway yet, so the app answers that payments are n
   of the selection criteria). Candidates: Asaas and AbacatePay first, then Pagar.me and Mercado Pago. The choice
   depends on the CNPJ. Pix Automático needs a CNPJ active for at least 6 months (Asaas's requirement, reported as a
   Central Bank rule), so a launch before that has the monthly plan by card only.
-- Stores: the model accepts App Store and Play Store as subscription sources, but purchases are not validated in this
-  phase. Before publishing to the stores, check the rules in force (Apple 3.1.3(b), CADE decisions, Play Billing).
+- **Pro is sold through Google Play and the App Store (D138).** The model accepts both as subscription sources; buying
+  through them and validating their purchases are not built yet. The gateway above was the plan before D138.
+- To decide before building it (#52), because the stores run the charge: whether the annual renews by itself, the
+  installments, who handles the 7-day refund, the trial and the founder price. Until then 3.4 and 3.9 describe the
+  gateway rules. Check the store rules in force before publishing (Apple 3.1.3(b), CADE decisions, Play Billing).
 
 ## 3.8 Legal requirements (before real charging) **[launch target]**
 
@@ -426,25 +429,25 @@ Buying **[in effect; no real gateway yet, so the app answers that payments are n
 - Account deletion available in the app.
 - Cancellation and refund policy (3.4) and the founder price and bonus rules in the terms.
 
-## 3.9 Price, annual plan and pricing card (D115–D117)
+## 3.9 Price, annual plan and pricing card (D115–D117, D138)
 
 | | Monthly | Annual |
 |---|---|---|
-| Price | R$ 14,90/month | R$ 99,90/year (R$ 8,33/month, ~44% off) |
+| Price | R$ 19,90/month | R$ 139,90/year (R$ 11,66/month, 41% off) |
 | Payment | Recurring card or Pix Automático | Upfront Pix or card in up to 12 interest-free installments |
 | Renewal | Automatic | None: the person buys the next year (D134) |
-| Founder price | — | Bought during the launch period: R$ 99,90 for the next years too, while each is bought before the current one ends |
+| Founder price | — | Bought during the launch period: R$ 139,90 for the next years too, while each is bought before the current one ends |
 | "Founding member" badge | — | Yes (same rule as the founder price) |
 | Question bonus | — | 100 per year (2.1) |
 
-Prices are in the server's plan **[in effect]**; charging is a **[launch target]**. The price is a starting point,
+Prices are in the server's plan **[in effect]**, and the store products must carry the same ones (D138); charging is a **[launch target]**. The price is a starting point,
 revisited after measuring the real cost per Pro user. The end of the founder period is set at launch and must be real
 (a published date); until it is set, nobody is a founder. The server applies the founder price and badge. **[in effect on
 the server]**
 
 Pricing card **[in effect]**:
-- Annual **preselected**, labeled "Best value", price shown as "R$ 8,33/month" with "R$ 99,90 per year" below,
-  "Save 44%" and the benefits (+100 bonus questions; founder price and badge only while there is a founder period, with
+- Annual **preselected**, labeled "Best value", price shown as "R$ 11,66/month" with "R$ 139,90 per year" below,
+  "Save 41%" and the benefits (+100 bonus questions; founder price and badge only while there is a founder period, with
   its date).
 - Monthly below it, not highlighted.
 - For someone who can still try Pro, the trial is the main button and subscribing the second one.
