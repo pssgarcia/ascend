@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { TabList, TabSlot, TabTrigger, Tabs } from "expo-router/ui";
 import React from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
@@ -10,6 +10,7 @@ import { loadProfileData, PROFILE_DATA_KEY } from "../../src/screens/Profile";
 import { loadTrainData, TRAIN_DATA_KEY } from "../../src/screens/Train";
 import { useWide } from "../../src/core/device";
 import { namePromptDismissed, useCloud } from "../../src/core/CloudProvider";
+import { pendingShared } from "../../src/core/sharedWorkout";
 import { useProNotice } from "../../src/core/proNotice";
 import { useSession } from "../../src/core/SessionProvider";
 import { prefetchExerciseMedia } from "../../src/illustrations/exerciseMedia";
@@ -64,16 +65,21 @@ const TabButton = React.forwardRef<View, { label: string; icon: IconName; isFocu
  */
 function NamePrompt() {
   const router = useRouter();
+  const pathname = usePathname();
   const cloud = useCloud();
   const { profile } = useApp();
   const shown = React.useRef(false);
+  const onTabs = TABS.some((tab) => tab.href === pathname);
   const missing = !!cloud.email && cloud.status === "idle" && !!cloud.lastSyncAt && !profile.displayName && !cloud.accountName;
   React.useEffect(() => {
-    if (shown.current || !missing || namePromptDismissed()) return;
-    shown.current = true;
-    const id = setTimeout(() => router.push("/your-name"), 600);
+    // Someone on the way to a shared workout they wanted to keep (#72) is asked when they come back to the tabs.
+    if (shown.current || !missing || !onTabs || namePromptDismissed() || pendingShared()) return;
+    const id = setTimeout(() => {
+      shown.current = true;
+      router.push("/your-name");
+    }, 600);
     return () => clearTimeout(id);
-  }, [missing, router]);
+  }, [missing, onTabs, router]);
   return null;
 }
 

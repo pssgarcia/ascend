@@ -1,11 +1,11 @@
 import "../src/core/polyfills";
 import { useFonts } from "expo-font";
-import { Stack, useSegments } from "expo-router";
+import { Stack, usePathname, useSegments } from "expo-router";
 import React, { useEffect } from "react";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "../src/core/AppProvider";
-import { CloudProvider } from "../src/core/CloudProvider";
+import { CloudProvider, useCloud } from "../src/core/CloudProvider";
 import { EntitlementProvider } from "../src/core/EntitlementProvider";
 import { useWide } from "../src/core/device";
 import { CrashOverlay, CrashScreen, installCrashReport, useReportRenderError } from "../src/core/crashReport";
@@ -49,9 +49,12 @@ function ScreenTracker() {
  */
 function Shell({ children }: { children: React.ReactNode }) {
   const wide = useWide();
+  const { email } = useCloud();
+  // A visitor without an account opened the link of a shared workout (#72): the app's menu is not theirs yet.
+  const visitor = usePathname().startsWith("/t/") && !email;
   return (
     <View style={{ flex: 1, flexDirection: "row" }}>
-      {wide ? <SideNav /> : null}
+      {wide && !visitor ? <SideNav /> : null}
       <View style={{ flex: 1 }}>{children}</View>
     </View>
   );

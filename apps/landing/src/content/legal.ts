@@ -27,7 +27,7 @@ export const privacy: LegalPage = {
   title: "Política de privacidade",
   description: "Quais dados o Ascend guarda, para que servem, com quem são compartilhados e como apagar tudo.",
   lead: "O Ascend guarda o que você registra para mostrar o seu progresso. Não vendemos os seus dados e não usamos anúncios.",
-  updated: "19 de dezembro de 2026",
+  updated: "23 de dezembro de 2026",
   sections: [
     {
       id: "dados",
@@ -95,6 +95,7 @@ export const privacy: LegalPage = {
           ],
         },
         "O banco de dados fica nos Estados Unidos, e outros fornecedores também podem processar dados fora do Brasil. Fora desses serviços, só entregamos dados se a lei obrigar.",
+        "Quando você compartilha um treino pelo app, ele cria uma página com um link. Quem tiver o link vê o seu primeiro nome, a data, os exercícios, as séries e as cargas daquele treino, sem precisar de conta. A página não mostra anotações, outros treinos nem o seu e-mail, e sai do ar quando você exclui o treino ou a conta.",
       ],
     },
     {

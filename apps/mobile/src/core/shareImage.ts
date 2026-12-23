@@ -88,11 +88,14 @@ export function opensShareSheet(): boolean {
   return navigator.canShare({ files: [new File([""], FILE_NAME, { type: "image/png" })] });
 }
 
+/** Whether a text can go along with the picture. */
+export const sharesText = true;
+
 /** Must run right from the tap: Safari refuses the share sheet after waiting for something else. */
-export async function sharePicture(picture: SharePicture): Promise<void> {
+export async function sharePicture(picture: SharePicture, text?: string): Promise<void> {
   if (opensShareSheet()) {
     try {
-      await navigator.share({ files: [picture] });
+      await navigator.share({ files: [picture], ...(text ? { text } : {}) });
     } catch (e) {
       // The person closed the share sheet.
       if ((e as Error).name !== "AbortError") throw e;
@@ -113,9 +116,40 @@ function downloadPicture(picture: SharePicture): void {
 
 /** On an iPhone the way to save a picture is "Save Image" in the share sheet; an installed app has no downloads. */
 export async function savePicture(picture: SharePicture): Promise<void> {
-  const ios = detectInstallEnv(navigator.userAgent, navigator.maxTouchPoints).platform === "ios";
-  if (ios) await sharePicture(picture);
+  if (platform() === "ios") await sharePicture(picture);
   else downloadPicture(picture);
+}
+
+export type ShareApp = "Instagram" | "WhatsApp" | "X";
+
+const platform = () => detectInstallEnv(navigator.userAgent, navigator.maxTouchPoints).platform;
+/** A computer has no Instagram to open. */
+export const shareApps = (): ShareApp[] => (typeof navigator === "undefined" || platform() === "desktop" ? ["WhatsApp", "X"] : ["Instagram", "WhatsApp", "X"]);
+
+/** On an iPhone, an https address opened from the home-screen app stays in a browser inside it; the app's own scheme leaves. */
+export function appAddress(app: ShareApp, text: string, on: "ios" | "android" | "desktop"): string {
+  const q = encodeURIComponent(text);
+  if (app === "Instagram") return "instagram://story-camera";
+  if (app === "WhatsApp") return on === "desktop" ? `https://wa.me/?text=${q}` : `whatsapp://send?text=${q}`;
+  return on === "ios" ? `twitter://post?message=${q}` : `https://x.com/intent/post?text=${q}`;
+}
+
+/**
+ * Opens the app itself. A web page cannot attach a file there, so the picture goes on the clipboard, to be pasted. The
+ * copy comes first: Safari only allows it right from the tap. `ready` is the page of the link being created: a phone may
+ * freeze this app as soon as the other one opens, so it gets a moment to finish.
+ */
+export async function openShareApp(app: ShareApp, picture: SharePicture, text: string, ready?: Promise<unknown>): Promise<{ copied: boolean }> {
+  const copied = await navigator.clipboard.write([new ClipboardItem({ "image/png": picture })]).then(() => true, () => false);
+  const on = platform();
+  const address = appAddress(app, text, on);
+  if (on === "desktop") {
+    window.open(address, "_blank", "noopener");
+    return { copied };
+  }
+  await Promise.race([ready, new Promise((done) => setTimeout(done, 2000))]);
+  window.location.href = address;
+  return { copied };
 }
 
 /** Missing where the app cannot reach the clipboard. */

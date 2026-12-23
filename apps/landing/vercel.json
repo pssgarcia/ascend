@@ -1,5 +1,6 @@
 {
   "cleanUrls": true,
+  "redirects": [{ "source": "/t/:token", "destination": "https://ascend-one-amber.vercel.app/t/:token", "permanent": false }],
   "headers": [
     {
       "source": "/(.*)",

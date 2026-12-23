@@ -15,10 +15,10 @@ import { telemetry } from "./telemetry";
 
 /** "foreign": the data on this phone belongs to another account; nothing syncs until the user chooses. */
 export type SyncStatus = "off" | "signed_out" | "idle" | "syncing" | "error" | "foreign";
-export type SignupSource = "landing";
+export type SignupSource = "landing" | "workout";
 
 /** The `from` query parameter of a sign-up address, when it names a known source. */
-export const signupSourceFrom = (from: unknown): SignupSource | undefined => (from === "landing" ? "landing" : undefined);
+export const signupSourceFrom = (from: unknown): SignupSource | undefined => (from === "landing" || from === "workout" ? from : undefined);
 
 export interface SignOutOptions {
   /** Erase even when the last sync fails: the user accepted losing the changes that are not in the account. */

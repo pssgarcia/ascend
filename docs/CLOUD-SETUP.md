@@ -63,6 +63,7 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
    - **0023**: what the plan screens read (offers, refund window, trial use). Nothing to set up.
    - **0024**: weekly summary (D136). Nothing to set up: `/api/summary` uses the coach's settings (`TUTOR_*`,
      `SUPABASE_URL`, `SUPABASE_ANON_KEY`).
+   - **0026**: link of a shared workout (D139). Nothing to set up.
 2a. **Migrations from CI (#122, D126).** GitHub → Settings → Environments → `production` → secrets:
    - `SUPABASE_DB_URL`: Supabase → Connect → **Session pooler** connection string (GitHub runners have no IPv6, so
      not the direct connection), user `postgres.<project-ref>`, with the database password.

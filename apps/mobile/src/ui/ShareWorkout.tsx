@@ -1,11 +1,14 @@
 import { routineEvolution, type CompletedWorkout } from "@ascend/domain";
+import * as Crypto from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Svg, { Defs, G, Image as SvgImage, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { errorMessage, useApp, useData } from "../core/AppProvider";
+import { useCloud } from "../core/CloudProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
-import { copyText, makePicture, opensShareSheet, savePicture, sharePicture, type SharePicture } from "../core/shareImage";
+import { copyText, makePicture, openShareApp, opensShareSheet, savePicture, shareApps, sharePicture, sharesText, type ShareApp, type SharePicture } from "../core/shareImage";
+import { publishWorkout, sharedWorkoutUrl } from "../core/sharedWorkout";
 import { t } from "../i18n";
 import { shareDeckOf, type ShareCard } from "../lib/shareCards";
 import { AppIcon } from "./appIcons";
@@ -74,6 +77,8 @@ export function ShareWorkout({ workout, visible, onClose }: { workout: Completed
 
 function ShareForm({ workout }: { workout: CompletedWorkout }) {
   const { profile, toast } = useApp();
+  const { email, syncNow } = useCloud();
+  const [token] = useState(() => Crypto.randomUUID());
   const { entitlement } = useEntitlement();
   const pro = !!entitlement?.proAvailable && entitlement.features.fullPostWorkoutSummary;
   const { data: deck } = useData(async (rt) => {
@@ -81,7 +86,7 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
     return shareDeckOf(all, workout, profile, pro ? routineEvolution(all, workout) : undefined);
   }, [workout.id, pro]);
   // The choices below the pictures must fit on a small phone too.
-  const height = Math.round(Math.max(220, Math.min(360, useWindowDimensions().height * 0.4)));
+  const height = Math.round(Math.max(220, Math.min(340, useWindowDimensions().height * 0.36)));
   const pictureWidth = (height * CARD_WIDTH) / CARD_HEIGHT;
   const step = pictureWidth + space.md;
   const [width, setWidth] = useState(0);
@@ -135,7 +140,28 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
       toast(errorMessage(e), "error");
     }
   };
-  const send = () => void run(() => sharePicture(picture!));
+  // Everything here must start right from the tap, so the link goes out while its page is being created.
+  const publish = (): { link: string; ready: Promise<unknown> } | undefined => {
+    if (!email || (typeof navigator !== "undefined" && navigator.onLine === false)) return undefined;
+    const ready = publishWorkout(token, workout.id, deck!.facts).then(
+      () => void syncNow(),
+      () => toast(t("The link could not be created. Share it again."), "error"),
+    );
+    return { link: sharedWorkoutUrl(token), ready };
+  };
+  const message = (link = "https://ascendlift.app") => `${t("See my workout on Ascend!")}\n${link}`;
+  const openApp = (app: ShareApp) => {
+    const page = app === "Instagram" ? undefined : publish();
+    void run(async () => {
+      const { copied } = await openShareApp(app, picture!, message(page?.link), page?.ready);
+      if (copied) toast(t("Picture copied. Paste it in {app}.", { app }));
+    });
+  };
+  const more = () => {
+    const page = sharesText ? publish() : undefined;
+    void run(() => sharePicture(picture!, page && message(page.link)));
+  };
+  const copy = () => void run(() => copyText!(`${deck!.text}\n${publish()?.link ?? "ascendlift.app"}`), t("Text copied."));
 
   return (
     <View style={{ gap: space.md }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -179,19 +205,16 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
         <Swatch label={t("My photo")} on={backdrop === "photo"} icon="camera" onPress={() => void pickPhoto()} />
         <Swatch label={t("No background")} on={backdrop === "none"} icon="layers" onPress={() => setBackdrop("none")} />
       </Row>
-      <Row gap={0} style={{ justifyContent: "space-evenly", alignItems: "flex-start", opacity: picture ? 1 : 0.5 }}>
-        {opensShareSheet() ? (
-          <>
-            <AppIcon app="Instagram" disabled={!picture} onPress={send} />
-            <AppIcon app="WhatsApp" disabled={!picture} onPress={send} />
-            <AppIcon app="X" disabled={!picture} onPress={send} />
-          </>
-        ) : null}
+      <Row gap={space.xl} style={{ justifyContent: "center", alignItems: "flex-start", opacity: picture ? 1 : 0.5 }}>
+        {shareApps().map((app) => <AppIcon key={app} app={app} disabled={!picture} onPress={() => openApp(app)} />)}
+      </Row>
+      <Row gap={space.xl} style={{ justifyContent: "center", alignItems: "flex-start", opacity: picture ? 1 : 0.5 }}>
+        {opensShareSheet() ? <Action icon="share" label={t("Other apps")} disabled={!picture} onPress={more} /> : null}
         <Action icon="download" label={t("Download")} disabled={!picture} onPress={() => void run(() => savePicture(picture!))} />
-        {copyText ? <Action icon="copy" label={t("Copy text")} disabled={!deck} onPress={() => void run(() => copyText!(deck!.text), t("Text copied."))} /> : null}
+        {copyText ? <Action icon="copy" label={t("Copy text")} disabled={!deck} onPress={copy} /> : null}
       </Row>
       <T v="small" color={colors.muted} style={{ textAlign: "center" }}>
-        {backdrop === "none" ? t("With no background, the picture is made to be placed over a photo or a video.") : t("The picture is made on your device. Your photo is not sent to Ascend.")}
+        {backdrop === "photo" ? t("The picture is made on your device. Your photo is not sent to Ascend.") : t("The app opens with the picture copied: just paste it.")}
       </T>
     </View>
   );
@@ -208,11 +231,11 @@ function Swatch({ label, on, color, icon, onPress }: { label: string; on: boolea
   );
 }
 
-function Action({ icon, label, disabled, onPress }: { icon: "download" | "copy"; label: string; disabled: boolean; onPress: () => void }) {
+function Action({ icon, label, disabled, onPress }: { icon: "share" | "download" | "copy"; label: string; disabled: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ alignItems: "center", gap: 6, width: 64, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-      <View style={{ width: 60, height: 60, borderRadius: 14, backgroundColor: colors.surface3, alignItems: "center", justifyContent: "center" }}>
-        <Icon name={icon} size={26} color={colors.text} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ alignItems: "center", gap: 6, width: 72, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+      <View style={{ width: 60, height: 48, borderRadius: 14, backgroundColor: colors.surface3, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={icon} size={24} color={colors.text} />
       </View>
       <T v="small" style={{ textAlign: "center" }}>{label}</T>
     </Pressable>

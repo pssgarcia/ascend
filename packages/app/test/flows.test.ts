@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { serializeSession, type IdGenerator } from "@ascend/domain";
+import { serializeSession, type CompletedWorkout, type IdGenerator } from "@ascend/domain";
 import { createMemoryStorage } from "@ascend/storage";
 import { createAppServices } from "../src";
 
@@ -30,6 +30,39 @@ async function doSet(app: ReturnType<typeof setup>["app"], clock: Clock, i: numb
   clock.advance(60);
   return app.session.complete(i, j, true);
 }
+
+describe("keeping a shared workout", () => {
+  const shared = (exercises: Array<{ exerciseId: string; name: string }>) =>
+    ({
+      id: "t", title: "Push", notes: "", startedAt: 1, endedAt: 2, createdAt: 2, durationSeconds: 1, schemaVersion: 1,
+      exercises: exercises.map((e) => ({
+        exercise: { ...e, kind: "weight_reps", equipment: "machine", primaryMuscle: "chest", secondaryMuscles: [] },
+        restSeconds: 60, notes: "", sets: [{ type: "normal", weightKg: 80, reps: 8 }],
+      })),
+    }) as CompletedWorkout;
+
+  it("keeps the exercises, sets and reps, never the other person's loads", async () => {
+    const { app } = setup();
+    const r = await app.routines.createFromShared(shared([{ exerciseId: BENCH, name: "Bench Press" }]), "Push");
+    expect(r.exercises.map((e) => [e.exerciseId, e.restSeconds, e.sets.map((s) => s.target)])).toEqual([[BENCH, 60, [{ reps: 8 }]]]);
+  });
+
+  it("creates an exercise only the other person had, once", async () => {
+    const { app, storage } = setup();
+    const w = shared([{ exerciseId: "custom:theirs", name: "Chest Thing" }, { exerciseId: "custom:theirs", name: "Chest Thing" }]);
+    const first = await app.routines.createFromShared(w, "A");
+    const again = await app.routines.createFromShared(w, "B");
+    const mine = await storage.exercises.list();
+    expect(mine.map((e) => e.name)).toEqual(["Chest Thing"]);
+    expect([...first.exercises, ...again.exercises].map((e) => e.exerciseId)).toEqual(Array(4).fill(mine[0]!.id));
+  });
+
+  it("leaves nothing behind when the routine is refused", async () => {
+    const { app, storage } = setup();
+    await expect(app.routines.createFromShared(shared([{ exerciseId: "custom:x", name: "Thing" }]), "  ")).rejects.toThrow();
+    expect(await storage.exercises.list()).toEqual([]);
+  });
+});
 
 describe("end-to-end workout flows", () => {
   it("empty workout: log, finish, appear in history, clear the draft", async () => {
