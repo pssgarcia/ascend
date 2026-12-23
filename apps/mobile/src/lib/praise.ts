@@ -30,13 +30,14 @@ const isMilestone = (n: number) => n === 10 || n === 25 || (n > 0 && n % 50 === 
 export function praiseFor({ workouts, fromRoutine, previousAt, comparisons, heaviest }: PraiseFacts): Praise {
   if (workouts === 1) return { title: t("Your first workout is done!"), body: t("This is where it starts. From here on, you race against yourself."), big: true };
   if (isMilestone(workouts)) return { title: t("{n} workouts done!", { n: workouts }), body: t("One at a time. This is what consistency looks like."), big: true };
-  if (heaviest) return { title: t("You have never lifted this much!"), body: t("{exercise}: {weight}, the heaviest you have logged.", heaviest), big: true };
-
   const better = comparisons.filter(isBetter).length;
+  const mostWentUp = better > 0 && better * 2 >= comparisons.length;
+  if (heaviest) return { title: mostWentUp ? t("You have never trained as well as today!") : t("New weight record!"), body: t("{exercise}: {weight}, the heaviest you have logged.", heaviest), big: true };
+
   if (better > 1 && better === comparisons.length) return { title: t("You beat yourself in everything!"), body: t("Not one exercise stayed where it was."), big: true };
   if (better > 0 && previousAt !== undefined) {
     const date = fmtDate(previousAt, { day: "numeric", month: "long" });
-    if (better * 2 >= comparisons.length) return { title: t("You came back better!"), body: tn(better, "You went further in {n} exercise than on {date}. This is how strength is built.", "You went further in {n} exercises than on {date}. This is how strength is built.", { date }), big: false };
+    if (mostWentUp) return { title: t("You came back better!"), body: tn(better, "You went further in {n} exercise than on {date}. This is how strength is built.", "You went further in {n} exercises than on {date}. This is how strength is built.", { date }), big: false };
     return { title: t("One more step forward!"), body: tn(better, "You went further in {n} exercise than on {date}, and every rep counts.", "You went further in {n} exercises than on {date}, and every rep counts.", { date }), big: false };
   }
   if (comparisons.length > 0) return { title: t("You showed up, and that counts."), body: t("Not every workout goes up. The ones who get there are the ones who come back."), big: false };

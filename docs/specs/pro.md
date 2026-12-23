@@ -239,7 +239,8 @@ The end-of-workout screen shows, **without AI**:
 
 **Free (basic):**
 - Praise first, one line the log can prove, the rarest first: the first workout ever, a milestone (10, 25 and every 50
-  workouts), the heaviest load ever logged in an exercise, every compared exercise above last time, at least half of
+  workouts), the heaviest load ever logged in an exercise (called the best
+  workout so far only when at least half of the exercises went up too), every compared exercise above last time, at least half of
   them, some of them. A workout with nothing above the last one is told so kindly, never as a win.
 - How many of the compared exercises beat the last workout, counted up one by one with a light vibration; left out when
   none did. Duration, sets and volume are one line.

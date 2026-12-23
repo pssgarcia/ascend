@@ -24,6 +24,12 @@ describe("praise", () => {
     expect(one).toEqual({ title: "One more step forward!", body: "You went further in 1 exercise than on December 16, and every rep counts.", big: false });
   });
 
+  it("calls it the best workout only when most exercises went up with the record", () => {
+    const heaviest = { exercise: "Squat", weight: "100 kg" };
+    expect(praiseFor(facts({ heaviest, comparisons: c("more_load", "more_reps", "same") })).title).toBe("You have never trained as well as today!");
+    expect(praiseFor(facts({ heaviest, comparisons: c("more_load", "below", "below") })).title).toBe("New weight record!");
+  });
+
   it("does not dress up a workout below the last one", () => {
     expect(praiseFor(facts({ comparisons: c("below", "same") }))).toMatchObject({ title: "You showed up, and that counts.", big: false });
   });

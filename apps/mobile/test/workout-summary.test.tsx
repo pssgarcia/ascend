@@ -80,7 +80,7 @@ describe("workout summary", () => {
 
   it("celebrates a load never lifted before", async () => {
     await show(today, [last]);
-    expect(await screen.findByText("You have never lifted this much!")).toBeTruthy();
+    expect(await screen.findByText("You have never trained as well as today!")).toBeTruthy();
     expect(screen.getByText("Bench Press (Barbell): 62.5 kg, the heaviest you have logged.")).toBeTruthy();
     expect(await screen.findByTestId("confetti", { includeHiddenElements: true })).toBeTruthy();
   });
@@ -88,7 +88,7 @@ describe("workout summary", () => {
   it("keeps the words and drops the movement with reduced motion", async () => {
     jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
     await show(today, [last]);
-    expect(await screen.findByText("You have never lifted this much!")).toBeTruthy();
+    expect(await screen.findByText("You have never trained as well as today!")).toBeTruthy();
     expect(await screen.findByText("1")).toBeTruthy();
     expect(screen.queryByTestId("confetti", { includeHiddenElements: true })).toBeNull();
   });
