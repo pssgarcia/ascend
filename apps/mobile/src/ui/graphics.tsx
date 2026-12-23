@@ -49,6 +49,7 @@ const PATHS = {
   ruler: "M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2",
   server: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
   database: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  lock: "M7 11V8a5 5 0 0110 0v3M5 11h14v9H5z",
   medal: "M8 3l4 6 4-6M12 21a6 6 0 100-12 6 6 0 000 12zM12 13v4",
   caretDown: "M6 9l6 6 6-6z",
   caretRight: "M9 6l6 6-6 6z",
@@ -158,6 +159,25 @@ export function LineChart({
         <Circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={i === points.length - 1 ? 4.5 : 2.5} fill={color} />
       ))}
       <SvgText x={sx(last.x)} y={sy(last.y) - 9} fill={colors.text} fontSize={11} fontFamily={FONT_FILES[700]} textAnchor="end">{formatY(last.y)}</SvgText>
+    </Svg>
+  );
+}
+
+/** A bare curve with the area under it: the shape is the message, so no axes or values. */
+export function TrendCurve({ values, height = 96, color = colors.accent }: { values: number[]; height?: number; color?: string }) {
+  const width = 320;
+  const pad = 8;
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  const x = (i: number) => pad + (i / Math.max(1, values.length - 1)) * (width - 2 * pad);
+  const y = (v: number) => pad + (1 - (v - min) / span) * (height - 2 * pad);
+  const line = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  const last = values.length - 1;
+  return (
+    <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Path d={`M${line.join("L")}L${x(last)},${height}L${x(0)},${height}Z`} fill={color} opacity={0.16} />
+      <Polyline points={line.join(" ")} fill="none" stroke={color} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+      <Circle cx={x(last)} cy={y(values[last]!)} r={6} fill={color} />
     </Svg>
   );
 }

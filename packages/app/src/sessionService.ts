@@ -35,6 +35,7 @@ import {
   type ActiveSession,
   type CompletedWorkout,
   type FinishWarning,
+  type HistoryIndex,
   type Program,
   type Routine,
   type SessionContext,
@@ -136,6 +137,14 @@ export class SessionService {
     if (!routine || routine.archived) return { session: await this.save(startEmptySession(ctx)), fellBackToEmpty: true };
     const seed = routineToSeed(routine, await this.exercises.resolver(), source.program);
     return { session: await this.save(startSessionFromRoutine(seed, ctx)), fellBackToEmpty: false };
+  }
+
+  /** The session a routine would start now, without starting it, and the history its placeholders come from. */
+  async preview(routineId: string): Promise<{ routine: Routine; session: ActiveSession; history: HistoryIndex } | undefined> {
+    const routine = await this.routines.get(routineId);
+    if (!routine || routine.archived) return undefined;
+    const ctx = await this.context();
+    return { routine, session: startSessionFromRoutine(routineToSeed(routine, await this.exercises.resolver()), ctx), history: ctx.history };
   }
 
   /** Discards the draft (SPEC S12). */

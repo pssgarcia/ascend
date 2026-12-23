@@ -127,8 +127,11 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   add the profile bodyweight when known; assisted kinds subtract the assistance from it.
 - A3 Record types: heaviest weight, best reps, best set volume, best estimated 1RM, longest duration, longest distance,
   most floors, most steps, each available only for the exercise kinds it fits. Warm-ups are excluded unless the profile
-  counts them. A cluster set never sets a 1RM, best-volume or best-reps record (its reps include rests) but can hold the
-  heaviest weight. Records are derived from history, never stored as truth.
+  counts them. A bodyweight exercise holds best reps with its sets without added weight. A cluster set never sets a 1RM, best-volume or best-reps record (its reps include rests) but can hold the
+  heaviest weight. Records are derived from history, never stored as truth. Estimated 1RM and best set volume are
+  calculated, not something the person did, and rise with almost every extra rep: they feed the exercise chart, the
+  statistics and the growth of a routine, and are never shown or counted as a record (badge during the workout, saved
+  workout, record counts, the exercise's records, end-of-workout summary).
 - A4 Live record badge during a workout: there must already be a stored best of that type (a first-ever lift is not a
   record); the set must beat it by more than 0.0075; no other completed set of the workout may already beat it; only
   the first qualifying set is flagged; never while editing a saved workout.

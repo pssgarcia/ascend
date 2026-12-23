@@ -124,7 +124,7 @@ describe("A4 live PR detection", () => {
     let t = updateSetValues(s, 0, 0, { weightKg: 102.5, reps: 5 });
     t = setCompleted(t, 0, 0, true, ctx).session;
     const hits = detectLivePRs(t, 0, 0, stored);
-    expect(hits.map((h) => h.type).sort()).toEqual(["best_1rm", "best_volume", "best_weight"]);
+    expect(hits.map((h) => h.type).sort()).toEqual(["best_weight"]);
     expect(hits.find((h) => h.type === "best_weight")).toMatchObject({ newValue: 102.5, oldValue: 100 });
   });
 
@@ -240,13 +240,13 @@ describe("workoutRecordCounts", () => {
     const ws = [
       workout({ id: "a", endedAt: 100, exercises: [lift(bench, [{ weightKg: 80, reps: 5 }])] }),
       workout({ id: "b", endedAt: 200, exercises: [lift(bench, [{ weightKg: 80, reps: 5 }])] }), // equal: no record
-      workout({ id: "c", endedAt: 300, exercises: [lift(bench, [{ weightKg: 85, reps: 5 }]), lift(squat, [{ weightKg: 100, reps: 5 }])] }), // bench: weight, volume, 1RM
+      workout({ id: "c", endedAt: 300, exercises: [lift(bench, [{ weightKg: 85, reps: 5 }]), lift(squat, [{ weightKg: 100, reps: 5 }])] }), // bench: weight
       workout({ id: "d", endedAt: 400, deleted: true, exercises: [lift(bench, [{ weightKg: 200, reps: 5 }])] }),
     ];
     const counts = workoutRecordCounts(ws);
     expect(counts.get("a")).toBe(0);
     expect(counts.get("b")).toBe(0);
-    expect(counts.get("c")).toBe(3);
+    expect(counts.get("c")).toBe(1);
     expect(counts.has("d")).toBe(false);
   });
 });
@@ -260,11 +260,29 @@ describe("workoutSetRecords", () => {
       workout({ id: "c", endedAt: 300, exercises: [lift(bench, [{ weightKg: 60, reps: 10 }, { weightKg: 85, reps: 5 }]), lift(squat, [{ weightKg: 100, reps: 5 }])] }),
     ];
     const marks = workoutSetRecords(ws, "c");
-    expect(marks.get("0:0")).toEqual(["best_volume"]); // 60 x 10 = 600 beats 400
-    expect([...(marks.get("0:1") ?? [])].sort()).toEqual(["best_1rm", "best_weight"]);
+    expect(marks.has("0:0")).toBe(false); // more volume (600 beats 400) is not a record
+    expect(marks.get("0:1")).toEqual(["best_weight"]);
     expect(marks.has("1:0")).toBe(false); // first time squat is logged
     expect(workoutSetRecords(ws, "a").size).toBe(0);
     const total = [...marks.values()].reduce((n, v) => n + v.length, 0);
     expect(total).toBe(workoutRecordCounts(ws).get("c"));
+  });
+});
+
+describe("celebrated records", () => {
+  const before = (exercise: typeof bench, set: { weightKg?: number; reps: number }) => workout({ id: "a", endedAt: 100, exercises: [lift(exercise, [set])] });
+  const after = (exercise: typeof bench, set: { weightKg?: number; reps: number }) => workout({ id: "b", endedAt: 200, exercises: [lift(exercise, [set])] });
+
+  it("one more rep at the same load is not a record, though the estimated 1RM for the charts goes up", () => {
+    const ws = [before(bench, { weightKg: 20, reps: 8 }), after(bench, { weightKg: 20, reps: 9 })];
+    expect(workoutSetRecords(ws, "b").size).toBe(0);
+    expect(workoutRecordCounts(ws).get("b")).toBe(0);
+    expect(computeRecords(ws, "bench").best_1rm).toMatchObject({ workoutId: "b" });
+  });
+
+  it("more reps without added weight is a record on a bodyweight exercise; reps with weight are not compared", () => {
+    const pullup = { ...bench, exerciseId: "pullup", kind: "bodyweight_reps" as const };
+    expect(workoutSetRecords([before(pullup, { reps: 10 }), after(pullup, { reps: 12 })], "b").get("0:0")).toEqual(["best_reps"]);
+    expect(workoutSetRecords([before(pullup, { weightKg: 10, reps: 5 }), after(pullup, { weightKg: 10, reps: 6 })], "b").size).toBe(0);
   });
 });

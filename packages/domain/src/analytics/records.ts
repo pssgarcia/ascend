@@ -21,7 +21,7 @@ export const PR_SUPPORT: Readonly<Record<PRType, readonly ExerciseKind[]>> = {
   best_weight: ["weight_reps", "bodyweight_reps", "short_distance_weight", "weight_duration"],
   best_volume: ["weight_reps", "bodyweight_reps", "short_distance_weight", "weight_duration"],
   best_1rm: ["weight_reps"],
-  best_reps: ["bodyweight_assisted_reps", "reps_only"],
+  best_reps: ["bodyweight_assisted_reps", "reps_only", "bodyweight_reps"],
   best_distance: ["distance_duration", "short_distance_weight"],
   best_duration: ["distance_duration", "duration", "weight_duration", "floors_duration", "steps_duration"],
   most_floors: ["floors_duration"],
@@ -30,6 +30,14 @@ export const PR_SUPPORT: Readonly<Record<PRType, readonly ExerciseKind[]>> = {
 
 export function supportedPRTypes(kind: ExerciseKind): PRType[] {
   return PR_TYPES.filter((t) => PR_SUPPORT[t].includes(kind));
+}
+
+/**
+ * The records the app celebrates and counts (SPEC A3): things the person did. Estimated 1RM and set volume are
+ * calculated and rise with almost every extra rep, so they feed charts and statistics but are never a badge.
+ */
+export function celebratedPRTypes(kind: ExerciseKind): PRType[] {
+  return supportedPRTypes(kind).filter((t) => t !== "best_1rm" && t !== "best_volume");
 }
 
 export interface RecordOptions extends VolumeOptions {
@@ -53,7 +61,8 @@ export function recordValue(type: PRType, exercise: ExerciseSnapshot, set: Compl
       v = set.weightKg !== undefined && set.reps !== undefined ? estimateOneRepMax(set.weightKg, set.reps, opts.estimator) : undefined;
       break;
     case "best_reps":
-      v = set.reps;
+      // With weight added the reps are not comparable with bare bodyweight sets.
+      v = exercise.kind === "bodyweight_reps" && set.weightKg ? undefined : set.reps;
       break;
     case "best_distance":
       v = set.distanceMeters;
@@ -145,7 +154,7 @@ export function detectLivePRs(
   const myKey = `${exerciseIndex}:${setIndex}`;
   const hits: LivePR[] = [];
 
-  for (const type of supportedPRTypes(exercise.kind)) {
+  for (const type of celebratedPRTypes(exercise.kind)) {
     const best = stored[type];
     if (!best) continue;
     const mine = recordValue(type, exercise, { type: set.type, ...set.values }, opts);
@@ -183,7 +192,7 @@ export function workoutRecordCounts(
     for (const ex of w.exercises) {
       for (const set of ex.sets) {
         if (set.type === "warmup" && !opts.includeWarmups) continue;
-        for (const type of supportedPRTypes(ex.exercise.kind)) {
+        for (const type of celebratedPRTypes(ex.exercise.kind)) {
           const v = recordValue(type, ex.exercise, set, opts);
           if (v === undefined) continue;
           const key = `${ex.exercise.exerciseId}|${type}`;
@@ -221,7 +230,7 @@ export function workoutSetRecords(
     for (const ex of w.exercises) {
       for (const set of ex.sets) {
         if (set.type === "warmup" && !opts.includeWarmups) continue;
-        for (const type of supportedPRTypes(ex.exercise.kind)) {
+        for (const type of celebratedPRTypes(ex.exercise.kind)) {
           const v = recordValue(type, ex.exercise, set, opts);
           if (v === undefined) continue;
           const key = `${ex.exercise.exerciseId}|${type}`;
@@ -234,7 +243,7 @@ export function workoutSetRecords(
   target.exercises.forEach((ex, ei) =>
     ex.sets.forEach((set, si) => {
       if (set.type === "warmup" && !opts.includeWarmups) return;
-      for (const type of supportedPRTypes(ex.exercise.kind)) {
+      for (const type of celebratedPRTypes(ex.exercise.kind)) {
         const v = recordValue(type, ex.exercise, set, opts);
         if (v === undefined) continue;
         const key = `${ex.exercise.exerciseId}|${type}`;

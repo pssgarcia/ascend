@@ -23,6 +23,8 @@ export * from "./exerciseNames";
 export * from "./planImport";
 export * from "./progression";
 export * from "./repGoal";
+export * from "./workoutComparison";
+export * from "./routineEvolution";
 export * from "./diet";
 export * from "./dietImport";
 export * from "./dietTables";
