@@ -17,19 +17,19 @@ beforeAll(async () => {
 beforeEach(async () => {
   user = await newUser(db);
   await db.query("insert into public.billing_customers (user_id, provider, provider_customer_id) values ($1, 'web_mock', $2)", [user, `cus_${user}`]);
-  await db.query("update public.plans set founder_until = null, prices = '{\"month\": 1490, \"year\": 9990}' where code = 'pro'");
+  await db.query("update public.plans set founder_until = null, prices = '{\"month\": 1990, \"year\": 13990}' where code = 'pro'");
 });
 
 const store = (state: Record<string, unknown>) =>
   as(db, "billing", async (tx) => (await tx.query<{ r: string }>("select public.reconcile_subscription('web_mock', $1::jsonb) as r", [JSON.stringify(state)])).rows[0]!.r);
 const monthly = (over: Record<string, unknown> = {}) =>
   store({
-    customer_id: `cus_${user}`, subscription_id: `sub_${user}`, kind: "recurring", plan: "pro", interval: "month", price_cents: 1490, status: "active",
+    customer_id: `cus_${user}`, subscription_id: `sub_${user}`, kind: "recurring", plan: "pro", interval: "month", price_cents: 1990, status: "active",
     current_period_start: days(-30), current_period_end: days(0), cancel_at_period_end: false, fetched_at: days(0), ...over,
   });
 const annual = (over: Record<string, unknown> = {}) =>
   store({
-    customer_id: `cus_${user}`, subscription_id: `pay_${user}`, kind: "one_time", plan: "pro", interval: "year", price_cents: 9990, status: "active",
+    customer_id: `cus_${user}`, subscription_id: `pay_${user}`, kind: "one_time", plan: "pro", interval: "year", price_cents: 13990, status: "active",
     paid_at: days(0), fetched_at: days(0), ...over,
   });
 
@@ -134,7 +134,7 @@ describe("annual bonus", () => {
 });
 
 describe("founder", () => {
-  const raisePrice = () => db.query("update public.plans set prices = '{\"month\": 1490, \"year\": 14990}' where code = 'pro'");
+  const raisePrice = () => db.query("update public.plans set prices = '{\"month\": 1990, \"year\": 17990}' where code = 'pro'");
   const price = async () => (await call("public.begin_checkout('year')")).price_cents;
 
   it("is an annual paid before the published end of the founder period", async () => {
@@ -153,7 +153,7 @@ describe("founder", () => {
     await db.query("update public.plans set founder_until = $1 where code = 'pro'", [days(-300)]);
     await annual({ paid_at: days(-350), fetched_at: days(-350) });
     await raisePrice();
-    expect(await price()).toBe(9990);
+    expect(await price()).toBe(13990);
     await annual({ subscription_id: `pay2_${user}` });
     const { rows } = await db.query<{ founder: boolean }>("select founder from public.subscriptions where user_id = $1", [user]);
     expect(rows.map((r) => r.founder)).toEqual([true, true]);
@@ -163,8 +163,8 @@ describe("founder", () => {
     await db.query("update public.plans set founder_until = $1 where code = 'pro'", [days(-300)]);
     await annual({ paid_at: days(-400), fetched_at: days(-400) });
     await raisePrice();
-    expect(await price()).toBe(14990);
-    await annual({ subscription_id: `pay2_${user}`, price_cents: 14990 });
+    expect(await price()).toBe(17990);
+    await annual({ subscription_id: `pay2_${user}`, price_cents: 17990 });
     expect((await plan()).founder).toBe(false);
   });
 });

@@ -240,7 +240,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
 `0022_billing_lifecycle.sql`, `0023_billing_app.sql`; `my_entitlement()` was last redefined in 0024):
 - `plans` (code, limits jsonb, features jsonb, prices jsonb; no policies). `free`: routines 5, no coach. `pro`:
   routines unlimited (null), `daily_coach` 10, `rolling_30d_coach` 150, `weekly_summary_retries` 1,
-  `annual_bonus_coach` 100; prices 1490 / 9990 cents.
+  `annual_bonus_coach` 100; prices 1990 / 13990 cents (0025).
 - `billing_customers`, `billing_events` (unique provider + event id): server only, no policies.
 - `subscriptions` (status pending | trialing | active | past_due | canceled | expired | refunded; interval; founder;
   period end; cancel at period end): each person may read their own rows; no client writes.

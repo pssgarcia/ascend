@@ -37,11 +37,11 @@ const mockOpenURL = jest.fn(async (_url: string) => true);
 jest.mock("react-native/Libraries/Linking/Linking", () => ({ __esModule: true, default: { openURL: (u: string) => mockOpenURL(u), addEventListener: () => ({ remove: () => {} }), getInitialURL: async () => null } }));
 
 const free = (over: object = {}, billing: object = {}) =>
-  parseEntitlement({ pro_available: true, plan: "free", status: "none", limits: { routines: 5 }, billing: { offers: { month: 1490, year: 9990 }, ...billing }, ...over });
+  parseEntitlement({ pro_available: true, plan: "free", status: "none", limits: { routines: 5 }, billing: { offers: { month: 1990, year: 13990 }, ...billing }, ...over });
 const paid = (over: object = {}, billing: object = {}) =>
   parseEntitlement({ pro_available: true, plan: "pro", status: "active", source: "web_mock", interval: "month", current_period_end: iso(20), features: { coach: true }, limits: { routines: null, daily_coach: 10 }, billing: { offers: { month: null, year: null }, renews: true, ...billing }, ...over });
 const trial = (left: number, coach_questions = 0) =>
-  parseEntitlement({ pro_available: true, plan: left > 0 ? "pro" : "free", status: left > 0 ? "trialing" : "none", source: left > 0 ? "trial" : null, current_period_end: left > 0 ? iso(left) : null, trial_used: true, trial: { ends_at: iso(left), coach_questions }, billing: { offers: { month: 1490, year: 9990 } } });
+  parseEntitlement({ pro_available: true, plan: left > 0 ? "pro" : "free", status: left > 0 ? "trialing" : "none", source: left > 0 ? "trial" : null, current_period_end: left > 0 ? iso(left) : null, trial_used: true, trial: { ends_at: iso(left), coach_questions }, billing: { offers: { month: 1990, year: 13990 } } });
 
 const kv = { get: (k: string) => mockKv.get(k) ?? null, set: (k: string, v: string) => void mockKv.set(k, v) };
 const server = jest.fn();
@@ -59,9 +59,9 @@ describe("pricing card", () => {
   it("comes with the annual picked and opens its payment page", async () => {
     mockPlan = free({ trial_used: true });
     await renderScreen(<Pro />);
-    expect(await screen.findByText("R$\u00a08.33/month")).toBeTruthy();
-    expect(screen.getByText("R$\u00a099.90 per year")).toBeTruthy();
-    expect(screen.getByText("Save 44%")).toBeTruthy();
+    expect(await screen.findByText("R$\u00a011.66/month")).toBeTruthy();
+    expect(screen.getByText("R$\u00a0139.90 per year")).toBeTruthy();
+    expect(screen.getByText("Save 41%")).toBeTruthy();
     expect(screen.queryByText(/founding member/i)).toBeNull();
     fireEvent.press(screen.getByText("Subscribe to the annual plan"));
     await waitFor(() => expect(mockOpenURL).toHaveBeenCalledWith("https://pay.example/1"));
@@ -135,7 +135,7 @@ describe("notices", () => {
     expect([5, 1.5, 0.5, -1, -8].map((d) => kind(trial(d)))).toEqual([undefined, "trial-soon", "trial-last", "trial-ended", undefined]);
   });
   it("warns before the annual ends, and never someone who subscribed or was given Pro", () => {
-    expect(kind(paid({ interval: "year" }, { offers: { month: null, year: 9990 } }))).toBe("annual-ending");
+    expect(kind(paid({ interval: "year" }, { offers: { month: null, year: 13990 } }))).toBe("annual-ending");
     expect(kind(paid({ interval: "year" }))).toBeUndefined();
     expect(kind(paid({ trial: { ends_at: iso(-1) } }))).toBeUndefined();
     expect(kind(paid({ status: "granted", source: "owner", interval: null, trial: { ends_at: iso(-1) } }))).toBeUndefined();

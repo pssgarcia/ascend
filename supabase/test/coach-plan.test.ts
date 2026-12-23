@@ -42,7 +42,7 @@ async function usedEarlier(user: string, perDay: number[]) {
 async function bonus(user: string, granted: number, opts: { used?: number; expiresIn?: string } = {}) {
   const sub = await db.query<{ id: string }>(
     `insert into public.subscriptions (user_id, provider, provider_subscription_id, plan_code, interval, price_cents, status, current_period_start, current_period_end)
-     values ($1, 'web_test', gen_random_uuid()::text, 'pro', 'year', 9990, 'active', now(), now() + interval '1 year') returning id`,
+     values ($1, 'web_test', gen_random_uuid()::text, 'pro', 'year', 13990, 'active', now(), now() + interval '1 year') returning id`,
     [user],
   );
   const row = await db.query<{ id: string }>(

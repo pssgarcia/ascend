@@ -17,15 +17,15 @@ beforeAll(async () => {
 beforeEach(async () => {
   user = await newUser(db);
   await db.query("insert into public.billing_customers (user_id, provider, provider_customer_id) values ($1, 'web_mock', $2)", [user, `cus_${user}`]);
-  await db.query("update public.plans set founder_until = null, prices = '{\"month\": 1490, \"year\": 9990}' where code = 'pro'");
+  await db.query("update public.plans set founder_until = null, prices = '{\"month\": 1990, \"year\": 13990}' where code = 'pro'");
 });
 
 const store = (state: Record<string, unknown>) =>
   as(db, "billing", (tx) => tx.query("select public.reconcile_subscription('web_mock', $1::jsonb)", [JSON.stringify({ customer_id: `cus_${user}`, plan: "pro", fetched_at: days(0), ...state })]));
 const monthly = (over: Record<string, unknown> = {}) =>
-  store({ subscription_id: `sub_${user}`, kind: "recurring", interval: "month", price_cents: 1490, status: "active", current_period_start: days(-1), current_period_end: days(29), cancel_at_period_end: false, ...over });
+  store({ subscription_id: `sub_${user}`, kind: "recurring", interval: "month", price_cents: 1990, status: "active", current_period_start: days(-1), current_period_end: days(29), cancel_at_period_end: false, ...over });
 const annual = (over: Record<string, unknown> = {}) =>
-  store({ subscription_id: `pay_${user}`, kind: "one_time", interval: "year", price_cents: 9990, status: "active", paid_at: days(0), ...over });
+  store({ subscription_id: `pay_${user}`, kind: "one_time", interval: "year", price_cents: 13990, status: "active", paid_at: days(0), ...over });
 
 interface Plan {
   trial_used: boolean;
@@ -44,7 +44,7 @@ const offersMatchCheckout = async () => {
 
 describe("billing", () => {
   it("offers both prices to someone who never bought", async () => {
-    expect((await plan()).billing).toEqual({ offers: { month: 1490, year: 9990 }, founder_until: null, refundable_until: null, renews: false, overdue: false, pending: false });
+    expect((await plan()).billing).toEqual({ offers: { month: 1990, year: 13990 }, founder_until: null, refundable_until: null, renews: false, overdue: false, pending: false });
     await offersMatchCheckout();
   });
 
@@ -68,14 +68,14 @@ describe("billing", () => {
     await annual();
     expect(await offersMatchCheckout()).toEqual({ month: null, year: null });
     await db.query("update public.subscriptions set current_period_end = $2, paid_at = $3 where user_id = $1", [user, days(20), days(-345)]);
-    await db.query("update public.plans set founder_until = $1, prices = '{\"month\": 1990, \"year\": 12990}' where code = 'pro'", [days(-1)]);
-    expect(await offersMatchCheckout()).toEqual({ month: null, year: 9990 });
+    await db.query("update public.plans set founder_until = $1, prices = '{\"month\": 1990, \"year\": 17990}' where code = 'pro'", [days(-1)]);
+    expect(await offersMatchCheckout()).toEqual({ month: null, year: 13990 });
     expect((await plan()).billing).toMatchObject({ founder_until: null, refundable_until: null });
   });
 
   it("says a payment is being confirmed, for a day", async () => {
     await annual({ status: "pending", paid_at: null });
-    expect((await plan()).billing).toMatchObject({ pending: true, offers: { month: 1490, year: 9990 } });
+    expect((await plan()).billing).toMatchObject({ pending: true, offers: { month: 1990, year: 13990 } });
     await db.query("update public.subscriptions set created_at = $2 where user_id = $1", [user, days(-1.1)]);
     expect((await plan()).billing.pending).toBe(false);
   });

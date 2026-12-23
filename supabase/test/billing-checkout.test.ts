@@ -39,11 +39,11 @@ const entitlement = () =>
   as(db, { user }, async (tx) => (await tx.query<{ e: Record<string, unknown> }>("select public.my_entitlement() as e")).rows[0]!.e);
 
 const monthly = (over: Record<string, unknown> = {}) => ({
-  customer_id: customer, subscription_id: `sub_${user}`, kind: "recurring", plan: "pro", interval: "month", price_cents: 1490,
+  customer_id: customer, subscription_id: `sub_${user}`, kind: "recurring", plan: "pro", interval: "month", price_cents: 1990,
   status: "active", current_period_start: days(0), current_period_end: days(30), cancel_at_period_end: false, fetched_at: days(0), ...over,
 });
 const annual = (over: Record<string, unknown> = {}) => ({
-  customer_id: customer, subscription_id: `pay_${user}`, kind: "one_time", plan: "pro", interval: "year", price_cents: 9990,
+  customer_id: customer, subscription_id: `pay_${user}`, kind: "one_time", plan: "pro", interval: "year", price_cents: 13990,
   status: "active", paid_at: days(0), fetched_at: days(0), ...over,
 });
 
@@ -57,8 +57,8 @@ const stored = async () =>
 
 describe("begin_checkout", () => {
   it("answers with the server's price for each interval", async () => {
-    expect(await begin("month")).toMatchObject({ user_id: user, plan: "pro", interval: "month", price_cents: 1490 });
-    expect(await begin("year")).toMatchObject({ interval: "year", price_cents: 9990 });
+    expect(await begin("month")).toMatchObject({ user_id: user, plan: "pro", interval: "month", price_cents: 1990 });
+    expect(await begin("year")).toMatchObject({ interval: "year", price_cents: 13990 });
     expect(await refusal(() => begin("week"))).toBe("invalid_interval");
   });
 
@@ -83,14 +83,14 @@ describe("begin_checkout", () => {
     await apply(annual({ paid_at: days(-300) }));
     expect(await refusal(() => begin("year"))).toBe("already_subscribed");
     await db.query("update public.subscriptions set current_period_end = $2 where user_id = $1", [user, days(29)]);
-    expect(await begin("year")).toMatchObject({ price_cents: 9990 });
+    expect(await begin("year")).toMatchObject({ price_cents: 13990 });
     expect(await refusal(() => begin("month"))).toBe("already_subscribed");
   });
 
   it("does not block someone on the trial or with an ended subscription", async () => {
     await as(db, { user }, (tx) => tx.query("select public.start_trial()"));
     await apply(monthly({ status: "expired", current_period_end: days(-1) }));
-    expect(await begin("month")).toMatchObject({ price_cents: 1490 });
+    expect(await begin("month")).toMatchObject({ price_cents: 1990 });
   });
 });
 

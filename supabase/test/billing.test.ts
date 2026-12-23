@@ -43,7 +43,7 @@ async function subscribe(user: string, fields: Partial<Record<string, unknown>> 
     provider_subscription_id: crypto.randomUUID(),
     plan_code: "pro",
     interval: "month",
-    price_cents: 1490,
+    price_cents: 1990,
     founder: false,
     status: "active",
     current_period_start: new Date(Date.now() - 86_400_000).toISOString(),
@@ -70,7 +70,7 @@ describe("plan catalog", () => {
     const [free, pro] = rows;
     expect(free!.limits).toMatchObject({ routines: 5, daily_coach: 0, rolling_30d_coach: 0 });
     expect(pro!.limits).toMatchObject({ routines: null, daily_coach: 10, rolling_30d_coach: 150, weekly_summary_retries: 1, annual_bonus_coach: 100 });
-    expect(pro!.prices).toEqual({ month: 1490, year: 9990 });
+    expect(pro!.prices).toEqual({ month: 1990, year: 13990 });
   });
 });
 
@@ -90,7 +90,7 @@ describe("my_entitlement", () => {
 
   it("is Pro with an active subscription, with its interval and founder flag", async () => {
     const user = await newUser(db);
-    await subscribe(user, { interval: "year", price_cents: 9990, founder: true });
+    await subscribe(user, { interval: "year", price_cents: 13990, founder: true });
     const e = await mine(user);
     expect(e).toMatchObject({ plan: "pro", status: "active", source: "web_mock", interval: "year", founder: true });
     expect(e.features.coach).toBe(true);
@@ -138,7 +138,7 @@ describe("my_entitlement", () => {
 
   it("reports coach usage of today and of the last 30 days, the bonus left and the routines kept", async () => {
     const user = await newUser(db);
-    const sub = await subscribe(user, { interval: "year", price_cents: 9990 });
+    const sub = await subscribe(user, { interval: "year", price_cents: 13990 });
     await db.query(
       `insert into public.coach_usage (user_id, day, calls) values
          ($1, (now() at time zone 'America/Sao_Paulo')::date, 3),
