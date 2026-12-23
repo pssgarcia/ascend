@@ -17,7 +17,7 @@ export function useReduceMotion(): boolean | undefined {
 }
 
 /** 0 to 1, once. With reduced motion it is 1 from the start. */
-function useOnce(duration: number, delay: number, easing: (v: number) => number, native = true): Animated.Value {
+export function useOnce(duration: number, delay: number, easing: (v: number) => number, native = true): Animated.Value {
   const value = useRef(new Animated.Value(0)).current;
   const reduce = useReduceMotion();
   useEffect(() => {
@@ -31,12 +31,36 @@ function useOnce(duration: number, delay: number, easing: (v: number) => number,
 }
 
 const EASE_OUT = Easing.out(Easing.cubic);
+const OVERSHOOT = Easing.out(Easing.back(2));
 const EASE_IN_OUT = Easing.inOut(Easing.quad);
 
 /** Fades its content in with a short rise. */
 export function Appear({ delay = 0, children }: { delay?: number; children: React.ReactNode }) {
   const v = useOnce(450, delay, EASE_OUT);
   return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
+}
+
+/** Its content pops in, a little past its size and back. */
+export function Pop({ delay = 0, children }: { delay?: number; children: React.ReactNode }) {
+  const v = useOnce(420, delay, OVERSHOOT);
+  return <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1], extrapolate: "clamp" }), transform: [{ scale: v }] }}>{children}</Animated.View>;
+}
+
+/** A bar that grows from its base. */
+export function GrowBar({ height, color, delay = 0 }: { height: number; color: string; delay?: number }) {
+  const v = useOnce(600, delay, EASE_OUT, false);
+  return <Animated.View style={{ alignSelf: "stretch", borderRadius: 8, backgroundColor: color, height: v.interpolate({ inputRange: [0, 1], outputRange: [0, height] }) }} />;
+}
+
+/** Rolls from one number to another; the last value is exact. */
+export function useRoll(from: number, to: number, delay: number): number {
+  const v = useOnce(900, delay, EASE_OUT, false);
+  const [value, setValue] = useState(from);
+  useEffect(() => {
+    const id = v.addListener(({ value: p }) => setValue(p >= 1 ? to : Math.round((from + (to - from) * p) * 2) / 2));
+    return () => v.removeListener(id);
+  }, [v, from, to]);
+  return value;
 }
 
 /** Uncovers its content from left to right, so a curve looks drawn. */
@@ -74,7 +98,7 @@ export function useTally(total: number): number {
 }
 
 /** One segment of a tally, filled when its turn comes. */
-export function TallyBar({ filled }: { filled: boolean }) {
+export function TallyBar({ filled, color = colors.accent }: { filled: boolean; color?: string }) {
   const v = useRef(new Animated.Value(filled ? 1 : 0)).current;
   useEffect(() => {
     const run = Animated.timing(v, { toValue: filled ? 1 : 0, duration: 260, easing: EASE_OUT, useNativeDriver: false });
@@ -83,7 +107,7 @@ export function TallyBar({ filled }: { filled: boolean }) {
   }, [v, filled]);
   return (
     <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.surface3, overflow: "hidden" }}>
-      <Animated.View style={{ height: 8, borderRadius: 4, backgroundColor: colors.accent, width: v.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }} />
+      <Animated.View style={{ height: 8, borderRadius: 4, backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }} />
     </View>
   );
 }
@@ -94,12 +118,11 @@ const scatter = (i: number, salt: number) => (Math.sin(i * 12.9898 + salt * 78.2
 const unit = (i: number, salt: number) => Math.abs(scatter(i, salt));
 
 /** One burst of confetti over the screen. It never takes touches, and does not exist with reduced motion. */
-export function Confetti({ delay = 0 }: { delay?: number }) {
+export function Confetti({ delay = 0, palette = [colors.accent, colors.pr, colors.text] }: { delay?: number; palette?: string[] }) {
   const { width, height } = useWindowDimensions();
   const reduce = useReduceMotion();
   const v = useOnce(2600, delay, Easing.linear);
   if (reduce !== false) return null;
-  const palette = [colors.accent, colors.pr, colors.text];
   return (
     <View testID="confetti" pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: PIECES }, (_, i) => {
