@@ -30,13 +30,13 @@ describe("weeklyIndicators", () => {
       { ...on("2026-12-16T10:00", benched(90)), deleted: true },
     ];
     const r = weeklyIndicators(all, week, profile);
-    expect(r).toMatchObject({ start: "2026-12-14", workouts: 2, sets: 2, volumeKg: 1200, days: 2, records: [] });
+    expect(r).toMatchObject({ start: "2026-12-14", workouts: 2, sets: 2, volumeKg: 1200, trainedDays: ["2026-12-14", "2026-12-20"], records: [] });
     expect(r).toEqual(weeklyIndicators(all.slice(0, 3), week, profile));
   });
 
   it("counts days, not workouts, against the goal", () => {
     const all = [on("2026-12-14T08:00", benched(60)), on("2026-12-14T19:00", benched(60)), on("2026-12-16T22:30", benched(60))];
-    expect(weeklyIndicators(all, week, { ...profile, trainingDaysPerWeek: 4 })).toMatchObject({ workouts: 3, days: 2, goalDays: 4 });
+    expect(weeklyIndicators(all, week, { ...profile, trainingDaysPerWeek: 4 })).toMatchObject({ workouts: 3, trainedDays: ["2026-12-14", "2026-12-16"], goalDays: 4 });
     expect(weeklyIndicators(all, week, { ...profile, trainingDaysPerWeek: undefined })).not.toHaveProperty("goalDays");
   });
 
@@ -69,7 +69,7 @@ describe("weeklyIndicators", () => {
   });
 
   it("a week without workouts has zeros, no streak and no records", () => {
-    expect(weeklyIndicators([on("2026-12-09T10:00", benched(60))], week, profile)).toMatchObject({ workouts: 0, days: 0, sets: 0, volumeKg: 0, streakWeeks: 0, records: [] });
+    expect(weeklyIndicators([on("2026-12-09T10:00", benched(60))], week, profile)).toMatchObject({ workouts: 0, trainedDays: [], sets: 0, volumeKg: 0, streakWeeks: 0, records: [] });
     expect(weeklyIndicators([], week, profile)).toMatchObject({ workouts: 0, previous: [] });
   });
 

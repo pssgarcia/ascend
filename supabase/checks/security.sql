@@ -10,11 +10,12 @@ with
 own_tables(name) as (values ('profiles'), ('custom_exercises'), ('routine_folders'), ('routines'),
   ('routine_versions'), ('programs'), ('workouts'), ('workout_revisions'), ('recommendations'), ('diet_protocols'),
   ('diet_days')),
--- Tables only functions write; people read at most their own rows (0006-0010, 0013, 0015).
+-- Tables only functions write; people read at most their own rows (0006-0010, 0013, 0015, 0024).
 owner_tables(name, readable) as (values ('coach_usage', true), ('coach_calls', true), ('coach_tickets', false),
   ('coach_model_prices', false), ('app_pings', false), ('app_errors', false), ('app_feedback', false),
   ('user_storage', false), ('plans', false), ('billing_customers', false), ('billing_events', false),
-  ('subscriptions', true), ('entitlement_grants', true), ('coach_bonus_credits', true), ('app_flags', false)),
+  ('subscriptions', true), ('entitlement_grants', true), ('coach_bonus_credits', true), ('app_flags', false),
+  ('weekly_summaries', true)),
 -- Functions anyone may call without signing in (0009-0011).
 anon_functions(name) as (values ('app_ping'), ('app_report_error'), ('app_submit_feedback')),
 public_tables as (
@@ -126,6 +127,8 @@ checks(area, object, status, detail) as (
        and table_name = 'coach_tickets' and column_name = 'bonus_credit_id')
        and not exists (select 1 from pg_policies where schemaname = 'public' and qual like '%d41da888%'),
        'coach gated by plan and pro flag, annual bonus, no hard-coded owner in policies'),
+    ('0024 weekly summaries', exists (select 1 from public_tables where name = 'weekly_summaries')
+       and not has_column_privilege('authenticated', 'public.weekly_summaries', 'claim', 'select'), 'weekly_summaries, claim unreadable'),
     ('0015 billing', exists (select 1 from public_tables where name = 'subscriptions'), 'plans, subscriptions, grants'),
     ('0012 drop documents', not exists (select 1 from public_tables where name = 'documents'), 'legacy documents table gone')
   ) m(name, applied, detail)

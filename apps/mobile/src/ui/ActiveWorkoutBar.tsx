@@ -58,11 +58,11 @@ export function ActiveWorkoutBar() {
 }
 
 const TAB_PATHS = new Set(["/", "/train", "/diet"]);
-const HIDDEN_PATHS = new Set(["/workout", "/login", "/coach"]);
+const HIDDEN_PATHS = new Set(["/workout", "/login", "/coach", "/week"]);
 
 /**
  * The same bar on stacked screens (a routine page, history, settings...), which sit outside the tab layout.
- * The tabs render their own bar above the tab bar; the workout and login modals show none.
+ * The tabs render their own bar above the tab bar; the full-screen modals show none.
  */
 export function StackWorkoutBar() {
   const pathname = usePathname();

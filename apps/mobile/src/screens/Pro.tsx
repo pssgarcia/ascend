@@ -86,6 +86,7 @@ function TrialUse({ e }: { e: Entitlement }) {
     <Card style={{ backgroundColor: colors.accentSoft, borderColor: "transparent" }}>
       <T v="h3">{over ? t("Your trial ended on {date}", { date: day(e.trial.endsAt) }) : t("Your trial ends on {date}", { date: day(e.trial.endsAt) })}</T>
       {e.trial.coachQuestions > 0 ? <T>{tn(e.trial.coachQuestions, "You asked the coach {n} question.", "You asked the coach {n} questions.")}</T> : null}
+      {e.trial.weeklySummaries > 0 ? <T>{tn(e.trial.weeklySummaries, "The coach wrote {n} weekly summary for you.", "The coach wrote {n} weekly summaries for you.")}</T> : null}
       <T v="small" color={colors.muted}>{t("Your routines, workouts and conversations stay with you on Free.")}</T>
     </Card>
   );
@@ -185,6 +186,7 @@ function Comparison() {
     { label: t("Routines"), free: t("Up to {n}", { n: 5 }), pro: t("No limit") },
     { label: t("AI coach"), free: "—", pro: t("{n} questions a day", { n: 10 }) },
     { label: t("Workout summary"), free: t("Basic"), pro: t("Full") },
+    { label: t("Weekly summary"), free: "—", pro: yes },
   ];
   const cell = (v: React.ReactNode, strong?: boolean) => (
     <View style={{ width: 84, alignItems: "center" }}>

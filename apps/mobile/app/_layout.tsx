@@ -76,6 +76,7 @@ export default function RootLayout() {
                       instead of stacking a copy that Back would have to close again. */}
                   <Stack.Screen name="workout" dangerouslySingular options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="coach" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+                  <Stack.Screen name="week" options={{ presentation: "fullScreenModal", animation: "fade" }} />
                   <Stack.Screen name="login" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="your-name" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="install-app" options={{ presentation: "modal", animation: "slide_from_bottom" }} />

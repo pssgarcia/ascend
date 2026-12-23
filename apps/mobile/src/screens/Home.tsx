@@ -6,6 +6,7 @@ import { useApp, useData } from "../core/AppProvider";
 import { useContentColumn } from "../core/device";
 import { dismissInstallHint, installHintDismissed, useInstallApp } from "../core/installApp";
 import { useProNotice } from "../core/proNotice";
+import { useNewWeek } from "../core/weeklySummary";
 import { fmtDate, t, tn } from "../i18n";
 import { Icon, type IconName } from "../ui/graphics";
 import { Screen, Spinner, T } from "../ui/kit";
@@ -48,6 +49,7 @@ export default function Home() {
   const showInstall = Platform.OS === "web" && !install.installed && !hintDismissed;
 
   const { notice, dismiss: dismissNotice } = useProNotice();
+  const { isNew: newWeek, markOpened } = useNewWeek(data?.list);
 
   const open = useCallback((id: string) => router.push(`/history/${id}`), [router]);
   const renderItem = useCallback(
@@ -85,6 +87,16 @@ export default function Home() {
           onPress={() => router.push("/pro")}
           onDismiss={dismissNotice}
           testID="pro-notice"
+        />
+      ) : null}
+      {newWeek ? (
+        <HintCard
+          icon="spark"
+          title={t("Your week is ready")}
+          body={t("See how your last week of training went.")}
+          onPress={() => router.push("/week")}
+          onDismiss={markOpened}
+          testID="week-card"
         />
       ) : null}
       {loading ? <Spinner /> : null}

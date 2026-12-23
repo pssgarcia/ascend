@@ -3,20 +3,7 @@
 import { createRateLimiter, handleTutorRequest, invocationDeadlineMs, tutorStatus } from "@ascend/tutor/server";
 import { waitUntil } from "@vercel/functions";
 import { callerOf, openScope, platformDeadlineMs } from "./coachHttp";
-
-const env = () => ({
-  TUTOR_PROVIDER: process.env.TUTOR_PROVIDER || undefined,
-  TUTOR_API_KEY: process.env.TUTOR_API_KEY,
-  TUTOR_BASE_URL: process.env.TUTOR_BASE_URL || undefined,
-  TUTOR_MODEL: process.env.TUTOR_MODEL || undefined,
-  TUTOR_TIMEOUT_MS: process.env.TUTOR_TIMEOUT_MS || undefined,
-  TUTOR_MAX_OUTPUT_TOKENS: process.env.TUTOR_MAX_OUTPUT_TOKENS || undefined,
-  TUTOR_HTTP_REFERER: process.env.TUTOR_HTTP_REFERER || undefined,
-  TUTOR_APP_TITLE: process.env.TUTOR_APP_TITLE || undefined,
-  SUPABASE_URL: process.env.SUPABASE_URL,
-  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
-  COACH_DAILY_LIMIT: process.env.COACH_DAILY_LIMIT || undefined,
-});
+import { tutorEnv } from "./tutorEnv";
 
 // Per-instance limiters in front of the per-user daily quota (which lives in Supabase): per caller, plus a
 // ceiling for the whole instance so rotating addresses cannot hammer the auth check.
@@ -29,7 +16,7 @@ export async function GET() {
   // "generations": the operator has switched the mailbox on (COACH_GENERATIONS=1, a plain flag set only after the migration,
   // the service credential and api/tutor-generations.js are in place; this function never sees that credential). The app picks
   // its transport from this BEFORE its first send and never falls back to the synchronous endpoint after an ambiguous acceptance.
-  return json(200, { ...(tutorStatus(env()).json as object), generations: process.env.COACH_GENERATIONS === "1" });
+  return json(200, { ...(tutorStatus(tutorEnv()).json as object), generations: process.env.COACH_GENERATIONS === "1" });
 }
 
 export async function POST(request: Request) {
@@ -44,7 +31,7 @@ export async function POST(request: Request) {
   } catch {
     return respond(400, { error: "bad_request", message: "Invalid JSON" }, { failedStage: "request_validate", errorCategory: "bad_request", attempts: 0 });
   }
-  const result = await handleTutorRequest(body, env(), {
+  const result = await handleTutorRequest(body, tutorEnv(), {
     authorization: request.headers.get("authorization"),
     observer: scope.observer,
     requestId: scope.requestId,

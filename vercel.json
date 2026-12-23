@@ -6,6 +6,7 @@
   "functions": {
     "api/tutor.js": { "maxDuration": 60 },
     "api/tutor-generations.js": { "maxDuration": 60 },
+    "api/summary.js": { "maxDuration": 60 },
     "api/billing/checkout.js": { "maxDuration": 30 },
     "api/billing/cancel.js": { "maxDuration": 30 },
     "api/billing/webhook.js": { "maxDuration": 30 },

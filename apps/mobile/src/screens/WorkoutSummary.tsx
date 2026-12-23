@@ -41,6 +41,7 @@ interface Line {
 export default function WorkoutSummary({ report, onDone, onView }: { report: FinishReport; onDone: () => void; onView: () => void }) {
   const { profile, exercises } = useApp();
   const { entitlement } = useEntitlement();
+  const router = useRouter();
   const { workout } = report;
   const full = !!entitlement?.proAvailable && entitlement.features.fullPostWorkoutSummary;
   const locked = !!entitlement?.proAvailable && !full && !entitlement.billing.overdue;
@@ -110,6 +111,7 @@ export default function WorkoutSummary({ report, onDone, onView }: { report: Fin
         {full && data?.evolution ? <Evolution evolution={data.evolution} delay={tallied} /> : null}
         {full && data?.next.length ? <Next exercises={data.next} /> : null}
         {full && entitlement?.features.coach ? <AskCoach /> : null}
+        {full && entitlement?.features.weeklySummary ? <Button label={t("See your weekly summary")} onPress={() => router.push("/week")} /> : null}
         {data?.previous && compared.length > 0 ? <Today lines={data.lines} previousAt={data.previous.endedAt} /> : null}
         {data && locked ? <LockedPart evolution={data.evolution} delay={tallied} /> : null}
 

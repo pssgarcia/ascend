@@ -1,19 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createGateway, createRateLimiter, handleTutorRequest, tutorStatus, type ModelGateway, type TutorEnv } from "@ascend/tutor/server";
+import { createGateway, createRateLimiter, handleSummaryRequest, handleTutorRequest, tutorStatus, type ModelGateway, type TutorEnv } from "@ascend/tutor/server";
+import { tutorEnv } from "./tutorEnv";
 
-const env: TutorEnv = {
-  TUTOR_PROVIDER: process.env.TUTOR_PROVIDER || undefined,
-  TUTOR_API_KEY: process.env.TUTOR_API_KEY,
-  TUTOR_BASE_URL: process.env.TUTOR_BASE_URL || undefined,
-  TUTOR_MODEL: process.env.TUTOR_MODEL || undefined,
-  TUTOR_TIMEOUT_MS: process.env.TUTOR_TIMEOUT_MS || undefined,
-  TUTOR_MAX_OUTPUT_TOKENS: process.env.TUTOR_MAX_OUTPUT_TOKENS || undefined,
-  TUTOR_HTTP_REFERER: process.env.TUTOR_HTTP_REFERER || undefined,
-  TUTOR_APP_TITLE: process.env.TUTOR_APP_TITLE || undefined,
-  SUPABASE_URL: process.env.SUPABASE_URL,
-  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
-  COACH_DAILY_LIMIT: process.env.COACH_DAILY_LIMIT || undefined,
-};
+const env = tutorEnv();
 const port = Number(process.env.PORT ?? 8787);
 
 /** Local development only: logs why a first attempt was sent back (the problems the retry receives). */
@@ -50,13 +39,19 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 }
 
 createServer(async (req, res) => {
-  if (!req.url?.startsWith("/api/tutor")) return send(res, 404, { error: "not_found" });
+  const summary = req.url === "/api/summary";
+  if (!summary && !req.url?.startsWith("/api/tutor")) return send(res, 404, { error: "not_found" });
   if (req.method === "OPTIONS") return send(res, 204, {});
-  if (req.method === "GET") return send(res, 200, tutorStatus(env).json);
+  if (req.method === "GET" && !summary) return send(res, 200, tutorStatus(env).json);
   if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
   const caller = req.socket.remoteAddress ?? "unknown";
   if (!allow(caller)) return send(res, 429, { error: "rate_limited", message: "Too many requests; try again in a minute" });
   try {
+    if (summary) {
+      const { status, json } = await handleSummaryRequest(await readJson(req), env, { authorization: req.headers.authorization });
+      console.log(`[summary] ${status} ${(json as { status?: string; error?: string }).status ?? (json as { error?: string }).error}`);
+      return send(res, status, json);
+    }
     const result = await handleTutorRequest(await readJson(req), env, { authorization: req.headers.authorization, gatewayFactory: loggingGateway });
     const answer = result.json as { flags?: string[]; retried?: boolean; output?: { swapProposal: unknown } };
     console.log(`[coach] ${result.status} swap=${answer.output ? answer.output.swapProposal !== null : "-"} retried=${answer.retried ?? "-"} flags=${answer.flags?.join(",") || "-"}`);

@@ -22,14 +22,20 @@ export interface SummaryWeek {
 
 const localDate = (t: EpochMs) => new Date(t + OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
 
-function weekFrom(start: string): SummaryWeek {
+/** The week that starts on the Monday `start` (YYYY-MM-DD). */
+export function summaryWeek(start: string): SummaryWeek {
   const from = Date.parse(`${start}T00:00:00Z`) - OFFSET_MINUTES * 60_000;
   return { start, from, to: from + 7 * DAY_MS };
 }
 
 /** The week the summary covers when it is opened at `now`: the last one that is over. */
 export function lastFullWeek(now: EpochMs): SummaryWeek {
-  return weekFrom(addDays(weekStartOf(localDate(now), MONDAY), -7));
+  return summaryWeek(addDays(currentWeek(now).start, -7));
+}
+
+/** The week `now` is in. */
+export function currentWeek(now: EpochMs): SummaryWeek {
+  return summaryWeek(weekStartOf(localDate(now), MONDAY));
 }
 
 export interface WeekTotals {
@@ -49,8 +55,8 @@ export interface WeekRecord {
 }
 
 export interface WeeklyIndicators extends WeekTotals {
-  /** Days with at least one workout, to compare with `goalDays` (the profile's training days per week). */
-  days: number;
+  /** Days with at least one workout (YYYY-MM-DD), to compare with `goalDays` (the profile's training days per week). */
+  trainedDays: string[];
   goalDays?: number;
   /** Weeks in a row with a workout, up to and including this one; 0 when this one had none. */
   streakWeeks: number;
@@ -84,7 +90,7 @@ export function weeklyIndicators(workouts: readonly CompletedWorkout[], week: Su
 
   const done = within(week);
   const first = history[0];
-  const previous = Array.from({ length: COMPARED_WEEKS }, (_, i) => weekFrom(addDays(week.start, -7 * (COMPARED_WEEKS - i))))
+  const previous = Array.from({ length: COMPARED_WEEKS }, (_, i) => summaryWeek(addDays(week.start, -7 * (COMPARED_WEEKS - i))))
     .filter((x) => first !== undefined && first.endedAt < x.to)
     .map(totals);
   const trained = previous.filter((x) => x.workouts > 0);
@@ -92,7 +98,7 @@ export function weeklyIndicators(workouts: readonly CompletedWorkout[], week: Su
 
   return {
     ...totals(week),
-    days: new Set(done.map((w) => localDate(w.endedAt))).size,
+    trainedDays: [...new Set(done.map((w) => localDate(w.endedAt)))],
     ...(profile.trainingDaysPerWeek !== undefined ? { goalDays: profile.trainingDaysPerWeek } : {}),
     streakWeeks: done.length ? weeklyStreak(history, week.to - 1, MONDAY, OFFSET_MINUTES) : 0,
     previous,
