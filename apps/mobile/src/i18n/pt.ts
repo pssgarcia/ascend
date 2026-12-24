@@ -786,8 +786,8 @@ const pt: Record<string, string> = {
   "This PDF is too large to import (the limit is {mb} MB).": "Este PDF é grande demais para importar (o limite é {mb} MB).",
   "This PDF could not be read. It may be damaged; try saving or exporting it again.": "Não foi possível ler este PDF. Ele pode estar danificado; tente salvar ou exportar de novo.",
   "This PDF has no text to read (it looks like a scanned image).": "Este PDF não tem texto para ler (parece uma imagem escaneada).",
-  'No workouts found in this PDF. The reader looks for headings like "Treino A" or "Segunda" followed by exercises written as "Supino reto 3x 10-12".':
-    'Nenhum treino encontrado neste PDF. O leitor procura títulos como "Treino A" ou "Segunda" seguidos de exercícios escritos como "Supino reto 3x 10-12".',
+  'No workouts found in this PDF. The reader looks for exercises with their sets and reps, in a table or written as "Supino reto 3x 10-12", under titles like "Treino A" or "Segunda".':
+    'Nenhum treino encontrado neste PDF. O leitor procura exercícios com séries e repetições, em tabela ou escritos como "Supino reto 3x 10-12", abaixo de títulos como "Treino A" ou "Segunda".',
   "Check the exercise chosen for each line of the PDF. Tap one to change it.": "Confira o exercício escolhido para cada linha do PDF. Toque em um para trocar.",
   "Rest between sets": "Descanso entre séries",
   "From the PDF": "Do PDF",
@@ -802,7 +802,9 @@ const pt: Record<string, string> = {
   "Create a new exercise": "Criar um exercício novo",
   "Search the library": "Buscar na biblioteca",
   "Choose exercise": "Escolher exercício",
-  "Used for every exercise of the imported routines.": "Vale para todos os exercícios das rotinas importadas.",
+  "Used for the exercises whose rest is not in the PDF.": "Vale para os exercícios sem descanso escrito no PDF.",
+  "{time} s": "{time} s",
+  "{list} reps": "{list} reps",
   "Routines saved: {names}": "Rotinas salvas: {names}",
   "Nothing was changed.": "Nada foi alterado.",
   "first sets: 1-2 RIR, last set: to failure": "primeiras séries: 1-2 RIR, última: até a falha",

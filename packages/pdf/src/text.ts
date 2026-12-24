@@ -38,11 +38,17 @@ interface GState {
 
 const MAX_FORM_DEPTH = 12;
 
+/** A run as drawn, with the edges of its visible text (without the spaces around it). */
+interface DrawnRun extends Run {
+  ink0: number;
+  ink1: number;
+}
+
 /** Fonts already built, shared by every page of a document (a font is usually used on all of them). */
 type FontCache = Map<PdfDict, Map<string, Font>>;
 
 class PageReader {
-  runs: Run[] = [];
+  runs: DrawnRun[] = [];
 
   constructor(
     private doc: PdfDocument,
@@ -86,6 +92,8 @@ class PageReader {
       const start = mul([gs.size * gs.hScale, 0, 0, gs.size, 0, gs.rise], mul(tm, gs.ctm));
       let tx = 0;
       let text = "";
+      let inkStart: number | undefined;
+      let inkEnd = 0;
       for (const p of parts) {
         if (typeof p === "number") {
           const shift = (-p / 1000) * gs.size * gs.hScale;
@@ -97,16 +105,19 @@ class PageReader {
         if (!(p instanceof PdfString)) continue;
         for (const g of font.decode(p.bytes)) {
           text += g.text;
+          if (g.text.trim()) inkStart ??= tx;
           tx += (g.width * gs.size + gs.charSpace + (g.isSpace ? gs.wordSpace : 0)) * gs.hScale;
+          if (g.text.trim()) inkEnd = tx;
         }
       }
       const end = mul([1, 0, 0, 1, tx, 0], tm);
-      const endPt = mul([gs.size * gs.hScale, 0, 0, gs.size, 0, gs.rise], mul(end, gs.ctm));
+      const xAt = (dx: number) => mul([gs.size * gs.hScale, 0, 0, gs.size, 0, gs.rise], mul(mul([1, 0, 0, 1, dx, 0], tm), gs.ctm))[4];
+      const [x1, ink0, ink1] = [xAt(tx), xAt(inkStart ?? 0), xAt(inkEnd)];
       tm = end;
       if (!text) return;
       const size = Math.hypot(start[2], start[3]) || Math.abs(gs.size);
       if (++this.counter.runs > PDF_LIMITS.maxRuns) throw new PdfError("too_large");
-      this.runs.push({ text, x0: start[4], x1: endPt[4], y: start[5], size });
+      this.runs.push({ text, x0: start[4], x1, y: start[5], size, ink0, ink1 });
     };
 
     while (!lx.atEnd()) {
@@ -338,7 +349,7 @@ class LayoutReader {
       off += p.length;
     }
     reader.run(all, doc.dict(page.get("Resources")), IDENTITY, 0);
-    const runs = reader.runs.filter((r) => r.text.trim() !== "").map((r) => ({ ...r, text: clean(r.text) }));
+    const runs = reader.runs.filter((r) => r.text.trim() !== "").map((r) => ({ text: clean(r.text), x0: r.ink0, x1: r.ink1, y: r.y, size: r.size }));
     return { lines: linesFromRuns(reader.runs), runs };
   }
 }

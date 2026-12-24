@@ -1,11 +1,16 @@
 import type { CustomExerciseInput, ExerciseDefinition } from "./catalog";
 import { bilingualExerciseName } from "./exerciseNames";
 import type { NewRoutineInput, PrescribedSet } from "./planning";
-import { LIMITS, type Equipment, type ExerciseKind, type Muscle } from "./types";
+import { readPlanPages, type PlanLine, type PlanPage, type PlanRow } from "./planLayout";
+import { findSpecs, fold, hasSpec, heading, isEnd, isExerciseLine, isGroupTitle, isSchemeLine, LETTER, LIST_MARKER, restInNote, sentenceCase, type Spec } from "./planScheme";
+import { LIMITS, type Equipment, type ExerciseKind, type Muscle, type RepRange } from "./types";
+
+export { sentenceCase };
+export type { PlanPage };
 
 // Import of a written training plan (for example the PDF a personal trainer sends): sections such as
-// "TREINO A" followed by exercises written as "NAME (notes) 3X 6-10". Pure: works on lines of text that
-// the app extracts from the file. Nothing is saved here; the user reviews every match first.
+// "TREINO A" followed by exercises written as "NAME (notes) 3X 6-10" or laid out in a table. Pure: works on the
+// text that the app extracts from the file. Nothing is saved here; the user reviews every match first.
 
 export interface PlanExercise {
   /** Text as written in the file (name, notes and set scheme), for the review screen. */
@@ -18,6 +23,12 @@ export interface PlanExercise {
   sets: number;
   repMin?: number;
   repMax?: number;
+  /** One rep target per set, when they differ ("4x12/10/8/6"). */
+  setReps?: RepRange[];
+  /** Seconds each set is held ("3x 30s"), in place of reps. */
+  duration?: RepRange;
+  /** Rest written for this exercise, in seconds; the others use the plan's. */
+  restSeconds?: number;
   /** A method written in place of reps ("CLUSTER", "FALHA"...). */
   technique?: string;
 }
@@ -35,78 +46,9 @@ export interface ParsedPlan {
   unread: string[];
 }
 
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
-
-const LETTER = "A-Za-zÀ-ÖØ-öø-ÿ";
-
-/** "MANGUITO POLIA" -> "Manguito polia"; text that is not all caps is kept as written. */
-export function sentenceCase(s: string): string {
-  const t = s.replace(/\s+/g, " ").trim();
-  if (t !== t.toUpperCase()) return t;
-  const lower = t.toLocaleLowerCase("pt-BR");
-  return lower.charAt(0).toLocaleUpperCase("pt-BR") + lower.slice(1);
-}
-
-const HEADER = new RegExp(`^\\s*(treino|treinamento|rotina|ficha|dia|workout|day)\\s+([A-Za-z]|\\d{1,2})(?![${LETTER}\\d])\\s*[:.\\-–—]?\\s*(.*)$`, "i");
-/** "SEGUNDA — PUSH | Peito", "Terça-feira: costas", "Monday": a weekday on its own or followed by a separator. */
-const DAY_HEADER = new RegExp(
-  `^\\s*((?:segunda|ter[cç]a|quarta|quinta|sexta)(?:[\\s-]*feira)?|s[aá]bado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s*[:.\\-–—|]\\s*(.*))?\\s*$`,
-  "i",
-);
-const END_WORDS = /^\s*(considera[cç][oõ]es|observa[cç][oõ]es|orienta[cç][oõ]es|instru[cç][oõ]es|recomenda[cç][oõ]es|regras|dicas|cardio|aer[oó]bicos?|notes|remarks)\b/i;
-/** A closing heading ("Considerações", "CARDIO TODOS OS DIAS", "REGRAS DE EXECUÇÃO"); a line with a scheme is an exercise. */
-const isEnd = (line: string) => END_WORDS.test(line) && !hasSpec(line);
 /** "Página 2", "Pág. 2 de 5", "Page 2 of 5", "2 / 5": page numbers, left out wherever they are (not a bare number). */
 const PAGE_NUMBER = /^\s*(?:(?:p[aá]g(?:ina)?|page)\.?\s*\d{1,3}(?:\s*(?:de|of|\/)\s*\d{1,3})?|\d{1,3}\s*(?:\/|de|of)\s*\d{1,3})\s*$/i;
 export const isPageNumber = (line: string): boolean => PAGE_NUMBER.test(line);
-
-/**
- * A set scheme: "3X 6-10", "2 x 12", "4x8 a 12", "1X CLUSTER", "3 séries de 10 a 12 repetições".
- * Groups: 1 the character before (no lookbehind: Hermes), 2 sets (x form), 3 min, 4 max, 5 technique,
- * 6 sets (séries form), 7 min, 8 max.
- */
-const SPEC_SOURCE =
-  `(^|[^${LETTER}\\d])` +
-  `(?:(\\d{1,2})\\s*[xX×]\\s*(?:(\\d{1,3})(?:\\s*(?:-|–|—|a|à|ate|até)\\s*(\\d{1,3}))?(?!\\s*(?:s|seg|segundos|min|kg|%)(?![${LETTER}]))|(cluster|falha|m[aá]x(?:imo)?|amrap|drop[\\s-]?set|rest[\\s-]?pause))` +
-  `|(\\d{1,2})\\s*s[ée]ries?\\s*(?:de\\s*)?(\\d{1,3})(?:\\s*(?:-|–|a|até|ate)\\s*(\\d{1,3}))?)` +
-  `(?:\\s*(?:reps?|repeti[cç][oõ]es|rep)(?![${LETTER}]))?` +
-  `(?![${LETTER}\\d])`;
-
-interface Spec {
-  start: number;
-  end: number;
-  text: string;
-  sets: number;
-  min?: number;
-  max?: number;
-  technique?: string;
-}
-
-function findSpecs(text: string): Spec[] {
-  const re = new RegExp(SPEC_SOURCE, "gi");
-  const out: Spec[] = [];
-  for (let m = re.exec(text); m; m = re.exec(text)) {
-    const start = m.index + m[1]!.length;
-    const min = m[3] ?? m[7];
-    const max = m[4] ?? m[8];
-    const spec: Spec = { start, end: m.index + m[0].length, text: m[0].slice(m[1]!.length).trim(), sets: Number(m[2] ?? m[6]) };
-    if (min !== undefined) {
-      const a = Number(min);
-      const b = max !== undefined ? Number(max) : a;
-      spec.min = Math.min(a, b);
-      spec.max = Math.max(a, b);
-    }
-    if (m[5]) spec.technique = sentenceCase(m[5]);
-    out.push(spec);
-  }
-  return out;
-}
-
-const hasSpec = (s: string) => findSpecs(s).length > 0;
 
 /** Removes one leading "(...)" group (balanced) and returns it with the rest. */
 function takeParenthetical(s: string): { paren?: string; rest: string } {
@@ -144,8 +86,6 @@ function splitNotes(s: string): { name: string; notes: string[] } {
   return { name: name.replace(/\s+/g, " ").trim(), notes: notes.filter(Boolean) };
 }
 
-const LIST_MARKER = /^\s*(?:\d{1,2}\s*[.)\-–]|[-–•*·]|[a-z]\))\s+/i;
-
 const OR = /\s+(?:ou|or)\s+/i;
 const words = (s: string) => fold(s).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
 const isEquipmentWord = (w: string) => EQUIP_WORDS[stem(w)] !== undefined || EQUIP_WORDS[w] !== undefined;
@@ -172,15 +112,20 @@ function alternativesOf(name: string, qualifier: string): string[] {
   return [...new Set(alts.map(sentenceCase))].filter((a) => fold(a) !== self);
 }
 
+/** Longer than any exercise name: a paragraph that happens to state a scheme. */
+const MAX_NAME = 90;
+/** "Realizar 2 séries de 15 repetições": an instruction, not an exercise. */
+const INSTRUCTION = /^(?:realizar?|realize|fazer|fa[cç]a|execut(?:ar|e)|repetir|repita|perform|do)$/i;
+
 function buildExercise(text: string, spec: Spec): PlanExercise | undefined {
-  const raw = text.replace(/\s+/g, " ").replace(LIST_MARKER, "").trim();
+  const raw = text.replace(/\s+/g, " ").trim().replace(/^[+&\-–—|:;,.]+\s*/, "").replace(LIST_MARKER, "").trim();
   if (!/[A-Za-zÀ-ÿ]/.test(raw)) return undefined;
   const { name: bare, notes } = splitNotes(raw);
   // "NAME, qualifier" -> the qualifier is a note ("halter ou barra guiada", "banco afastado")
   const comma = bare.indexOf(",");
   const name = (comma >= 0 ? bare.slice(0, comma) : bare).replace(/[\s:;.\-–—|]+$/, "").trim();
   const qualifier = comma >= 0 ? bare.slice(comma + 1).trim() : "";
-  if (!name) return undefined;
+  if (!name || name.length > MAX_NAME || INSTRUCTION.test(name)) return undefined;
   const ex: PlanExercise = {
     source: `${raw} ${spec.text}`.trim(),
     name: sentenceCase(name),
@@ -192,36 +137,178 @@ function buildExercise(text: string, spec: Spec): PlanExercise | undefined {
     ex.repMin = spec.min;
     ex.repMax = spec.max ?? spec.min;
   }
+  if (spec.setReps) ex.setReps = spec.setReps;
+  if (spec.duration) ex.duration = spec.duration;
   if (spec.technique) ex.technique = spec.technique;
   return ex;
 }
 
-/** Parses the exercises of one section (its lines joined). */
-function parseSection(text: string, unread: string[]): PlanExercise[] {
-  const out: PlanExercise[] = [];
+/** An exercise from a table row; its source shows the cells as "Supino reto 3X 6-8". */
+function rowExercise(row: PlanRow): PlanExercise | undefined {
+  const ex = buildExercise(row.name, row.spec);
+  if (!ex) return undefined;
+  const target = planTarget(ex) || ex.technique;
+  ex.source = `${row.name} ${ex.sets}${target ? ` x ${target}` : ""}`;
+  ex.notes = [ex.notes, ...row.notes].filter(Boolean).join("\n");
+  if (row.restSeconds !== undefined) ex.restSeconds = row.restSeconds;
+  return ex;
+}
+
+/** Another scheme right after one ("1x15 2x12 1x10") adds sets to the same exercise. */
+function addSets(ex: PlanExercise, spec: Spec): void {
+  if (ex.repMin === undefined || spec.min === undefined || ex.sets + spec.sets > 20) return;
+  const each = (n: number, reps: RepRange) => Array.from({ length: n }, () => ({ ...reps }));
+  ex.setReps = [...(ex.setReps ?? each(ex.sets, { min: ex.repMin, max: ex.repMax ?? ex.repMin })), ...(spec.setReps ?? each(spec.sets, { min: spec.min, max: spec.max ?? spec.min }))];
+  ex.sets += spec.sets;
+  ex.repMin = Math.min(ex.repMin, spec.min);
+  ex.repMax = Math.max(ex.repMax ?? ex.repMin, spec.max ?? spec.min);
+  ex.source = `${ex.source} ${spec.text}`;
+}
+
+/** Moves the rest written among an exercise's remarks to its own field. */
+function takeRest(ex: PlanExercise): void {
+  if (ex.technique && ex.repMin === undefined) return; // "Cluster, descanso 20 s": part of the method
+  const kept: string[] = [];
+  for (const note of ex.notes.split("\n")) {
+    const rest = restInNote(note);
+    if (rest && ex.restSeconds === undefined) ex.restSeconds = rest.seconds;
+    if (!rest?.only) kept.push(note);
+  }
+  ex.notes = kept.join("\n");
+}
+
+/** Parses the exercises of one stretch of text (its lines joined), adding them to `out`. */
+function parseText(text: string, out: PlanExercise[], unread: string[]): void {
   let cursor = 0;
-  for (const m of findSpecs(text)) {
-    let before = text.slice(cursor, m.start);
-    cursor = m.end;
-    // Brackets right after the previous scheme explain that exercise ("1X CLUSTER (CARGA 6-8, ...)").
+  // Brackets right after a scheme explain that exercise ("1X CLUSTER (CARGA 6-8, ...)").
+  const attach = (s: string): string => {
     const prev = out[out.length - 1];
-    for (let p = takeParenthetical(before); prev && p.paren !== undefined; p = takeParenthetical(before)) {
-      prev.notes = [prev.notes, sentenceCase(p.paren)].filter(Boolean).join("\n");
-      prev.source = `${prev.source} (${p.paren})`;
-      before = p.rest;
+    for (let p = takeParenthetical(s); prev && p.paren !== undefined; p = takeParenthetical(s)) {
+      if (p.paren) {
+        prev.notes = [prev.notes, sentenceCase(p.paren)].filter(Boolean).join("\n");
+        prev.source = `${prev.source} (${p.paren})`;
+      }
+      s = p.rest;
     }
+    return s;
+  };
+  for (const m of findSpecs(text)) {
+    let before = attach(text.slice(cursor, m.start));
+    // A new list item starts the exercise; what came before it was something else.
+    const item = before.search(/\n[ \t]*(?:[•●○▪■]|\d{1,2}[.)]\s)[^\n]*(?:\n(?![ \t]*(?:[•●○▪■]|\d{1,2}[.)]\s))[^\n]*)*$/);
+    if (item > 0 && before.slice(0, item).trim()) {
+      unread.push(before.slice(0, item).trim());
+      before = before.slice(item);
+    }
+    cursor = m.end;
+    const prev = out[out.length - 1];
     const ex = buildExercise(before, m);
     if (ex) out.push(ex);
+    else if (prev && /^[\s+,;/|&e-]*$/.test(before)) addSets(prev, m);
     else if (before.trim()) unread.push(before.trim());
   }
-  let tail = text.slice(cursor);
-  const last = out[out.length - 1];
-  for (let p = takeParenthetical(tail); last && p.paren !== undefined; p = takeParenthetical(tail)) {
-    last.notes = [last.notes, sentenceCase(p.paren)].filter(Boolean).join("\n");
-    last.source = `${last.source} (${p.paren})`;
-    tail = p.rest;
-  }
+  const tail = attach(text.slice(cursor));
   if (tail.trim()) unread.push(tail.trim());
+}
+
+/** Rest stated before the first exercise of a workout ("Descanso: 60 s") holds for all of it. */
+const sectionRest = (line: string) => restInNote(line.replace(/^\(|\)$/g, ""));
+
+/** Parses the exercises of one section. */
+function parseSection(lines: readonly PlanLine[], unread: string[]): PlanExercise[] {
+  const out: PlanExercise[] = [];
+  let text: string[] = [];
+  let rest: number | undefined;
+  const flush = () => {
+    if (text.length > 0) parseText(text.join("\n"), out, unread);
+    text = [];
+  };
+  lines.forEach((line, i) => {
+    if (line.row) {
+      flush();
+      const ex = rowExercise(line.row);
+      if (ex) out.push(ex);
+      return;
+    }
+    const between = text.length === 0 || hasSpec(text[text.length - 1]!) || /\)$/.test(text[text.length - 1]!);
+    const next = lines[i + 1];
+    // "PEITO" above the chest exercises of the workout
+    if (between && next && isGroupTitle(line.text.replace(/:$/, "")) && !hasSpec(line.text) && !isSchemeLine(next.text)) return;
+    const stated = out.length === 0 && text.length === 0 ? sectionRest(line.text) : undefined;
+    if (stated?.only) rest = stated.seconds;
+    else text.push(line.text);
+  });
+  flush();
+  for (const ex of out) {
+    takeRest(ex);
+    if (rest !== undefined && ex.restSeconds === undefined) ex.restSeconds = rest;
+  }
+  return out;
+}
+
+const REMARK = /^\s*[-–•*●▪]?\s*(?:(?:obs|nota|dica|carga|peso|cad[eê]ncia|t[eé]cnica|m[eé]todo|execu[cç][aã]o|tempo|rpe|rir|descanso|intervalo|rest|pausa|tempo de descanso)\s*[.:]|(?:descanso|intervalo|rest)\s+(?:de\s+)?\d)/i;
+/** What follows a scheme on its line and belongs to that exercise: "- 60s", "cada perna", "com pausa", "| RIR 2". */
+const TRAILING_REMARK = new RegExp(`^\\s*(?:[-–—|,;:•·/@]|\\+\\s*\\d|\\d|[a-zà-ÿ]|(?:com|cada|carga|descanso|intervalo|rest|rir|rpe|obs|int)(?![${LETTER}]))`);
+const bracket = (s: string) => `(${s.replace(/^[\s\-–—|,;:•·●▪/@]+/, "").replace(/[()]/g, " ").replace(/\s+/g, " ").trim()})`;
+
+/** "Séries: 4" / "4 séries" on one line and the reps on the next. */
+const SETS_ONLY = /^\s*(?:s[ée]ries?|sets?)\s*:?\s*\d{1,2}\s*$|(?:^|\s)\d{1,2}\s*(?:s[ée]ries|sets?)\s*$/i;
+const REPS_ONLY = /^\s*(?:(?:repeti[cç][oõ]es|reps?)\s*:?\s*\d|\d{1,3}(?:\s*(?:-|–|a|à|\/)\s*\d{1,3})*\s*(?:repeti[cç][oõ]es|reps?)(?![A-Za-zÀ-ÿ]))/i;
+
+/** Evens out the ways of writing an exercise, so that each reads "name, scheme, (remarks)". */
+function tidyLines(source: readonly PlanLine[]): PlanLine[] {
+  const joined: PlanLine[] = [];
+  for (const line of source) {
+    const last = joined[joined.length - 1];
+    if (last && !last.row && !line.row && SETS_ONLY.test(last.text) && REPS_ONLY.test(line.text)) {
+      const at = last.text.search(/(?:s[ée]ries?|sets?)\s*:?\s*\d{1,2}\s*$|\d{1,2}\s*(?:s[ée]ries|sets?)\s*$/i);
+      const sets = /\d{1,2}/.exec(last.text.slice(at))![0];
+      joined[joined.length - 1] = { text: `${last.text.slice(0, at)}${sets}X ${line.text.trim().replace(/^[^\d]+/, "")}` };
+    } else joined.push(line);
+  }
+
+  // "4x12 Supino reto": the scheme comes first all through the plan
+  const schemeFirst = (l: PlanLine) => {
+    if (l.row) return undefined;
+    const text = l.text.replace(LIST_MARKER, "");
+    const [spec, second] = findSpecs(text);
+    if (!spec || second || spec.start !== 0) return undefined;
+    const name = text.slice(spec.end).replace(/^[\s\-–—|:.,]*(?:(?:de|of)\s+)?/i, "");
+    return new RegExp(`^[${LETTER}]{3}`).test(name) && !REMARK.test(name) && !/^(?:com|cada|carga|por)\b/i.test(name) ? `${name} ${spec.text}` : undefined;
+  };
+  const flipped = joined.map(schemeFirst);
+  const count = flipped.filter(Boolean).length;
+  const flip = count >= 2 && count > joined.filter((l) => l.row || isExerciseLine(l.text)).length;
+  const lines = flip ? joined.map((l, i) => (flipped[i] ? { text: flipped[i]! } : l)) : joined;
+
+  const out: PlanLine[] = [];
+  let remark = false;
+  lines.forEach((line, i) => {
+    const { text } = line;
+    if (line.row || heading(text) || isEnd(text)) {
+      remark = false;
+      out.push(line);
+      return;
+    }
+    if (remark && /^\s*[a-zà-ÿ(]/.test(text) && !hasSpec(text)) {
+      const last = out[out.length - 1]!;
+      last.text = `${last.text.slice(0, -1)} ${bracket(text).slice(1)}`;
+      return;
+    }
+    const specs = findSpecs(text);
+    if (specs.length === 0 && REMARK.test(text)) {
+      remark = true;
+      out.push({ text: bracket(text) });
+      return;
+    }
+    remark = false;
+    const end = specs[specs.length - 1]?.end;
+    const tail = end === undefined ? "" : text.slice(end);
+    const next = lines[i + 1];
+    if (end !== undefined && TRAILING_REMARK.test(tail) && !(next && !next.row && isSchemeLine(next.text)) && /[\dA-Za-zÀ-ÿ]/.test(tail)) {
+      out.push({ text: `${text.slice(0, end)} ${bracket(tail)}` });
+    } else out.push(line);
+  });
   return out;
 }
 
@@ -236,8 +323,7 @@ function repeatedLines(pages: readonly string[][]): Set<string> {
   return new Set([...counts].filter(([l, n]) => n >= min && !hasSpec(l)).map(([l]) => l));
 }
 
-interface PageLine {
-  line: string;
+interface MarkedLine extends PlanLine {
   /** Repeated at the edge of most pages. */
   noise: boolean;
   /** The next line of the page is a set scheme with no name before it ("2X 8-12"): this line is its exercise. */
@@ -245,13 +331,13 @@ interface PageLine {
 }
 
 /** Lines of every page, without page numbers, each marked as page noise or not. */
-function pageLines(pages: readonly string[][]): PageLine[] {
-  const noise = repeatedLines(pages);
+function markLines(pages: readonly PlanLine[][]): MarkedLine[] {
+  const noise = repeatedLines(pages.map((page) => page.map((l) => l.text)));
   return pages.flatMap((page) => {
-    const lines = page.filter((line) => !isPageNumber(line));
+    const lines = tidyLines(page.filter((l) => !isPageNumber(l.text)));
     return lines.map((line, i) => {
       const next = lines[i + 1];
-      return { line, noise: noise.has(fold(line).trim()), schemeNext: next !== undefined && hasSpec(next) && !isExerciseLine(next) };
+      return { ...line, noise: !line.row && noise.has(fold(line.text).trim()), schemeNext: next !== undefined && !next.row && isSchemeLine(next.text) };
     });
   });
 }
@@ -259,7 +345,7 @@ function pageLines(pages: readonly string[][]): PageLine[] {
 /** Text without its repeats, in reading order. */
 const unique = (lines: readonly string[]) => [...new Map(lines.map((l) => [fold(l).trim(), l.trim()] as const)).values()];
 
-const REST = /descans\w*[\s:]+(?:de\s+|entre\s+)?(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?\s*(?:(?:a|e|-|–|até|ate)\s*(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?)?/i;
+const REST = /(?:descans\w*|intervalo|rest)[\s:]+(?:de\s+|entre\s+(?:as\s+)?(?:s[ée]ries\s*:?\s*)?(?:deve\s+ser\s+)?(?:de\s+)?)?(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?\s*(?:(?:a|e|-|–|\/|até|ate)\s*(\d{1,3})\s*(s|seg\w*|"|''|min\w*)?)?/i;
 
 function restFrom(text: string): number | undefined {
   const m = REST.exec(text.replace(/\s+/g, " "));
@@ -274,61 +360,64 @@ function restFrom(text: string): number | undefined {
 
 interface Section {
   name: string;
-  lines: string[];
-}
-
-/** A section title from a heading line ("TREINO A – Peito", "Segunda – Push"), plus scheme text written on it. */
-function heading(line: string): { title: string; carry?: string } | undefined {
-  const h = HEADER.exec(line);
-  const d = h ? undefined : DAY_HEADER.exec(line);
-  if (!h && !d) return undefined;
-  const label = h ? `${sentenceCase(h[1]!.toUpperCase())} ${h[2]!.toUpperCase()}` : sentenceCase(d![1]!.toUpperCase());
-  const rest = ((h ? h[3] : d![2]) ?? "").trim();
-  if (hasSpec(rest)) return { title: label, carry: rest };
-  // "PULL | Costas e bíceps" -> "Pull · Costas e bíceps"; a long subtitle keeps its first part.
-  const parts = rest
-    .split(/\s*\|\s*/)
-    .filter(Boolean)
-    .map((p) => sentenceCase(p).replace(/^./, (c) => c.toLocaleUpperCase("pt-BR")));
-  const sub = parts.join(" · ").length <= 60 ? parts.join(" · ") : (parts[0] ?? "");
-  return { title: sub && sub.length <= 60 ? `${label} – ${sub}` : label };
-}
-
-/** A line with an exercise name and its scheme ("• Remada baixa — 2 × 10–12"), not a scheme alone. */
-function isExerciseLine(line: string): boolean {
-  const spec = findSpecs(line)[0];
-  return !!spec && /[A-Za-zÀ-ÿ]{2}/.test(line.slice(0, spec.start).replace(LIST_MARKER, ""));
+  lines: PlanLine[];
 }
 
 const CAPITAL = /^[A-ZÀ-ÖØ-Þ]/;
 
 /**
  * Plans without "Treino A" style headings ("PUSH | Peito e tríceps", "Superiores"): a short line that starts with
- * a capital, has no scheme and no list marker, and is followed by an exercise written on one line with its scheme.
+ * a capital, has no scheme and no list marker, and is followed by an exercise written on one line with its scheme;
+ * or a muscle group or split followed by an exercise whose scheme is on the line below.
  */
-function implicitSections(lines: readonly string[]): { sections: Section[]; outside: string[] } {
+function implicitSections(lines: readonly PlanLine[]): { sections: Section[]; outside: string[] } {
   const sections: Section[] = [];
   const outside: string[] = [];
   let current: Section | undefined;
   let closed: Section | undefined;
   lines.forEach((line, i) => {
-    const t = line.trim();
-    const next = lines[i + 1];
-    if (t.length <= 60 && CAPITAL.test(t) && !LIST_MARKER.test(t) && !hasSpec(t) && next !== undefined && isExerciseLine(next)) {
-      current = { name: sentenceCase(t), lines: [] };
+    const t = line.text.trim();
+    const [next, after] = [lines[i + 1], lines[i + 2]];
+    const opens =
+      !line.row && t.length <= 60 && CAPITAL.test(t) && !LIST_MARKER.test(t) && !hasSpec(t) && next !== undefined &&
+      (isExerciseLine(next.text) || (isGroupTitle(t.replace(/:$/, "")) && !hasSpec(next.text) && after !== undefined && isSchemeLine(after.text)));
+    if (opens) {
+      current = { name: sentenceCase(t.replace(/:$/, "")), lines: [] };
       sections.push(current);
       closed = undefined;
-    } else if (isEnd(line)) {
+    } else if (isEnd(line.text)) {
       closed = current ?? closed;
       current = undefined;
-      outside.push(line);
+      outside.push(line.text);
     } else if (current) current.lines.push(line);
-    else if (closed && isExerciseLine(line)) {
+    else if (closed && isExerciseLine(line.text)) {
       current = closed;
       current.lines.push(line);
-    } else outside.push(line);
+    } else outside.push(line.text);
   });
   return { sections, outside };
+}
+
+/** A list of exercises with no title at all is one workout; fewer lines than this are not a plan. */
+const MIN_UNTITLED = 3;
+function untitledSection(lines: readonly PlanLine[]): Section[] {
+  const isExercise = (l: PlanLine | undefined, next: PlanLine | undefined) => !!l && (!!l.row || isExerciseLine(l.text) || (!!next && !next.row && isSchemeLine(next.text)));
+  const found = lines.map((l, i) => isExercise(l, lines[i + 1]));
+  if (found.filter(Boolean).length < MIN_UNTITLED) return [];
+  const end = lines.findIndex((l, i) => i > found.indexOf(true) && isEnd(l.text) && !found.slice(i).includes(true));
+  return [{ name: "Treino", lines: lines.slice(found.indexOf(true), end < 0 ? undefined : end) }];
+}
+
+/** A workout printed twice is kept once; different ones with the same title are numbered. */
+function distinct(routines: readonly PlanRoutine[]): PlanRoutine[] {
+  const seen = new Map<string, string[]>();
+  return routines.flatMap((r) => {
+    const content = JSON.stringify(r.exercises);
+    const same = seen.get(r.name) ?? [];
+    if (same.includes(content)) return [];
+    seen.set(r.name, [...same, content]);
+    return [same.length === 0 ? r : { ...r, name: `${r.name.slice(0, LIMITS.maxTitle - 5)} (${same.length + 1})` }];
+  });
 }
 
 /** Routines of the sections that have exercises; text of the others (schedules, cardio, rules) counts as outside. */
@@ -337,25 +426,26 @@ function readSections(sections: readonly Section[], outside: string[]): { routin
   const routines: PlanRoutine[] = [];
   for (const s of sections) {
     const local: string[] = [];
-    const exercises = parseSection(s.lines.join("\n"), local);
+    const exercises = parseSection(s.lines, local);
     if (exercises.length === 0) {
-      outside.push(...s.lines);
+      outside.push(...s.lines.map((l) => l.text));
       continue;
     }
     unread.push(...local);
     routines.push({ name: s.name.slice(0, LIMITS.maxTitle), exercises: exercises.slice(0, LIMITS.maxExercises) });
   }
-  return { routines, unread };
+  return { routines: distinct(routines), unread };
 }
 
 /**
- * Reads a training plan from the lines of each page. A section starts at a heading such as "TREINO A" (also
+ * Reads a training plan from its pages: lines of text, or lines with the position of each piece of text, which is
+ * what lets tables and workouts side by side be read. A section starts at a heading such as "TREINO A" (also
  * "Rotina 1", "Dia B", "Workout A", or a weekday: "SEGUNDA — PUSH") and ends at the next heading or at a closing
  * heading ("Considerações"). When no such heading leads to exercises, short title lines right above exercise lines
- * are taken as headings instead. Text outside sections is only used to find the rest interval.
+ * are taken as headings instead, and a plan with no title at all is one workout. Text outside sections is only used to find the rest interval.
  */
-export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
-  const all = pageLines(pages);
+export function parseTrainingPlan(pages: readonly (readonly string[] | PlanPage)[]): ParsedPlan {
+  const all = markLines(readPlanPages(pages));
   const sections: Section[] = [];
   let outside: string[] = [];
   let current: Section | undefined;
@@ -365,40 +455,42 @@ export function parseTrainingPlan(pages: readonly string[][]): ParsedPlan {
   // Page noise left out of the workouts. A line right before a scheme of its own is the exercise's name (a
   // warm-up that opens every workout), not noise, so it stays when it is inside a section.
   const dropped: string[] = [];
-  for (const { line, noise, schemeNext } of all) {
-    if (noise && !(current && schemeNext)) {
-      if (current) dropped.push(line);
+  for (const line of all) {
+    const { text } = line;
+    if (line.noise && !(current && line.schemeNext)) {
+      if (current) dropped.push(text);
       continue;
     }
-    const h = heading(line);
+    const h = line.row ? undefined : heading(text);
     if (h) {
-      current = { name: h.title, lines: h.carry ? [h.carry] : [] };
+      current = { name: h.title, lines: h.carry ? [{ text: h.carry }] : [] };
       sections.push(current);
       closed = undefined;
       continue;
     }
-    if (isEnd(line)) {
+    if (isEnd(text)) {
       closed = current ?? closed;
       current = undefined;
-      outside.push(line);
+      outside.push(text);
       continue;
     }
     if (current) current.lines.push(line);
-    else if (closed && isExerciseLine(line)) {
+    else if (closed && isExerciseLine(text)) {
       current = closed;
       current.lines.push(line);
-    } else outside.push(line);
+    } else outside.push(text);
   }
   let read = readSections(sections, outside);
   let left = dropped;
   if (read.routines.length === 0) {
     const kept = all.filter((l) => !l.noise || l.schemeNext);
-    const implicit = implicitSections(kept.map((l) => l.line));
+    const implicit = implicitSections(kept);
     outside = implicit.outside;
     read = readSections(implicit.sections, outside);
-    left = all.filter((l) => l.noise && !l.schemeNext).map((l) => l.line);
+    if (read.routines.length === 0) read = readSections(untitledSection(kept), outside);
+    left = all.filter((l) => l.noise && !l.schemeNext).map((l) => l.text);
   }
-  const rest = restFrom(outside.join(" "));
+  const rest = restFrom(outside.join(" ")) ?? restFrom(read.unread.join(" "));
   // What was left out is shown too, so a name that was taken for page noise can be added back in the review.
   const unread = read.routines.length > 0 ? [...read.unread, ...unique(left)] : read.unread;
   return { routines: read.routines, ...(rest !== undefined ? { restSeconds: rest } : {}), unread };
@@ -441,7 +533,12 @@ const PHRASES: Array<[RegExp, string]> = [
   [/\bhack squat\b/g, "agachamento hack"],
   [/\bt[ -]?bar\b/g, "tbar"],
   // in Brazilian gyms "pulldown" alone is the straight-arm movement; the English "lat pulldown" is a "puxada"
-  [/\blat pulldown\b/g, "puxada"],
+  [/\blat pull ?down\b/g, "puxada"],
+  [/\bpull down\b/g, "pulldown"],
+  [/\b(?:puxada (?:frontal|alta$|pela frente)|pulley (?:costas|frente|frontal))/g, "puxada frente"],
+  [/\b(crucifixo|rosca|voador) invertid[oa]\b/g, "$1 inverso"],
+  [/\b(?:triceps )?rosca francesa\b|\btriceps francesa\b/g, "triceps frances"],
+  [/\bremada em pe\b/g, "remada alta"],
   [/\bstiff\b/g, "stiff"],
 ];
 
@@ -451,7 +548,7 @@ interface Tokens {
 }
 
 function tokenize(name: string): Tokens {
-  let t = fold(name).replace(/[^a-z0-9]+/g, " ");
+  let t = fold(name).replace(/[^a-z0-9]+/g, " ").trim();
   for (const [re, rep] of PHRASES) t = t.replace(re, rep);
   const core = new Set<string>();
   const equip = new Set<string>();
@@ -487,6 +584,48 @@ function similarity(q: Tokens, c: Tokens, explicit = true): number {
 export interface ExerciseMatch {
   exercise: ExerciseDefinition;
   score: number;
+}
+
+/** What a gym means by a name written without its equipment, where the library has several equally good matches. */
+const USUAL_EXERCISE: Record<string, string> = {
+  "supino": "lib:barbell-bench-press",
+  "supino reto": "lib:barbell-bench-press",
+  "supino inclinado": "lib:incline-barbell-bench-press",
+  "crucifixo": "lib:dumbbell-fly",
+  "crucifixo inclinado": "lib:incline-dumbbell-fly",
+  "desenvolvimento": "lib:overhead-press-dumbbell",
+  "remada unilateral": "lib:dumbbell-row",
+  "rosca scott": "lib:ez-preacher-curl",
+  "rosca inversa": "lib:reverse-curl",
+  "rosca invertida": "lib:reverse-curl",
+  "agachamento": "lib:back-squat",
+  "elevacao pelvica": "lib:hip-thrust",
+  "pullover": "lib:dumbbell-pullover",
+  "good morning": "lib:good-morning",
+  "bench press": "lib:barbell-bench-press",
+  "incline bench press": "lib:incline-barbell-bench-press",
+  "squat": "lib:back-squat",
+  "deadlift": "lib:deadlift-barbell",
+  "overhead press": "lib:overhead-press-barbell",
+  "shoulder press": "lib:overhead-press-dumbbell",
+  "lateral raise": "lib:lateral-raise-dumbbell",
+  "standing calf raise": "lib:standing-calf-raise",
+  "goblet squat": "lib:goblet-squat",
+};
+
+/**
+ * Settles a tie over a name with no equipment ("Supino reto"): the version the person logs most, then one they
+ * created, then the usual one. Equipment written anywhere in the plan's text leaves the choice to the person.
+ */
+function settleTie(ex: Pick<PlanExercise, "name" | "alternatives" | "notes">, results: ExerciseMatch[], used: ReadonlyMap<string, number>): void {
+  const usual = USUAL_EXERCISE[words(ex.name).join(" ")];
+  if (!usual || ex.alternatives.length > 0 || words(ex.notes).some(isEquipmentWord)) return;
+  const best = Math.max(...results.map((r) => r.score));
+  const times = (r: ExerciseMatch) => used.get(r.exercise.id) ?? 0;
+  const tied = results.filter((r) => r.exercise.id === usual || r.score >= best - 0.1);
+  const chosen =
+    tied.filter((r) => times(r) > 0).sort((a, b) => times(b) - times(a))[0] ?? tied.find((r) => r.exercise.isCustom) ?? tied.find((r) => r.exercise.id === usual);
+  if (chosen) chosen.score = Math.round((best + 0.05) * 1000) / 1000;
 }
 
 /** Score at or above which the best candidate is chosen without asking. */
@@ -532,6 +671,7 @@ export function matchPlanExercise(
     const bonus = times > 0 ? Math.min(0.08, 0.02 * Math.log2(1 + times)) : 0;
     results.push({ exercise: def, score: Math.round((best + bonus) * 1000) / 1000 });
   }
+  settleTie(ex, results, used);
   // on a tie the user's own exercise comes first
   return results
     .sort((a, b) => b.score - a.score || Number(b.exercise.isCustom) - Number(a.exercise.isCustom) || a.exercise.name.localeCompare(b.exercise.name))
@@ -610,22 +750,34 @@ export function inferPlanExercise(name: string): CustomExerciseInput {
   };
 }
 
-/** Prescribed sets of a plan exercise: N sets (cluster sets when the technique is "Cluster", else normal) with the rep range (or the single rep count). */
-export function planSets(ex: Pick<PlanExercise, "sets" | "repMin" | "repMax" | "technique">): PrescribedSet[] {
-  const target =
-    ex.repMin === undefined ? {} : ex.repMax !== undefined && ex.repMax !== ex.repMin ? { repRange: { min: ex.repMin, max: ex.repMax } } : { reps: ex.repMin };
+const repsText = (r: RepRange) => (r.min === r.max ? `${r.min}` : `${r.min}-${r.max}`);
+
+/** The target as written in notes: "6-10 reps", "12/10/8 reps", "30-45 s"; empty for a method. */
+export function planTarget(ex: Pick<PlanExercise, "repMin" | "repMax" | "setReps" | "duration">): string {
+  if (ex.duration) return `${repsText(ex.duration)} s`;
+  if (ex.repMin === undefined) return "";
+  return `${ex.setReps ? ex.setReps.map(repsText).join("/") : repsText({ min: ex.repMin, max: ex.repMax ?? ex.repMin })} reps`;
+}
+
+/** Prescribed sets of a plan exercise: N sets (cluster sets when the technique is "Cluster", else normal) with the rep range (or the single rep count, or the time to hold). */
+export function planSets(ex: Pick<PlanExercise, "sets" | "repMin" | "repMax" | "setReps" | "duration" | "technique">): PrescribedSet[] {
   const type = /^cluster$/i.test(ex.technique?.trim() ?? "") ? ("cluster" as const) : ("normal" as const);
-  return Array.from({ length: ex.sets }, () => ({ type, target: { ...target } }));
+  return Array.from({ length: ex.sets }, (_, i) => {
+    if (ex.duration) return { type, target: { durationSeconds: ex.duration.min } };
+    if (ex.repMin === undefined) return { type, target: {} };
+    const { min, max } = ex.setReps?.[i] ?? { min: ex.repMin, max: ex.repMax ?? ex.repMin };
+    return { type, target: min === max ? { reps: min } : { repRange: { min, max } } };
+  });
 }
 
 /**
  * Exercise notes for a routine built from the plan: the rep target goes first, so it survives even when the logged
  * reps do not show it ("5-9 reps (effort) - Control the arm"). `effort` is the intensity guidance shown after a
- * rep target; exercises without one (a method such as "CLUSTER") keep their notes as written.
+ * rep target; exercises without one (a method such as "CLUSTER", or a time) keep their notes as written.
  */
-export function planNotes(ex: Pick<PlanExercise, "notes" | "repMin" | "repMax">, effort?: string): string {
-  const target = ex.repMin === undefined ? "" : ex.repMax !== undefined && ex.repMax !== ex.repMin ? `${ex.repMin}-${ex.repMax} reps` : `${ex.repMin} reps`;
-  const head = target && effort ? `${target} (${effort})` : target;
+export function planNotes(ex: Pick<PlanExercise, "notes" | "repMin" | "repMax" | "setReps" | "duration">, effort?: string): string {
+  const target = planTarget(ex);
+  const head = target && effort && !ex.duration ? `${target} (${effort})` : target;
   return [head, ex.notes].filter(Boolean).join(" - ");
 }
 
@@ -641,7 +793,7 @@ export function planRoutineInput(
     ...(folderId ? { folderId } : {}),
     exercises: routine.exercises.map((e) => ({
       exerciseId: e.exerciseId,
-      restSeconds,
+      restSeconds: e.restSeconds ?? restSeconds,
       notes: planNotes(e, effort).slice(0, LIMITS.maxExerciseNotes),
       sets: planSets(e),
     })),

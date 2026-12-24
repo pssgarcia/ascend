@@ -150,6 +150,11 @@ describe("parseTrainingPlan", () => {
     expect(plan.unread).toEqual([FOOTER]);
   });
 
+  it("reads the same plan when the position of each line is known", () => {
+    const placed = PAGES.map((lines) => ({ lines, runs: lines.map((text, i) => ({ text, x0: 60, x1: 60 + text.length * 7, y: 800 - i * 22, size: 14 })) }));
+    expect(parseTrainingPlan(placed)).toEqual(plan);
+  });
+
   it("takes the rest interval from the general instructions (midpoint), not from a method's notes", () => {
     expect(plan.restSeconds).toBe(120);
   });
@@ -161,9 +166,11 @@ describe("parseTrainingPlan", () => {
       { name: "Supino reto", sets: 3, repMin: 10, repMax: 12 },
       { name: "Crucifixo", sets: 4, repMin: 12, repMax: 12 },
     ]);
-    expect(p.routines[1]!.exercises).toMatchObject([{ name: "Agachamento livre", sets: 5, repMin: 5 }]);
-    // "3X 30S" is a duration, not reps: left for the user instead of being guessed
-    expect(p.unread).toEqual(["Prancha 3X 30S"]);
+    expect(p.routines[1]!.exercises).toMatchObject([
+      { name: "Agachamento livre", sets: 5, repMin: 5 },
+      { name: "Prancha", sets: 3, duration: { min: 30, max: 30 } },
+    ]);
+    expect(p.unread).toEqual([]);
   });
 
   it("reads weekday headings, bullets with dashes, page numbers and closing sections (a generated plan)", () => {
