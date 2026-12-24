@@ -1972,6 +1972,7 @@ function performance(w, weightKg, reps) {
   return count2 ? `${w.kg(weightKg)} x ${count2}` : w.kg(weightKg);
 }
 var mainSet = (s) => s.hardestSet ?? s.topSet;
+var atOneLoad = (s) => s.maxWeightKg === void 0 && s.minWeightKg === mainSet(s)?.weightKg;
 function setText(w, set) {
   if (!set) return void 0;
   if (set.reps !== void 0) return performance(w, set.weightKg, [set.reps]);
@@ -2014,8 +2015,7 @@ function comparisonWhy(w, pt, kind, from, to) {
   return diff === 0 ? pt ? `${moved}, mesmas reps` : `${moved}, same reps` : pt ? `${moved} e ${gained}` : `${moved} and ${gained}`;
 }
 function gainedInOtherSets(from, to) {
-  const uniform = (s) => s.minWeightKg === s.topSet?.weightKg && s.repsPerSet.length > 0;
-  if (!uniform(from) || !uniform(to) || from.minWeightKg !== to.minWeightKg) return 0;
+  if (!atOneLoad(from) || !atOneLoad(to) || from.minWeightKg !== to.minWeightKg) return 0;
   const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
   const total = (s) => s.repsPerSet.slice(0, n).reduce((x, y) => x + y, 0);
   return total(to) - total(from);
@@ -2031,10 +2031,13 @@ var rangeOf = (set) => set.target.repRange;
 function nextWorkout(w, pt, d, row, ex2, ctx) {
   const planned = row.sets.filter((s) => s.type === "normal");
   const last = ex2.recent[ex2.recent.length - 1];
-  const uniform = last !== void 0 && last.minWeightKg !== void 0 && last.minWeightKg === last.topSet?.weightKg;
+  const uniform = last?.minWeightKg !== void 0 && atOneLoad(last);
+  const mixed = last?.minWeightKg !== void 0 && !uniform;
+  const keeps = d.rule === "hold" || d.rule === "ease_back";
   const done = last && uniform ? last.repsPerSet.slice(0, planned.length) : [];
-  const load = d.toKg ?? (uniform ? last?.minWeightKg : void 0);
-  const before = done.length ? performance(w, last.minWeightKg, done) : last ? setText(w, last.topSet) : void 0;
+  const load = mixed && keeps ? void 0 : d.toKg ?? (uniform ? last?.minWeightKg : void 0);
+  const start = mixed && !keeps && d.fromKg !== null ? w.kg(d.fromKg) : last && setText(w, mainSet(last));
+  const before = done.length ? performance(w, last.minWeightKg, done) : start;
   let goals = [];
   if (d.rule === "double_progression" || d.rule === "hold") {
     const all = planned.map((set, i) => {
@@ -2675,6 +2678,7 @@ function summarizeSession(w, e, tzOffsetMinutes) {
     workingSets: working.length,
     repsPerSet: progressive.map((s) => s.reps ?? 0),
     minWeightKg: weights.length ? Math.min(...weights) : void 0,
+    ...new Set(weights).size > 1 ? { maxWeightKg: Math.max(...weights) } : {},
     volumeKg: r1(volume),
     e1rmKg: e1rm === void 0 ? void 0 : r1(e1rm)
   };

@@ -98,6 +98,9 @@ type PerformedSet = NonNullable<SessionSummary["topSet"]>;
 /** The set a session is compared by: the heaviest one, not the one with the best estimate, which may be a lighter one done after it (AI24). */
 const mainSet = (s: SessionSummary): PerformedSet | undefined => s.hardestSet ?? s.topSet;
 
+/** Whether every working set was done at the load of the main one, so their reps can be shown beside it. */
+const atOneLoad = (s: SessionSummary): boolean => s.maxWeightKg === undefined && s.minWeightKg === mainSet(s)?.weightKg;
+
 function setText(w: Writer, set: PerformedSet | undefined): string | undefined {
   if (!set) return undefined;
   if (set.reps !== undefined) return performance(w, set.weightKg, [set.reps]);
@@ -157,8 +160,7 @@ function comparisonWhy(w: Writer, pt: boolean, kind: string, from: SessionSummar
 
 /** Reps gained over the sets both sessions have, when all of them were done at one same load; 0 otherwise. */
 function gainedInOtherSets(from: SessionSummary, to: SessionSummary): number {
-  const uniform = (s: SessionSummary) => s.minWeightKg === s.topSet?.weightKg && s.repsPerSet.length > 0;
-  if (!uniform(from) || !uniform(to) || from.minWeightKg !== to.minWeightKg) return 0;
+  if (!atOneLoad(from) || !atOneLoad(to) || from.minWeightKg !== to.minWeightKg) return 0;
   const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
   const total = (s: SessionSummary) => s.repsPerSet.slice(0, n).reduce((x, y) => x + y, 0);
   return total(to) - total(from);
@@ -180,10 +182,14 @@ const rangeOf = (set: Row["sets"][number]) => (set.target as { repRange?: { min:
 function nextWorkout(w: Writer, pt: boolean, d: EngineProgressionRow, row: Row, ex: ExerciseSummary, ctx: TrainingContext): Pick<Fact, "value" | "forms" | "why"> {
   const planned = row.sets.filter((s) => s.type === "normal");
   const last = ex.recent[ex.recent.length - 1];
-  const uniform = last !== undefined && last.minWeightKg !== undefined && last.minWeightKg === last.topSet?.weightKg;
+  const uniform = last?.minWeightKg !== undefined && atOneLoad(last);
+  const mixed = last?.minWeightKg !== undefined && !uniform;
+  const keeps = d.rule === "hold" || d.rule === "ease_back";
   const done = last && uniform ? last.repsPerSet.slice(0, planned.length) : [];
-  const load = d.toKg ?? (uniform ? last?.minWeightKg : undefined);
-  const before = done.length ? performance(w, last!.minWeightKg, done) : last ? setText(w, last.topSet) : undefined;
+  // Sets at different loads have no single load to keep; a change of load starts from the one the engine worked from.
+  const load = mixed && keeps ? undefined : (d.toKg ?? (uniform ? last?.minWeightKg : undefined));
+  const start = mixed && !keeps && d.fromKg !== null ? w.kg(d.fromKg) : last && setText(w, mainSet(last));
+  const before = done.length ? performance(w, last!.minWeightKg, done) : start;
 
   let goals: number[] = [];
   if (d.rule === "double_progression" || d.rule === "hold") {

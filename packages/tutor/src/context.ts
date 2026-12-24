@@ -74,6 +74,7 @@ function summarizeSession(w: CompletedWorkout, e: CompletedExercise, tzOffsetMin
     workingSets: working.length,
     repsPerSet: progressive.map((s) => s.reps ?? 0),
     minWeightKg: weights.length ? Math.min(...weights) : undefined,
+    ...(new Set(weights).size > 1 ? { maxWeightKg: Math.max(...weights) } : {}),
     volumeKg: r1(volume),
     e1rmKg: e1rm === undefined ? undefined : r1(e1rm),
   };

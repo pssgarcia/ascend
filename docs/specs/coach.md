@@ -26,7 +26,9 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   them to the model as facts, already in order of importance: evolution as in AI24, and
   frequency first when the person trains far below the plan. Frequency covers the last 12 weeks, or the weeks since the
   first recorded workout when that is more recent, and is compared with the plan only from the third week on. Loads and rep counts appear only in the list, each
-  beside its own exercise and written by the server: no sentence, question or swap card says one, typed or cited. An
+  beside its own exercise and written by the server: no sentence, question or swap card says one, typed or cited. Sets
+  done at different loads are never shown under one load: when the load is kept, the next workout's line shows the
+  heaviest set and no target; when it changes, it starts from the load the change was worked out from. An
   answer that depends on a load must show it: the server adds the missing line, and refuses the answer when it cannot
   tell which exercise it is about. A load outside the list, a fact or an id that does not exist, or a number next to a
   lab value or body measurement fails the answer; it gets one repair attempt, and a second failure is an error,

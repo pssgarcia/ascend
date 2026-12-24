@@ -172,6 +172,8 @@ export interface SessionSummary {
   repsPerSet: number[];
   /** Lowest weight across working sets. */
   minWeightKg?: number;
+  /** Highest weight across working sets, when they were not all done at `minWeightKg`. */
+  maxWeightKg?: number;
   volumeKg: number;
   e1rmKg?: number;
 }

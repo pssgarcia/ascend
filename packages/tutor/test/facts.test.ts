@@ -115,6 +115,42 @@ describe("coach facts", () => {
     });
   });
 
+  describe("sets done at different loads never show under one load", () => {
+    const factsOf = async (sessions: Array<Array<[weightKg: number, reps: number]>>, target: Record<string, unknown> = { reps: 8 }) => {
+      const w = world();
+      await setup(w, { language: "pt" });
+      const r = await w.app.routines.create({ name: "A", exercises: [{ exerciseId: HACK, restSeconds: 90, notes: "", sets: sessions[0]!.map(() => ({ type: "normal" as const, target })) }] });
+      for (const s of sessions) {
+        await train(w, r.id, { [HACK]: s });
+        w.clock.advanceDays(7);
+      }
+      const { facts } = buildFacts(await w.coach().buildContext());
+      const one = (kind: string) => facts.find((f) => f.kind === kind)!;
+      return { trend: one("trend"), last: one("last_session"), next: one("next") };
+    };
+
+    it("a heavy set before lighter ones is not counted at the lighter load", async () => {
+      const { trend, last, next } = await factsOf([[[100, 5], [90, 10], [90, 8]], [[100, 5], [90, 10], [90, 9]]]);
+      for (const f of [trend, last]) expect(f).toMatchObject({ value: "100 kg x 5 → 100 kg x 5", why: "sem mudança" });
+      expect(next.value).toBe("100 kg x 5");
+    });
+
+    it("the next workout does not ask for less than the heaviest set when the load is kept", async () => {
+      const sessions: Array<Array<[number, number]>> = [[[210, 6], [210, 6]], [[215, 6], [200, 10]]];
+      for (const target of [{ reps: 8 }, { reps: 8, weightKg: 200 }]) {
+        const { next } = await factsOf(sessions, target);
+        expect(next).toMatchObject({ value: "215 kg x 6", note: expect.stringMatching(/^keep the load/) });
+        expect(next.forms).not.toHaveProperty("load");
+      }
+    });
+
+    it("a raise starts from the load it was worked out from, so it never reads as a drop", async () => {
+      const { next } = await factsOf([[[200, 10], [200, 10]], [[215, 10], [200, 12]]], { repRange: { min: 6, max: 10 } });
+      expect(next.note).toBe("raise the load");
+      expect(next.value).toMatch(/^200 kg → 20\d(,\d+)? kg/);
+    });
+  });
+
   it("the same top set still counts what the other sets gained", () => {
     const ctx = structuredClone(benchmark);
     const press = ctx.exercises.find((e) => e.exerciseId === "lib:overhead-press-barbell")!;
