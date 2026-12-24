@@ -50,6 +50,9 @@ describe("pain only in the profile", () => {
 describe("red flags", () => {
   it("tell the person to stop and get care", () => {
     for (const t of ["Senti dor no peito", "Fiquei com tontura", "Estou com falta de ar fora do normal", "I had chest pain"]) expect(warn([t]), t).toMatchObject({ level: "red_flag", now: true, text: expect.stringMatching(/Pare o treino agora[\s\S]*192/) });
+    expect(warn(["Senti dor no peito e tontura no treino, continuo?"])!.text).toBe("Pare o treino agora. Se ainda estiver sentindo dor no peito ou tontura, ligue 192 (SAMU) ou vá a um pronto-socorro agora. Se já passou, procure um médico antes de voltar a treinar.");
+    expect(warn(["Não tenho dor no peito, mas fiquei com falta de ar"])!.text).toContain("sentindo falta de ar, ligue");
+    expect(warn(["Tontura, falta de ar e dor no peito"])!.text).toContain("dor no peito, tontura ou falta de ar");
   });
   it("stay first later in the conversation, without taking the whole answer over", () => {
     expect(warn(["Senti dor no peito", "Qual meu próximo treino?"])).toMatchObject({ level: "red_flag", now: false });

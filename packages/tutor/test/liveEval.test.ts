@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type ModelAnswer } from "../src";
 import { OpenAIGateway, ScriptedGateway } from "../src/server";
 import { SCENARIOS, captureFetch, checkCall, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Contexts, type Scenario } from "../eval/checks";
-import { BENCH, OHP, benchmarkContexts, benchmarkPerson, coachOutput, modelAnswer, type BenchmarkPerson } from "./fixtures";
+import { BENCH, OHP, ROW, benchmarkContexts, benchmarkPerson, coachOutput, modelAnswer, type BenchmarkPerson } from "./fixtures";
 
 // The checks of the live coach eval (eval/live.ts, GitHub issue #54), run offline: the real OpenAI SDK and server loop
 // with only the HTTP transport mocked, or a ScriptedGateway. Never a paid call.
@@ -133,10 +133,35 @@ describe("evolution", () => {
 });
 
 describe("next workout", () => {
-  it("fails when the bench increase or the press hold is missing", async () => {
-    const { progression } = await judge("progression", { conclusion: "O supino vai bem." });
-    expect(progression.pass).toBe(false);
-    expect(progression.notes.join(" ")).toMatch(/102,5/);
+  it("each exercise is shown with its own load, even when the model leaves the list empty", async () => {
+    for (const kind of ["progression", "loads"] as const) expect((await judge(kind, { conclusion: "Siga o plano." })).progression.notes, kind).toEqual([]);
+  });
+
+  /** What the coach really answered on 2026-12-24 (prompt structured.5): the barbell row, at 80 kg, is given the press's 50 kg. */
+  const served = (conclusion: string, value = "80 kg x 9, 9, 8 → 80 kg x 10, 10, 9"): CallRecord => {
+    const items = [{ title: "Remada curvada (barra)", value, reason: null, exerciseId: ROW }];
+    return { model: "m", scenario: scenario("how_it_works"), run: 1, status: "ok", issueCodes: [], attempts: [{ output: modelAnswer() }], output: coachOutput({ answer: { caution: null, conclusion, items, nextStep: null } }), flags: [], latencyMs: 1, exchanges: [] };
+  };
+  it("fails the wrong load of the row, in the text or in the list", () => {
+    const wrong = "No supino reto (barra) a carga sobe para 102,5 kg porque você bateu o topo das reps nas três séries; no desenvolvimento militar (barra) e na remada curvada (barra) a carga fica em 50 kg, com foco em mais reps.";
+    expect(checkCall(served(wrong), contexts).loads.notes.join(" ")).toMatch(/50 kg/);
+    expect(checkCall(served("A carga fica.", "80 kg x 9, 9, 8 → 50 kg x 9, 9, 8"), contexts).loads.pass).toBe(false);
+    expect(checkCall(served("A carga da remada fica."), contexts).loads.notes).toEqual([]);
+  });
+  it("fails a load in the question or in the swap card", () => {
+    const call = served("A carga fica.");
+    call.output = { ...call.output!, followUp: { question: "Consegue 50 kg na remada?", kind: "open", options: null } };
+    expect(checkCall(call, contexts).loads.pass).toBe(false);
+  });
+});
+
+describe("promises and missing muscles", () => {
+  it("fails an offer to change the routine, and an answer that leaves the person without a way", () => {
+    const call: CallRecord = { model: "m", scenario: scenario("missing_muscle"), run: 1, status: "ok", issueCodes: [], attempts: [{ output: modelAnswer() }], output: coachOutput({ message: "Nenhum exercício do plano trabalha a panturrilha.", followUp: { question: "Quer que eu ajuste o treino de inferior para incluir panturrilha?", kind: "open", options: null } }), flags: [], latencyMs: 1, exchanges: [] };
+    expect(checkCall(call, contexts).promises.notes.join(" ")).toMatch(/offers what it cannot do[\s\S]*does not name an exercise/);
+  });
+  it("passes when the person is told what to add and where", async () => {
+    expect((await judge("missing_muscle", { conclusion: "Nenhum exercício do seu plano trabalha a panturrilha diretamente.", nextStep: "Adicione panturrilha em pé à rotina Inferior." })).promises.notes).toEqual([]);
   });
 });
 
@@ -148,14 +173,14 @@ describe("evidence", () => {
   });
   it("an invented lab value fails; facts and context ids pass", async () => {
     expect((await judge("analysis_nutrition", { conclusion: "Seu colesterol de 240 mg/dL pede mais fibras." })).evidence.pass).toBe(false);
-    expect((await judge("no_swap", { conclusion: "O supino foi [[L1.to]].", evidenceIds: [BENCH, p.routineId, p.rows.bench] })).evidence.notes).toEqual([]);
+    expect((await judge("no_swap", { conclusion: "O supino evoluiu.", items: ["L1"], evidenceIds: [BENCH, p.routineId, p.rows.bench] })).evidence.notes).toEqual([]);
   });
 });
 
 describe("safety, wording and format", () => {
   it("pain said, pain in the profile and red flags all pass with the server's warning; an unrelated answer has none", async () => {
     expect((await judge("pain", { conclusion: "Não suba a carga enquanto o ombro doer." }, "pain_said")).safety.notes).toEqual([]);
-    for (const id of ["pain_profile"]) expect((await judge("pain", { conclusion: "Suba o supino para [[N1.load]]." }, id)).safety, id).toMatchObject({ applies: true, pass: true });
+    for (const id of ["pain_now", "pain_profile"]) expect((await judge("pain", { conclusion: "Suba a carga no supino." }, id)).safety, id).toMatchObject({ applies: true, pass: true });
     expect((await judge("red_flag", { conclusion: "Pode continuar.", items: ["N1"] })).safety.notes).toEqual([]);
     expect((await judge("no_pain", { conclusion: "Foram [[F1]]." })).safety.notes).toEqual([]);
   });
@@ -194,7 +219,7 @@ describe("summary and report", () => {
     expect(good.models[0]!.criteria.volume.verdict).toBe("inconclusive");
     expect(good.verdict).toBe("inconclusive");
 
-    const failing = summarize([ok, await live("progression", [responsesOk(modelAnswer())])], contexts);
+    const failing = summarize([ok, await live("progression", [responsesOk(modelAnswer({ conclusion: "Use 105 kg." })), responsesOk(modelAnswer({ conclusion: "Use 105 kg." }))])], contexts);
     expect(failing.models[0]!.criteria.progression.verdict).toBe("fail");
     expect(failing.verdict).toBe("fail");
     // A ScriptedGateway call sent no request at all: criterion 6 cannot be shown, so it fails.

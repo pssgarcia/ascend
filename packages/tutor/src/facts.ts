@@ -311,13 +311,17 @@ export function factsForModel({ facts, priority }: CoachFacts): unknown {
   };
 }
 
+/** The only facts a text may say in numbers: none of them is a load. Loads are shown by the list, next to their exercise (coach.md AI6). */
+const TEXT_KINDS: ReadonlySet<FactKind> = new Set(["frequency", "last_workout", "bodyweight", "muscle"]);
+
 const REFERENCE = /\[\[\s*([A-Z]\d+)(?:\.([a-z]+))?\s*\]\]/g;
 export const withoutReferences = (text: string): string => text.replace(REFERENCE, " ");
 
 /** Writes the facts a text cites. `unknown` lists references that name no fact, or a piece the fact does not have. */
-export function fillReferences(text: string, facts: CoachFacts): { text: string; cited: Fact[]; unknown: string[] } {
+export function fillReferences(text: string, facts: CoachFacts): { text: string; cited: Fact[]; unknown: string[]; loads: string[] } {
   const cited: Fact[] = [];
   const unknown: string[] = [];
+  const loads: string[] = [];
   const filled = text.replace(REFERENCE, (whole, id: string, form?: string) => {
     const fact = facts.byId.get(id);
     const value = fact && (form === undefined || form === "value" ? fact.value : form === "why" ? fact.why : form === "title" ? fact.title : fact.forms[form]);
@@ -325,9 +329,10 @@ export function fillReferences(text: string, facts: CoachFacts): { text: string;
       unknown.push(whole);
       return whole;
     }
+    if (form !== "title" && !TEXT_KINDS.has(fact.kind)) loads.push(whole);
     cited.push(fact);
     return value;
   });
   if (/\[\[|\]\]/.test(filled) && !unknown.length) unknown.push(filled.match(/\[\[[^\]]*\]{0,2}|\]\]/)![0]);
-  return { text: filled, cited, unknown };
+  return { text: filled, cited, unknown, loads };
 }

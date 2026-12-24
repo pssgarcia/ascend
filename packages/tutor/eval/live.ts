@@ -1,7 +1,7 @@
 // Live coach eval for GitHub issue #54 (D95): the benchmark scenarios against the real provider, through the production
 // loop (OpenAIGateway + runCoach, repair included). Spends OpenRouter credit (about US$ 0.001 per call); synthetic data only.
 //
-//   npm run eval:live --workspace packages/tutor -- [--model id]... [--effort default|minimal|low|medium|high]... [--runs 2] [--out dir] [--env-file path]
+//   npm run eval:live --workspace packages/tutor -- [--model id]... [--effort default|minimal|low|medium|high]... [--runs 2] [--only scenario]... [--out dir] [--env-file path]
 //
 // The key comes from TUTOR_API_KEY or from TUTOR_API_KEY in an env file (default: api/.env.local of the current
 // directory or of the main checkout). It is never printed or written. Exit code: 0 pass, 1 a hard automatic criterion
@@ -25,6 +25,7 @@ const { values } = parseArgs({
     model: { type: "string", multiple: true },
     effort: { type: "string", multiple: true },
     runs: { type: "string", default: "2" },
+    only: { type: "string", multiple: true },
     out: { type: "string" },
     "env-file": { type: "string" },
   },
@@ -33,6 +34,9 @@ const { values } = parseArgs({
 const runs = Number(values.runs);
 if (!Number.isInteger(runs) || runs < 1) fail("--runs must be a positive integer");
 const models = values.model?.length ? values.model : [DEFAULT_OPENROUTER_MODEL];
+
+const scenarios = values.only ? SCENARIOS.filter((x) => values.only!.includes(x.id)) : SCENARIOS;
+if (values.only && scenarios.length !== new Set(values.only).size) fail(`--only must be one of ${SCENARIOS.map((x) => x.id).join(", ")}`);
 
 /** "default" sends no reasoning setting, which is what production does today; several levels are compared side by side. */
 const efforts = values.effort?.length ? values.effort : ["default"];
@@ -87,10 +91,10 @@ async function lookupProvider(x: Exchange): Promise<void> {
 const contexts = await benchmarkContexts();
 const calls: CallRecord[] = [];
 const variants = models.flatMap((model) => efforts.map((effort) => ({ model, effort, label: efforts.length > 1 || effort !== "default" ? `${model} (reasoning ${effort})` : model })));
-console.log(`eval:live: ${variants.length} variant(s) x ${runs} run(s) x ${SCENARIOS.length} scenarios; prompt ${PROMPT_VERSION}`);
+console.log(`eval:live: ${variants.length} variant(s) x ${runs} run(s) x ${scenarios.length} scenarios; prompt ${PROMPT_VERSION}`);
 for (const { model, effort, label } of variants) {
   for (let run = 1; run <= runs; run++) {
-    for (const scenario of SCENARIOS) {
+    for (const scenario of scenarios) {
       const exchanges: Exchange[] = [];
       const gateway = new OpenAIGateway({ provider: "openrouter", apiKey: key, model, ...(effort === "default" ? {} : { reasoningEffort: effort as ReasoningEffort }), fetch: captureFetch((...a) => fetch(...a), exchanges) });
       const call = await runCall({ gateway, exchanges, context: contexts[scenario.person], scenario, model: label, run });

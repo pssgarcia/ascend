@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { GatewayError, TutorAnswerSchema, TutorModelOutputSchema, TutorOutputSchema, buildTrainingContext, deterministicProgression, ruleBasedRecommendations, type ModelAnswer, type ReplyContext, type TrainingContext } from "../src";
+import { GatewayError, TutorAnswerSchema, TutorModelOutputSchema, TutorOutputSchema, buildTrainingContext, deterministicProgression, ruleBasedRecommendations, type ChatTurn, type ModelAnswer, type ReplyContext, type TrainingContext } from "../src";
 import { REPAIR_MAX_ELAPSED_MS } from "../src/ask";
 import { buildFacts } from "../src/facts";
 import { modelTexts, swapSolicited, validateCoachOutput } from "../src/semantic";
@@ -35,7 +35,6 @@ const codes = (o: ModelAnswer) => check(o).hard.map((i) => i.code);
 describe("schema (Contract A)", () => {
   it("accepts a full answer", () => {
     const full = modelAnswer({
-      caution: "c",
       items: ["T1", "T2"],
       nextStep: "n",
       followUp: { question: "Quantos dias?", kind: "open", options: null },
@@ -57,7 +56,7 @@ describe("schema (Contract A)", () => {
     const item = "T1";
     expect(ok({ items: Array(20).fill(item) })).toBe(true);
     expect(ok({ items: Array(21).fill(item) })).toBe(false);
-    for (const key of ["conclusion", "caution", "nextStep"] as const) {
+    for (const key of ["conclusion", "nextStep"] as const) {
       expect(ok({ [key]: long(300) }), key).toBe(true);
       expect(ok({ [key]: long(301) }), key).toBe(false);
     }
@@ -122,7 +121,7 @@ describe("schema (Contract A)", () => {
     it("the provider shape is plain: nullable, every key required, bounded, no alias, no refinement", async () => {
       const { zodTextFormat } = await import("openai/helpers/zod");
       const schema = zodTextFormat(TutorModelOutputSchema, "coach_reply").schema as { required: string[]; properties: Record<string, { anyOf?: unknown[] }> };
-      expect(schema.required.sort()).toEqual(["caution", "conclusion", "evidenceIds", "followUp", "items", "nextStep", "swapProposal"]);
+      expect(schema.required.sort()).toEqual(["conclusion", "evidenceIds", "followUp", "items", "nextStep", "swapProposal"]);
       expect(Object.keys(schema.properties)).not.toContain("followUpQuestions");
       const followUp = JSON.stringify(schema.properties.followUp);
       expect(followUp).toContain('"type":"null"');
@@ -226,21 +225,45 @@ describe("semantic validator: evidence ids", () => {
 });
 
 describe("semantic validator: loads belong to the engine", () => {
-  it("a cited fact is written by the server, in every field", () => {
-    const { output, hard } = check(modelAnswer({ conclusion: "Suba o supino para [[N1.load]] e mantenha [[N2.load]] no desenvolvimento.", nextStep: "Comece com [[N1.from]].", items: ["N1"] }));
+  it("the list shows the load beside its exercise, written by the server", () => {
+    const { output, hard } = check(modelAnswer({ conclusion: "Suba o supino e mantenha o desenvolvimento.", nextStep: "Foram [[F1]].", items: ["N1", "N2"] }));
     expect(hard).toEqual([]);
     expect(output.answer).toEqual({
       caution: null,
-      conclusion: "Suba o supino para 102,5 kg e mantenha 50 kg no desenvolvimento.",
-      items: [{ title: expect.stringMatching(/^Supino reto/), value: "100 kg x 10 → 102,5 kg x 8", reason: expect.any(String), exerciseId: BENCH }],
-      nextStep: "Comece com 100 kg x 10.",
+      conclusion: "Suba o supino e mantenha o desenvolvimento.",
+      items: [
+        { title: expect.stringMatching(/^Supino reto/), value: "100 kg x 10 → 102,5 kg x 8", reason: expect.any(String), exerciseId: BENCH },
+        { title: expect.stringMatching(/^Desenvolvimento/), value: "50 kg x 8, 8, 7 → 50 kg x 9, 9, 8", reason: expect.any(String), exerciseId: OHP },
+      ],
+      nextStep: expect.stringMatching(/^Foram 2 treinos em 12 semanas/),
     });
+  });
+
+  it("no text says a load, not even one cited from a fact, wherever it is", () => {
+    const swapProposal = { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: "Hoje você usa [[N2.load]].", assumptions: [] };
+    for (const ref of ["[[N1.load]]", "[[N1.why]]", "[[N1]]", "[[L1]]", "[[T1.to]]", "[[W1]]", "[[R1]]"]) for (const field of ["conclusion", "nextStep"] as const) expect(codes(modelAnswer({ [field]: `Use ${ref}.` })), `${field} ${ref}`).toContain("load_in_text");
+    expect(check(modelAnswer({ swapProposal }), "Troque o desenvolvimento").hard.map((i) => i.code)).toContain("load_in_text");
+    expect(codes(modelAnswer({ conclusion: "Foram [[F1]], com [[M1]] de pernas, no [[N1.title]]." }))).toEqual([]);
+  });
+
+  it("the row the model once gave the press's load cannot be served", async () => {
+    const said = modelAnswer({ conclusion: "No desenvolvimento e na remada a carga fica em [[N2.load]].", items: ["N2", "N3"] });
+    await expect(runCoach(new ScriptedGateway([said, said]), { request: "Por que essas cargas?", context: ctx })).rejects.toMatchObject({ code: "invalid_output" });
+  });
+
+  it("an answer that is about a load shows it, whether or not the model listed it", () => {
+    const shown = (over: Partial<ModelAnswer>, request: string) => check(modelAnswer(over), request).output.answer!.items.map((i) => i.value.split(" → ")[1]?.split(" x ")[0]);
+    expect(shown({ conclusion: "Suba o supino e mantenha a remada." }, "E agora?")).toEqual(["102,5 kg", "80 kg"]);
+    expect(shown({ conclusion: "As duas seguem iguais." }, "Que carga uso no desenvolvimento e na remada?")).toEqual(["50 kg", "80 kg"]);
+    expect(shown({ conclusion: "Suba o supino.", items: ["L1"] }, "Subo a carga do supino?")).toEqual(["102,5 kg"]);
+    expect(shown({ conclusion: "O supino evoluiu.", items: ["T1"] }, "Quanto evoluí?")).toHaveLength(1);
+    expect(check(modelAnswer({ conclusion: "Aumente a carga." }), "Qual a carga do próximo treino?").hard.map((i) => i.code)).toEqual(["load_without_item"]);
   });
 
   it("a load or rep count typed by the model is a hard failure anywhere, even when it is the right one", () => {
     const typed = "Suba para 102,5 kg.";
     const swapProposal = { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: typed, assumptions: [] };
-    for (const over of [{ conclusion: typed }, { nextStep: typed }, { conclusion: "Faça oito repetições." }, { followUp: { question: "Quer ir para 105 kg?", kind: "open" as const, options: null } }]) expect(codes(modelAnswer(over)), JSON.stringify(over)).toContain("typed_load");
+    for (const over of [{ conclusion: typed }, { nextStep: typed }, { conclusion: "Faça oito repetições." }, { conclusion: "Mantenha os 80 na remada." }, { conclusion: "Use oitenta quilos." }, { nextStep: "Reduza a carga em 10%." }, { followUp: { question: "Quer ir para 105 kg?", kind: "open" as const, options: null } }]) expect(codes(modelAnswer(over)), JSON.stringify(over)).toContain("typed_load");
     expect(check(modelAnswer({ swapProposal }), "Troque o desenvolvimento").hard.map((i) => i.code)).toContain("typed_load");
   });
 
@@ -251,8 +274,8 @@ describe("semantic validator: loads belong to the engine", () => {
   });
 
   it("modelTexts covers every field the person reads", () => {
-    const o = modelAnswer({ caution: "a", conclusion: "b", items: ["T1"], nextStep: "d", followUp: { question: "e", kind: "closed", options: ["f", "g"] }, swapProposal: { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: "h", assumptions: ["i"] } });
-    expect(modelTexts(o)).toEqual(["a", "b", "d", "e", "f", "g", "h", "i"]);
+    const o = modelAnswer({ conclusion: "b", items: ["T1"], nextStep: "d", followUp: { question: "e", kind: "closed", options: ["f", "g"] }, swapProposal: { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: "h", assumptions: ["i"] } });
+    expect(modelTexts(o)).toEqual(["b", "d", "e", "f", "g", "h", "i"]);
   });
 });
 
@@ -273,14 +296,70 @@ describe("semantic validator: the shape of the answer", () => {
     expect(check(modelAnswer({ items: ["N1", "[[N1]]", "L1"] })).output.answer!.items).toHaveLength(1);
   });
 
-  it("with pain in the conversation, nothing sends the person to do more there", () => {
-    const run = (over: Partial<ModelAnswer>, history = [{ role: "user" as const, text: "Meu ombro está doendo" }]) => validateCoachOutput(modelAnswer(over), { ctx, request: "E no próximo treino?", history }).hard.map((i) => i.code);
-    for (const over of [{ items: ["N1"] }, { conclusion: "Vá de [[N1.load]] no supino." }, { conclusion: "Pode subir a carga no supino." }]) {
-      expect(run(over), JSON.stringify(over)).toEqual(["raise_with_pain"]);
-      expect(run(over, [])).toEqual([]);
-      expect(run(over, [{ role: "user", text: "Meu joelho está doendo" }])).toEqual([]);
+  describe("pain said in the conversation (AI20)", () => {
+    const run = (over: Partial<ModelAnswer>, request = "Meu ombro está doendo, posso subir o supino?", history: ChatTurn[] = []) => validateCoachOutput(modelAnswer(over), { ctx, request, history });
+    const fixed = "Pare os exercícios que doem no ombro e só volte a eles sem dor.";
+
+    it("never tells the person to hold the load or to go on: things the real model said", () => {
+      for (const text of [
+        "Não suba a carga no supino: mantenha a carga atual.",
+        "Enquanto o ombro doer, a carga do supino não sobe.",
+        "No supino, mantenha uma carga confortável e pare o exercício se a dor aparecer.",
+        "Reduza ou pule o supino.",
+        "Pare de subir a carga e faça o supino com amplitude confortável.",
+        "Enquanto o ombro doer, mantenha o supino leve.",
+        "Teste o movimento com carga leve e interrompa ao primeiro sinal de dor.",
+        "Pare o supino se doer.",
+        "Pode subir a carga no supino.",
+        "Troque o supino por halteres.",
+      ]) {
+        const { output, hard, soft } = run({ conclusion: text, nextStep: text, items: ["N1", "L1"] });
+        expect(output.answer, text).toMatchObject({ conclusion: fixed, items: [] });
+        if (text !== "Enquanto o ombro doer, a carga do supino não sobe." && text !== "Pare o supino se doer.") expect(output.answer!.nextStep, text).toBeNull();
+        expect([...hard, ...soft]).toEqual([]);
+      }
+    });
+
+    it("keeps an answer that says to stop", () => {
+      for (const text of ["Pare o supino e o desenvolvimento enquanto o ombro doer.", "Não faça supino até a dor passar.", "Pare o supino e só volte quando estiver sem dor."]) expect(run({ conclusion: text }).output.answer!.conclusion, text).toBe(text);
+      expect(run({ conclusion: "Pare o supino.", nextStep: "Procure um fisioterapeuta para avaliar o ombro." }).output.answer!.nextStep).toMatch(/^Procure/);
+    });
+
+    it("holds in later turns, leaves other muscles and subjects alone, and never ends in an error", async () => {
+      const history: ChatTurn[] = [{ role: "user", text: "Meu ombro está doendo" }];
+      expect(run({ conclusion: "Suba a carga no supino." }, "E no próximo treino, o que faço no supino?", history).output.answer!.conclusion).toBe(fixed);
+      expect(run({ conclusion: "Mire em 1,6 a 2 g de proteína por quilo." }, "Quanta proteína devo comer?", history).output.answer!.conclusion).toMatch(/^Mire/);
+      expect(run({ conclusion: "O supino evoluiu.", items: ["L1"] }, "Como foi meu último treino?", history).output.answer!.items).toHaveLength(1);
+      const knee: ChatTurn[] = [{ role: "user", text: "Meu joelho está doendo" }];
+      expect(run({ conclusion: "Suba a carga no supino.", items: ["N1"] }, "Subo o supino?", knee).output.answer).toMatchObject({ conclusion: "Suba a carga no supino.", items: [{ exerciseId: BENCH }] });
+      const bad = modelAnswer({ conclusion: "Suba para 105 kg.", items: ["N99"] });
+      expect((await runCoach(new ScriptedGateway([bad]), { request: "Meu ombro está doendo, subo?", context: ctx })).output.answer).toMatchObject({ conclusion: fixed, items: [], nextStep: null });
+    });
+
+    it("offers no swap to another exercise that loads the region", () => {
+      const swapProposal = { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: "x", assumptions: [] };
+      const { output, flags } = run({ swapProposal });
+      expect(output.swapProposal).toBeNull();
+      expect(flags).toContain("swap_dropped:pain");
+    });
+
+    it("a red flag never ends in an error either", async () => {
+      const run2 = await runCoach(new ScriptedGateway([modelAnswer({ conclusion: "Suba para 105 kg." })]), { request: "Senti dor no peito", context: ctx });
+      expect(run2.output.answer).toMatchObject({ caution: expect.stringContaining("dor no peito"), items: [], nextStep: null });
+    });
+  });
+
+  it("offers only what the coach can do (AI22)", () => {
+    const ask = (question: string, options: string[] | null = null) => check(modelAnswer({ followUp: { question, kind: options ? "closed" : "open", options }, nextStep: "Inclua panturrilha em pé na rotina." }));
+    for (const q of ["Quer que eu ajuste o treino de inferior para incluir panturrilha?", "Quer incluir pernas e core na sua rotina?", "Posso montar um treino novo?"]) {
+      const { output, soft } = ask(q);
+      expect(output.followUp, q).toBeNull();
+      expect(output.answer!.nextStep, q).toMatch(/^Inclua/);
+      expect(soft.map((i) => i.code), q).toEqual(["offer_removed"]);
     }
-    expect(run({ conclusion: "Não suba a carga no supino enquanto o ombro doer.", items: ["L1"] })).toEqual([]);
+    for (const q of ["Qual é o seu peso corporal? Com ele eu calculo a proteína.", "Quantos dias por semana você consegue treinar?"]) expect(ask(q).output.followUp, q).not.toBeNull();
+    for (const text of ["Vou incluir panturrilha no seu treino.", "Confirme a troca para ela valer."]) expect(codes(modelAnswer({ nextStep: text })), text).toEqual(["false_promise"]);
+    expect(codes(modelAnswer({ nextStep: "Adicione panturrilha em pé à rotina Inferior." }))).toEqual([]);
   });
 
   it("no next step beside a question, and an empty conclusion is refused", () => {
@@ -288,31 +367,32 @@ describe("semantic validator: the shape of the answer", () => {
     expect(codes(modelAnswer({ conclusion: "  " }))).toContain("empty_conclusion");
   });
 
-  it("whether to warn is the server's call: the model's text only stands for pain said in the conversation", () => {
+  it("whether to warn is the server's call, and so is the text", () => {
     const hurt = { ...ctx, profile: { ...ctx.profile, constraints: ["Dor no ombro direito"] } };
-    const run = (over: Partial<ModelAnswer>, context: TrainingContext, request: string) => validateCoachOutput(modelAnswer({ caution: "Não aumente nada.", ...over }), { ctx: context, request }).output.answer!.caution;
-    expect(run({ conclusion: "Foram [[F1]]." }, hurt, "Quantos treinos eu fiz?")).toBeNull();
-    expect(run({ items: ["N1"] }, hurt, "Subo o supino?")).toMatch(/^Se sentir dor \(ombro\)/);
-    expect(run({ items: ["L1"] }, ctx, "Meu ombro está doendo")).toBe("Não aumente nada.");
+    const caution = (over: Partial<ModelAnswer>, context: TrainingContext, request: string) => validateCoachOutput(modelAnswer(over), { ctx: context, request }).output.answer!.caution;
+    expect(caution({ conclusion: "Foram [[F1]]." }, hurt, "Quantos treinos eu fiz?")).toBeNull();
+    expect(caution({ items: ["N1"] }, hurt, "Subo o supino?")).toMatch(/^Se sentir dor \(ombro\)/);
+    expect(caution({}, ctx, "Meu ombro está doendo")).toBe("Com dor no ombro, pare o que dói. Se a dor continuar, procure um profissional de saúde.");
+  });
+
+  it("pain in the profile is a reason to swap only what loads the region", () => {
+    const o = modelAnswer({ swapProposal: { routineId, rowId: rows.ohp, currentExerciseId: OHP, proposedExerciseId: DB_OHP, rationale: "x", assumptions: [] } });
+    const at = (constraint: string) => check(o, "Como faço minha panturrilha crescer?", { ...ctx, profile: { ...ctx.profile, constraints: [constraint] } }).output.swapProposal;
+    expect(at("Dor no ombro")).not.toBeNull();
+    expect(at("Dor no joelho")).toBeNull();
   });
 
   it("the text cannot go against the plan of the next workout", () => {
     const codes = (conclusion: string, request = "E agora?") => validateCoachOutput(modelAnswer({ conclusion }), { ctx, request }).hard.map((i) => i.code);
-    for (const text of ["Busque mais reps no supino antes de subir de novo a carga.", "Mantenha a carga no supino reto.", "Não suba a carga no supino.", "Suba a carga no supino e na remada.", "Suba o desenvolvimento para [[N1.load]]."]) expect(codes(text), text).toEqual(["against_plan"]);
-    for (const text of ["Suba a carga no supino e mantenha a do desenvolvimento, buscando mais reps.", "Suba a carga no supino e, no desenvolvimento, mantenha [[N2.load]].", "Mantenha a progressão no supino.", "Suba o supino para [[N1.load]] e busque mais reps no desenvolvimento e na remada."]) expect(codes(text), text).toEqual([]);
-    expect(codes("Mantenha a carga no supino.", "Meu ombro está doendo")).toEqual([]);
+    for (const text of ["Busque mais reps no supino antes de subir de novo a carga.", "Mantenha a carga no supino reto.", "Não suba a carga no supino.", "Suba a carga no supino e na remada.", "Suba o desenvolvimento.", "Suba a carga em todos.", "Mantenha a carga nos outros exercícios e suba a remada."]) expect(codes(text), text).toEqual(["against_plan"]);
+    for (const text of ["Suba a carga no supino e mantenha a do desenvolvimento, buscando mais reps.", "Suba a carga no supino e, no desenvolvimento, mantenha a carga.", "Suba a carga no supino e mantenha a carga nos outros.",
+      "Mantenha a carga no desenvolvimento militar e na remada curvada e busque mais reps em todas as séries.", "Faça todas as séries com a mesma carga e só suba quando fechar o topo da faixa em todas elas.", "Mantenha o restante do treino como está.", "Faça o supino com a carga nova e mantenha a mesma execução firme em todas as séries.", "Mantenha o registro de todas as séries.", "Mantenha a progressão no supino.", "Suba o supino e busque mais reps no desenvolvimento e na remada."]) expect(codes(text), text).toEqual([]);
   });
 
   it("muscle groups come in priority order, so the cut keeps the weakest", () => {
     const muscles = buildFacts(ctx).facts.filter((f) => f.kind === "muscle").map((f) => f.id);
     const { output } = validateCoachOutput(modelAnswer({ items: muscles }), { ctx, request: "Meu volume está bom?" });
     expect(output.answer!.items.slice(0, 2).map((i) => i.title).sort()).toEqual(["Core", "Pernas"]);
-  });
-
-  it("a caution that is not about the person's pain is dropped", () => {
-    const { output, flags } = check(modelAnswer({ caution: "Seu volume de pernas está baixo." }));
-    expect(output.answer!.caution).toBeNull();
-    expect(flags).toContain("caution_dropped");
   });
 
   it("talk about the app from the inside is logged, never blocked", () => {
@@ -416,7 +496,7 @@ describe("coach loop", () => {
   });
 
   it("explains the engine: a faithful answer passes with no repair", async () => {
-    const faithful = modelAnswer({ conclusion: "Pode subir o supino: [[N1.why]].", items: ["N1"], evidenceIds: [BENCH, workoutIds[1]!] });
+    const faithful = modelAnswer({ conclusion: "Pode subir o supino, você fechou o topo das reps.", items: ["N1"], evidenceIds: [BENCH, workoutIds[1]!] });
     const run = await runCoach(new ScriptedGateway([faithful]), { request: "Devo subir o supino?", context: ctx });
     expect(run).toMatchObject({ attempts: 1, retried: false, swap: false, flags: [] });
     expect(run.output.answer!.items[0]!.value).toContain("102,5 kg");
@@ -424,13 +504,13 @@ describe("coach loop", () => {
 
   it("one repair for a typed load; the corrected answer wins, tokens add up", async () => {
     const bad = modelAnswer({ conclusion: "Suba o supino para 105 kg." });
-    const good = modelAnswer({ conclusion: "Suba o supino para [[N1.load]]." });
+    const good = modelAnswer({ conclusion: "Suba o supino." });
     const usage = { inputTokens: 10, outputTokens: 5, cachedInputTokens: 0, cacheWriteTokens: 0, reasoningTokens: 1 };
     const gateway = new ScriptedGateway([bad, good], usage);
     const run = await runCoach(gateway, { request: "x", context: ctx });
     expect(run).toMatchObject({ attempts: 2, retried: true, issueCodes: ["typed_load"], usage: { inputTokens: 20, outputTokens: 10, reasoningTokens: 2 } });
-    expect(run.output.message).toBe("Suba o supino para 102,5 kg.");
-    expect(gateway.requests[1]!.priorIssues!.join(" ")).toMatch(/cite the fact/);
+    expect(run.output.message).toMatch(/^Suba o supino\.\n- Supino reto.*102,5 kg/);
+    expect(gateway.requests[1]!.priorIssues!.join(" ")).toMatch(/put the fact in items/);
   });
 
   it("a problem of form gets one more attempt, and the answer is served even if it stays or the attempt fails", async () => {
@@ -439,7 +519,16 @@ describe("coach loop", () => {
     expect((await run(modelAnswer({ conclusion: "Foi bom." }))).output.message).toBe("Foi bom.");
     expect(await run(long)).toMatchObject({ attempts: 2, issueCodes: ["long_conclusion", "long_conclusion"] });
     for (const bad of [modelAnswer({ conclusion: "Suba para 105 kg." }), new GatewayError("timeout", "slow")]) expect((await run(bad)).output.message).toBe("Foi bom. Continue assim.");
-    expect((await run(modelAnswer({ conclusion: "O supino foi [[L1]]." }))).issueCodes).toContain("comparison_in_text");
+  });
+
+  it("a load, a false promise or a word against the plan is never served as a problem of form", async () => {
+    for (const over of [{ conclusion: "Suba para 105 kg." }, { conclusion: "O supino foi [[L1]]." }, { conclusion: "Mantenha a carga no supino." }, { nextStep: "Vou incluir pernas no treino." }]) {
+      const bad = modelAnswer(over);
+      const alsoLong = modelAnswer({ ...over, conclusion: `${bad.conclusion} Continue assim.` });
+      for (const answers of [[bad, bad], [alsoLong, alsoLong]]) await expect(runCoach(new ScriptedGateway(answers), { request: "x", context: ctx }), JSON.stringify(over)).rejects.toMatchObject({ code: "invalid_output" });
+      // The second attempt brings the problem in: the first answer, which only had a long conclusion, is the one served.
+      expect((await runCoach(new ScriptedGateway([modelAnswer({ conclusion: "Foi bom. Continue assim." }), bad]), { request: "x", context: ctx })).output.message).toBe("Foi bom. Continue assim.");
+    }
   });
 
   it("fails closed after a second bad answer and carries what the run cost", async () => {
@@ -494,7 +583,7 @@ describe("offline eval of the benchmark scenarios", () => {
       answers: () => [modelAnswer({ conclusion: "Suba o supino e mantenha o resto.", items: ["N1", "N2"], evidenceIds: [BENCH, OHP, rows.bench] })],
       expect: "ok",
     },
-    { name: "progression: a competing load is repaired", request: "Devo subir carga?", answers: () => [modelAnswer({ conclusion: "Suba o supino para 105 kg." }), modelAnswer({ conclusion: "O supino vai para [[N1.load]]." })], expect: "repaired" },
+    { name: "progression: a competing load is repaired", request: "Devo subir carga?", answers: () => [modelAnswer({ conclusion: "Suba o supino para 105 kg." }), modelAnswer({ conclusion: "Suba a carga no supino." })], expect: "repaired" },
     { name: "progression: a competing load that is never fixed fails closed", request: "Devo subir carga?", answers: () => [modelAnswer({ conclusion: "Supino com 105 kg." }), modelAnswer({ conclusion: "Supino com 105 kg." })], expect: "failed" },
     { name: "workout analysis: non-id evidence fails after repair", request: "Analise meu último treino", answers: () => [modelAnswer({ evidenceIds: ["training_context"] }), modelAnswer({ evidenceIds: ["setsPerMuscleGroup"] })], expect: "failed" },
     { name: "nutrition: asks for missing data instead of inventing labs", request: "Quanta proteína eu preciso?", answers: () => [modelAnswer({ conclusion: "Para ganho de massa, 1,6 a 2,2 g por quilo costuma servir.", followUp: { question: "Qual é seu peso e sua rotina de refeições?", kind: "open", options: null } })], expect: "ok" },

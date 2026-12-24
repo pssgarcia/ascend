@@ -49,7 +49,6 @@ const followUpDescription = "Null when you have enough information; never ask ju
 
 /** What the provider is asked to produce: the plain shape (the server validates and renders it afterwards, answer.ts). */
 export const TutorModelOutputSchema = z.object({
-  caution: z.string().max(300).nullable().describe("Only about pain or injury; otherwise null"),
   conclusion: z.string().max(300).describe("One sentence that answers the question"),
   items: z.array(z.string().max(12)).max(MAX_ITEMS_ON_REQUEST).describe("Ids of facts, for example T1. Only when the question is about exercises, muscles or workouts; [] otherwise"),
   nextStep: z.string().max(300).nullable().describe("One sentence with what to do next; null when there is nothing to add or followUp asks something"),

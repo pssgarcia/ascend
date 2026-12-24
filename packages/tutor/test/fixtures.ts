@@ -168,10 +168,15 @@ export async function evolutionPerson(): Promise<{ w: World; ctx: TrainingContex
   return { w, ctx: await w.coach().buildContext() };
 }
 
-/** The people of the live benchmark (eval/checks.ts): `shoulder` is the first one with shoulder pain in the profile only. */
-export async function benchmarkContexts(): Promise<Record<"benchmark" | "evolution" | "shoulder", TrainingContext>> {
+/**
+ * The people of the live benchmark (eval/checks.ts): `shoulder` is the first one with shoulder pain in the profile only, and
+ * `calves` the second one with the same, whose routines have no calf exercise.
+ */
+export async function benchmarkContexts(): Promise<Record<"benchmark" | "evolution" | "shoulder" | "calves", TrainingContext>> {
   const benchmark = (await benchmarkPerson()).ctx;
-  return { benchmark, evolution: (await evolutionPerson()).ctx, shoulder: { ...benchmark, profile: { ...benchmark.profile, constraints: ["Dor no ombro direito"] } } };
+  const evolution = (await evolutionPerson()).ctx;
+  const calves = { ...evolution, profile: { ...evolution.profile, constraints: ["Dor no ombro direito"] } };
+  return { benchmark, evolution, calves, shoulder: { ...benchmark, profile: { ...benchmark.profile, constraints: ["Dor no ombro direito"] } } };
 }
 
 /** Hash of everything recorded: workouts (including deleted) and their revisions. */
@@ -192,7 +197,7 @@ export function forbidHistoryWrites(storage: Storage): void {
 
 /** A valid answer as the model writes it; override only what a test is about. */
 export function modelAnswer(over: Partial<ModelAnswer> = {}): ModelAnswer {
-  return { caution: null, conclusion: "Here is what I see.", items: [], nextStep: null, followUp: null, swapProposal: null, evidenceIds: [], ...over };
+  return { conclusion: "Here is what I see.", items: [], nextStep: null, followUp: null, swapProposal: null, evidenceIds: [], ...over };
 }
 
 /** A valid answer as the server sends it to the app. */

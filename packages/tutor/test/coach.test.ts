@@ -75,14 +75,14 @@ describe("asking the AI coach (Contract A)", () => {
   it("returns the answer and stores nothing when there is no swap", async () => {
     const s = await steadyWorld();
     const output = modelAnswer({
-      conclusion: "Bench goes up to [[N1.load]].",
+      conclusion: "Bench goes up.",
       followUp: { question: "How many days can you train?", kind: "open", options: null },
       evidenceIds: [s.ids[2]!, BENCH],
     });
     const gateway = new ScriptedGateway([output]);
     const reply = await s.w.coach(gateway).ask("Should I add weight to bench?");
     expect(reply.retried).toBe(false);
-    expect(reply.answer?.conclusion).toBe("Bench goes up to 62.5 kg.");
+    expect(reply.answer?.conclusion).toBe("Bench goes up.");
     expect(reply.recommendations).toEqual([]);
     expect(reply.followUp).toEqual({ question: "How many days can you train?", kind: "open", options: null });
     expect(await s.w.storage.recommendations.list()).toEqual([]);

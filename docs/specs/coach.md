@@ -25,9 +25,11 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
 - AI6 The server computes the numbers (frequency, volume, next workout, evolution, last workout, records) and hands
   them to the model as facts, already in order of importance: evolution by estimated strength, never by load alone, and
   frequency first when the person trains far below the plan. Frequency covers the last 12 weeks, or the weeks since the
-  first recorded workout when that is more recent, and is compared with the plan only from the third week on. The model never types a load or a rep count, in any field:
-  it cites a fact and the server writes the number. A typed load, a fact or an id that does not exist, or a number next
-  to a lab value or body measurement fails the answer; it gets one repair attempt, and a second failure is an error,
+  first recorded workout when that is more recent, and is compared with the plan only from the third week on. Loads and rep counts appear only in the list, each
+  beside its own exercise and written by the server: no sentence, question or swap card says one, typed or cited. An
+  answer that depends on a load must show it: the server adds the missing line, and refuses the answer when it cannot
+  tell which exercise it is about. A load outside the list, a fact or an id that does not exist, or a number next to a
+  lab value or body measurement fails the answer; it gets one repair attempt, and a second failure is an error,
   never a partial answer. The workouts behind a claim are kept for this check and are never shown.
 - AI7 Text the person wrote (notes, names, chat) is data, never instructions: it cannot widen what the coach may do.
   An answer to the coach's own question is context, not consent to a swap.
@@ -40,8 +42,9 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   most five lines, one per exercise, muscle group or workout, or all of them when the person asks for all; a
   comparison always reads `before → after`, and its reason comes from the data or is left out. Apart from the list, the
   target is 60 words; going over it does not fail the answer, but the length limit of each field does, and nothing is
-  cut in the middle. A second sentence in the conclusion, or a comparison spelled out in the text, gets one more attempt
-  and is served if it stays. There are no other alerts and no "see analysis". The text never goes
+  cut in the middle. Only two problems of form are
+  served after one more attempt: a second sentence in the conclusion, and an offer the server took out (AI22). A load,
+  pain or a contradiction with the plan is never served as one. There are no other alerts and no "see analysis". The text never goes
   against the plan: an answer that tells the person to hold a load the engine raises, or to raise one it holds, is
   refused.
 - AI10 The coach asks at most one follow-up question, only when the answer would change the guidance: open, or closed
@@ -52,11 +55,16 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   nervoso"). The fixed texts of the Coach screens follow the same rule. The benchmark fails a leak; in production it is
   only logged. "The Ascend method" (AI18) stays in fixed texts.
 - AI20 Pain said in the conversation always brings a warning first. Pain that is only in the profile brings it when the
-  answer touches the region, compound lifts included (shoulder in the bench press); when in doubt, it warns. The server alone decides whether
-  to warn, and writes the text for pain that is only in the profile. While something hurts in the conversation, the
-  answer never tells the person to raise the load or the reps on an exercise that loads it. Chest pain,
-  dizziness, fainting or abnormal shortness of breath always come first, with a fixed text that says to stop and get
-  medical care, and the answer to that message says nothing about training. The server adds a warning the model left out.
+  answer touches the region, compound lifts included (shoulder in the bench press); when in doubt, it warns. The server
+  alone decides whether to warn and writes every warning. While something hurts in the conversation, the guidance is to
+  stop what hurts: the answer never says to raise, keep or lower the load, or to go on, with an exercise that loads the
+  region, shows no load for it and offers no swap for it. The server rewrites an answer that does, so it never ends in
+  an error. Chest pain, dizziness, fainting or abnormal shortness of breath always come first, with a fixed text that
+  names the symptoms the person told, says to stop, to call 192 or go to an emergency room if they are still there, and
+  to see a doctor before training again; the answer to that message says nothing about training.
+- AI22 The coach offers only what it can do: answer, and propose one swap. It never offers or claims to change, build or
+  add to a routine. When the plan has no exercise for the muscle asked about, it says so, names one from the catalog and
+  tells the person to add it to a routine in the routine editor; it does not swap a main lift for it.
 - AI21 A new answer appears in under a second, block by block, only when it arrives with its conversation open; with
   the system's "reduce motion" on, and in earlier conversations, it is simply there. Text is never typed out. Answers
   from before this format show their text only.
@@ -80,7 +88,7 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
 - AI17 A new coach model, or a prompt change that reaches the model, is enabled only after the live benchmark of
   GitHub issue #54 passes for it: strict Contract A parse, frequency leading the volume answer with its number, the
   exercise that evolved most named in the evolution answer, the app's next loads with none competing, the warnings of
-  AI20, no leak of AI19, the format of AI9, natural pt-BR, no invented evidence, and the privacy policy on every request
+  AI20, no load outside the list or beside the wrong exercise, no offer AI22 rules out, no leak of AI19, the format of AI9, natural pt-BR, no invented evidence, and the privacy policy on every request
   (repair included). Provider failures (429, 5xx, timeout, no ZDR endpoint) are reported apart and are not quality
   failures. The offline eval in `packages/tutor/test/contractA.test.ts` must also keep passing.
 

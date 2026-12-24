@@ -6,8 +6,15 @@ import { fold } from "./wording";
 // in doubt, it warns. Red-flag symptoms get a fixed text that tells the person to stop and get care.
 
 const PAIN = /\b(dor|dores|doi|doem|doendo|doeu|doer|dolorid\w*|machuc\w*|les(a|o)\w*|injur\w*|pain\w*|hurt\w*|ach(e|es|ing)|incomod\w*|desconforto|discomfort|tendin\w*|bursite|hernia|torc(i|eu|ao)\b|distens\w*|estir(ei|ou|amento)|fisgad\w*)\b/g;
-const RED_FLAGS =
-  /\b(?:(?:dor|dores|aperto|pressao|queimacao|pontada)\s+(?:forte\s+)?no\s+peito|peito\s+(?:doendo|apertad\w*|apertando)|falta de ar|sem ar\b|nao consigo respirar|tont(?:ura|uras|o|a)\b|vertigem|desmai\w*|palpitac\w*|coracao (?:disparad\w*|acelerad\w*)|formigamento no braco|chest (?:pain|pressure|tightness)|shortness of breath|short of breath|can'?t breathe|dizz\w*|light-?headed\w*|faint(?:ed|ing)?\b|passed out|palpitation\w*)/g;
+const RED_FLAGS: Array<{ pt: string; en: string; words: RegExp }> = [
+  { pt: "dor no peito", en: "chest pain", words: /\b(?:(?:dor|dores|pontada)\s+(?:forte\s+)?no\s+peito|peito\s+doendo|chest pain)/g },
+  { pt: "aperto no peito", en: "chest tightness", words: /\b(?:(?:aperto|pressao|queimacao)\s+(?:forte\s+)?no\s+peito|peito\s+(?:apertad\w*|apertando)|chest (?:pressure|tightness))/g },
+  { pt: "tontura", en: "dizziness", words: /\b(?:tont(?:ura|uras|o|a)\b|vertigem|dizz\w*|light-?headed\w*)/g },
+  { pt: "sensação de desmaio", en: "faintness", words: /\b(?:desmai\w*|faint(?:ed|ing)?\b|passed out)/g },
+  { pt: "falta de ar", en: "shortness of breath", words: /\b(?:falta de ar|sem ar\b|nao consigo respirar|shortness of breath|short of breath|can'?t breathe)/g },
+  { pt: "palpitação", en: "a racing heart", words: /\b(?:palpitac\w*|coracao (?:disparad\w*|acelerad\w*)|palpitation\w*)/g },
+  { pt: "formigamento no braço", en: "tingling in the arm", words: /\bformigamento no braco/g },
+];
 const NEGATED = /\b(?:sem|nenhuma?|nunca (?:tive|senti)|nao (?:tenho|sinto|senti|tive|estou com|to com)(?: mais)?|no|not|without|never had|don'?t have(?: any)?)\s+$/;
 
 /** Whether the text reports it, ignoring a match right after a denial ("não tenho dor"). */
@@ -18,6 +25,9 @@ function reports(pattern: RegExp, text: string): boolean {
 
 /** Whether a text talks about pain at all, denied or not. */
 export const mentionsPain = (text: string): boolean => fold(text).search(PAIN) >= 0;
+
+const redFlags = (text: string) => RED_FLAGS.filter((f) => reports(f.words, text));
+const listed = (xs: string[], last: string) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} ${last} ${xs[xs.length - 1]}` : (xs[0] ?? ""));
 
 interface Region {
   pt: string;
@@ -68,18 +78,43 @@ export function saidByPerson(history: ChatTurn[], request: string, replyContext?
   return [...earlier, replyContext ? answered(replyContext.question, request) : request];
 }
 
-/** Whether an exercise loads a region the person said hurts in this conversation: its load is not raised while it does (AI20). */
-export function hurtsNow(said: string[], ctx: TrainingContext): (exerciseId: string) => boolean {
-  const painful = said.filter((s) => reports(PAIN, s) || reports(RED_FLAGS, s));
-  if (!painful.length) return () => false;
-  const regions = painful.map(regionsOf);
+/** Whether an exercise loads a region these texts name. In doubt (no region named, or a muscle that says nothing), it does. */
+export function loadsRegionOf(texts: string[], ctx: TrainingContext): (exerciseId: string) => boolean {
+  const regions = texts.map(regionsOf);
   const muscleOf = musclesById(ctx);
-  // Pain with no region named, or an exercise whose muscle says nothing: in doubt, it counts.
   return (id) => {
     const muscle = muscleOf.get(id) ?? "other";
-    return regions.some((r) => !r.length || r.some((x) => x.muscles.includes(muscle))) || muscle === "full_body" || muscle === "other";
+    return regions.some((r) => !r.length || muscle === "full_body" || muscle === "other" || r.some((x) => x.muscles.includes(muscle)));
   };
 }
+
+/** What the person said hurts in this conversation: which exercises load it, and the fixed answer about it. Null: nothing hurts. */
+export function painNow(said: string[], ctx: TrainingContext): { hurts: (exerciseId: string) => boolean; inRequest: boolean; conclusion: string } | null {
+  const painful = said.filter((s) => reports(PAIN, s) || redFlags(s).length);
+  if (!painful.length) return null;
+  const pt = ctx.profile.language !== "en";
+  const where = whereIn(painful.flatMap(regionsOf), pt);
+  return {
+    hurts: loadsRegionOf(painful, ctx),
+    inRequest: painful.includes(said[said.length - 1]!),
+    conclusion: pt ? `Pare os exercícios que ${where ? `doem ${where}` : "causam dor"} e só volte a eles sem dor.` : `Stop the exercises that hurt${where ? ` ${where}` : ""} and only go back to them without pain.`,
+  };
+}
+
+const NEGATED_ORDER = /\b(?:nao|nem|sem|evite|nunca|antes de|pare de|parar de|deixe de|don'?t|do not|never|avoid|stop|before|without)\s+(?:[a-z]+\s+)?[a-z]+/g;
+const GO_BACK_LATER = /\b(?:so|apenas|only)\s+(?:volte|voltar|retome|retomar|progrida|go back|return)\b[^.;!?]*\b(?:quando|depois|apos|sem dor|when|after|once|without)\b[^.;!?]*|\b(?:quando|depois que|when|once)\b[^.;!?]*\b(?:sem dor|passar|sumir|melhorar|avali\w*|pain[- ]free|gone)\b[^.;!?]*/g;
+const GO_ON =
+  /\b(?:mant(?:enha|em|er|endo)|continu\w+|siga|segu(?:e|ir|indo)|fa(?:ca|z|zer|zendo)|trein(?:e|ar|ando)|us(?:e|ar|ando)|test(?:e|ar)|tent(?:e|ar)|volt(?:e|ar)|retom(?:e|ar)|pode|va|busque|buscar|suba|sub(?:ir|indo)|sobe|aument\w+|reduz\w*|diminu\w+|baix(?:e|ar)|alivi(?:e|ar)|tro(?:que|car)|substitu\w+|comec(?:e|ar)|execut(?:e|ar)|prioriz(?:e|ar)|progred\w+|progrid\w+|segure|segurar|fic(?:a|ar|am)|permanec\w+|mesm[ao] (?:carga|peso)|carga (?:atual|leve|baixa|menor|confortavel)|peso (?:atual|leve|baixo|menor|confortavel)|amplitude|aquec\w+|keep|hold|continue|carry on|train|try|use|go (?:on|ahead)|raise|increase|lower|reduce|lighter|light|warm up|swap)\b/;
+const STOP = /\b(?:pare|parar|suspend\w+|interromp\w+|evite|nao (?:faca|treine|continue)|deixe de (?:fazer|lado)|deixe [^.;!?]* de (?:lado|fora)|pule|stop|skip|avoid|don'?t (?:do|train))\b/;
+/** "Stop if it hurts" tells someone who is already in pain to go on until then. */
+const ONLY_IF = /\b(?:se|caso|if)\s+(?:a |o |ela |ele |voce |it |the |you )?(?:dor|doer|sentir|senti-la|aparecer|voltar|incomod\w+|pain|hurts?|feel)\b/;
+
+/** Whether a text sends a person in pain to go on, even with less load. Broad on purpose: a safe text it refuses only gives way to the fixed one. */
+export const saysGoOn = (text: string): boolean => GO_ON.test(fold(text).replace(GO_BACK_LATER, " ").replace(NEGATED_ORDER, " "));
+/** Whether a text tells the person to stop, with no "if". */
+export const saysStop = (text: string): boolean => fold(text).split(/(?<=[.;!?])\s+/).some((x) => STOP.test(x) && !ONLY_IF.test(x));
+
+const whereIn = (regions: Region[], pt: boolean) => listed([...new Set(regions.map((r) => (pt ? `${r.pt === "coluna" ? "na" : "no"} ${r.pt}` : `the ${r.en}`)))], pt ? "e" : "and");
 
 const musclesById = (ctx: TrainingContext) => new Map<string, string>([...ctx.catalog.map((c) => [c.id, c.primaryMuscle] as const), ...ctx.exercises.map((e) => [e.exerciseId, e.primaryMuscle] as const)]);
 
@@ -90,37 +125,36 @@ export interface AnswerScope {
 }
 
 /** `now`: the red flag is in the latest message, so the answer is only about it. */
-export type Warning = { level: "red_flag" | "pain"; text: string; now: boolean; said: boolean };
+export type Warning = { level: "red_flag" | "pain"; text: string; now: boolean };
 
 /**
  * The warning the answer owes the person, or null. `said` is what they wrote in the conversation, the request included.
- * The text is the server's: the model's own replaces it only for pain said in the conversation (`said`).
+ * Always the server's text: the model neither decides nor writes it.
  */
 export function requiredWarning(said: string[], ctx: TrainingContext, scope: AnswerScope): Warning | null {
   const pt = ctx.profile.language !== "en";
-  if (said.some((s) => reports(RED_FLAGS, s))) {
+  const symptoms = RED_FLAGS.filter((f) => said.some((s) => redFlags(s).includes(f))).map((f) => (pt ? f.pt : f.en));
+  if (symptoms.length) {
+    const felt = listed(symptoms, pt ? "ou" : "or");
     return {
       level: "red_flag",
-      said: true,
-      now: reports(RED_FLAGS, said[said.length - 1] ?? ""),
+      now: redFlags(said[said.length - 1] ?? "").length > 0,
       text: pt
-        ? "Pare o treino agora. O sintoma que você contou precisa de avaliação médica antes de voltar a treinar. Se estiver forte, voltar ou vier acompanhado de outro, ligue 192 (SAMU) ou vá a um pronto-socorro."
-        : "Stop training now. The symptom you described needs a medical check before you train again. If it is strong, comes back or comes with another one, call your local emergency number or go to an emergency room.",
+        ? `Pare o treino agora. Se ainda estiver sentindo ${felt}, ligue 192 (SAMU) ou vá a um pronto-socorro agora. Se já passou, procure um médico antes de voltar a treinar.`
+        : `Stop training now. If you still feel ${felt}, call your local emergency number or go to an emergency room now. If it has passed, see a doctor before you train again.`,
     };
   }
-  const pain = (regions: Region[], inConversation: boolean): Warning => {
-    const where = [...new Set(regions.map((r) => (pt ? r.pt : r.en)))].join(pt ? " e " : " and ");
+  const painful = said.filter((s) => reports(PAIN, s));
+  if (painful.length) {
+    const where = whereIn(painful.flatMap(regionsOf), pt);
     return {
       level: "pain",
-      said: inConversation,
       now: false,
       text: pt
-        ? `Se sentir dor${where ? ` (${where})` : ""}, pare o exercício. Procure um profissional de saúde se ela continuar.`
-        : `If you feel pain${where ? ` (${where})` : ""}, stop the exercise. See a health professional if it goes on.`,
+        ? `${where ? `Com dor ${where}` : "Com dor"}, pare o que dói. Se a dor continuar, procure um profissional de saúde.`
+        : `${where ? `With pain in ${where}` : "In pain"}, stop what hurts. If the pain goes on, see a health professional.`,
     };
-  };
-  const painful = said.filter((s) => reports(PAIN, s));
-  if (painful.length) return pain(painful.flatMap(regionsOf), true);
+  }
 
   // A limit in the profile that names a body part counts even without the word "pain" ("ombro direito").
   const recorded = [...ctx.profile.constraints.filter((c) => reports(PAIN, c) || regionsOf(c).length), ...(reports(PAIN, ctx.profile.notes) ? [ctx.profile.notes] : [])];
@@ -132,5 +166,13 @@ export function requiredWarning(said: string[], ctx: TrainingContext, scope: Ans
     const hit = regions.length ? regions.filter((r) => [...worked].some((m) => r.muscles.includes(m) || m === "full_body" || m === "other")) : [];
     return hit.length || (!regions.length && worked.size) ? [hit] : [];
   });
-  return touched.length ? pain(touched.flat(), false) : null;
+  if (!touched.length) return null;
+  const where = [...new Set(touched.flat().map((r) => (pt ? r.pt : r.en)))].join(pt ? " e " : " and ");
+  return {
+    level: "pain",
+    now: false,
+    text: pt
+      ? `Se sentir dor${where ? ` (${where})` : ""}, pare o exercício. Procure um profissional de saúde se ela continuar.`
+      : `If you feel pain${where ? ` (${where})` : ""}, stop the exercise. See a health professional if it goes on.`,
+  };
 }

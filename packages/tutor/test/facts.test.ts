@@ -61,7 +61,7 @@ describe("coach facts", () => {
 
   it("references are replaced by the recorded text; what does not exist is reported", () => {
     const facts = buildFacts(benchmark);
-    expect(fillReferences("Suba para [[N1.load]].", facts)).toMatchObject({ text: "Suba para 102,5 kg.", unknown: [] });
+    expect(fillReferences("Suba para [[N1.load]].", facts)).toMatchObject({ text: "Suba para 102,5 kg.", unknown: [], loads: ["[[N1.load]]"] });
     expect(fillReferences("[[X9]]", facts).unknown).toHaveLength(1);
     expect(withoutReferences("Suba para [[N1.load]].")).not.toMatch(/\d/);
   });

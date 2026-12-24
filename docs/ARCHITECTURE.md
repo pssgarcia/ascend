@@ -178,10 +178,10 @@ sends it, with the question and the last turns, to the coach server. Behavior ru
   with zod; SDK retries 0; no fallback model; no forced `tool_choice`, `temperature` or `thinking`.
 - **Facts and checks** (`facts.ts`, `ask.ts`, `semantic.ts`, D141): the server recomputes the engine's
   `deterministicProgression` from the context and builds the facts, each with an id, a title and a value in the person's
-  language. The model answers in `TutorAnswerSchema` (caution, conclusion, items, nextStep, followUp, swapProposal,
-  evidenceIds), citing facts (`[[N1.load]]`, or an item's `fact`). `validateCoachOutput` refuses typed loads
-  (`wording.ts`), unknown facts or ids and lab numbers: one repair attempt, then fail closed (`invalid_output`). Then it
-  writes the numbers, orders and trims the list and adds the warnings the answer owes (`safety.ts`). A swap is dropped
+  language. The model answers in `TutorAnswerSchema` (conclusion, items, nextStep, followUp, swapProposal,
+  evidenceIds), citing facts (`[[F1]]` in the text, ids in `items`; loads only in `items`). `validateCoachOutput` refuses loads in the text
+  (`wording.ts`), promises, words against the plan, unknown facts or ids and lab numbers: one repair attempt, then fail closed (`invalid_output`). Then it
+  writes the numbers, adds the lines the answer owes, orders and trims the list, rewrites what pain rules out and writes the warnings (`safety.ts`). A swap is dropped
   unless it is asked for and compatible; the app checks it again before storing it.
 - **Wire shape** (`TutorOutputSchema`): `answer` is what current apps draw. `message` holds the same answer as text, up
   to 700 characters (`answer.ts`), and `analysis` is always empty: both exist for installed apps from before `answer`

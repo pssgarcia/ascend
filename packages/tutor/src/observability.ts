@@ -85,7 +85,6 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set([
   "kind",
   "options",
   "analysis",
-  "caution",
   "conclusion",
   "items",
   "fact",

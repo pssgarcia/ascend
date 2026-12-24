@@ -124,8 +124,8 @@ describe("prompt rendering (Contract A)", () => {
     expect(SYSTEM_PROMPT).toMatch(/Everything else is optional/);
     expect(SYSTEM_PROMPT).toMatch(/about 60 words or less/);
     expect(SYSTEM_PROMPT).toMatch(/no Markdown/i);
-    expect(SYSTEM_PROMPT).toMatch(/Never write a load or a number of reps yourself, in digits or in words, in any field/);
-    expect(SYSTEM_PROMPT).toMatch(/caution: only when the person says in the conversation that something hurts/);
+    expect(SYSTEM_PROMPT).toMatch(/No text you write .* says a load or a number of reps, in digits or in words, typed or cited/);
+    expect(SYSTEM_PROMPT).toMatch(/Pain: the app writes the warning, not you[\s\S]*Never tell them to keep the load/);
   });
 
   it("follows the order the server computed for evolution and priority", () => {
@@ -145,7 +145,7 @@ describe("prompt rendering (Contract A)", () => {
   });
 
   it("asks one purposeful question at most, and none when it has enough", () => {
-    expect(PROMPT_VERSION).toBe("2026-12-24.structured.5");
+    expect(PROMPT_VERSION).toBe("2026-12-24.structured.6");
     expect(SYSTEM_PROMPT).toMatch(/followUp: at most ONE question[\s\S]*materially change/);
     expect(SYSTEM_PROMPT).toMatch(/never ask just to keep the conversation going/i);
     expect(SYSTEM_PROMPT).toMatch(/closed[\s\S]*2-4[\s\S]*options[\s\S]*open[\s\S]*options is null/i);
