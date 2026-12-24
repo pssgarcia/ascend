@@ -15,9 +15,9 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(allText).not.toMatch(/kcal|caloria/i);
   });
 
-  it("says the tracker is free, and that the Coach is not part of it, in the agreed words (L9)", () => {
+  it("says the tracker is free, and never that the Coach is (L9)", () => {
     expect(copy.faq.items.find((i) => i.q === "Quanto custa?")?.a).toMatch(/^O rastreador é gratuito:/);
-    expect(copy.coach.note).toBe("O Coach chega depois e não faz parte do rastreador gratuito.");
+    expect(JSON.stringify(copy.coach)).not.toMatch(/grátis|gratuit/i);
     expect(allText).not.toMatch(/O Ascend é gratuito|tudo grátis|Coach grátis/i);
   });
 
@@ -37,8 +37,9 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
   it("details the Coach as coming soon, within Contract A (L10)", () => {
     expect(copy.coach.badge).toBe("Em breve");
     expect(copy.coach.rule).toBe("Quem decide a carga é o método, não a IA.");
+    expect(copy.coach.lead).toMatch(/^Um chat comum não conhece o seu histórico, a não ser que você conte\./);
     const coachText = JSON.stringify(copy.coach);
-    expect(coachText).toMatch(/Você confirma./);
+    expect(coachText).toContain("Você confirma e escolhe: só no treino de hoje ou na rotina.");
     expect(coachText).not.toMatch(/disponível|já pode|hoje mesmo|decide a sua carga|sugere (uma |a )?carga|assinantes/i);
     expect(copy.coach.items.length).toBeGreaterThanOrEqual(3);
   });

@@ -56,8 +56,8 @@ Milestone: "Landing page" (#7).
   "potencialize", "turbine", "all-in-one", "o futuro do fitness") in place of a concrete behavior.
 - L9 The account and the tracker are free and the page says so plainly: the hero and final buttons read "Criar conta
   grátis" (no extra free line under them, the owner's call), and the FAQ answers "Quanto custa?" with "O rastreador é gratuito: treinos, rotinas, estatísticas, importação de PDF e dieta. Só precisa de um e-mail para criar a conta." The AI Coach is not part of the free tracker (it is
-  planned for a paid offer, D133), so no "grátis" on the page covers it and its section closes with "O Coach chega depois e não faz parte do rastreador gratuito.", without
-  naming a plan or a price. Never "por enquanto" and never "plano gratuito". The day any paid offer is sold, this rule
+  planned for a paid offer, D133), so no "grátis" on the page covers it: the FAQ lists what is free without it, and its section says "Em breve"
+  and nothing about cost, plan or price (the owner's call). Never "por enquanto" and never "plano gratuito". The day any paid offer is sold, this rule
   and every "grátis" on the page are rewritten in the same PR (what stays free, what is paid), so the page never
   promises more than the product gives.
 
@@ -71,8 +71,10 @@ Milestone: "Landing page" (#7).
   can suggest swapping one exercise for one of the same muscle with the person's equipment, when the person asks or
   mentions pain or missing equipment, and the person confirms it; every claim rests on the person's own data and it
   never changes a completed workout; training data goes only to a provider that keeps none and does not train on it,
-  and conversations stay on the phone, as one compact list rather than a grid of cards. It leads with the rule that the
-  method decides the load, not the AI (D95). It
+  and conversations stay on the phone. It shows the Coach before the first question, then three real conversations side by side, each under one short text: what
+  evolved, what stalled and a swap, whose text says the person chooses between that day's workout and the routine (`coach.md` AI4). It leads with the rule that the
+  method decides the load, not the AI (D95), then with what sets it apart from a general chat: that one does not know the
+  person's history unless they tell it. It names no other product. It
   never says the Coach is available today or that it decides or suggests loads.
 
 ## Pages and sections

@@ -16,7 +16,10 @@ export type Shot =
   | "dieta-opcoes"
   | "dieta-trocar"
   | "dieta-cru-cozido"
-  | "coach-evolucao";
+  | "coach-evolucao"
+  | "coach-estagnou"
+  | "coach-troca"
+  | "coach-inicio";
 
 /** What each screenshot shows, for its alt text (L25). */
 export const SHOT_ALT: Record<Shot, string> = {
@@ -37,7 +40,13 @@ export const SHOT_ALT: Record<Shot, string> = {
     "Refeição 3 com as opções do protocolo (A · Tigela, B · Bolinho de Microondas, C · Lanche Rapido), cada uma com seus alimentos, e os botões “Marcar como feita”, “Não comi” e “Fugi do plano”.",
   "dieta-trocar": "Trocar alimento: equivalências de frutas tiradas do protocolo do nutricionista, com a quantidade de cada uma.",
   "coach-evolucao":
-    "Conversa com o Coach: à pergunta “Quanto meus exercícios principais evoluíram nas últimas semanas?”, ele responde que pernas e costas evoluíram mais, com as cargas e repetições de cada exercício e as datas, e aponta que peito é o grupo com menos volume no período.",
+    "Conversa com o Coach: à pergunta “Quais exercícios evoluíram mais nas últimas semanas?”, ele responde que as pernas evoluíram mais, com destaque para o leg press e a cadeira flexora, e lista cada exercício com carga e repetições antes e depois, o motivo e as datas.",
+  "coach-estagnou":
+    "Conversa com o Coach: à pergunta “Algum exercício meu estagnou?”, ele responde que sim e lista tríceps na polia, remada curvada, cadeira adutora e panturrilha, cada um com a última carga, a carga do próximo treino e o motivo, como “Foram 3 treinos seguidos com a mesma carga, sem evoluir”.",
+  "coach-troca":
+    "Conversa com o Coach: à pergunta “O crucifixo máquina está ocupado. Pelo que eu troco?”, ele sugere o crucifixo reto com halteres e mostra um cartão com os botões “Trocar só neste treino”, “Trocar na rotina” e “Dispensar”.",
+  "coach-inicio":
+    "Tela inicial do Coach, antes da primeira pergunta: “Como posso ajudar no seu treino?”, três perguntas sugeridas sobre os treinos da pessoa e o campo “Mensagem para o coach”.",
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",
 };
 
@@ -106,24 +115,32 @@ export const benefits = {
 export const coach = {
   badge: "Em breve",
   title: "Coach de IA",
-  lead: "Um coach que conhece cada treino que você registrou. Ele explica o método do Ascend; não inventa carga.",
+  lead: "Um chat comum não conhece o seu histórico, a não ser que você conte. O Coach responde a partir dos treinos que você registrou e explica o método do Ascend; não inventa carga.",
+  /** One screenshot per item: the empty screen first, then a question a person would ask and the real answer. */
   items: [
     {
-      title: "Lê o seu histórico de verdade",
-      body: "Volume, frequência, desequilíbrios e tendências, só a partir dos seus dados. O provedor de IA não guarda nem treina com eles, e as conversas ficam no seu celular.",
+      title: "Comece por uma pergunta",
+      body: "Escreva a sua ou toque em uma das sugestões.",
+      shot: "coach-inicio" as Shot,
     },
     {
-      title: "Explica a próxima carga",
-      body: "Por que a carga do próximo treino é essa, em palavras simples. Responde com a conclusão primeiro.",
+      title: "Lê o seu histórico de verdade",
+      body: "O que evoluiu, com as cargas, as repetições e as datas dos seus treinos.",
+      shot: "coach-evolucao" as Shot,
+    },
+    {
+      title: "Aponta o que estagnou",
+      body: "Quais exercícios pararam de evoluir, por quê, e a carga que o método indica para o próximo treino.",
+      shot: "coach-estagnou" as Shot,
     },
     {
       title: "Sugere uma troca quando você precisa",
-      body: "Se você pedir, se algo doer ou faltar o aparelho: mesmo músculo, com o seu equipamento. Você confirma, e um treino concluído nunca muda.",
+      body: "Mesmo músculo, com o seu equipamento. Você confirma e escolhe: só no treino de hoje ou na rotina.",
+      shot: "coach-troca" as Shot,
     },
   ],
+  privacy: "Ele nunca muda um treino concluído. O provedor de IA não guarda os seus dados nem treina com eles, e as conversas ficam no seu celular.",
   rule: "Quem decide a carga é o método, não a IA.",
-  shot: "coach-evolucao" as Shot,
-  note: "O Coach chega depois e não faz parte do rastreador gratuito.",
   /** L10: the only way to wait for the Coach is an e-mail to the public contact, no form and no account needed. */
   notify: {
     label: "Me avise quando o Coach chegar",
