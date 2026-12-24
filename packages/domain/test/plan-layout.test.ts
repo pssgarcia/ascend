@@ -228,6 +228,31 @@ describe("gym names", () => {
     expect(pick("Pulldown")).toBeDefined();
   });
 
+  it("takes a name without equipment for the usual exercise", () => {
+    expect(pick("Supino reto")).toBe("lib:barbell-bench-press");
+    expect(pick("CRUCIFIXO")).toBe("lib:dumbbell-fly");
+    expect(pick("Desenvolvimento")).toBe("lib:overhead-press-dumbbell");
+    expect(pick("Agachamento")).toBe("lib:back-squat");
+    expect(pick("Supino reto máquina")).toBe("lib:chest-press-machine");
+  });
+
+  it("prefers the version the person logs or created over the usual one", () => {
+    const bare = { name: "Supino reto", alternatives: [], notes: "" };
+    expect(autoMatch(matchPlanExercise(bare, BUILTIN_EXERCISES, new Map([["lib:dumbbell-bench-press", 1]])))?.id).toBe("lib:dumbbell-bench-press");
+    const mine = { ...BUILTIN_EXERCISES.find((d) => d.id === "lib:barbell-bench-press")!, id: "c1", isCustom: true };
+    expect(autoMatch(matchPlanExercise(bare, [...BUILTIN_EXERCISES, mine]))?.id).toBe("c1");
+  });
+
+  it("does not assume the usual exercise when the notes name equipment", () => {
+    expect(autoMatch(matchPlanExercise({ name: "Supino reto", alternatives: [], notes: "Halteres" }, BUILTIN_EXERCISES))?.id).not.toBe("lib:barbell-bench-press");
+  });
+
+  it("only names library exercises as usual", () => {
+    for (const name of ["Supino", "Supino inclinado", "Crucifixo inclinado", "Remada unilateral", "Rosca Scott", "Rosca inversa", "Rosca invertida", "Elevação pélvica", "Pullover", "Good morning", "Bench press", "Incline bench press", "Squat", "Deadlift", "Overhead press", "Shoulder press", "Lateral raise", "Standing calf raise", "Goblet squat"]) {
+      expect(pick(name), name).toBeDefined();
+    }
+  });
+
   it("does not take the reverse fly for the crossover", () => {
     expect(pick("Crucifixo invertido na polia")).not.toBe(pick("Crucifixo na polia"));
   });

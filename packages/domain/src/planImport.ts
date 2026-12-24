@@ -586,6 +586,48 @@ export interface ExerciseMatch {
   score: number;
 }
 
+/** What a gym means by a name written without its equipment, where the library has several equally good matches. */
+const USUAL_EXERCISE: Record<string, string> = {
+  "supino": "lib:barbell-bench-press",
+  "supino reto": "lib:barbell-bench-press",
+  "supino inclinado": "lib:incline-barbell-bench-press",
+  "crucifixo": "lib:dumbbell-fly",
+  "crucifixo inclinado": "lib:incline-dumbbell-fly",
+  "desenvolvimento": "lib:overhead-press-dumbbell",
+  "remada unilateral": "lib:dumbbell-row",
+  "rosca scott": "lib:ez-preacher-curl",
+  "rosca inversa": "lib:reverse-curl",
+  "rosca invertida": "lib:reverse-curl",
+  "agachamento": "lib:back-squat",
+  "elevacao pelvica": "lib:hip-thrust",
+  "pullover": "lib:dumbbell-pullover",
+  "good morning": "lib:good-morning",
+  "bench press": "lib:barbell-bench-press",
+  "incline bench press": "lib:incline-barbell-bench-press",
+  "squat": "lib:back-squat",
+  "deadlift": "lib:deadlift-barbell",
+  "overhead press": "lib:overhead-press-barbell",
+  "shoulder press": "lib:overhead-press-dumbbell",
+  "lateral raise": "lib:lateral-raise-dumbbell",
+  "standing calf raise": "lib:standing-calf-raise",
+  "goblet squat": "lib:goblet-squat",
+};
+
+/**
+ * Settles a tie over a name with no equipment ("Supino reto"): the version the person logs most, then one they
+ * created, then the usual one. Equipment written anywhere in the plan's text leaves the choice to the person.
+ */
+function settleTie(ex: Pick<PlanExercise, "name" | "alternatives" | "notes">, results: ExerciseMatch[], used: ReadonlyMap<string, number>): void {
+  const usual = USUAL_EXERCISE[words(ex.name).join(" ")];
+  if (!usual || ex.alternatives.length > 0 || words(ex.notes).some(isEquipmentWord)) return;
+  const best = Math.max(...results.map((r) => r.score));
+  const times = (r: ExerciseMatch) => used.get(r.exercise.id) ?? 0;
+  const tied = results.filter((r) => r.exercise.id === usual || r.score >= best - 0.1);
+  const chosen =
+    tied.filter((r) => times(r) > 0).sort((a, b) => times(b) - times(a))[0] ?? tied.find((r) => r.exercise.isCustom) ?? tied.find((r) => r.exercise.id === usual);
+  if (chosen) chosen.score = Math.round((best + 0.05) * 1000) / 1000;
+}
+
 /** Score at or above which the best candidate is chosen without asking. */
 export const AUTO_MATCH_SCORE = 0.7;
 
@@ -629,6 +671,7 @@ export function matchPlanExercise(
     const bonus = times > 0 ? Math.min(0.08, 0.02 * Math.log2(1 + times)) : 0;
     results.push({ exercise: def, score: Math.round((best + bonus) * 1000) / 1000 });
   }
+  settleTie(ex, results, used);
   // on a tie the user's own exercise comes first
   return results
     .sort((a, b) => b.score - a.score || Number(b.exercise.isCustom) - Number(a.exercise.isCustom) || a.exercise.name.localeCompare(b.exercise.name))

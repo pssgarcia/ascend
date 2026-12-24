@@ -24,7 +24,9 @@ file in the same PR. The reasons live in `docs/DECISIONS.md` (D25, D28, D29, D32
   next page, and circuits whose sets are merged over several exercises. Workouts side by side on the page are read one
   column at a time. Load and tempo go to the notes. A table row without sets is not imported.
 - I3 Each exercise is matched to the library (Portuguese names, nicknames, equipment families, the exercises the
-  person already logged first). A match is preselected only when it clearly wins and its equipment does not conflict;
+  person already logged first). A match is preselected only when it clearly wins and its equipment does not conflict. A
+  common name written without equipment ("Supino reto", "Crucifixo") is the version the person logs most, else one they
+  created, else the usual one (barbell bench press, dumbbell fly), unless the plan's notes name equipment;
   otherwise a new custom exercise is proposed. The person reviews and can change every match, add exercises and pick a
   folder before saving.
 
