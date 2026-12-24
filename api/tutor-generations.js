@@ -1482,7 +1482,8 @@ var recommendationSchema = z.object({
   model: z.object({ provider: text, model: text, promptVersion: text }).optional(),
   decidedAt: epoch.optional(),
   feedback: text.optional(),
-  appliedVersions: z.record(text, z.number()).optional()
+  appliedVersions: z.record(text, z.number()).optional(),
+  appliedTo: z.literal("workout").optional()
 });
 var date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var dietProtocolSchema = z.object({

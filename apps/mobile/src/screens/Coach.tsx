@@ -1,4 +1,4 @@
-import type { Recommendation } from "@ascend/domain";
+import { swapInWorkout, type Recommendation } from "@ascend/domain";
 import { GatewayError } from "@ascend/tutor";
 import * as Crypto from "expo-crypto";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,6 +9,7 @@ import { errorMessage, useAction, useApp, useData } from "../core/AppProvider";
 import { chatTitle, type ChatMessage, type CoachChat } from "../core/coachChats";
 import { questionForMessage, questionState, replyMetadata, retryReply, toHistory } from "../core/coachConversation";
 import { useCloud } from "../core/CloudProvider";
+import { useSession } from "../core/SessionProvider";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
@@ -77,6 +78,7 @@ function useKeyboardHeight(): number {
 export default function Coach() {
   const { rt, profile, bump, toast } = useApp();
   const act = useAction();
+  const { session, run } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
@@ -282,6 +284,14 @@ export default function Coach() {
     void send(draft, chat, association);
   };
 
+  // A browser's textarea starts two lines tall and never grows by itself; the native input does it alone.
+  useLayoutEffect(() => {
+    if (Platform.OS !== "web" || !input.current) return;
+    const field = input.current as unknown as HTMLTextAreaElement;
+    field.style.height = "auto";
+    if (draft) field.style.height = `${field.scrollHeight}px`;
+  }, [draft, needsLogin]);
+
   /** Reply: prepares the composer (quote and focus); nothing is sent until Send. */
   const startReply = (messageId: string, q: NonNullable<ReturnType<typeof questionForMessage>>) => {
     setActiveReply(replyMetadata(messageId, q));
@@ -321,6 +331,23 @@ export default function Coach() {
     if (!ok) return;
     const done = await act(() => rt.app.recommendations.apply(r.id));
     if (done) toast(t("Applied. A new routine version was created."));
+  };
+
+  const applyToWorkout = async (r: Recommendation) => {
+    let done = false;
+    await run(async () => {
+      const applied = await rt.app.recommendations.applyToWorkout(r.id);
+      done = true;
+      return applied.session;
+    });
+    if (!done) return;
+    bump();
+    toast(t("Swapped in this workout. Your routine stays the same."));
+  };
+
+  const inWorkout = (r: Recommendation) => {
+    const place = swapInWorkout(r, data?.routines ?? [], session);
+    return place && place !== "logged" ? "free" : place;
   };
 
   const newChat = () => {
@@ -383,7 +410,9 @@ export default function Coach() {
                       routines={data?.routines ?? []}
                       names={data?.names ?? {}}
                       profile={profile}
+                      inWorkout={inWorkout(r)}
                       onApply={() => void apply(r)}
+                      onApplyToWorkout={() => void applyToWorkout(r)}
                       onDismiss={() => setDismissing(r)}
                       onOpenWorkout={(w) => router.push(`/history/${w}`)}
                       onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)}
@@ -431,6 +460,7 @@ export default function Coach() {
                 placeholder={t("Message the coach")}
                 placeholderTextColor={colors.faint}
                 multiline
+                {...(Platform.OS === "web" ? { rows: 1 } : {})}
                 accessibilityLabel={t("Message the coach")}
                 style={styles.input}
               />

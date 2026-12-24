@@ -227,6 +227,7 @@ export const recommendationSchema = z.object({
   decidedAt: epoch.optional(),
   feedback: text.optional(),
   appliedVersions: z.record(text, z.number()).optional(),
+  appliedTo: z.literal("workout").optional(),
 });
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

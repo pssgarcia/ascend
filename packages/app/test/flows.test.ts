@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { serializeSession, type CompletedWorkout, type IdGenerator } from "@ascend/domain";
+import { serializeSession, type CompletedWorkout, type IdGenerator, type Recommendation } from "@ascend/domain";
 import { createMemoryStorage } from "@ascend/storage";
 import { createAppServices } from "../src";
 
@@ -30,6 +30,57 @@ async function doSet(app: ReturnType<typeof setup>["app"], clock: Clock, i: numb
   clock.advance(60);
   return app.session.complete(i, j, true);
 }
+
+describe("a coach swap for one workout", () => {
+  const DB_BENCH = "lib:dumbbell-bench-press";
+  async function withSwap(newExerciseId = DB_BENCH) {
+    const env = setup();
+    await env.app.profile.save({ availableEquipment: ["barbell", "dumbbell"] });
+    const target = { weightKg: 60, reps: 8 };
+    const routine = await env.app.routines.create({ name: "Push", exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [0, 1].map(() => ({ type: "normal" as const, target })) }] });
+    const rec: Recommendation = {
+      id: "rec", createdAt: 1, kind: "swap_exercise", title: "Swap", summary: "", rationale: "", evidence: [], assumptions: [], confidence: "medium",
+      changes: [{ op: "swap_exercise", routineId: routine.id, rowId: routine.exercises[0]!.id, newExerciseId }],
+      basedOn: { [routine.id]: routine.version }, status: "proposed", model: { provider: "openrouter", model: "m", promptVersion: "1" },
+    };
+    await env.storage.recommendations.save(rec);
+    return { ...env, routine };
+  }
+
+  it("changes the workout in progress and never the routine, also after finishing", async () => {
+    const { app, clock, routine } = await withSwap();
+    await app.session.start({ kind: "routine", routineId: routine.id });
+    const { session, recommendation } = await app.recommendations.applyToWorkout("rec");
+    expect(session.exercises.map((e) => [e.exercise.exerciseId, e.sets.length, e.restSeconds])).toEqual([[DB_BENCH, 2, 90]]);
+    expect(recommendation).toMatchObject({ status: "applied", appliedTo: "workout" });
+    expect((await app.recommendations.list())[0]).toEqual(recommendation);
+    await doSet(app, clock, 0, 0, 24, 10);
+    await doSet(app, clock, 0, 1, 24, 10);
+    const { workout } = await app.session.finish();
+    expect(workout.exercises[0]!.exercise.exerciseId).toBe(DB_BENCH);
+    expect(await app.routines.get(routine.id)).toEqual(routine);
+  });
+
+  it("never replaces an exercise with a completed set", async () => {
+    const { app, clock, routine } = await withSwap();
+    await app.session.start({ kind: "routine", routineId: routine.id });
+    await doSet(app, clock, 0, 0, 60, 8);
+    await expect(app.recommendations.applyToWorkout("rec")).rejects.toThrow();
+    expect((await app.session.current()).session!.exercises[0]!.sets[0]!.completed).toBe(true);
+    expect((await app.recommendations.list())[0]!.status).toBe("proposed");
+  });
+
+  it("is refused without a workout, twice, or for another muscle", async () => {
+    const { app, routine } = await withSwap();
+    await expect(app.recommendations.applyToWorkout("rec")).rejects.toThrow();
+    await app.session.start({ kind: "routine", routineId: routine.id });
+    await app.recommendations.applyToWorkout("rec");
+    await expect(app.recommendations.applyToWorkout("rec")).rejects.toThrow();
+    const other = await withSwap(SQUAT);
+    await other.app.session.start({ kind: "routine", routineId: other.routine.id });
+    await expect(other.app.recommendations.applyToWorkout("rec")).rejects.toThrow();
+  });
+});
 
 describe("keeping a shared workout", () => {
   const shared = (exercises: Array<{ exerciseId: string; name: string }>) =>
