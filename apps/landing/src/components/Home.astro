@@ -1,4 +1,5 @@
 ---
+import BackToTop from "./BackToTop.astro";
 import Footer from "./Footer.astro";
 import Header from "./Header.astro";
 import Phone from "./Phone.astro";
@@ -34,7 +35,7 @@ const dietCaption: Record<string, string> = {
     <span><i class="rail-mark" set:html={mark} /></span>
   </div>
   <Header from={from} />
-  <main id="conteudo">
+  <main id="conteudo" class="page">
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
       <div class="hero-copy">
@@ -249,6 +250,7 @@ const dietCaption: Record<string, string> = {
         </div>
       </div>
     </section>
+    <BackToTop />
   </main>
   <Footer />
 </Base>
@@ -331,6 +333,9 @@ const dietCaption: Record<string, string> = {
     margin: var(--space-lg) 0 var(--space-xl);
     font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
     max-width: 34ch;
+  }
+  .page {
+    position: relative;
   }
   .athletes {
     display: grid;
