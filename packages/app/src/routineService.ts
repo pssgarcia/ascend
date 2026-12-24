@@ -37,6 +37,7 @@ import {
   type RoutineFolder,
   type VersionSource,
   type NewRoutineInput,
+  type PlanPage,
 } from "@ascend/domain";
 import type { AppDeps } from "./deps";
 import { IMPORTED_EXERCISE_PREFIX } from "./historyService";
@@ -212,10 +213,10 @@ export class RoutineService {
   }
 
   /**
-   * Reads a training plan (the text lines of each page of a PDF) and proposes, for every exercise, the library
+   * Reads a training plan (the text of each page of a PDF, with its positions when known) and proposes, for every exercise, the library
    * exercises it may be, best first, with one preselected when it clearly fits. Nothing is saved.
    */
-  async draftPlan(pages: readonly string[][]): Promise<PlanDraft> {
+  async draftPlan(pages: readonly (readonly string[] | PlanPage)[]): Promise<PlanDraft> {
     const plan = parseTrainingPlan(pages);
     const library = [...BUILTIN_EXERCISES, ...(await this.deps.storage.exercises.list())];
     const used = new Map<string, number>();

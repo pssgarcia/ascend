@@ -53,8 +53,10 @@ function pdfErrorMessage(e: unknown): string {
 /** Name of a proposed new exercise in the app's language. */
 const newName = (ne: PlanDraftExercise["newExercise"]) => (getLang() === "pt" ? (ne.namePt ?? ne.name) : ne.name);
 
+const span = (r: { min: number; max: number }) => (r.min === r.max ? `${r.min}` : `${r.min}-${r.max}`);
+
 const repsLabel = (e: PlanDraftExercise) =>
-  e.repMin === undefined ? (e.technique ?? "") : e.repMax !== undefined && e.repMax !== e.repMin ? t("{a}-{b} reps", { a: e.repMin, b: e.repMax }) : tn(e.repMin, "{n} rep", "{n} reps");
+  e.duration ? t("{time} s", { time: span(e.duration) }) : e.setReps ? t("{list} reps", { list: e.setReps.map(span).join("/") }) : e.repMin === undefined ? (e.technique ?? "") : e.repMax !== undefined && e.repMax !== e.repMin ? t("{a}-{b} reps", { a: e.repMin, b: e.repMax }) : tn(e.repMin, "{n} rep", "{n} reps");
 
 /**
  * Imports a training plan from a PDF (for example the one a personal trainer sends). The file is read on the
@@ -87,10 +89,10 @@ export default function ImportPlan() {
       if (res.canceled || !res.assets[0]) return;
       setBusy(true);
       const asset = res.assets[0];
-      const pages = (await readPickedPdf(asset)).map((p) => p.lines);
+      const pages = await readPickedPdf(asset);
       const draft: PlanDraft = await rt.app.routines.draftPlan(pages);
       if (draft.routines.length === 0) {
-        setProblem(t('No workouts found in this PDF. The reader looks for headings like "Treino A" or "Segunda" followed by exercises written as "Supino reto 3x 10-12".'));
+        setProblem(t('No workouts found in this PDF. The reader looks for exercises with their sets and reps, in a table or written as "Supino reto 3x 10-12", under titles like "Treino A" or "Segunda".'));
         return;
       }
       await loadDefs();
@@ -263,7 +265,7 @@ export default function ImportPlan() {
                       <View style={{ flex: 1, gap: 2 }}>
                         <T style={{ fontWeight: "600" }}>{name}</T>
                         <Row gap={6} style={{ flexWrap: "wrap" }}>
-                          <T v="small" color={colors.muted}>{[tn(e.sets, "{n} set", "{n} sets"), repsLabel(e)].filter(Boolean).join(" · ")}</T>
+                          <T v="small" color={colors.muted}>{[tn(e.sets, "{n} set", "{n} sets"), repsLabel(e), e.restSeconds === undefined ? "" : t("rest {time}", { time: formatRest(e.restSeconds) })].filter(Boolean).join(" · ")}</T>
                           {def ? null : <Chip label={t("new exercise")} tone="info" />}
                         </Row>
                         {e.source ? <T v="small" color={colors.faint} numberOfLines={2}>{t("In the PDF: {text}", { text: e.source })}</T> : null}
@@ -354,7 +356,7 @@ export default function ImportPlan() {
             d.restFromFile = false;
           });
         }}
-        subtitle={t("Used for every exercise of the imported routines.")}
+        subtitle={t("Used for the exercises whose rest is not in the PDF.")}
       />
 
       <Sheet visible={!!conflicts} onClose={() => setConflicts(null)} title={t("These routines already exist")}>

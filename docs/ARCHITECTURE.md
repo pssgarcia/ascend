@@ -14,7 +14,7 @@ apps/mobile (Expo, iOS/Android/PWA)   screens, navigation, providers
 packages/app        use cases: Session, History, Routine, Exercise, Profile, Recommendation, Diet services
 packages/storage    adapters for the domain's ports (memory, IndexedDB, SQLite), backup, cloud sync
 packages/pdf        pure-TypeScript PDF text and layout reader (fflate for Flate), no native module
-packages/domain     pure rules and types, ports (repositories, clock, ids), zod schemas of stored documents
+packages/domain     pure rules and types (including the readers of plan and diet PDFs, which work on positioned text), ports (repositories, clock, ids), zod schemas of stored documents
 packages/tutor      coach: context, engine rules, guardrails, client (app entry) and server (`@ascend/tutor/server`)
    |
 apps/api            HTTP shells around @ascend/tutor/server: Vercel handlers and a local dev server
