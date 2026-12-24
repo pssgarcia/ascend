@@ -120,12 +120,12 @@ describe("prompt rendering (Contract A)", () => {
   });
 
   it("asks for one sentence that answers, everything else optional, and numbers by reference", () => {
-    expect(SYSTEM_PROMPT).toMatch(/conclusion: ONE sentence that answers the question directly/);
+    expect(SYSTEM_PROMPT).toMatch(/conclusion: ONE sentence, with a single final period, that answers the question directly/);
     expect(SYSTEM_PROMPT).toMatch(/Everything else is optional/);
     expect(SYSTEM_PROMPT).toMatch(/about 60 words or less/);
     expect(SYSTEM_PROMPT).toMatch(/no Markdown/i);
     expect(SYSTEM_PROMPT).toMatch(/Never write a load or a number of reps yourself, in digits or in words, in any field/);
-    expect(SYSTEM_PROMPT).toMatch(/caution: only about pain or injury/);
+    expect(SYSTEM_PROMPT).toMatch(/caution: only when the person says in the conversation that something hurts/);
   });
 
   it("follows the order the server computed for evolution and priority", () => {
@@ -145,7 +145,7 @@ describe("prompt rendering (Contract A)", () => {
   });
 
   it("asks one purposeful question at most, and none when it has enough", () => {
-    expect(PROMPT_VERSION).toBe("2026-12-24.structured.1");
+    expect(PROMPT_VERSION).toBe("2026-12-24.structured.5");
     expect(SYSTEM_PROMPT).toMatch(/followUp: at most ONE question[\s\S]*materially change/);
     expect(SYSTEM_PROMPT).toMatch(/never ask just to keep the conversation going/i);
     expect(SYSTEM_PROMPT).toMatch(/closed[\s\S]*2-4[\s\S]*options[\s\S]*open[\s\S]*options is null/i);

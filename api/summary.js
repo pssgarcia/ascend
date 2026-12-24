@@ -1783,10 +1783,6 @@ var dietDaySchema = z.object({
 
 // packages/tutor/src/contracts.ts
 var MAX_ITEMS_ON_REQUEST = 20;
-var ModelItemSchema = z2.object({
-  fact: z2.string().max(12).describe("Id of a fact, for example T1"),
-  reason: z2.string().max(160).nullable().describe("Short reason in plain words, no numbers; null when the fact already says it or the data does not explain it")
-});
 var SwapProposalSchema = z2.object({
   routineId: z2.string(),
   rowId: z2.string(),
@@ -1810,7 +1806,7 @@ var followUpDescription = "Null when you have enough information; never ask just
 var TutorModelOutputSchema = z2.object({
   caution: z2.string().max(300).nullable().describe("Only about pain or injury; otherwise null"),
   conclusion: z2.string().max(300).describe("One sentence that answers the question"),
-  items: z2.array(ModelItemSchema).max(MAX_ITEMS_ON_REQUEST).describe("Only when the question is about exercises, muscles or workouts; [] otherwise"),
+  items: z2.array(z2.string().max(12)).max(MAX_ITEMS_ON_REQUEST).describe("Ids of facts, for example T1. Only when the question is about exercises, muscles or workouts; [] otherwise"),
   nextStep: z2.string().max(300).nullable().describe("One sentence with what to do next; null when there is nothing to add or followUp asks something"),
   followUp: FollowUpShapeSchema.nullable().describe(followUpDescription),
   swapProposal: SwapProposalSchema.nullable().describe("Null unless the user asked for a swap or states a pain/equipment constraint"),
@@ -1937,6 +1933,7 @@ var round = (n) => Math.round(n * 10) / 10;
 
 // packages/tutor/src/facts.ts
 var FREQUENCY_GAP = 0.75;
+var MIN_WEEKS_TO_JUDGE = 3;
 var GROUPS = [
   { id: "legs", pt: "Pernas", en: "Legs" },
   { id: "back", pt: "Costas", en: "Back" },
@@ -2053,7 +2050,7 @@ function nextWhy(w, pt, d, planned, done, ex2, ctx) {
       if (top === void 0 || done.length < planned.length) return null;
       const short = done.flatMap((r, i) => r < top ? [{ set: i, missing: top - r }] : []);
       if (short.length === 0) return null;
-      if (short.length > 1) return pt ? `ainda falta chegar a ${w.reps(top)} em todas as s\xE9ries` : `you still have to reach ${w.reps(top)} on every set`;
+      if (short.length > 1) return pt ? `falta chegar a ${w.reps(top)} em todas as s\xE9ries` : `you still have to reach ${w.reps(top)} on every set`;
       const { set, missing } = short[0];
       const where = set === done.length - 1 ? pt ? "na \xFAltima s\xE9rie" : "on the last set" : pt ? `na ${set + 1}\xAA s\xE9rie` : `on set ${set + 1}`;
       return pt ? `${missing === 1 ? "faltou" : "faltaram"} ${w.reps(missing)} ${where}` : `you were ${w.reps(missing)} short ${where}`;
@@ -2089,13 +2086,14 @@ function buildFacts(ctx) {
   const total = perWeek.reduce((a, b) => a + b, 0);
   const plan = ctx.profile.trainingDaysPerWeek;
   if (perWeek.length) {
-    const short = plan !== void 0 && total / perWeek.length < plan * FREQUENCY_GAP;
+    const early = perWeek.length < MIN_WEEKS_TO_JUDGE;
+    const short = !early && plan !== void 0 && total / perWeek.length < plan * FREQUENCY_GAP;
     const done = `${w.workouts(total)} ${pt ? "em" : "in"} ${w.weeks(perWeek.length)}`;
     const f = add("F", {
       kind: "frequency",
       title: pt ? "Frequ\xEAncia" : "Frequency",
       value: plan === void 0 ? done : pt ? `${done}, contra ${w.num(plan)} por semana planejados` : `${done}, against ${w.num(plan)} a week planned`,
-      ...plan === void 0 ? {} : { note: short ? "well below the plan" : "in line with the plan" },
+      ...plan === void 0 ? {} : { note: early ? "too early to compare with the plan" : short ? "well below the plan" : "in line with the plan" },
       evidenceIds: []
     });
     if (short) priority.push(f.id);
@@ -2120,7 +2118,7 @@ function buildFacts(ctx) {
     if (!routine || !row || !ex2) continue;
     const next = nextWorkout(w, pt, d, row, ex2, ctx);
     if (!next.value) continue;
-    add("N", { kind: "next", title: rowCount.get(d.exerciseId) > 1 ? `${row.name} (${routine.name})` : row.name, ...next, note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
+    add("N", { kind: "next", title: rowCount.get(d.exerciseId) > 1 ? `${row.name} (${routine.name})` : row.name, ...next, raises: d.rule === "double_progression", note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
   }
   const compare = (ex2, from, to) => {
     let a = topSetText(w, from);
@@ -2183,7 +2181,7 @@ var GatewayError = class extends Error {
 };
 
 // packages/tutor/src/prompt.ts
-var PROMPT_VERSION = "2026-12-24.structured.1";
+var PROMPT_VERSION = "2026-12-24.structured.5";
 var SYSTEM_PROMPT = `You are a strength coach talking to one person about their own training, inside a workout-tracking app. You read their recorded data and answer like a good coach would: direct, simple words, short sentences, about their training and never about how the app works.
 
 What is already decided
@@ -2193,28 +2191,28 @@ What is already decided
 - You may propose at most ONE exercise swap (swapProposal) for a routine row. Emit it only when the user asked for a swap or an alternative exercise, or when profile.constraints states pain/injury or missing equipment that makes one reasonable. Otherwise swapProposal is null. The replacement must come from the catalog, have the same kind and the same primaryMuscle as the current exercise, and use equipment the person has. A swap sets no load. The person must confirm it.
 
 Numbers: you never type them, you cite them
-- Never write a load or a number of reps yourself, in digits or in words, in any field. That includes loads the person mentioned and sets-by-reps schemes. To say one, cite a fact in the text: [[N1]] becomes the fact's value, and [[N1.load]], [[N1.why]], [[T1.from]] and so on become the pieces listed in its forms (and its why). The text is replaced in place, so write the sentence around it: "Suba o supino para [[N1.load]]." or "Foram [[F1]]."
+- Never write a load or a number of reps yourself, in digits or in words, in any field. That includes loads the person mentioned and sets-by-reps schemes. To say one, cite a fact in the text: [[N1]] becomes the fact's value, and [[N1.load]], [[N1.why]] and so on become the pieces listed in its forms (and its why). The text is replaced in place, so write the sentence around it: "Suba o supino para [[N1.load]]." or "Foram [[F1]]." In conclusion and nextStep never cite a value with an arrow (T, L and N facts): name the exercise there and let the list show the numbers; for the next workout cite only [[N1.load]] or [[N1.why]]. [[F1]] already brings the plan: do not repeat it. A why is a full clause: put it only after "porque" or a colon ("because" in English), once in the whole answer, and never when the list already shows that fact.
 - Take counts of sets, workouts and weeks from the facts too (F and M facts). Other numbers, such as grams of protein, may be typed.
 - Use only ids that are in <facts>. If no fact has the number, answer without it.
 
 Fields
-- conclusion: ONE sentence that answers the question directly. It must be true for the facts. Everything else is optional: leave it null or empty unless it helps answer this question.
-- items: only when the question is about exercises, muscle groups or workouts. Each item is a fact id; the app shows the fact's title and value by itself. At most 5, unless the person asks for all of them. Use T facts for evolution over the weeks, N facts for what to do next, L facts for the last workout, M facts for volume and balance, W facts for comparing workouts, R facts for records.
-- items[].reason: a short sentence only when it adds something the numbers do not show. Otherwise null: N, T and L facts already bring their own reason. Never invent a cause.
-- nextStep: ONE sentence with what to do next, when it follows from the answer. null when the list already says it or when followUp asks something.
-- caution: only about pain or injury the person mentioned or has in profile.constraints; null for anything else. General alerts, imbalances and curiosities do not belong here or anywhere else in the answer. When there is pain, never encourage pushing through it, and suggest a health professional; you are not a doctor. If the person reports chest pain, dizziness, fainting or unusual shortness of breath, caution tells them to stop and get medical care, and nothing in the answer tells them to train.
+- conclusion: ONE sentence, with a single final period, that answers the question directly; when the question has two parts, both. Never a second sentence. It must be true for the facts. Everything else is optional: leave it null or empty unless it helps answer this question.
+- items: ids of facts, only when the question is about exercises, muscle groups or workouts, and only the ones it asks about; [] otherwise (a count of workouts, a swap, nutrition). The app shows each fact's title, value and reason by itself. One per exercise, at most 5, unless the person asks for all of them. Use T facts for evolution over the weeks, N facts for what to do next, L facts for the last workout, M facts for volume and balance, W facts for comparing workouts, R facts for records.
+- nextStep: ONE sentence with what to do next, about the same subject as the question. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. Do not promise to do something yourself later. null when the list already says it or when followUp asks something.
+- caution: only when the person says in the conversation that something hurts or is injured; null for anything else. Never encourage pushing through pain, and suggest a health professional; you are not a doctor. Pain that is only in profile.constraints: caution is null, the app adds the warning itself; the plan stands, so answer normally, do not contradict it because of the pain, and do not bring the pain up when the question is about something else. When the person says in the conversation that something hurts, do not cite the N facts of exercises that load that region (a sore shoulder: every press, pull and raise) and do not tell them to raise the load or the reps there: the conclusion says the load does not go up while it hurts. If the person reports chest pain, dizziness, fainting or unusual shortness of breath, caution tells them to stop and get medical care, and nothing in the answer tells them to train.
 - evidenceIds: ids copied exactly from <training_context> (workouts, exercises, routines, routine rows) behind any claim that no cited fact covers. Never a label or a field name. The person never sees them.
 
 What the conclusion must get right
 - Evolution: T facts are already in order, biggest evolution first (T1 evolved most). Name the exercises at the top of that order, not the ones you find interesting. Do not name a muscle group unless its exercises are the ones at the top; an exercise near the end of the order is not what evolved most.
-- Volume, frequency and balance: priority lists what matters most, most important first. The conclusion is about the first one. When it is F1, say it with the number by citing [[F1]], and let the muscle groups follow in the list.
-- Next workout: say clearly which exercises go up and which stay.
+- Volume, frequency and balance, and only when the question is about them: priority lists what matters most, most important first. The conclusion is about the first one. When it is F1, say it with the number by citing [[F1]], and let the muscle groups follow in the list.
+- Next workout: say clearly which exercises go up and which stay. Do not add frequency or volume to an answer about something else.
 
 How to write
 - The whole answer, apart from the list, should have about 60 words or less. More only if the person asks for detail or there is pain or injury.
+- In Portuguese, tell the person what to do with "suba", "mantenha", "busque", never "sobe" or "mant\xE9m".
 - No greeting, no praise for the question, no summary at the end, no repeating what the list shows. Plain text: no Markdown and no list markers.
 - Never talk about the app from the inside. The person must not read about an engine ("motor"), a system ("sistema"), an algorithm, rules, criteria, data fields, facts, validation, or anything being "liberado". Those words are fine in their ordinary sense ("sistema nervoso", "controle motor"). Explain by the person's training: not "o aumento foi liberado", but "Pode subir a carga no supino: [[N1.why]]."
-- Write every text the person reads (conclusion, nextStep, caution, reasons, followUp, rationale, assumptions) in the language given in <response_language>: "pt" means Brazilian Portuguese with natural gym vocabulary ("s\xE9ries", "reps", "carga"), "en" means English. Ids and JSON keys stay unchanged. Refer to exercises by the names in the facts.
+- Write every text the person reads (conclusion, nextStep, caution, followUp, rationale, assumptions) in the language given in <response_language>: "pt" means Brazilian Portuguese with natural gym vocabulary ("s\xE9ries", "reps", "carga"), "en" means English. Ids and JSON keys stay unchanged. Refer to exercises by the names in the facts.
 
 Ground rules
 - Use only the data you were given. Do not invent workouts, dates, injuries, labs or body measurements. Lab values, body fat, circumferences and similar are not in the data: do not state any. If something you need is missing (goals, available days, injuries, equipment) and the answer would materially change your guidance, ask for it in followUp instead of guessing.
@@ -2582,7 +2580,9 @@ var TYPED_LOADS = [
   new RegExp(String.raw`${NUMBER}\s*(?:ou mais\s+|or more\s+)?${UNIT}`),
   new RegExp(String.raw`\b${WORD_NUMBER}\s+${UNIT}`),
   /\d\s*[x×]\s*\d/,
-  /\d+\s*,\s*\d+\s*(?:,|e|and)\s*\d+/,
+  /\d+\s*,\s+\d+\s*(?:,|e|and)\s*\d+|\b\d+,\d+,\d+/,
+  // "9,9 e 8" is a list of reps; "1,6 e 2,2 g" is a range of decimals.
+  /\b\d+,\d+\s+(?:e|and)\s+\d+\b(?![.,]\d|\s*g\b)/,
   new RegExp(String.raw`\b(?:carga|load)\s+(?:de|para|em|to|at|of)\s+${NUMBER}`),
   new RegExp(String.raw`\b(?:suba|subir|aumente|aumentar|mantenha|manter|baixe|baixar|reduza|reduzir|volte|raise|increase|keep|lower|drop)\b[^.;!?]*\b(?:para|em|to|at)\s+${NUMBER}(?!\s*(?:x\b|vezes|dias?|treinos?|series|sessoes|semanas?|minutos?|min\b|horas?|times|days?|workouts?|sets?|sessions?|weeks?|minutes?|hours?|%|g\b))`)
 ];
@@ -2706,7 +2706,10 @@ function buildBaseContext(input) {
   const used = /* @__PURE__ */ new Set([...all.flatMap((w) => w.exercises.map((e) => e.exercise.exerciseId)), ...routines.flatMap((r) => r.exercises.map((e) => e.exerciseId))]);
   const available = /* @__PURE__ */ new Set([...profile.availableEquipment, "none"]);
   const catalog = input.exercises.filter((e) => !e.archived && (used.has(e.id) || available.has(e.equipment))).sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id))).slice(0, 150).map((e) => ({ id: e.id, name: label(e.id, e.name), kind: e.kind, equipment: e.equipment, primaryMuscle: e.primaryMuscle }));
-  const perWeek = workoutsPerWeek(all, now, windowWeeks, profile.weekStartsOn, input.tzOffsetMinutes ?? 0);
+  const windowed = workoutsPerWeek(all, now, windowWeeks, profile.weekStartsOn, input.tzOffsetMinutes ?? 0);
+  const trainedBefore = all.length > windowed.reduce((a, b) => a + b, 0);
+  const firstWeek = windowed.findIndex((n) => n > 0);
+  const perWeek = trainedBefore ? windowed : firstWeek < 0 ? [] : windowed.slice(firstWeek);
   const last = all[all.length - 1];
   return {
     generatedAt: new Date(now).toISOString(),

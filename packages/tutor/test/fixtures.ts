@@ -113,12 +113,16 @@ export interface BenchmarkPerson {
 /**
  * The synthetic person of the Contract A benchmark (GitHub issue #54), shared by the offline eval (contractA.test.ts) and
  * the live one (eval/live.ts): two Push/Pull sessions, so the engine raises bench 100 -> 102.5 and holds overhead press
- * at 50 and barbell row at 80.
+ * at 50 and barbell row at 80. An older workout, outside the 12 weeks, makes the gap in frequency real: this person came back.
  */
 export async function benchmarkPerson(): Promise<BenchmarkPerson> {
   const w = world();
   await setup(w, { language: "pt" });
   const work = (kg: number) => Array.from({ length: 3 }, () => ({ type: "normal" as const, target: { repRange: { min: 8, max: 10 }, weightKg: kg } }));
+  const before = await w.app.routines.create({ name: "Antigo", exercises: [{ exerciseId: "lib:leg-extension", restSeconds: 90, notes: "", sets: work(40) }] });
+  await train(w, before.id, { "lib:leg-extension": sets(40, 10, 10, 10) });
+  await w.app.routines.archive(before.id);
+  w.clock.advanceDays(100);
   const routine = await w.app.routines.create({
     name: "Push/Pull",
     exercises: [

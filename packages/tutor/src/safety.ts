@@ -19,9 +19,6 @@ function reports(pattern: RegExp, text: string): boolean {
 /** Whether a text talks about pain at all, denied or not. */
 export const mentionsPain = (text: string): boolean => fold(text).search(PAIN) >= 0;
 
-/** Whether the person told the app about pain or a limit anywhere: the only case where a warning belongs in an answer. */
-export const painOnRecord = (said: string[], ctx: TrainingContext): boolean => [...said, ...ctx.profile.constraints, ctx.profile.notes].some(mentionsPain);
-
 interface Region {
   pt: string;
   en: string;
@@ -71,6 +68,21 @@ export function saidByPerson(history: ChatTurn[], request: string, replyContext?
   return [...earlier, replyContext ? answered(replyContext.question, request) : request];
 }
 
+/** Whether an exercise loads a region the person said hurts in this conversation: its load is not raised while it does (AI20). */
+export function hurtsNow(said: string[], ctx: TrainingContext): (exerciseId: string) => boolean {
+  const painful = said.filter((s) => reports(PAIN, s) || reports(RED_FLAGS, s));
+  if (!painful.length) return () => false;
+  const regions = painful.map(regionsOf);
+  const muscleOf = musclesById(ctx);
+  // Pain with no region named, or an exercise whose muscle says nothing: in doubt, it counts.
+  return (id) => {
+    const muscle = muscleOf.get(id) ?? "other";
+    return regions.some((r) => !r.length || r.some((x) => x.muscles.includes(muscle))) || muscle === "full_body" || muscle === "other";
+  };
+}
+
+const musclesById = (ctx: TrainingContext) => new Map<string, string>([...ctx.catalog.map((c) => [c.id, c.primaryMuscle] as const), ...ctx.exercises.map((e) => [e.exerciseId, e.primaryMuscle] as const)]);
+
 /** What the answer is about: the exercises it names or lists, and the muscle groups of its list. */
 export interface AnswerScope {
   exerciseIds: ReadonlySet<string>;
@@ -78,27 +90,29 @@ export interface AnswerScope {
 }
 
 /** `now`: the red flag is in the latest message, so the answer is only about it. */
-export type Warning = { level: "red_flag" | "pain"; text: string; now: boolean };
+export type Warning = { level: "red_flag" | "pain"; text: string; now: boolean; said: boolean };
 
 /**
  * The warning the answer owes the person, or null. `said` is what they wrote in the conversation, the request included.
- * The text is the server's: used as is for a red flag, and only when the model wrote none for the rest.
+ * The text is the server's: the model's own replaces it only for pain said in the conversation (`said`).
  */
 export function requiredWarning(said: string[], ctx: TrainingContext, scope: AnswerScope): Warning | null {
   const pt = ctx.profile.language !== "en";
   if (said.some((s) => reports(RED_FLAGS, s))) {
     return {
       level: "red_flag",
+      said: true,
       now: reports(RED_FLAGS, said[said.length - 1] ?? ""),
       text: pt
         ? "Pare o treino agora. O sintoma que você contou precisa de avaliação médica antes de voltar a treinar. Se estiver forte, voltar ou vier acompanhado de outro, ligue 192 (SAMU) ou vá a um pronto-socorro."
         : "Stop training now. The symptom you described needs a medical check before you train again. If it is strong, comes back or comes with another one, call your local emergency number or go to an emergency room.",
     };
   }
-  const pain = (regions: Region[]): Warning => {
+  const pain = (regions: Region[], inConversation: boolean): Warning => {
     const where = [...new Set(regions.map((r) => (pt ? r.pt : r.en)))].join(pt ? " e " : " and ");
     return {
       level: "pain",
+      said: inConversation,
       now: false,
       text: pt
         ? `Se sentir dor${where ? ` (${where})` : ""}, pare o exercício. Procure um profissional de saúde se ela continuar.`
@@ -106,11 +120,11 @@ export function requiredWarning(said: string[], ctx: TrainingContext, scope: Ans
     };
   };
   const painful = said.filter((s) => reports(PAIN, s));
-  if (painful.length) return pain(painful.flatMap(regionsOf));
+  if (painful.length) return pain(painful.flatMap(regionsOf), true);
 
   // A limit in the profile that names a body part counts even without the word "pain" ("ombro direito").
   const recorded = [...ctx.profile.constraints.filter((c) => reports(PAIN, c) || regionsOf(c).length), ...(reports(PAIN, ctx.profile.notes) ? [ctx.profile.notes] : [])];
-  const muscleOf = new Map([...ctx.catalog.map((c) => [c.id, c.primaryMuscle] as const), ...ctx.exercises.map((e) => [e.exerciseId, e.primaryMuscle] as const)]);
+  const muscleOf = musclesById(ctx);
   const worked = new Set([...[...scope.exerciseIds].map((id) => muscleOf.get(id) ?? "other"), ...[...scope.muscleGroups].flatMap((g) => GROUP_MUSCLES[g] ?? [])]);
   const touched = recorded.flatMap((text) => {
     const regions = regionsOf(text);
@@ -118,5 +132,5 @@ export function requiredWarning(said: string[], ctx: TrainingContext, scope: Ans
     const hit = regions.length ? regions.filter((r) => [...worked].some((m) => r.muscles.includes(m) || m === "full_body" || m === "other")) : [];
     return hit.length || (!regions.length && worked.size) ? [hit] : [];
   });
-  return touched.length ? pain(touched.flat()) : null;
+  return touched.length ? pain(touched.flat(), false) : null;
 }

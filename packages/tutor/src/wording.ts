@@ -10,7 +10,9 @@ const TYPED_LOADS = [
   new RegExp(String.raw`${NUMBER}\s*(?:ou mais\s+|or more\s+)?${UNIT}`),
   new RegExp(String.raw`\b${WORD_NUMBER}\s+${UNIT}`),
   /\d\s*[x×]\s*\d/,
-  /\d+\s*,\s*\d+\s*(?:,|e|and)\s*\d+/,
+  /\d+\s*,\s+\d+\s*(?:,|e|and)\s*\d+|\b\d+,\d+,\d+/,
+  // "9,9 e 8" is a list of reps; "1,6 e 2,2 g" is a range of decimals.
+  /\b\d+,\d+\s+(?:e|and)\s+\d+\b(?![.,]\d|\s*g\b)/,
   new RegExp(String.raw`\b(?:carga|load)\s+(?:de|para|em|to|at|of)\s+${NUMBER}`),
   new RegExp(String.raw`\b(?:suba|subir|aumente|aumentar|mantenha|manter|baixe|baixar|reduza|reduzir|volte|raise|increase|keep|lower|drop)\b[^.;!?]*\b(?:para|em|to|at)\s+${NUMBER}(?!\s*(?:x\b|vezes|dias?|treinos?|series|sessoes|semanas?|minutos?|min\b|horas?|times|days?|workouts?|sets?|sessions?|weeks?|minutes?|hours?|%|g\b))`),
 ];

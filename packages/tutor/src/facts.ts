@@ -18,6 +18,8 @@ export interface Fact {
   forms: Record<string, string>;
   /** Why, in the person's terms; null when the data does not say. */
   why: string | null;
+  /** Whether the plan raises the load ("next" facts). */
+  raises?: boolean;
   exerciseId?: string;
   muscleGroup?: SimplifiedGroup;
   /** Position among the trends, biggest evolution first (trend facts only). */
@@ -40,6 +42,8 @@ export const ITEM_KINDS: ReadonlySet<FactKind> = new Set(["muscle", "next", "tre
 
 /** Below this share of the planned days, how often the person trains is the main finding. */
 const FREQUENCY_GAP = 0.75;
+/** Fewer calendar weeks than this say nothing about a weekly plan: the first and the current one are usually partial. */
+const MIN_WEEKS_TO_JUDGE = 3;
 
 const GROUPS: Array<{ id: SimplifiedGroup; pt: string; en: string }> = [
   { id: "legs", pt: "Pernas", en: "Legs" },
@@ -177,7 +181,7 @@ function nextWhy(w: Writer, pt: boolean, d: EngineProgressionRow, planned: Row["
       if (top === undefined || done.length < planned.length) return null;
       const short = done.flatMap((r, i) => (r < top ? [{ set: i, missing: top - r }] : []));
       if (short.length === 0) return null;
-      if (short.length > 1) return pt ? `ainda falta chegar a ${w.reps(top)} em todas as séries` : `you still have to reach ${w.reps(top)} on every set`;
+      if (short.length > 1) return pt ? `falta chegar a ${w.reps(top)} em todas as séries` : `you still have to reach ${w.reps(top)} on every set`;
       const { set, missing } = short[0]!;
       const where = set === done.length - 1 ? (pt ? "na última série" : "on the last set") : pt ? `na ${set + 1}ª série` : `on set ${set + 1}`;
       return pt ? `${missing === 1 ? "faltou" : "faltaram"} ${w.reps(missing)} ${where}` : `you were ${w.reps(missing)} short ${where}`;
@@ -217,13 +221,14 @@ export function buildFacts(ctx: TrainingContext): CoachFacts {
   const total = perWeek.reduce((a, b) => a + b, 0);
   const plan = ctx.profile.trainingDaysPerWeek;
   if (perWeek.length) {
-    const short = plan !== undefined && total / perWeek.length < plan * FREQUENCY_GAP;
+    const early = perWeek.length < MIN_WEEKS_TO_JUDGE;
+    const short = !early && plan !== undefined && total / perWeek.length < plan * FREQUENCY_GAP;
     const done = `${w.workouts(total)} ${pt ? "em" : "in"} ${w.weeks(perWeek.length)}`;
     const f = add("F", {
       kind: "frequency",
       title: pt ? "Frequência" : "Frequency",
       value: plan === undefined ? done : pt ? `${done}, contra ${w.num(plan)} por semana planejados` : `${done}, against ${w.num(plan)} a week planned`,
-      ...(plan === undefined ? {} : { note: short ? "well below the plan" : "in line with the plan" }),
+      ...(plan === undefined ? {} : { note: early ? "too early to compare with the plan" : short ? "well below the plan" : "in line with the plan" }),
       evidenceIds: [],
     });
     if (short) priority.push(f.id);
@@ -250,7 +255,7 @@ export function buildFacts(ctx: TrainingContext): CoachFacts {
     if (!routine || !row || !ex) continue;
     const next = nextWorkout(w, pt, d, row, ex, ctx);
     if (!next.value) continue;
-    add("N", { kind: "next", title: rowCount.get(d.exerciseId)! > 1 ? `${row.name} (${routine.name})` : row.name, ...next, note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
+    add("N", { kind: "next", title: rowCount.get(d.exerciseId)! > 1 ? `${row.name} (${routine.name})` : row.name, ...next, raises: d.rule === "double_progression", note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
   }
 
   const compare = (ex: ExerciseSummary, from: SessionSummary, to: SessionSummary) => {

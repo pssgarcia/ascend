@@ -14,12 +14,6 @@ import { EQUIPMENT, EXERCISE_KINDS, MUSCLES } from "@ascend/domain";
 export const MAX_ITEMS_ON_REQUEST = 20;
 export const MAX_ITEMS = 5;
 
-/** A line of the answer's list as the model writes it: which fact, and at most why it matters. The numbers are the fact's. */
-export const ModelItemSchema = z.object({
-  fact: z.string().max(12).describe("Id of a fact, for example T1"),
-  reason: z.string().max(160).nullable().describe("Short reason in plain words, no numbers; null when the fact already says it or the data does not explain it"),
-});
-
 export const SwapProposalSchema = z.object({
   routineId: z.string(),
   rowId: z.string(),
@@ -57,7 +51,7 @@ const followUpDescription = "Null when you have enough information; never ask ju
 export const TutorModelOutputSchema = z.object({
   caution: z.string().max(300).nullable().describe("Only about pain or injury; otherwise null"),
   conclusion: z.string().max(300).describe("One sentence that answers the question"),
-  items: z.array(ModelItemSchema).max(MAX_ITEMS_ON_REQUEST).describe("Only when the question is about exercises, muscles or workouts; [] otherwise"),
+  items: z.array(z.string().max(12)).max(MAX_ITEMS_ON_REQUEST).describe("Ids of facts, for example T1. Only when the question is about exercises, muscles or workouts; [] otherwise"),
   nextStep: z.string().max(300).nullable().describe("One sentence with what to do next; null when there is nothing to add or followUp asks something"),
   followUp: FollowUpShapeSchema.nullable().describe(followUpDescription),
   swapProposal: SwapProposalSchema.nullable().describe("Null unless the user asked for a swap or states a pain/equipment constraint"),

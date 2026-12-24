@@ -162,7 +162,11 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
     .slice(0, 150)
     .map((e) => ({ id: e.id, name: label(e.id, e.name), kind: e.kind, equipment: e.equipment, primaryMuscle: e.primaryMuscle }));
 
-  const perWeek = workoutsPerWeek(all, now, windowWeeks, profile.weekStartsOn, input.tzOffsetMinutes ?? 0);
+  const windowed = workoutsPerWeek(all, now, windowWeeks, profile.weekStartsOn, input.tzOffsetMinutes ?? 0);
+  // Weeks before the first recorded workout are not weeks the person missed: they only count for who trained before them.
+  const trainedBefore = all.length > windowed.reduce((a, b) => a + b, 0);
+  const firstWeek = windowed.findIndex((n) => n > 0);
+  const perWeek = trainedBefore ? windowed : firstWeek < 0 ? [] : windowed.slice(firstWeek);
   const last = all[all.length - 1];
 
   return {

@@ -24,7 +24,8 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   write history (`tracker.md` H2).
 - AI6 The server computes the numbers (frequency, volume, next workout, evolution, last workout, records) and hands
   them to the model as facts, already in order of importance: evolution by estimated strength, never by load alone, and
-  frequency first when the person trains far below the plan. The model never types a load or a rep count, in any field:
+  frequency first when the person trains far below the plan. Frequency covers the last 12 weeks, or the weeks since the
+  first recorded workout when that is more recent, and is compared with the plan only from the third week on. The model never types a load or a rep count, in any field:
   it cites a fact and the server writes the number. A typed load, a fact or an id that does not exist, or a number next
   to a lab value or body measurement fails the answer; it gets one repair attempt, and a second failure is an error,
   never a partial answer. The workouts behind a claim are kept for this check and are never shown.
@@ -39,7 +40,10 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   most five lines, one per exercise, muscle group or workout, or all of them when the person asks for all; a
   comparison always reads `before → after`, and its reason comes from the data or is left out. Apart from the list, the
   target is 60 words; going over it does not fail the answer, but the length limit of each field does, and nothing is
-  cut in the middle. There are no other alerts and no "see analysis".
+  cut in the middle. A second sentence in the conclusion, or a comparison spelled out in the text, gets one more attempt
+  and is served if it stays. There are no other alerts and no "see analysis". The text never goes
+  against the plan: an answer that tells the person to hold a load the engine raises, or to raise one it holds, is
+  refused.
 - AI10 The coach asks at most one follow-up question, only when the answer would change the guidance: open, or closed
   with 2–4 options. An answer that asks has no next step. The person's reply is sent as their own words.
 - AI11 Rule-based checks ("check my workouts") and open suggestions work offline and without AI.
@@ -48,7 +52,9 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   nervoso"). The fixed texts of the Coach screens follow the same rule. The benchmark fails a leak; in production it is
   only logged. "The Ascend method" (AI18) stays in fixed texts.
 - AI20 Pain said in the conversation always brings a warning first. Pain that is only in the profile brings it when the
-  answer touches the region, compound lifts included (shoulder in the bench press); when in doubt, it warns. Chest pain,
+  answer touches the region, compound lifts included (shoulder in the bench press); when in doubt, it warns. The server alone decides whether
+  to warn, and writes the text for pain that is only in the profile. While something hurts in the conversation, the
+  answer never tells the person to raise the load or the reps on an exercise that loads it. Chest pain,
   dizziness, fainting or abnormal shortness of breath always come first, with a fixed text that says to stop and get
   medical care, and the answer to that message says nothing about training. The server adds a warning the model left out.
 - AI21 A new answer appears in under a second, block by block, only when it arrives with its conversation open; with

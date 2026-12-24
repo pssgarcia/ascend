@@ -61,7 +61,8 @@ export interface RunCoachOptions {
 /**
  * Asks the model. The answer is validated (Contract A, see semantic.ts); hard issues (a load typed by hand, a
  * fact or id that does not exist, invented lab values) get one repair attempt with the problems listed, and a second
- * failure fails closed. A swap that fails its checks is dropped, never repaired. Transport errors are not retried, and
+ * failure fails closed. Problems of form (a second sentence in the conclusion) get the same single attempt, but the answer
+ * is served even if they remain. A swap that fails its checks is dropped, never repaired. Transport errors are not retried, and
  * schema or JSON failures are not repaired either: the repair is only for the semantic issues above, within the budget left.
  */
 export async function runCoach(gateway: ModelGateway, question: CoachQuestion, now: () => number = Date.now, options: RunCoachOptions = {}): Promise<CoachRun> {
@@ -91,21 +92,29 @@ export async function runCoach(gateway: ModelGateway, question: CoachQuestion, n
   let model = first.model;
   let cost = first.costUsd;
   let sem = check(first.output, input, observer, 1, now);
-  const issueCodes = sem.hard.map((i) => i.code);
+  const issueCodes = [...sem.hard, ...sem.soft].map((i) => i.code);
   let attempts = 1;
 
-  if (sem.hard.length > 0) {
-    if (now() - started > REPAIR_MAX_ELAPSED_MS) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
-    // The repair gets only what is left of the shared budget, never a fresh one; with none left the answer times out.
-    if (outOfTime()) throw new GatewayError("timeout", "The coach model took too long to answer", { usage, attempts, issueCodes });
+  const late = now() - started > REPAIR_MAX_ELAPSED_MS;
+  if (sem.hard.length > 0 && late) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
+  // The repair gets only what is left of the shared budget, never a fresh one; with none left the answer times out.
+  if (sem.hard.length > 0 && outOfTime()) throw new GatewayError("timeout", "The coach model took too long to answer", { usage, attempts, issueCodes });
+  if (sem.hard.length > 0 || (sem.soft.length > 0 && !late && !outOfTime())) {
     attempts = 2;
-    const second = await gateway.generate({ request, context: ctx, history, ...reply, priorIssues: sem.hard.map((i) => i.message) }, execution(2));
-    usage = addUsage(usage, second.usage);
-    model = second.model ?? model;
-    cost = first.costUsd === undefined && second.costUsd === undefined ? undefined : (first.costUsd ?? 0) + (second.costUsd ?? 0);
-    sem = check(second.output, input, observer, 2, now);
-    issueCodes.push(...sem.hard.map((i) => i.code));
-    if (sem.hard.length > 0) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
+    const usable = sem.hard.length === 0 ? sem : undefined;
+    try {
+      const second = await gateway.generate({ request, context: ctx, history, ...reply, priorIssues: [...sem.hard, ...sem.soft].map((i) => i.message) }, execution(2));
+      usage = addUsage(usage, second.usage);
+      cost = first.costUsd === undefined && second.costUsd === undefined ? undefined : (first.costUsd ?? 0) + (second.costUsd ?? 0);
+      const repaired = check(second.output, input, observer, 2, now);
+      issueCodes.push(...[...repaired.hard, ...repaired.soft].map((i) => i.code));
+      if (repaired.hard.length > 0) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
+      sem = repaired;
+      model = second.model ?? model;
+    } catch (e) {
+      // A first answer with problems of form only is still a good answer.
+      if (!usable || !(e instanceof GatewayError)) throw e;
+    }
   }
 
   const { output } = sem;

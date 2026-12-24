@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { TrainingContext } from "../src";
 import { buildFacts, factsForModel, fillReferences, withoutReferences } from "../src/facts";
-import { benchmarkPerson, evolutionPerson, world } from "./fixtures";
+import { BENCH, benchmarkPerson, evolutionPerson, setup, train, world } from "./fixtures";
 
 // The numbers a coach answer may state, computed before the model is asked (coach.md AI6, issue #207).
 
@@ -18,6 +18,22 @@ describe("coach facts", () => {
     expect(value(benchmark, "F1")).toBe("2 treinos em 12 semanas, contra 3 por semana planejados");
     expect(buildFacts(benchmark).priority).toEqual(["F1", "M1", "M6"]);
     expect(value(benchmark, "M1")).toBe("0 séries em 28 dias");
+  });
+
+  it("frequency counts from the first recorded workout, and is not judged in the first weeks", async () => {
+    const w = world();
+    await setup(w, { language: "pt" });
+    expect(value(await w.coach().buildContext(), "F1")).toBeUndefined();
+    const r = await w.app.routines.create({ name: "A", exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [{ type: "normal", target: { reps: 10, weightKg: 60 } }] }] });
+    await train(w, r.id, { [BENCH]: [[60, 10]] });
+    const first = await w.coach().buildContext();
+    expect(value(first, "F1")).toMatch(/^1 treino em 1 semana,/);
+    expect(buildFacts(first).priority).not.toContain("F1");
+    w.clock.advanceDays(28);
+    const later = await w.coach().buildContext();
+    expect(value(later, "F1")).toMatch(/^1 treino em 5 semanas,/);
+    expect(later.adherence.averagePerWeek).toBe(0.2);
+    expect(buildFacts(later).priority[0]).toBe("F1");
   });
 
   it("the next workout goes up by one load or asks for one more rep", () => {

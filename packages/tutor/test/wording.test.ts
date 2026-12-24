@@ -6,7 +6,7 @@ describe("numbers the model may not type", () => {
     for (const t of ["Suba para 102,5 kg", "faça 8 reps", "faça oito repetições", "3x10", "3 x 10", "uma carga de 50", "aumente o supino para 60", "add 5 lbs", "eight reps", "10, 10 e 9"]) expect(hasTypedLoad(t), t).toBe(true);
   });
   it("leaves other numbers alone", () => {
-    for (const t of ["Treine 3 vezes por semana", "2 treinos em 12 semanas", "1,6 a 2,2 g de proteína por quilo de peso", "aumente para 3 treinos", "0 séries em 28 dias", "Suba a carga no supino", "Durma 8 horas"]) expect(hasTypedLoad(t), t).toBe(false);
+    for (const t of ["Treine 3 vezes por semana", "2 treinos em 12 semanas", "1,6 a 2,2 g de proteína por quilo de peso", "entre 1,6 e 2,2 g por quilo de peso", "de 1,6 e 2 g por quilo", "aumente para 3 treinos", "0 séries em 28 dias", "Suba a carga no supino", "Durma 8 horas"]) expect(hasTypedLoad(t), t).toBe(false);
   });
 });
 

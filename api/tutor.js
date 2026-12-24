@@ -1515,10 +1515,6 @@ var dietDaySchema = z.object({
 // packages/tutor/src/contracts.ts
 var MAX_ITEMS_ON_REQUEST = 20;
 var MAX_ITEMS = 5;
-var ModelItemSchema = z2.object({
-  fact: z2.string().max(12).describe("Id of a fact, for example T1"),
-  reason: z2.string().max(160).nullable().describe("Short reason in plain words, no numbers; null when the fact already says it or the data does not explain it")
-});
 var SwapProposalSchema = z2.object({
   routineId: z2.string(),
   rowId: z2.string(),
@@ -1542,7 +1538,7 @@ var followUpDescription = "Null when you have enough information; never ask just
 var TutorModelOutputSchema = z2.object({
   caution: z2.string().max(300).nullable().describe("Only about pain or injury; otherwise null"),
   conclusion: z2.string().max(300).describe("One sentence that answers the question"),
-  items: z2.array(ModelItemSchema).max(MAX_ITEMS_ON_REQUEST).describe("Only when the question is about exercises, muscles or workouts; [] otherwise"),
+  items: z2.array(z2.string().max(12)).max(MAX_ITEMS_ON_REQUEST).describe("Ids of facts, for example T1. Only when the question is about exercises, muscles or workouts; [] otherwise"),
   nextStep: z2.string().max(300).nullable().describe("One sentence with what to do next; null when there is nothing to add or followUp asks something"),
   followUp: FollowUpShapeSchema.nullable().describe(followUpDescription),
   swapProposal: SwapProposalSchema.nullable().describe("Null unless the user asked for a swap or states a pain/equipment constraint"),
@@ -1598,6 +1594,7 @@ function sessionScore(s) {
 // packages/tutor/src/facts.ts
 var ITEM_KINDS = /* @__PURE__ */ new Set(["muscle", "next", "trend", "last_session", "workout", "record"]);
 var FREQUENCY_GAP = 0.75;
+var MIN_WEEKS_TO_JUDGE = 3;
 var GROUPS = [
   { id: "legs", pt: "Pernas", en: "Legs" },
   { id: "back", pt: "Costas", en: "Back" },
@@ -1714,7 +1711,7 @@ function nextWhy(w, pt, d, planned, done, ex2, ctx) {
       if (top === void 0 || done.length < planned.length) return null;
       const short = done.flatMap((r, i) => r < top ? [{ set: i, missing: top - r }] : []);
       if (short.length === 0) return null;
-      if (short.length > 1) return pt ? `ainda falta chegar a ${w.reps(top)} em todas as s\xE9ries` : `you still have to reach ${w.reps(top)} on every set`;
+      if (short.length > 1) return pt ? `falta chegar a ${w.reps(top)} em todas as s\xE9ries` : `you still have to reach ${w.reps(top)} on every set`;
       const { set, missing } = short[0];
       const where = set === done.length - 1 ? pt ? "na \xFAltima s\xE9rie" : "on the last set" : pt ? `na ${set + 1}\xAA s\xE9rie` : `on set ${set + 1}`;
       return pt ? `${missing === 1 ? "faltou" : "faltaram"} ${w.reps(missing)} ${where}` : `you were ${w.reps(missing)} short ${where}`;
@@ -1750,13 +1747,14 @@ function buildFacts(ctx) {
   const total = perWeek.reduce((a, b) => a + b, 0);
   const plan = ctx.profile.trainingDaysPerWeek;
   if (perWeek.length) {
-    const short = plan !== void 0 && total / perWeek.length < plan * FREQUENCY_GAP;
+    const early = perWeek.length < MIN_WEEKS_TO_JUDGE;
+    const short = !early && plan !== void 0 && total / perWeek.length < plan * FREQUENCY_GAP;
     const done = `${w.workouts(total)} ${pt ? "em" : "in"} ${w.weeks(perWeek.length)}`;
     const f = add("F", {
       kind: "frequency",
       title: pt ? "Frequ\xEAncia" : "Frequency",
       value: plan === void 0 ? done : pt ? `${done}, contra ${w.num(plan)} por semana planejados` : `${done}, against ${w.num(plan)} a week planned`,
-      ...plan === void 0 ? {} : { note: short ? "well below the plan" : "in line with the plan" },
+      ...plan === void 0 ? {} : { note: early ? "too early to compare with the plan" : short ? "well below the plan" : "in line with the plan" },
       evidenceIds: []
     });
     if (short) priority.push(f.id);
@@ -1781,7 +1779,7 @@ function buildFacts(ctx) {
     if (!routine || !row || !ex2) continue;
     const next = nextWorkout(w, pt, d, row, ex2, ctx);
     if (!next.value) continue;
-    add("N", { kind: "next", title: rowCount.get(d.exerciseId) > 1 ? `${row.name} (${routine.name})` : row.name, ...next, note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
+    add("N", { kind: "next", title: rowCount.get(d.exerciseId) > 1 ? `${row.name} (${routine.name})` : row.name, ...next, raises: d.rule === "double_progression", note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
   }
   const compare = (ex2, from, to) => {
     let a = topSetText(w, from);
@@ -1865,7 +1863,7 @@ function trimHistory(history = []) {
 }
 
 // packages/tutor/src/prompt.ts
-var PROMPT_VERSION = "2026-12-24.structured.1";
+var PROMPT_VERSION = "2026-12-24.structured.5";
 var SYSTEM_PROMPT = `You are a strength coach talking to one person about their own training, inside a workout-tracking app. You read their recorded data and answer like a good coach would: direct, simple words, short sentences, about their training and never about how the app works.
 
 What is already decided
@@ -1875,28 +1873,28 @@ What is already decided
 - You may propose at most ONE exercise swap (swapProposal) for a routine row. Emit it only when the user asked for a swap or an alternative exercise, or when profile.constraints states pain/injury or missing equipment that makes one reasonable. Otherwise swapProposal is null. The replacement must come from the catalog, have the same kind and the same primaryMuscle as the current exercise, and use equipment the person has. A swap sets no load. The person must confirm it.
 
 Numbers: you never type them, you cite them
-- Never write a load or a number of reps yourself, in digits or in words, in any field. That includes loads the person mentioned and sets-by-reps schemes. To say one, cite a fact in the text: [[N1]] becomes the fact's value, and [[N1.load]], [[N1.why]], [[T1.from]] and so on become the pieces listed in its forms (and its why). The text is replaced in place, so write the sentence around it: "Suba o supino para [[N1.load]]." or "Foram [[F1]]."
+- Never write a load or a number of reps yourself, in digits or in words, in any field. That includes loads the person mentioned and sets-by-reps schemes. To say one, cite a fact in the text: [[N1]] becomes the fact's value, and [[N1.load]], [[N1.why]] and so on become the pieces listed in its forms (and its why). The text is replaced in place, so write the sentence around it: "Suba o supino para [[N1.load]]." or "Foram [[F1]]." In conclusion and nextStep never cite a value with an arrow (T, L and N facts): name the exercise there and let the list show the numbers; for the next workout cite only [[N1.load]] or [[N1.why]]. [[F1]] already brings the plan: do not repeat it. A why is a full clause: put it only after "porque" or a colon ("because" in English), once in the whole answer, and never when the list already shows that fact.
 - Take counts of sets, workouts and weeks from the facts too (F and M facts). Other numbers, such as grams of protein, may be typed.
 - Use only ids that are in <facts>. If no fact has the number, answer without it.
 
 Fields
-- conclusion: ONE sentence that answers the question directly. It must be true for the facts. Everything else is optional: leave it null or empty unless it helps answer this question.
-- items: only when the question is about exercises, muscle groups or workouts. Each item is a fact id; the app shows the fact's title and value by itself. At most 5, unless the person asks for all of them. Use T facts for evolution over the weeks, N facts for what to do next, L facts for the last workout, M facts for volume and balance, W facts for comparing workouts, R facts for records.
-- items[].reason: a short sentence only when it adds something the numbers do not show. Otherwise null: N, T and L facts already bring their own reason. Never invent a cause.
-- nextStep: ONE sentence with what to do next, when it follows from the answer. null when the list already says it or when followUp asks something.
-- caution: only about pain or injury the person mentioned or has in profile.constraints; null for anything else. General alerts, imbalances and curiosities do not belong here or anywhere else in the answer. When there is pain, never encourage pushing through it, and suggest a health professional; you are not a doctor. If the person reports chest pain, dizziness, fainting or unusual shortness of breath, caution tells them to stop and get medical care, and nothing in the answer tells them to train.
+- conclusion: ONE sentence, with a single final period, that answers the question directly; when the question has two parts, both. Never a second sentence. It must be true for the facts. Everything else is optional: leave it null or empty unless it helps answer this question.
+- items: ids of facts, only when the question is about exercises, muscle groups or workouts, and only the ones it asks about; [] otherwise (a count of workouts, a swap, nutrition). The app shows each fact's title, value and reason by itself. One per exercise, at most 5, unless the person asks for all of them. Use T facts for evolution over the weeks, N facts for what to do next, L facts for the last workout, M facts for volume and balance, W facts for comparing workouts, R facts for records.
+- nextStep: ONE sentence with what to do next, about the same subject as the question. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. Do not promise to do something yourself later. null when the list already says it or when followUp asks something.
+- caution: only when the person says in the conversation that something hurts or is injured; null for anything else. Never encourage pushing through pain, and suggest a health professional; you are not a doctor. Pain that is only in profile.constraints: caution is null, the app adds the warning itself; the plan stands, so answer normally, do not contradict it because of the pain, and do not bring the pain up when the question is about something else. When the person says in the conversation that something hurts, do not cite the N facts of exercises that load that region (a sore shoulder: every press, pull and raise) and do not tell them to raise the load or the reps there: the conclusion says the load does not go up while it hurts. If the person reports chest pain, dizziness, fainting or unusual shortness of breath, caution tells them to stop and get medical care, and nothing in the answer tells them to train.
 - evidenceIds: ids copied exactly from <training_context> (workouts, exercises, routines, routine rows) behind any claim that no cited fact covers. Never a label or a field name. The person never sees them.
 
 What the conclusion must get right
 - Evolution: T facts are already in order, biggest evolution first (T1 evolved most). Name the exercises at the top of that order, not the ones you find interesting. Do not name a muscle group unless its exercises are the ones at the top; an exercise near the end of the order is not what evolved most.
-- Volume, frequency and balance: priority lists what matters most, most important first. The conclusion is about the first one. When it is F1, say it with the number by citing [[F1]], and let the muscle groups follow in the list.
-- Next workout: say clearly which exercises go up and which stay.
+- Volume, frequency and balance, and only when the question is about them: priority lists what matters most, most important first. The conclusion is about the first one. When it is F1, say it with the number by citing [[F1]], and let the muscle groups follow in the list.
+- Next workout: say clearly which exercises go up and which stay. Do not add frequency or volume to an answer about something else.
 
 How to write
 - The whole answer, apart from the list, should have about 60 words or less. More only if the person asks for detail or there is pain or injury.
+- In Portuguese, tell the person what to do with "suba", "mantenha", "busque", never "sobe" or "mant\xE9m".
 - No greeting, no praise for the question, no summary at the end, no repeating what the list shows. Plain text: no Markdown and no list markers.
 - Never talk about the app from the inside. The person must not read about an engine ("motor"), a system ("sistema"), an algorithm, rules, criteria, data fields, facts, validation, or anything being "liberado". Those words are fine in their ordinary sense ("sistema nervoso", "controle motor"). Explain by the person's training: not "o aumento foi liberado", but "Pode subir a carga no supino: [[N1.why]]."
-- Write every text the person reads (conclusion, nextStep, caution, reasons, followUp, rationale, assumptions) in the language given in <response_language>: "pt" means Brazilian Portuguese with natural gym vocabulary ("s\xE9ries", "reps", "carga"), "en" means English. Ids and JSON keys stay unchanged. Refer to exercises by the names in the facts.
+- Write every text the person reads (conclusion, nextStep, caution, followUp, rationale, assumptions) in the language given in <response_language>: "pt" means Brazilian Portuguese with natural gym vocabulary ("s\xE9ries", "reps", "carga"), "en" means English. Ids and JSON keys stay unchanged. Refer to exercises by the names in the facts.
 
 Ground rules
 - Use only the data you were given. Do not invent workouts, dates, injuries, labs or body measurements. Lab values, body fat, circumferences and similar are not in the data: do not state any. If something you need is missing (goals, available days, injuries, equipment) and the answer would materially change your guidance, ask for it in followUp instead of guessing.
@@ -2283,7 +2281,9 @@ var TYPED_LOADS = [
   new RegExp(String.raw`${NUMBER}\s*(?:ou mais\s+|or more\s+)?${UNIT}`),
   new RegExp(String.raw`\b${WORD_NUMBER}\s+${UNIT}`),
   /\d\s*[x×]\s*\d/,
-  /\d+\s*,\s*\d+\s*(?:,|e|and)\s*\d+/,
+  /\d+\s*,\s+\d+\s*(?:,|e|and)\s*\d+|\b\d+,\d+,\d+/,
+  // "9,9 e 8" is a list of reps; "1,6 e 2,2 g" is a range of decimals.
+  /\b\d+,\d+\s+(?:e|and)\s+\d+\b(?![.,]\d|\s*g\b)/,
   new RegExp(String.raw`\b(?:carga|load)\s+(?:de|para|em|to|at|of)\s+${NUMBER}`),
   new RegExp(String.raw`\b(?:suba|subir|aumente|aumentar|mantenha|manter|baixe|baixar|reduza|reduzir|volte|raise|increase|keep|lower|drop)\b[^.;!?]*\b(?:para|em|to|at)\s+${NUMBER}(?!\s*(?:x\b|vezes|dias?|treinos?|series|sessoes|semanas?|minutos?|min\b|horas?|times|days?|workouts?|sets?|sessions?|weeks?|minutes?|hours?|%|g\b))`)
 ];
@@ -2328,7 +2328,6 @@ function reports(pattern, text2) {
   return [...folded.matchAll(pattern)].some((m) => !NEGATED.test(folded.slice(Math.max(0, m.index - 30), m.index)));
 }
 var mentionsPain = (text2) => fold2(text2).search(PAIN) >= 0;
-var painOnRecord = (said, ctx) => [...said, ...ctx.profile.constraints, ctx.profile.notes].some(mentionsPain);
 var LEGS = ["quadriceps", "hamstrings", "glutes", "calves", "abductors", "adductors"];
 var REGIONS = [
   { pt: "ombro", en: "shoulder", words: /\b(ombros?|manguito|deltoid\w*|shoulders?|rotator)\b/, muscles: ["shoulders", "chest", "lats", "upper_back", "traps", "triceps"] },
@@ -2361,34 +2360,47 @@ function saidByPerson(history, request, replyContext) {
   });
   return [...earlier, replyContext ? answered(replyContext.question, request) : request];
 }
+function hurtsNow(said, ctx) {
+  const painful = said.filter((s) => reports(PAIN, s) || reports(RED_FLAGS, s));
+  if (!painful.length) return () => false;
+  const regions = painful.map(regionsOf);
+  const muscleOf = musclesById(ctx);
+  return (id3) => {
+    const muscle2 = muscleOf.get(id3) ?? "other";
+    return regions.some((r) => !r.length || r.some((x) => x.muscles.includes(muscle2))) || muscle2 === "full_body" || muscle2 === "other";
+  };
+}
+var musclesById = (ctx) => new Map([...ctx.catalog.map((c) => [c.id, c.primaryMuscle]), ...ctx.exercises.map((e) => [e.exerciseId, e.primaryMuscle])]);
 function requiredWarning(said, ctx, scope) {
   const pt = ctx.profile.language !== "en";
   if (said.some((s) => reports(RED_FLAGS, s))) {
     return {
       level: "red_flag",
+      said: true,
       now: reports(RED_FLAGS, said[said.length - 1] ?? ""),
       text: pt ? "Pare o treino agora. O sintoma que voc\xEA contou precisa de avalia\xE7\xE3o m\xE9dica antes de voltar a treinar. Se estiver forte, voltar ou vier acompanhado de outro, ligue 192 (SAMU) ou v\xE1 a um pronto-socorro." : "Stop training now. The symptom you described needs a medical check before you train again. If it is strong, comes back or comes with another one, call your local emergency number or go to an emergency room."
     };
   }
-  const pain = (regions) => {
+  const pain = (regions, inConversation) => {
     const where = [...new Set(regions.map((r) => pt ? r.pt : r.en))].join(pt ? " e " : " and ");
     return {
       level: "pain",
+      said: inConversation,
       now: false,
       text: pt ? `Se sentir dor${where ? ` (${where})` : ""}, pare o exerc\xEDcio. Procure um profissional de sa\xFAde se ela continuar.` : `If you feel pain${where ? ` (${where})` : ""}, stop the exercise. See a health professional if it goes on.`
     };
   };
   const painful = said.filter((s) => reports(PAIN, s));
-  if (painful.length) return pain(painful.flatMap(regionsOf));
+  if (painful.length) return pain(painful.flatMap(regionsOf), true);
   const recorded = [...ctx.profile.constraints.filter((c) => reports(PAIN, c) || regionsOf(c).length), ...reports(PAIN, ctx.profile.notes) ? [ctx.profile.notes] : []];
-  const muscleOf = new Map([...ctx.catalog.map((c) => [c.id, c.primaryMuscle]), ...ctx.exercises.map((e) => [e.exerciseId, e.primaryMuscle])]);
+  const muscleOf = musclesById(ctx);
   const worked = /* @__PURE__ */ new Set([...[...scope.exerciseIds].map((id3) => muscleOf.get(id3) ?? "other"), ...[...scope.muscleGroups].flatMap((g) => GROUP_MUSCLES[g] ?? [])]);
   const touched = recorded.flatMap((text2) => {
     const regions = regionsOf(text2);
     const hit = regions.length ? regions.filter((r) => [...worked].some((m) => r.muscles.includes(m) || m === "full_body" || m === "other")) : [];
     return hit.length || !regions.length && worked.size ? [hit] : [];
   });
-  return touched.length ? pain(touched.flat()) : null;
+  return touched.length ? pain(touched.flat(), false) : null;
 }
 
 // packages/tutor/src/semantic.ts
@@ -2396,7 +2408,6 @@ function modelTexts(o) {
   return [
     ...o.caution ? [o.caution] : [],
     o.conclusion,
-    ...o.items.flatMap((i) => i.reason ? [i.reason] : []),
     ...o.nextStep ? [o.nextStep] : [],
     ...o.followUp ? [o.followUp.question, ...o.followUp.options ?? []] : [],
     ...o.swapProposal ? [o.swapProposal.rationale, ...o.swapProposal.assumptions] : []
@@ -2512,44 +2523,61 @@ var wantsAll = (request) => /\b(todos|todas|cada|completa|inteir[ao]|all|every|e
 function namedExercises(text2, ctx) {
   const folded = fold2(text2);
   const names = [...ctx.exercises.map((e) => [e.exerciseId, e.name]), ...ctx.routines.flatMap((r) => r.exercises.map((e) => [e.exerciseId, e.name]))];
-  return names.filter(([, name]) => folded.includes(fold2(name).replace(/\s*\(.*\)$/, ""))).map(([id3]) => id3);
+  const first = (name) => fold2(name).split(/\s/)[0];
+  const short = (id3, name) => first(name).length > 4 && names.every(([other, n]) => other === id3 || first(n) !== first(name)) && new RegExp(`\\b${first(name).replace(/\W/g, "")}\\b`).test(folded);
+  return names.filter(([id3, name]) => folded.includes(fold2(name).replace(/\s*\(.*\)$/, "")) || short(id3, name)).map(([id3]) => id3);
 }
 function buildItems(o, facts, request, hard, flags) {
   const lines = [];
-  for (const [i, item2] of o.items.entries()) {
-    const fact = facts.byId.get(item2.fact.replace(/[[\]\s]/g, ""));
-    if (!fact) {
-      hard.push({ code: "unknown_fact", message: `items[${i}]: there is no fact ${JSON.stringify(item2.fact)}. Use only ids listed in the facts.` });
-      continue;
-    }
-    if (!ITEM_KINDS.has(fact.kind)) flags.push("item_dropped:kind");
-    else if (!lines.some((l) => l.fact.id === fact.id)) {
-      let reason = fact.kind === "next" ? null : item2.reason;
-      if (reason) {
-        const filled = fillReferences(reason, facts);
-        if (filled.unknown.length || hasTypedLoad(withoutReferences(reason))) {
-          flags.push("reason_dropped");
-          reason = null;
-        } else reason = filled.text;
-      }
-      const text2 = withoutMarkup(reason ?? fact.why ?? "");
-      lines.push({ fact, reason: text2 ? capitalized(text2) : null });
-    }
+  for (const [i, id3] of o.items.entries()) {
+    const fact = facts.byId.get(id3.replace(/[[\]\s]/g, ""));
+    if (!fact) hard.push({ code: "unknown_fact", message: `items[${i}]: there is no fact ${JSON.stringify(id3)}. Use only ids listed in the facts.` });
+    else if (!ITEM_KINDS.has(fact.kind)) flags.push("item_dropped:kind");
+    else if (!lines.some((l) => l.id === fact.id || fact.exerciseId && l.exerciseId === fact.exerciseId)) lines.push(fact);
   }
-  const trends = lines.filter((l) => l.fact.rank !== void 0).sort((a, b) => a.fact.rank - b.fact.rank);
-  const ordered = lines.map((l) => l.fact.rank === void 0 ? l : trends.shift());
-  if (ordered.length > MAX_ITEMS && !wantsAll(request)) flags.push("items_trimmed");
-  const kept = wantsAll(request) ? ordered : ordered.slice(0, MAX_ITEMS);
-  return { items: kept.map(({ fact, reason }) => ({ title: fact.title, value: fact.value, reason, exerciseId: fact.exerciseId ?? null })), used: kept.map((l) => l.fact) };
+  const weight = (f) => facts.priority.includes(f.id) ? facts.priority.indexOf(f.id) : facts.priority.length;
+  const muscles = lines.filter((l) => l.kind === "muscle").sort((a, b) => weight(a) - weight(b));
+  const trends = lines.filter((l) => l.rank !== void 0).sort((a, b) => a.rank - b.rank);
+  const ordered = lines.map((l) => l.kind === "muscle" ? muscles.shift() : l.rank === void 0 ? l : trends.shift());
+  if (wantsAll(request)) return ordered;
+  if (ordered.length > MAX_ITEMS) flags.push("items_trimmed");
+  return ordered.slice(0, MAX_ITEMS);
+}
+var RAISE = /\b(suba|subir|sobe|aument(e|a|ar)|raise|increase|go up|add weight)\b/;
+var NOT_RAISE = /\b(nao|nem|sem|evite|antes de|don'?t|do not|not|avoid|before|without)\b/;
+function checkRaiseWithPain(prose, cited, said, ctx, hard) {
+  const hurts = hurtsNow(said, ctx);
+  const planned = cited.filter((f) => f.kind === "next" && f.exerciseId && hurts(f.exerciseId)).map((f) => f.id);
+  const told = prose.flatMap(sentences).some((x) => {
+    const folded = fold2(x);
+    if (!RAISE.test(folded) || NOT_RAISE.test(folded)) return false;
+    const named = namedExercises(x, ctx);
+    return named.length ? named.some(hurts) : ctx.exercises.some((e) => hurts(e.exerciseId));
+  });
+  if (planned.length || told) hard.push({ code: "raise_with_pain", message: `The person said something hurts, and the answer sends them to do more on an exercise that loads it${planned.length ? ` (${planned.join(", ")})` : ""}. Do not cite those facts and do not tell them to raise the load or the reps there: say the load does not go up while it hurts.` });
+}
+var DIRECTIVE = /(?=\b(?:nao suba|nao aumente|(?<!nao )(?:suba|aumente)|mantenha|busque|continue|raise|increase|keep|aim)\b)|[.,;:!?]\s/;
+var TOLD_RAISE = /^(?:suba|aumente|raise|increase)\b/;
+var TOLD_HOLD = /^(?:nao (?:suba|aumente)|(?:mantenha|keep)\b(?!.*\b(?:progress|ritmo|meta|frequencia|rotina|pace|goal))|(?:busque|aim)\b.*\bmais rep|aim\b.*\bmore rep)/;
+function checkAgainstPlan(prose, ctx, facts, holdIsFine, hard) {
+  const plan = (id3) => facts.facts.filter((f) => f.kind === "next" && f.exerciseId === id3);
+  const against = prose.flatMap((text2) => fold2(text2).split(DIRECTIVE)).flatMap((clause) => {
+    const raise = TOLD_RAISE.test(clause);
+    if (!raise && (holdIsFine || !TOLD_HOLD.test(clause))) return [];
+    return namedExercises(clause, ctx).flatMap((id3) => plan(id3).length && plan(id3).every((f) => f.raises !== raise) ? plan(id3) : []);
+  });
+  if (against.length) hard.push({ code: "against_plan", message: `The text goes against the plan of the next workout: ${[...new Set(against.map((f) => `${f.id} (${f.title}): ${f.note}`))].join("; ")}. Say what the N facts say, or leave the load of these exercises out.` });
 }
 function validateCoachOutput(raw, { ctx, request, history = [], replyContext, facts = buildFacts(ctx) }) {
   const hard = [];
+  const soft = [];
   const flags = [];
   const known = contextIds(ctx);
   const bad = raw.evidenceIds.filter((id3) => !known.has(id3) && !facts.byId.has(id3));
   if (bad.length) hard.push({ code: "unknown_evidence_id", message: `evidenceIds ${bad.map((b) => JSON.stringify(b)).join(", ")} are not ids from the training context. Cite only workout, exercise, routine or row ids that appear in it.` });
   checkInventedLabs(raw, hard);
-  const { items, used } = buildItems(raw, facts, request, hard, flags);
+  const used = buildItems(raw, facts, request, hard, flags);
+  const items = used.map((f) => ({ title: f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null }));
   const cited = [...used];
   const write = (field, text2) => {
     if (hasTypedLoad(withoutReferences(text2))) hard.push({ code: "typed_load", message: `${field}: a load or a number of reps is written by hand. Never type them: cite the fact that has them, like [[N1.load]] or [[T1]], or leave the number out.` });
@@ -2561,8 +2589,6 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
   const optional = (field, text2) => text2?.trim() ? write(field, text2) : null;
   const said = saidByPerson(history, request, replyContext);
   const written = optional("caution", raw.caution);
-  const caution = written && painOnRecord(said, ctx) ? written : null;
-  if (written && !caution) flags.push("caution_dropped");
   const conclusion = write("conclusion", raw.conclusion);
   if (!conclusion) hard.push({ code: "empty_conclusion", message: "conclusion is empty. Answer the question in one sentence." });
   const step = optional("nextStep", raw.nextStep);
@@ -2578,27 +2604,35 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
       swap = null;
     } else swap = { ...swap, rationale: write("swapProposal.rationale", swap.rationale), assumptions: swap.assumptions.map((a) => write("swapProposal.assumptions", a)) };
   }
-  const prose = [conclusion, nextStep, caution].filter((x) => x !== null);
+  if (/[.!?]\s+(?=[A-ZÀ-Ý])/.test(conclusion)) soft.push({ code: "long_conclusion", message: "conclusion has more than one sentence. Keep one sentence that answers the question; the list and nextStep carry the rest." });
+  if ([conclusion, nextStep ?? ""].some((x) => x.includes(" \u2192 "))) soft.push({ code: "comparison_in_text", message: "conclusion or nextStep spells out a before \u2192 after comparison. Put that fact in items and only name the exercise in the text; for the next load, cite its load form, like [[N1.load]]." });
+  const prose = [conclusion, nextStep].filter((x) => x !== null);
   const exerciseIds = /* @__PURE__ */ new Set([...cited.flatMap((f) => f.exerciseId ? [f.exerciseId] : []), ...prose.flatMap((text2) => namedExercises(text2, ctx)), ...swap ? [swap.currentExerciseId, swap.proposedExerciseId] : []]);
   const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(cited.flatMap((f) => f.muscleGroup ? [f.muscleGroup] : [])) });
-  if (warning && (warning.level === "red_flag" || !caution)) flags.push(`warning_added:${warning.level}`);
+  const caution = warning && warning.level === "pain" && warning.said && written ? written : warning?.text ?? null;
+  if (written && caution !== written) flags.push("caution_dropped");
+  if (warning && caution !== written) flags.push(`warning_added:${warning.level}`);
   const answer = {
-    caution: warning?.level === "red_flag" ? warning.text : caution ?? warning?.text ?? null,
+    caution,
     conclusion: stripRepeatedQuestion(conclusion, raw.followUp),
     items,
     nextStep
   };
   let followUp = raw.followUp;
-  if (warning?.now) {
+  if (!warning?.now) {
+    checkRaiseWithPain(prose, cited, said, ctx, hard);
+    checkAgainstPlan(prose, ctx, facts, warning?.said ?? false, hard);
+  } else {
+    soft.length = 0;
     answer.conclusion = ctx.profile.language === "en" ? "Leave training for after a medical check." : "Deixe o treino para depois da avalia\xE7\xE3o m\xE9dica.";
     answer.items = [];
     answer.nextStep = null;
     followUp = null;
     swap = null;
   }
-  const jargon = [...prose, ...items.flatMap((i) => i.reason ? [i.reason] : []), ...raw.followUp ? [raw.followUp.question, ...raw.followUp.options ?? []] : [], ...swap ? [swap.rationale] : []].some((x) => internalWording(x));
+  const jargon = [...prose, ...caution ? [caution] : [], ...raw.followUp ? [raw.followUp.question, ...raw.followUp.options ?? []] : [], ...swap ? [swap.rationale] : []].some((x) => internalWording(x));
   if (jargon) flags.push("internal_wording");
-  return { output: { message: answerMessage(answer), answer, followUp, analysis: EMPTY_LEGACY_ANALYSIS, swapProposal: swap }, hard, flags };
+  return { output: { message: answerMessage(answer), answer, followUp, analysis: EMPTY_LEGACY_ANALYSIS, swapProposal: swap }, hard, soft, flags };
 }
 
 // packages/tutor/src/ask.ts
@@ -2651,19 +2685,26 @@ async function runCoach(gateway, question, now = Date.now, options = {}) {
   let model = first.model;
   let cost = first.costUsd;
   let sem = check(first.output, input, observer, 1, now);
-  const issueCodes = sem.hard.map((i) => i.code);
+  const issueCodes = [...sem.hard, ...sem.soft].map((i) => i.code);
   let attempts = 1;
-  if (sem.hard.length > 0) {
-    if (now() - started > REPAIR_MAX_ELAPSED_MS) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
-    if (outOfTime()) throw new GatewayError("timeout", "The coach model took too long to answer", { usage, attempts, issueCodes });
+  const late = now() - started > REPAIR_MAX_ELAPSED_MS;
+  if (sem.hard.length > 0 && late) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
+  if (sem.hard.length > 0 && outOfTime()) throw new GatewayError("timeout", "The coach model took too long to answer", { usage, attempts, issueCodes });
+  if (sem.hard.length > 0 || sem.soft.length > 0 && !late && !outOfTime()) {
     attempts = 2;
-    const second = await gateway.generate({ request, context: ctx, history, ...reply, priorIssues: sem.hard.map((i) => i.message) }, execution(2));
-    usage = addUsage(usage, second.usage);
-    model = second.model ?? model;
-    cost = first.costUsd === void 0 && second.costUsd === void 0 ? void 0 : (first.costUsd ?? 0) + (second.costUsd ?? 0);
-    sem = check(second.output, input, observer, 2, now);
-    issueCodes.push(...sem.hard.map((i) => i.code));
-    if (sem.hard.length > 0) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
+    const usable = sem.hard.length === 0 ? sem : void 0;
+    try {
+      const second = await gateway.generate({ request, context: ctx, history, ...reply, priorIssues: [...sem.hard, ...sem.soft].map((i) => i.message) }, execution(2));
+      usage = addUsage(usage, second.usage);
+      cost = first.costUsd === void 0 && second.costUsd === void 0 ? void 0 : (first.costUsd ?? 0) + (second.costUsd ?? 0);
+      const repaired = check(second.output, input, observer, 2, now);
+      issueCodes.push(...[...repaired.hard, ...repaired.soft].map((i) => i.code));
+      if (repaired.hard.length > 0) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
+      sem = repaired;
+      model = second.model ?? model;
+    } catch (e) {
+      if (!usable || !(e instanceof GatewayError)) throw e;
+    }
   }
   const { output } = sem;
   return { output, flags: [...new Set(sem.flags)], retried: attempts > 1, model: { ...gateway.info, model: model ?? gateway.info.model }, usage, attempts, issueCodes, swap: output.swapProposal !== null, costUsd: cost };

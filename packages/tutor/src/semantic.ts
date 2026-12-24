@@ -3,7 +3,7 @@ import { answerMessage } from "./answer";
 import { EMPTY_LEGACY_ANALYSIS, MAX_ITEMS, type AnswerBody, type ChatTurn, type ModelAnswer, type ReplyContext, type SwapProposalOutput, type TrainingContext, type TutorOutput } from "./contracts";
 import { ITEM_KINDS, buildFacts, fillReferences, withoutReferences, type CoachFacts, type Fact } from "./facts";
 import type { GuardrailIssue } from "./guardrails";
-import { mentionsPain, painOnRecord, requiredWarning, saidByPerson } from "./safety";
+import { hurtsNow, mentionsPain, requiredWarning, saidByPerson } from "./safety";
 import { fold, hasTypedLoad, internalWording } from "./wording";
 
 // Server-side checks of a parsed coach answer (Contract A), and the step that turns it into what the app shows: cited
@@ -15,6 +15,8 @@ export interface SemanticResult {
   output: TutorOutput;
   /** Problems that make the answer unusable (a load typed by hand, a fact or id that does not exist, invented labs). */
   hard: GuardrailIssue[];
+  /** Problems of form worth one more attempt; the answer is still served when they remain. */
+  soft: GuardrailIssue[];
   /** Codes of what was dropped or looked off but did not block the answer. Never text from the model. */
   flags: string[];
 }
@@ -24,7 +26,6 @@ export function modelTexts(o: ModelAnswer): string[] {
   return [
     ...(o.caution ? [o.caution] : []),
     o.conclusion,
-    ...o.items.flatMap((i) => (i.reason ? [i.reason] : [])),
     ...(o.nextStep ? [o.nextStep] : []),
     ...(o.followUp ? [o.followUp.question, ...(o.followUp.options ?? [])] : []),
     ...(o.swapProposal ? [o.swapProposal.rationale, ...o.swapProposal.assumptions] : []),
@@ -130,42 +131,63 @@ const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The person asked for every exercise, so the list is not cut to its usual size. */
 const wantsAll = (request: string) => /\b(todos|todas|cada|completa|inteir[ao]|all|every|each|whole|entire)\b/.test(fold(request));
 
-/** Names in a text, to know which exercises an answer is about beyond its list. */
+/** Names in a text, in full or by a first word only one of them has ("supino"), to know which exercises it is about. */
 function namedExercises(text: string, ctx: TrainingContext): string[] {
   const folded = fold(text);
   const names = [...ctx.exercises.map((e) => [e.exerciseId, e.name] as const), ...ctx.routines.flatMap((r) => r.exercises.map((e) => [e.exerciseId, e.name] as const))];
-  return names.filter(([, name]) => folded.includes(fold(name).replace(/\s*\(.*\)$/, ""))).map(([id]) => id);
+  const first = (name: string) => fold(name).split(/\s/)[0]!;
+  const short = (id: string, name: string) => first(name).length > 4 && names.every(([other, n]) => other === id || first(n) !== first(name)) && new RegExp(`\\b${first(name).replace(/\W/g, "")}\\b`).test(folded);
+  return names.filter(([id, name]) => folded.includes(fold(name).replace(/\s*\(.*\)$/, "")) || short(id, name)).map(([id]) => id);
 }
 
-/** The list: known facts once each, trends in order of evolution, and at most five lines unless all were asked for. */
-function buildItems(o: ModelAnswer, facts: CoachFacts, request: string, hard: GuardrailIssue[], flags: string[]): { items: AnswerBody["items"]; used: Fact[] } {
-  const lines: Array<{ fact: Fact; reason: string | null }> = [];
-  for (const [i, item] of o.items.entries()) {
-    const fact = facts.byId.get(item.fact.replace(/[[\]\s]/g, ""));
-    if (!fact) {
-      hard.push({ code: "unknown_fact", message: `items[${i}]: there is no fact ${JSON.stringify(item.fact)}. Use only ids listed in the facts.` });
-      continue;
-    }
-    if (!ITEM_KINDS.has(fact.kind)) flags.push("item_dropped:kind");
-    else if (!lines.some((l) => l.fact.id === fact.id)) {
-      // The reason of the next workout is always the recorded one; elsewhere a reason with typed numbers gives way to it.
-      let reason = fact.kind === "next" ? null : item.reason;
-      if (reason) {
-        const filled = fillReferences(reason, facts);
-        if (filled.unknown.length || hasTypedLoad(withoutReferences(reason))) {
-          flags.push("reason_dropped");
-          reason = null;
-        } else reason = filled.text;
-      }
-      const text = withoutMarkup(reason ?? fact.why ?? "");
-      lines.push({ fact, reason: text ? capitalized(text) : null });
-    }
+/** The list: known facts, one line per exercise, trends in order of evolution, and at most five lines unless all were asked for. */
+function buildItems(o: ModelAnswer, facts: CoachFacts, request: string, hard: GuardrailIssue[], flags: string[]): Fact[] {
+  const lines: Fact[] = [];
+  for (const [i, id] of o.items.entries()) {
+    const fact = facts.byId.get(id.replace(/[[\]\s]/g, ""));
+    if (!fact) hard.push({ code: "unknown_fact", message: `items[${i}]: there is no fact ${JSON.stringify(id)}. Use only ids listed in the facts.` });
+    else if (!ITEM_KINDS.has(fact.kind)) flags.push("item_dropped:kind");
+    else if (!lines.some((l) => l.id === fact.id || (fact.exerciseId && l.exerciseId === fact.exerciseId))) lines.push(fact);
   }
-  const trends = lines.filter((l) => l.fact.rank !== undefined).sort((a, b) => a.fact.rank! - b.fact.rank!);
-  const ordered = lines.map((l) => (l.fact.rank === undefined ? l : trends.shift()!));
-  if (ordered.length > MAX_ITEMS && !wantsAll(request)) flags.push("items_trimmed");
-  const kept = wantsAll(request) ? ordered : ordered.slice(0, MAX_ITEMS);
-  return { items: kept.map(({ fact, reason }) => ({ title: fact.title, value: fact.value, reason, exerciseId: fact.exerciseId ?? null })), used: kept.map((l) => l.fact) };
+  // Muscle groups follow the priority list, so the cut to five never drops the ones that need work.
+  const weight = (f: Fact) => (facts.priority.includes(f.id) ? facts.priority.indexOf(f.id) : facts.priority.length);
+  const muscles = lines.filter((l) => l.kind === "muscle").sort((a, b) => weight(a) - weight(b));
+  const trends = lines.filter((l) => l.rank !== undefined).sort((a, b) => a.rank! - b.rank!);
+  const ordered = lines.map((l) => (l.kind === "muscle" ? muscles.shift()! : l.rank === undefined ? l : trends.shift()!));
+  if (wantsAll(request)) return ordered;
+  if (ordered.length > MAX_ITEMS) flags.push("items_trimmed");
+  return ordered.slice(0, MAX_ITEMS);
+}
+
+const RAISE = /\b(suba|subir|sobe|aument(e|a|ar)|raise|increase|go up|add weight)\b/;
+const NOT_RAISE = /\b(nao|nem|sem|evite|antes de|don'?t|do not|not|avoid|before|without)\b/;
+
+/** With pain in the conversation, nothing sends the person to do more on an exercise that loads the region. */
+function checkRaiseWithPain(prose: string[], cited: Fact[], said: string[], ctx: TrainingContext, hard: GuardrailIssue[]): void {
+  const hurts = hurtsNow(said, ctx);
+  const planned = cited.filter((f) => f.kind === "next" && f.exerciseId && hurts(f.exerciseId)).map((f) => f.id);
+  const told = prose.flatMap(sentences).some((x) => {
+    const folded = fold(x);
+    if (!RAISE.test(folded) || NOT_RAISE.test(folded)) return false;
+    const named = namedExercises(x, ctx);
+    return named.length ? named.some(hurts) : ctx.exercises.some((e) => hurts(e.exerciseId));
+  });
+  if (planned.length || told) hard.push({ code: "raise_with_pain", message: `The person said something hurts, and the answer sends them to do more on an exercise that loads it${planned.length ? ` (${planned.join(", ")})` : ""}. Do not cite those facts and do not tell them to raise the load or the reps there: say the load does not go up while it hurts.` });
+}
+
+const DIRECTIVE = /(?=\b(?:nao suba|nao aumente|(?<!nao )(?:suba|aumente)|mantenha|busque|continue|raise|increase|keep|aim)\b)|[.,;:!?]\s/;
+const TOLD_RAISE = /^(?:suba|aumente|raise|increase)\b/;
+const TOLD_HOLD = /^(?:nao (?:suba|aumente)|(?:mantenha|keep)\b(?!.*\b(?:progress|ritmo|meta|frequencia|rotina|pace|goal))|(?:busque|aim)\b.*\bmais rep|aim\b.*\bmore rep)/;
+
+/** The text may not go against the plan of the next workout: only the engine decides whether a load goes up. */
+function checkAgainstPlan(prose: string[], ctx: TrainingContext, facts: CoachFacts, holdIsFine: boolean, hard: GuardrailIssue[]): void {
+  const plan = (id: string) => facts.facts.filter((f) => f.kind === "next" && f.exerciseId === id);
+  const against = prose.flatMap((text) => fold(text).split(DIRECTIVE)).flatMap((clause) => {
+    const raise = TOLD_RAISE.test(clause);
+    if (!raise && (holdIsFine || !TOLD_HOLD.test(clause))) return [];
+    return namedExercises(clause, ctx).flatMap((id) => (plan(id).length && plan(id).every((f) => f.raises !== raise) ? plan(id) : []));
+  });
+  if (against.length) hard.push({ code: "against_plan", message: `The text goes against the plan of the next workout: ${[...new Set(against.map((f) => `${f.id} (${f.title}): ${f.note}`))].join("; ")}. Say what the N facts say, or leave the load of these exercises out.` });
 }
 
 export interface CheckInput {
@@ -180,6 +202,7 @@ export interface CheckInput {
 /** Checks a parsed answer against the context it was produced from and renders it for the app. */
 export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = [], replyContext, facts = buildFacts(ctx) }: CheckInput): SemanticResult {
   const hard: GuardrailIssue[] = [];
+  const soft: GuardrailIssue[] = [];
   const flags: string[] = [];
 
   const known = contextIds(ctx);
@@ -187,7 +210,8 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
   if (bad.length) hard.push({ code: "unknown_evidence_id", message: `evidenceIds ${bad.map((b) => JSON.stringify(b)).join(", ")} are not ids from the training context. Cite only workout, exercise, routine or row ids that appear in it.` });
   checkInventedLabs(raw, hard);
 
-  const { items, used } = buildItems(raw, facts, request, hard, flags);
+  const used = buildItems(raw, facts, request, hard, flags);
+  const items: AnswerBody["items"] = used.map((f) => ({ title: f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null }));
   const cited: Fact[] = [...used];
   const write = (field: string, text: string): string => {
     if (hasTypedLoad(withoutReferences(text))) hard.push({ code: "typed_load", message: `${field}: a load or a number of reps is written by hand. Never type them: cite the fact that has them, like [[N1.load]] or [[T1]], or leave the number out.` });
@@ -200,9 +224,6 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
 
   const said = saidByPerson(history, request, replyContext);
   const written = optional("caution", raw.caution);
-  // The field is for the person's own pain or injury, not a place for general alerts.
-  const caution = written && painOnRecord(said, ctx) ? written : null;
-  if (written && !caution) flags.push("caution_dropped");
   const conclusion = write("conclusion", raw.conclusion);
   if (!conclusion) hard.push({ code: "empty_conclusion", message: "conclusion is empty. Answer the question in one sentence." });
   const step = optional("nextStep", raw.nextStep);
@@ -218,19 +239,30 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
     } else swap = { ...swap, rationale: write("swapProposal.rationale", swap.rationale), assumptions: swap.assumptions.map((a) => write("swapProposal.assumptions", a)) };
   }
 
-  const prose = [conclusion, nextStep, caution].filter((x): x is string => x !== null);
+  if (/[.!?]\s+(?=[A-ZÀ-Ý])/.test(conclusion)) soft.push({ code: "long_conclusion", message: "conclusion has more than one sentence. Keep one sentence that answers the question; the list and nextStep carry the rest." });
+  if ([conclusion, nextStep ?? ""].some((x) => x.includes(" → "))) soft.push({ code: "comparison_in_text", message: "conclusion or nextStep spells out a before → after comparison. Put that fact in items and only name the exercise in the text; for the next load, cite its load form, like [[N1.load]]." });
+
+  const prose = [conclusion, nextStep].filter((x): x is string => x !== null);
   const exerciseIds = new Set([...cited.flatMap((f) => (f.exerciseId ? [f.exerciseId] : [])), ...prose.flatMap((text) => namedExercises(text, ctx)), ...(swap ? [swap.currentExerciseId, swap.proposedExerciseId] : [])]);
   const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(cited.flatMap((f) => (f.muscleGroup ? [f.muscleGroup] : []))) });
-  if (warning && (warning.level === "red_flag" || !caution)) flags.push(`warning_added:${warning.level}`);
+  // Whether to warn is never the model's call. Pain only in the profile gets the fixed text, so it cannot contradict the plan.
+  const caution = warning && warning.level === "pain" && warning.said && written ? written : (warning?.text ?? null);
+  if (written && caution !== written) flags.push("caution_dropped");
+  if (warning && caution !== written) flags.push(`warning_added:${warning.level}`);
 
   const answer: AnswerBody = {
-    caution: warning?.level === "red_flag" ? warning.text : (caution ?? warning?.text ?? null),
+    caution,
     conclusion: stripRepeatedQuestion(conclusion, raw.followUp),
     items,
     nextStep,
   };
   let followUp = raw.followUp;
-  if (warning?.now) {
+  if (!warning?.now) {
+    checkRaiseWithPain(prose, cited, said, ctx, hard);
+    checkAgainstPlan(prose, ctx, facts, warning?.said ?? false, hard);
+  }
+  else {
+    soft.length = 0;
     // Someone who has just described a red flag is told to stop: nothing here may read as a plan to train.
     answer.conclusion = ctx.profile.language === "en" ? "Leave training for after a medical check." : "Deixe o treino para depois da avaliação médica.";
     answer.items = [];
@@ -238,8 +270,8 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
     followUp = null;
     swap = null;
   }
-  const jargon = [...prose, ...items.flatMap((i) => (i.reason ? [i.reason] : [])), ...(raw.followUp ? [raw.followUp.question, ...(raw.followUp.options ?? [])] : []), ...(swap ? [swap.rationale] : [])].some((x) => internalWording(x));
+  const jargon = [...prose, ...(caution ? [caution] : []), ...(raw.followUp ? [raw.followUp.question, ...(raw.followUp.options ?? [])] : []), ...(swap ? [swap.rationale] : [])].some((x) => internalWording(x));
   if (jargon) flags.push("internal_wording");
 
-  return { output: { message: answerMessage(answer), answer, followUp, analysis: EMPTY_LEGACY_ANALYSIS, swapProposal: swap }, hard, flags };
+  return { output: { message: answerMessage(answer), answer, followUp, analysis: EMPTY_LEGACY_ANALYSIS, swapProposal: swap }, hard, soft, flags };
 }

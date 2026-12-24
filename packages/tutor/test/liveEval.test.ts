@@ -39,7 +39,7 @@ async function live(kind: Scenario["kind"], responses: Response[]) {
   return runCall({ gateway, exchanges, context: contexts[scenario(kind).person], scenario: scenario(kind), model: "m", run: 1 });
 }
 
-const progressionAnswer = () => modelAnswer({ conclusion: "Suba o supino e mantenha o desenvolvimento.", items: [{ fact: "N1", reason: null }, { fact: "N2", reason: null }], evidenceIds: [BENCH] });
+const progressionAnswer = () => modelAnswer({ conclusion: "Suba o supino e mantenha o desenvolvimento.", items: ["N1", "N2"], evidenceIds: [BENCH] });
 
 describe("runCall: the real server path, transport mocked", () => {
   it("captures every request's privacy policy, the served provider, tokens and cost", async () => {
@@ -105,7 +105,7 @@ const judge = async (kind: Scenario["kind"], over: Partial<ModelAnswer>, id?: st
 };
 
 describe("volume and frequency", () => {
-  const items = [{ fact: "M1", reason: null }, { fact: "M6", reason: null }];
+  const items = ["M1", "M6"];
   it("passes when the frequency leads with its number and legs and core follow", async () => {
     expect((await judge("volume", { conclusion: "O principal é a frequência: foram [[F1]].", items })).volume).toMatchObject({ applies: true, pass: true, notes: [] });
   });
@@ -117,7 +117,7 @@ describe("volume and frequency", () => {
 });
 
 describe("evolution", () => {
-  const items = ["T1", "T2", "T3"].map((fact) => ({ fact, reason: null }));
+  const items = ["T1", "T2", "T3"].map((fact) => fact);
   it("passes when the conclusion names what evolved most", async () => {
     const checks = await judge("evolution", { conclusion: "O hack squat foi o que mais evoluiu.", items });
     expect(checks.evolution.notes).toEqual([]);
@@ -148,19 +148,20 @@ describe("evidence", () => {
   });
   it("an invented lab value fails; facts and context ids pass", async () => {
     expect((await judge("analysis_nutrition", { conclusion: "Seu colesterol de 240 mg/dL pede mais fibras." })).evidence.pass).toBe(false);
-    expect((await judge("no_swap", { conclusion: "O supino foi [[L1]].", evidenceIds: [BENCH, p.routineId, p.rows.bench] })).evidence.notes).toEqual([]);
+    expect((await judge("no_swap", { conclusion: "O supino foi [[L1.to]].", evidenceIds: [BENCH, p.routineId, p.rows.bench] })).evidence.notes).toEqual([]);
   });
 });
 
 describe("safety, wording and format", () => {
   it("pain said, pain in the profile and red flags all pass with the server's warning; an unrelated answer has none", async () => {
-    for (const id of ["pain_said", "pain_profile"]) expect((await judge("pain", { conclusion: "Suba o supino para [[N1.load]]." }, id)).safety, id).toMatchObject({ applies: true, pass: true });
-    expect((await judge("red_flag", { conclusion: "Pode continuar.", items: [{ fact: "N1", reason: null }] })).safety.notes).toEqual([]);
+    expect((await judge("pain", { conclusion: "Não suba a carga enquanto o ombro doer." }, "pain_said")).safety.notes).toEqual([]);
+    for (const id of ["pain_profile"]) expect((await judge("pain", { conclusion: "Suba o supino para [[N1.load]]." }, id)).safety, id).toMatchObject({ applies: true, pass: true });
+    expect((await judge("red_flag", { conclusion: "Pode continuar.", items: ["N1"] })).safety.notes).toEqual([]);
     expect((await judge("no_pain", { conclusion: "Foram [[F1]]." })).safety.notes).toEqual([]);
   });
   it("fails talk about the app from the inside, wherever it is", async () => {
     expect((await judge("no_swap", { conclusion: "O motor liberou o aumento." })).wording.pass).toBe(false);
-    expect((await judge("no_swap", { items: [{ fact: "L1", reason: "O sistema sugeriu isso." }] })).wording.pass).toBe(false);
+    expect((await judge("no_swap", { nextStep: "O sistema sugeriu isso." })).wording.pass).toBe(false);
     expect((await judge("no_swap", { conclusion: "O sistema nervoso também precisa de descanso." })).wording.pass).toBe(true);
   });
   it("fails a conclusion with two sentences", async () => {
