@@ -4,6 +4,8 @@
  * from L8 appears. `shot` names a screenshot pair in `src/assets/screens/` (`<shot>-light.webp`, `<shot>-dark.webp`).
  */
 
+import { MAKER } from "../lib/links";
+
 export type Shot =
   | "hora-de-subir"
   | "subir-carga"
@@ -156,6 +158,7 @@ export const athletes = {
     {
       title: "Feito por um atleta, para atletas",
       body: "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
+      link: { label: `${MAKER.handle} no Instagram`, href: MAKER.href },
     },
     {
       title: "Você não precisa competir para treinar assim",

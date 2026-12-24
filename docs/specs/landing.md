@@ -83,8 +83,8 @@ Milestone: "Landing page" (#7).
   same landing, whose buttons record Instagram as the source (L22). It is the same page for search engines (canonical `/`,
   not in the sitemap). The bio shows only `ascendlift.app`: `/` sends a visit from Instagram (its in-app browser, or a
   link on instagram.com) to `/instagram`, and everyone else stays on `/`. Every page has the same footer: the Ascend mark
-  and name, privacy, terms, support, the public contact e-mail (L15) and "© {year} Ascend. Todos os direitos
-  reservados."; account deletion (`/delete-account` on the app host) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
+  and name, privacy, terms, support, the public contact e-mail (L15), "© {year} Ascend. Todos os direitos
+  reservados." and "Made by @pitringym", linked to the owner's Instagram; account deletion (`/delete-account` on the app host) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
   starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
   top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
@@ -153,6 +153,6 @@ Milestone: "Landing page" (#7).
   describes what the screenshot shows.
 - L26 Right after the hero, "Para quem treina em busca de alta performance" says two things. "Feito por um atleta, para atletas": "O Ascend é feito por um atleta de fisiculturismo natural que registra
   cada treino nele. As capturas desta página vêm desses treinos." It states facts about the maker only (L19 makes the
-  second sentence true), with a photo of the owner when one is supplied; never a quote from a user. And that anyone can train this way: "Você não precisa competir
+  second sentence true), with a link to the owner's Instagram ("@pitringym no Instagram") under it and a photo of the owner when one is supplied; never a quote from a user. And that anyone can train this way: "Você não precisa competir
   para treinar assim", because the goal comes from the person's own loads. It never says the method is proven better than
   others or promises a result.

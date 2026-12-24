@@ -7,6 +7,9 @@ export const SITE_ORIGIN = "https://ascendlift.app";
 /** Public contact until an address on the domain exists (landing.md L15). */
 export const CONTACT_EMAIL = "ascend.the.app@gmail.com";
 
+/** The person who makes Ascend, credited in the footer. */
+export const MAKER = { handle: "@pitringym", href: "https://www.instagram.com/pitringym/" } as const;
+
 /** Where the visitor came from, recorded on the account they create (landing.md L22). */
 export type Source = "landing" | "instagram";
 

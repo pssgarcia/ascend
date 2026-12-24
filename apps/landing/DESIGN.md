@@ -385,7 +385,8 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
   a 64px scroll margin so anchors land below it.
 - **Footer:** the brand mark (22px, Progress Green) and "Ascend" in 800 on the left, then muted text links in a
   wrapping row, hairline rule above; hover turns them to the text colour. Under them, on its own line, "© {year}
-  Ascend. Todos os direitos reservados." in muted 0.875rem (the year is the build's).
+  Ascend. Todos os direitos reservados." in muted 0.875rem (the year is the build's), with "Made by @pitringym" at
+  the other end (below it on a phone), the handle underlined and linked to Instagram.
 - **Skip link:** "Pular para o conteúdo", the first focus stop, hidden above the viewport until focused, then a Card
   chip at the top left.
 

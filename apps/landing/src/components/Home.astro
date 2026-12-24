@@ -64,6 +64,7 @@ const dietCaption: Record<string, string> = {
             <div>
               <h3>{item.title}</h3>
               <p class="muted">{item.body}</p>
+              {item.link && <a class="maker" href={item.link.href}>{item.link.label}</a>}
             </div>
           ))
         }
@@ -314,6 +315,11 @@ const dietCaption: Record<string, string> = {
   .athletes p {
     max-width: 52ch;
     font-size: 1.125rem;
+  }
+  .maker {
+    display: inline-block;
+    padding: var(--space-md) 0;
+    font-weight: 700;
   }
 
   .stairs {

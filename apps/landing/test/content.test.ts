@@ -52,6 +52,7 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(copy.athletes.items[0]?.body).toBe(
       "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
     );
+    expect(copy.athletes.items[0]?.link).toEqual({ label: "@pitringym no Instagram", href: "https://www.instagram.com/pitringym/" });
     expect(copy.athletes.items[1]?.title).toBe("Você não precisa competir para treinar assim");
   });
 
