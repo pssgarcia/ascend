@@ -52,7 +52,7 @@ export const SHOT_ALT: Record<Shot, string> = {
 
 export const hero = {
   title: "Saiba exatamente o que fazer no próximo treino.",
-  lead: "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para superar o último.",
+  lead: "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz, em cada série, a meta para superar o último.",
   cta: "Criar conta grátis",
   /** The hero's staircase: each step is a rule the app applies, in its own words (L7). */
   steps: [

@@ -31,7 +31,7 @@ Milestone: "Landing page" (#7).
 
 - L6 The `h1` promises the next step in the workout: "Saiba exatamente o que fazer no próximo treino." (final wording
   in the content issue, same idea). The supporting line names the pain of training without a next step: "Caderno,
-  planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz: em cada série, a meta para
+  planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz, em cada série, a meta para
   superar o último." The AI Coach is not the headline.
 - L7 The page states only facts already true in the app, and quotes the app's exact pt-BR strings when it names an
   on-screen hint:
