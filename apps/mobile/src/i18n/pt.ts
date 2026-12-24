@@ -288,7 +288,7 @@ const pt: Record<string, string> = {
   "Saving creates version {n}. Past workouts keep the numbers they were done with.": "Ao salvar, cria-se a versão {n}. Treinos passados mantêm os números com que foram feitos.",
   "Unknown exercise": "Exercício desconhecido",
   "Remove {name}": "Remover {name}",
-  "reps / range": "reps / faixa",
+  "rep range": "faixa de reps",
   "Version history": "Histórico de versões",
   "accepted coach suggestion": "sugestão do coach aceita",
   "updated from a workout": "atualizada a partir de um treino",

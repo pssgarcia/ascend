@@ -2,7 +2,7 @@ import { err } from "./errors";
 import type { CompletedWorkout } from "./history";
 import type { Clock, IdGenerator } from "./ports";
 import type { RoutineSeed } from "./session";
-import { LIMITS, type EpochMs, type ExerciseSnapshot, type SetTarget, type SetType } from "./types";
+import { LIMITS, type EpochMs, type ExerciseSnapshot, type RepRange, type SetTarget, type SetType } from "./types";
 
 // Model (SPEC R1-R7). Routines are versioned plans; they are never history.
 
@@ -68,6 +68,35 @@ interface PlanningCtx {
 
 const clone = <T>(v: T): T => structuredClone(v);
 
+/** The rep range that stands for a single number of reps: 10 is 8-12 (D143). */
+export function rangeAround(reps: number): RepRange {
+  const spread = Math.max(1, Math.round(reps / 5));
+  return { min: Math.max(1, reps - spread), max: reps + spread };
+}
+
+/**
+ * Prescribed sets with every single number of reps turned into a range, so there is always a goal and a top to reach
+ * (D143). Sets of one type at the same load share the range of the best one: a rep or two lost between sets is not a
+ * different plan. Warm-ups keep their number, since they never take part in progression.
+ */
+export function withRepRanges(sets: readonly PrescribedSet[]): PrescribedSet[] {
+  const isFixed = (s: PrescribedSet) => s.type !== "warmup" && !s.target.repRange && s.target.reps !== undefined;
+  return sets.map((s) => {
+    if (!isFixed(s)) return s;
+    const { reps, ...target } = s.target;
+    const together = target.weightKg === undefined ? [s] : sets.filter((x) => isFixed(x) && x.type === s.type && x.target.weightKg === target.weightKg);
+    const counts = together.map((x) => x.target.reps!).filter((n) => n >= 1);
+    if (counts.length === 0) return { ...s, target };
+    const best = rangeAround(Math.max(...counts));
+    return { ...s, target: { ...target, repRange: { min: Math.min(best.min, ...counts), max: best.max } } };
+  });
+}
+
+/** A routine as the app reads it: one stored before ranges were required gets them here, without a new version. */
+export function routineWithRepRanges(routine: Routine): Routine {
+  return { ...routine, exercises: routine.exercises.map((e) => ({ ...e, sets: withRepRanges(e.sets) })) };
+}
+
 export function validateRoutine(r: Routine): void {
   if (!r.name.trim()) throw err.invalid("Routine name is required");
   if (r.name.length > LIMITS.maxTitle) throw err.invalid(`Routine name is limited to ${LIMITS.maxTitle} characters`);
@@ -103,7 +132,7 @@ export function createRoutine(input: NewRoutineInput, ctx: PlanningCtx, order = 
     folderId: input.folderId,
     order,
     version: 1,
-    exercises: (input.exercises ?? []).map((e) => ({ ...clone(e), id: e.id ?? ctx.ids.next() })),
+    exercises: (input.exercises ?? []).map((e) => ({ ...clone(e), sets: withRepRanges(clone(e.sets)), id: e.id ?? ctx.ids.next() })),
     createdAt: now,
     updatedAt: now,
     lastVersionSource: "user",
@@ -123,8 +152,9 @@ export function reviseRoutine(
   ctx: PlanningCtx,
   source: VersionSource = "user",
 ): Routine {
-  const next = clone(routine);
-  change(next);
+  const draft = clone(routine);
+  change(draft);
+  const next = routineWithRepRanges(draft);
   next.id = routine.id;
   next.version = routine.version + 1;
   next.updatedAt = ctx.clock.now();
@@ -254,7 +284,7 @@ export function routineToSeed(
 /**
  * Refreshes routine targets from a finished workout without changing structure.
  * Exercises match by id and occurrence; sets match by position. Weights always update;
- * reps update only when the prescription is a single number (rep ranges are kept).
+ * rep ranges are kept, and a set left without reps gets its range from the reps done.
  * Returns undefined when nothing changed, so no empty version is created.
  */
 export function refreshRoutineFromWorkout(routine: Routine, workout: CompletedWorkout, ctx: PlanningCtx): Routine | undefined {

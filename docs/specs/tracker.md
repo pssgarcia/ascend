@@ -145,7 +145,7 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
 
 ## Routines and programs
 
-- R1 A routine is an ordered list of exercises with prescribed sets (type; reps or a rep range; weight, distance,
+- R1 A routine is an ordered list of exercises with prescribed sets (type; a rep range, R9; weight, distance,
   duration, RPE) and per-exercise rest and notes. Every save is a new version; all versions are kept.
 - R2 Duplicating creates a new routine named "<name> (copy)".
 - R3 Folders can be created, renamed and deleted (deleting moves its routines to the root). Routines and folders can
@@ -154,13 +154,19 @@ Related specs: progression targets and hints in `progression.md`, diet in `diet.
   way round.
 - R5 When a workout started from a routine is finished and the profile's auto-update is on (default), the routine's
   targets are refreshed from the workout as a new version, without changing its structure: weights, durations and
-  distances follow what was done; reps follow only where the target is a single number (rep ranges are kept). Nothing
+  distances follow what was done; rep ranges are kept, and a set left without reps gets its range from the reps done (R9). Nothing
   happens if the routine was archived or edited since the workout started, or if nothing changed.
 - R6 A program is an ordered list of slots pointing to routines. Finishing a workout started from slot k advances the
   program to the next slot (wrapping around). Deleting a routine removes its slots from every program; the program
   keeps pointing at the same next slot (or the one after, if the next one was removed), and a program left with no
   slots is deleted.
 - R7 A routine has at most 50 exercises. How many routines a person may keep depends on the plan (`pro.md` 2.2).
+- R9 Working sets are planned only with a rep range, never a single number, so there is always a goal and a top to reach
+  (`progression.md` P1, P2; D143). A single number, wherever it comes from (typed in the editor, a PDF, a CSV log, a
+  workout saved or shared as a routine), becomes the range around it, one fifth to each side and at least one rep: 5 is
+  4-6, 8 is 6-10, 10 is 8-12, 15 is 12-18. Such sets at the same load share the range of the best one, stretched down to the lowest. A routine
+  stored earlier with single numbers is read the same way and saved so with its next version. A new exercise in the
+  editor starts at 8-12. Warm-up sets keep a single number.
 - R8 A routine can be archived or deleted; both keep its past workouts intact (each workout holds its own copy).
   Archiving hides it from the list (archived routines are listed, collapsed, at the end of the Workout tab); deleting
   removes the routine and its versions on every device, after a confirmation. Deleting frees a slot of the plan's

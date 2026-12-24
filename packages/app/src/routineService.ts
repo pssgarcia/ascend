@@ -28,6 +28,8 @@ import {
   removeFolder,
   renameFolder,
   reviseRoutine,
+  routineWithRepRanges,
+  withRepRanges,
   type ActiveSession,
   type CompletedExercise,
   type CompletedWorkout,
@@ -65,12 +67,13 @@ export class RoutineService {
     return this.deps.storage.routines;
   }
 
-  list(opts?: { includeArchived?: boolean }): Promise<Routine[]> {
-    return this.repo.list(opts);
+  async list(opts?: { includeArchived?: boolean }): Promise<Routine[]> {
+    return (await this.repo.list(opts)).map(routineWithRepRanges);
   }
 
-  get(id: string): Promise<Routine | undefined> {
-    return this.repo.get(id);
+  async get(id: string): Promise<Routine | undefined> {
+    const routine = await this.repo.get(id);
+    return routine && routineWithRepRanges(routine);
   }
 
   versions(id: string): Promise<Routine[]> {
@@ -335,7 +338,10 @@ export class RoutineService {
         restSeconds: e.restSeconds,
         notes: "",
         supersetGroup: e.supersetGroup,
-        sets: e.sets.map((s) => ({ type: s.type, target: { reps: s.reps, distanceMeters: s.distanceMeters, durationSeconds: s.durationSeconds } })),
+        // The loads tell which sets share a rep range, and are left out afterwards.
+        sets: withRepRanges(
+          e.sets.map((s) => ({ type: s.type, target: { reps: s.reps, weightKg: s.weightKg, distanceMeters: s.distanceMeters, durationSeconds: s.durationSeconds } })),
+        ).map((s) => ({ ...s, target: { ...s.target, weightKg: undefined } })),
       })),
     };
     // Checked before anything is written, so a routine that is refused leaves no exercise behind.

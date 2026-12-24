@@ -95,7 +95,7 @@ describe("keeping a shared workout", () => {
   it("keeps the exercises, sets and reps, never the other person's loads", async () => {
     const { app } = setup();
     const r = await app.routines.createFromShared(shared([{ exerciseId: BENCH, name: "Bench Press" }]), "Push");
-    expect(r.exercises.map((e) => [e.exerciseId, e.restSeconds, e.sets.map((s) => s.target)])).toEqual([[BENCH, 60, [{ reps: 8 }]]]);
+    expect(r.exercises.map((e) => [e.exerciseId, e.restSeconds, e.sets.map((s) => s.target)])).toEqual([[BENCH, 60, [{ repRange: { min: 6, max: 10 } }]]]);
   });
 
   it("creates an exercise only the other person had, once", async () => {
@@ -168,7 +168,7 @@ describe("end-to-end workout flows", () => {
     const { app, clock } = setup();
     const routine = await app.routines.create({
       name: "Push A",
-      exercises: [{ exerciseId: BENCH, restSeconds: 120, notes: "", sets: [{ type: "normal", target: { reps: 8, weightKg: 60 } }, { type: "normal", target: { reps: 8, weightKg: 60 } }] }],
+      exercises: [{ exerciseId: BENCH, restSeconds: 120, notes: "", sets: [{ type: "normal", target: { repRange: { min: 8, max: 10 }, weightKg: 60 } }, { type: "normal", target: { repRange: { min: 8, max: 10 }, weightKg: 60 } }] }],
     });
     const other = await app.routines.create({ name: "Legs", exercises: [{ exerciseId: SQUAT, restSeconds: 150, notes: "", sets: [{ type: "normal", target: { reps: 5, weightKg: 100 } }] }] });
     const program = await app.routines.createProgram({ name: "Split", routineIds: [routine.id, other.id] });
@@ -364,7 +364,7 @@ describe("exercise and routine management", () => {
     const split = await app.routines.createProgram({ name: "Split", routineIds: [push.id, legs.id] });
     const solo = await app.routines.createProgram({ name: "Push only", routineIds: [push.id] });
     await app.session.start({ kind: "routine", routineId: push.id });
-    await doSet(app, clock, 0, 0, 60, 9);
+    await doSet(app, clock, 0, 0, 62.5, 9);
     clock.advance(900);
     const { workout } = await app.session.finish();
     const before = JSON.stringify(await storage.history.listWorkouts());
@@ -406,7 +406,22 @@ describe("exercise and routine management", () => {
     clock.advance(900);
     const { workout } = await app.session.finish();
     const r = await app.routines.createFromWorkout(workout, "Bench day");
-    expect(r.exercises[0]!.sets[0]!.target).toMatchObject({ reps: 8, weightKg: 80 });
+    expect(r.exercises[0]!.sets[0]!.target).toMatchObject({ repRange: { min: 6, max: 10 }, weightKg: 80 });
+  });
+
+  it("a routine stored with a single number of reps is read with a range, and saved so with its next version (R9)", async () => {
+    const { app, storage } = setup();
+    const r = await app.routines.create({ name: "Old", exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [{ type: "normal", target: {} }] }] });
+    const old = structuredClone(r);
+    old.version = 2;
+    old.exercises[0]!.sets[0]!.target = { reps: 10, weightKg: 60 };
+    await storage.routines.saveVersion(old);
+    const range = { repRange: { min: 8, max: 12 }, weightKg: 60 };
+    expect((await app.routines.get(r.id))!.exercises[0]!.sets[0]!.target).toEqual(range);
+    expect((await app.routines.list())[0]!.exercises[0]!.sets[0]!.target).toEqual(range);
+    expect((await storage.routines.get(r.id))!.exercises[0]!.sets[0]!.target.reps).toBe(10);
+    await app.routines.revise(r.id, (d) => void (d.name = "New"));
+    expect((await storage.routines.get(r.id))!.exercises[0]!.sets[0]!.target).toEqual(range);
   });
 
   it("profile validation", async () => {
@@ -466,7 +481,7 @@ describe("routine write-back", () => {
     const report = await app.session.finish({ acknowledgeLongWorkout: true });
     expect(report.routineUpdated).toBeDefined();
     const sets = (await app.routines.get(r.id))!.exercises[0]!.sets.map((s) => s.target);
-    expect(sets).toEqual([{ reps: 10, weightKg: 20 }, { reps: 5, weightKg: 110 }, { reps: 4, weightKg: 110 }]);
+    expect(sets).toEqual([{ reps: 10, weightKg: 20 }, { repRange: { min: 4, max: 6 }, weightKg: 110 }, { repRange: { min: 4, max: 6 }, weightKg: 110 }]);
   });
 });
 
@@ -526,6 +541,6 @@ describe("cluster and back-off sets", () => {
     expect(report.routineUpdated).toBeDefined();
     const next = (await app.routines.get(r.id))!;
     expect(next.exercises[0]!.sets.map((x) => [x.type, x.target.weightKg])).toEqual([["normal", 82.5], ["backoff", 67.5], ["cluster", 72.5]]);
-    expect(next.exercises[0]!.sets[2]!.target.reps).toBe(7);
+    expect(next.exercises[0]!.sets[2]!.target.repRange).toEqual({ min: 6, max: 8 });
   });
 });

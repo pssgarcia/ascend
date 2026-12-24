@@ -10,8 +10,8 @@ AI coach explains (`coach.md`); the coach never overrides them.
 ## Targets during a workout
 
 - P1 Double progression: an exercise is ready for more load when, **in the last workout**, every planned working set
-  reached the top of **its own** rep range at no less than its planned load. The top comes only from a rep range; a
-  fixed rep target never triggers a step.
+  reached the top of **its own** rep range at no less than its planned load. The top comes from the rep range
+  (`tracker.md` R9); a set left without reps has none until its first workout, and gets no step before that.
 - P2 One more rep is progression too. Below the top of the range, each set planned with a rep range gets a rep goal:
   the same set's reps last time + 1, kept inside the range. With a heavier load than last time, the goal goes back to
   the bottom of the range. The goal is the set's reps placeholder (`tracker.md` S10), and completing a blank set

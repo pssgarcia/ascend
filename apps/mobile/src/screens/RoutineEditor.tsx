@@ -1,4 +1,4 @@
-import { SET_TYPES, setLabels, type ExerciseDefinition, type ExerciseKind, type Routine, type RoutineExercise, type SetTarget } from "@ascend/domain";
+import { SET_TYPES, rangeAround, setLabels, withRepRanges, type ExerciseDefinition, type ExerciseKind, type Routine, type RoutineExercise, type SetTarget, type SetType } from "@ascend/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
@@ -7,7 +7,7 @@ import { usePicker } from "../core/PickerProvider";
 import { fmtDate, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { defName } from "../lib/names";
-import { FIELDS_BY_KIND, fieldLabel, formatRest, parseLocalNumber, targetText, type FieldKey } from "../lib/format";
+import { FIELDS_BY_KIND, fieldLabel, formatRest, parseLocalNumber, repsText, targetText, type FieldKey } from "../lib/format";
 import { fromDisplayDistance, fromDisplayWeight, parseClock } from "@ascend/domain";
 import { Icon } from "../ui/graphics";
 import { RestPicker } from "../ui/RestPicker";
@@ -22,6 +22,7 @@ interface Draft {
   exercises: RoutineExercise[];
 }
 
+const DEFAULT_REP_RANGE = { min: 8, max: 12 };
 
 function parseReps(text: string): Pick<SetTarget, "reps" | "repRange"> | undefined {
   const v = text.trim();
@@ -74,6 +75,7 @@ export default function RoutineEditor() {
     setDraft((d) => {
       const next = structuredClone(d!);
       fn(next);
+      for (const e of next.exercises) e.sets = withRepRanges(e.sets);
       return next;
     });
 
@@ -83,13 +85,14 @@ export default function RoutineEditor() {
     update((d) => {
       for (const exId of ids) {
         const def = defs[exId];
+        const target = FIELDS_BY_KIND[def?.kind ?? "weight_reps"].includes("reps") ? { repRange: DEFAULT_REP_RANGE } : {};
         const cardio = def && ["duration", "distance_duration", "floors_duration", "steps_duration"].includes(def.kind);
         d.exercises.push({
           id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           exerciseId: exId,
           restSeconds: cardio ? 0 : profile.defaultRestSeconds,
           notes: "",
-          sets: Array.from({ length: cardio ? 1 : 3 }, () => ({ type: "normal" as const, target: {} })),
+          sets: Array.from({ length: cardio ? 1 : 3 }, () => ({ type: "normal" as const, target: structuredClone(target) })),
         });
       }
     });
@@ -224,7 +227,7 @@ export default function RoutineEditor() {
             <Row gap={space.sm}>
               <T v="tiny" color={colors.faint} style={{ width: 40, textAlign: "center" }} numberOfLines={1} adjustsFontSizeToFit>{t("SET")}</T>
               {fields.map((f) => (
-                <T key={f} v="tiny" color={colors.faint} style={{ flex: 1, textAlign: "center" }}>{(f === "reps" ? t("reps / range") : fieldLabel(f, kind, profile)).toUpperCase()}</T>
+                <T key={f} v="tiny" color={colors.faint} style={{ flex: 1, textAlign: "center" }}>{(f === "reps" ? t("rep range") : fieldLabel(f, kind, profile)).toUpperCase()}</T>
               ))}
             </Row>
             {e.sets.map((st, si) => (
@@ -234,7 +237,7 @@ export default function RoutineEditor() {
                 </Pressable>
                 {fields.map((f) => (
                   <View key={f} style={{ flex: 1 }}>
-                    <TargetCell field={f} kind={kind} target={st.target} accessibilityLabel={`${def ? defName(def) : t("exercise")} ${t("set")} ${labels[si]} ${f}`} onChange={(tg) => update((d) => void (d.exercises[ei]!.sets[si]!.target = tg))} />
+                    <TargetCell field={f} kind={kind} type={st.type} target={st.target} accessibilityLabel={`${def ? defName(def) : t("exercise")} ${t("set")} ${labels[si]} ${f}`} onChange={(tg) => update((d) => void (d.exercises[ei]!.sets[si]!.target = tg))} />
                   </View>
                 ))}
               </Row>
@@ -280,7 +283,7 @@ export default function RoutineEditor() {
   );
 }
 
-function TargetCell({ field, kind, target, onChange, accessibilityLabel }: { field: FieldKey; kind: ExerciseKind; target: SetTarget; onChange: (tg: SetTarget) => void; accessibilityLabel: string }) {
+function TargetCell({ field, kind, type, target, onChange, accessibilityLabel }: { field: FieldKey; kind: ExerciseKind; type: SetType; target: SetTarget; onChange: (tg: SetTarget) => void; accessibilityLabel: string }) {
   const { profile } = useApp();
   const value = targetText(field, kind, target, profile);
 
@@ -311,5 +314,10 @@ function TargetCell({ field, kind, target, onChange, accessibilityLabel }: { fie
     }
     onChange(next);
   };
-  return <CellInput value={value} onCommit={commit} placeholder="–" keyboardType={field === "reps" || field === "duration" ? "numbers-and-punctuation" : "decimal-pad"} accessibilityLabel={accessibilityLabel} />;
+  const display = (text: string) => {
+    const parsed = parseReps(text);
+    if (!parsed) return value;
+    return repsText(parsed.reps !== undefined && type !== "warmup" ? { repRange: rangeAround(parsed.reps) } : parsed);
+  };
+  return <CellInput value={value} onCommit={commit} display={field === "reps" ? display : undefined} placeholder="–" keyboardType={field === "reps" || field === "duration" ? "numbers-and-punctuation" : "decimal-pad"} accessibilityLabel={accessibilityLabel} />;
 }

@@ -25,6 +25,8 @@ import {
   suggestKind,
   toSnapshot,
   updateCustomExercise,
+  withRepRanges,
+  type PrescribedSet,
   type Routine,
 } from "../src";
 import { bench, FakeClock, lift, makeCtx, seqIds, squat, workout } from "./helpers";
@@ -184,11 +186,43 @@ describe("planning R1-R7", () => {
     expect(next.version).toBe(2);
     expect(next.lastVersionSource).toBe("auto_update");
     expect(next.exercises[0]!.sets[0]!.target).toEqual({ repRange: { min: 6, max: 8 }, weightKg: 82.5 });
-    expect(next.exercises[0]!.sets[1]!.target).toEqual({ reps: 6, weightKg: 82.5 });
+    expect(next.exercises[0]!.sets[1]!.target).toEqual({ repRange: { min: 6, max: 10 }, weightKg: 82.5 });
     expect(next.exercises[0]!.sets).toHaveLength(2);
-    expect(next.exercises[1]!.sets[0]!.target).toEqual({ reps: 5, weightKg: 100 });
+    expect(next.exercises[1]!.sets[0]!.target).toEqual({ repRange: { min: 4, max: 6 }, weightKg: 100 });
     const same = workout({ id: "w2", endedAt: 2, exercises: [lift(squat, [{ weightKg: 100, reps: 5 }])] });
     expect(refreshRoutineFromWorkout(r, same, plan())).toBeUndefined();
+  });
+
+  describe("R9: working sets always carry a rep range", () => {
+    const at = (reps: number | undefined, weightKg?: number, type: PrescribedSet["type"] = "normal"): PrescribedSet => ({ type, target: { ...(reps === undefined ? {} : { reps }), ...(weightKg === undefined ? {} : { weightKg }) } });
+    const ranges = (sets: PrescribedSet[]) => withRepRanges(sets).map(({ target: t }) => (t.repRange ? `${t.repRange.min}-${t.repRange.max}` : t.reps));
+
+    it("a single number becomes the range around it", () => {
+      expect(ranges([1, 5, 8, 10, 12, 15, 20].map((n) => at(n)))).toEqual(["1-2", "4-6", "6-10", "8-12", "10-14", "12-18", "16-24"]);
+    });
+
+    it("sets at the same load share one range; other loads and pyramids without loads keep their own", () => {
+      expect(ranges([at(10, 60), at(9, 60), at(7, 60), at(6, 70)])).toEqual(["7-12", "7-12", "7-12", "5-7"]);
+      expect(ranges([at(12), at(10), at(8)])).toEqual(["10-14", "8-12", "6-10"]);
+    });
+
+    it("keeps warm-ups, ranges and sets without reps as they are", () => {
+      const sets: PrescribedSet[] = [at(10, 20, "warmup"), { type: "normal", target: { repRange: { min: 6, max: 8 }, weightKg: 60 } }, at(undefined, 60)];
+      expect(withRepRanges(sets)).toEqual(sets);
+      expect(ranges([at(0, 60)])).toEqual([undefined]);
+    });
+
+    it("applies to a new routine, to an edit, and to a set without reps after its first workout", () => {
+      const r = createRoutine({ name: "A", exercises: [{ exerciseId: "bench", restSeconds: 90, notes: "", sets: [at(10, 60), at(undefined)] }] }, plan());
+      expect(r.exercises[0]!.sets[0]!.target).toEqual({ repRange: { min: 8, max: 12 }, weightKg: 60 });
+      const edited = reviseRoutine(r, (d) => void (d.exercises[0]!.sets[0]!.target = { reps: 5, weightKg: 60 }), plan());
+      expect(edited.exercises[0]!.sets[0]!.target).toEqual({ repRange: { min: 4, max: 6 }, weightKg: 60 });
+      const done = workout({ id: "w", endedAt: 1, exercises: [lift(bench, [{ weightKg: 60, reps: 11 }, { weightKg: 60, reps: 8 }])] });
+      expect(refreshRoutineFromWorkout(r, done, plan())!.exercises[0]!.sets.map((s) => s.target)).toEqual([
+        { repRange: { min: 8, max: 12 }, weightKg: 60 },
+        { repRange: { min: 6, max: 10 }, weightKg: 60 },
+      ]);
+    });
   });
 
   it("R6: programs cycle through slots", () => {
