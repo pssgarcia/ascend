@@ -77,9 +77,10 @@ Milestone: "Landing page" (#7).
 
 ## Pages and sections
 
-- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`, and `/instagram`, the link in the Instagram bio: the
+- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`, and `/instagram`, for visitors from Instagram: the
   same landing, whose buttons record Instagram as the source (L22). It is the same page for search engines (canonical `/`,
-  not in the sitemap). Every page has the same footer: the Ascend mark
+  not in the sitemap). The bio shows only `ascendlift.app`: `/` sends a visit from Instagram (its in-app browser, or a
+  link on instagram.com) to `/instagram`, and everyone else stays on `/`. Every page has the same footer: the Ascend mark
   and name, privacy, terms, support, the public contact e-mail (L15) and "© {year} Ascend. Todos os direitos
   reservados."; account deletion (`/delete-account` on the app host) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
