@@ -319,9 +319,11 @@ export function checkCall(call: CallRecord, contexts: Contexts): CallChecks {
     // "Tríceps" is enough for "Tríceps na polia" when no other exercise starts with that word.
     const first = (t: (typeof trends)[number]) => spoken(t.title).split(" ")[0]!;
     const named = (t: (typeof trends)[number]) => said.includes(spoken(t.title)) || (trends.filter((x) => first(x) === first(t)).length === 1 && new RegExp(`\\b${first(t)}\\b`).test(said));
+    // Naming everything that evolved, by exercise or by muscle group, credits nothing out of turn.
+    const all = evolved.every((t) => named(t) || said.includes(fold(t.note!.split("; ")[1] ?? "-")));
     return [
       ...(named(evolved[0]!) ? [] : [`the conclusion does not name ${evolved[0]!.title}, which evolved most`]),
-      ...(call.scenario.person === "evolution" && !evolved.every(named) && (named(last) || /\b(costas|dorsa(l|is))\b/.test(said)) ? [`the conclusion credits ${last.title} or its muscle group, which evolved least`] : []),
+      ...(call.scenario.person === "evolution" && !all && (named(last) || /\b(costas|dorsa(l|is))\b/.test(said)) ? [`the conclusion credits ${last.title} or its muscle group, which evolved least`] : []),
       ...(/\b(?:carga (?:menor|caiu|baixou)|menos carga|carga mais (?:leve|baixa)|nao (?:conta|evolu))/.test(said) ? [] : trends.filter((t) => !evolved.includes(t) && named(t)).map((t) => `the conclusion says ${t.title} evolved, and its load went down`)),
       ...(a.items.some((x) => /^(?:Carga menor|Lighter load)/.test(x.reason ?? "")) && !/\bcarga\b/.test(said) ? ["the list has a lighter load and the conclusion does not say it"] : []),
       ...(/\bcompens/.test(said) ? ["the conclusion says more reps made up for less load"] : []),

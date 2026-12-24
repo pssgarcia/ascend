@@ -129,6 +129,8 @@ describe("evolution", () => {
   });
   it("everything that evolved may be named, by its everyday name", async () => {
     expect((await judge("evolution", { conclusion: "Você ficou mais forte no tríceps, na elevação lateral, na cadeira extensora, no supino inclinado e na puxada; no hack squat e na elevação pélvica a carga caiu.", items })).evolution.notes).toEqual([]);
+    expect((await judge("evolution", { conclusion: "Você ficou mais forte nos braços, ombros, pernas, peito e costas, com o maior avanço no tríceps na polia; no hack squat a carga caiu.", items })).evolution.notes).toEqual([]);
+    expect((await judge("evolution", { conclusion: "Você ficou mais forte nos braços e nas costas, com o maior avanço no tríceps na polia; no hack squat a carga caiu.", items })).evolution.pass).toBe(false);
   });
   it("the owner's question: a lower load is not evolution, whatever the reps", async () => {
     const said = async (conclusion: string) => (await runCall({ gateway: new ScriptedGateway([modelAnswer({ conclusion, items: ["T1", "T2", "T3"] })]), exchanges: [], context: contexts.lighter, scenario: SCENARIOS.find((s) => s.id === "lighter_load")!, model: "m", run: 1 }).then((c) => checkCall(c, contexts))).evolution;
