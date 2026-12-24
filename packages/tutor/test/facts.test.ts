@@ -71,6 +71,50 @@ describe("coach facts", () => {
     expect(trends.map((f) => f.note!.startsWith("got stronger"))).toEqual([true, true, true, true, true, false, false]);
   });
 
+  describe("what a comparison is about (AI24), from recorded workouts", () => {
+    type Sets = Array<[weightKg: number, reps: number]>;
+    const trendOf = async (exerciseId: string, ...sessions: Sets[]) => {
+      const w = world();
+      await setup(w, { language: "pt" });
+      const r = await w.app.routines.create({ name: "A", exercises: [{ exerciseId, restSeconds: 90, notes: "", sets: sessions[0]!.map(() => ({ type: "normal" as const, target: { reps: 8 } })) }] });
+      for (const s of sessions) {
+        await train(w, r.id, { [exerciseId]: s });
+        w.clock.advanceDays(7);
+      }
+      const { facts } = buildFacts(await w.coach().buildContext());
+      return { trend: facts.find((f) => f.kind === "trend")!, last: facts.find((f) => f.kind === "last_session")! };
+    };
+
+    it("the heaviest set is compared, not a lighter one done for more reps after it", async () => {
+      const { trend, last } = await trendOf(HACK, [[210, 6], [210, 6]], [[215, 6], [200, 10]]);
+      for (const f of [trend, last]) expect(f).toMatchObject({ value: "210 kg x 6 → 215 kg x 6", why: "mais carga, mesmas reps" });
+      expect(trend.note).toMatch(/^got stronger/);
+    });
+
+    it("a lighter load whose extra reps do not make up for it is a loss", async () => {
+      expect((await trendOf(HACK, [[100, 8]], [[80, 9]])).trend).toMatchObject({ value: "100 kg x 8 → 80 kg x 9", note: expect.stringMatching(/^went down/) });
+      // Within 5% it is neither, and above 12 reps the estimate says nothing.
+      expect((await trendOf(HACK, [[40, 10]], [[37.5, 12]])).trend.note).toMatch(/^lighter load/);
+      expect((await trendOf(HACK, [[60, 15]], [[50, 20]])).trend.note).toMatch(/^lighter load/);
+    });
+
+    it("added weight on a pull-up follows the same rule", async () => {
+      expect((await trendOf("lib:pull-up", [[20, 5]], [[18, 10]])).trend).toMatchObject({ value: "20 kg x 5 → 18 kg x 10", why: "carga menor e 5 reps a mais", note: expect.stringMatching(/^lighter load/) });
+      expect((await trendOf("lib:pull-up", [[20, 5]], [[0, 12]])).trend.note).toMatch(/^lighter load/);
+      expect((await trendOf("lib:pull-up", [[20, 5]], [[20, 6]])).trend.note).toMatch(/^got stronger/);
+      expect((await trendOf("lib:pull-up", [[20, 5]], [[22.5, 4]])).trend.note).toMatch(/^got stronger/);
+    });
+
+    it("on an assisted exercise the weight is help: less of it is progress, more is not", async () => {
+      expect((await trendOf("lib:assisted-pull-up", [[30, 6]], [[20, 8]])).trend).toMatchObject({ why: "menos ajuda e 2 reps a mais", note: expect.stringMatching(/^got stronger/) });
+      expect((await trendOf("lib:assisted-pull-up", [[20, 6]], [[30, 10]])).trend.note).not.toMatch(/^got stronger/);
+    });
+
+    it("an equal heaviest set with other loads around it did not evolve by the total of reps", async () => {
+      expect((await trendOf(HACK, [[100, 5], [80, 6]], [[100, 5], [60, 8]])).trend).toMatchObject({ why: "sem mudança", note: expect.stringMatching(/^unchanged/) });
+    });
+  });
+
   it("the same top set still counts what the other sets gained", () => {
     const ctx = structuredClone(benchmark);
     const press = ctx.exercises.find((e) => e.exerciseId === "lib:overhead-press-barbell")!;

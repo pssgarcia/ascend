@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { GatewayError, MAX_ITEMS, TutorAnswerSchema, answerText, type AnswerBody, type ChatTurn, type ModelAnswer, type TrainingContext, type TutorOutput } from "../src";
 import { withEngineProgression } from "../src/ask";
-import { buildFacts } from "../src/facts";
+import { buildFacts, nextTitle } from "../src/facts";
 import { swapSolicited, validateCoachOutput } from "../src/semantic";
 import { fold, internalWording, promisesAction } from "../src/wording";
 import { OPENROUTER_PROVIDER_POLICY, invocationDeadlineMs, runCoach, type ModelExecution, type ModelGateway, type ModelResult, type TutorRequest } from "../src/server";
@@ -293,7 +293,7 @@ export function checkCall(call: CallRecord, contexts: Contexts): CallChecks {
   const bodyweight = facts.facts.find((f) => f.kind === "bodyweight")?.value;
   const loads = judged(true, (a) => [
     ...shownTexts.flatMap((t) => (bodyweight ? t.replaceAll(bodyweight, " ") : t).match(ANY_LOAD) ?? []).map((x) => `a load or a number of reps outside the list: "${x}"`),
-    ...a.items.filter((x) => !facts.facts.some((f) => f.title === x.title && f.value === x.value && (f.exerciseId ?? null) === x.exerciseId)).map((x) => `"${x.value}" is not what is recorded for ${x.title}`),
+    ...a.items.filter((x) => !facts.facts.some((f) => (f.title === x.title || (f.kind === "next" && nextTitle(f, ctx.profile.language) === x.title)) && f.value === x.value && (f.exerciseId ?? null) === x.exerciseId)).map((x) => `"${x.value}" is not what is recorded for ${x.title}`),
   ]);
   const promises = judged(true, () => shownTexts.filter((t) => promisesAction(t, call.output?.swapProposal != null)).map((t) => `offers what it cannot do: "${t}"`));
   const missing = kind === "missing_muscle" && answer ? missingMuscle(answer, call, ctx) : [];
@@ -369,7 +369,7 @@ export function checkCall(call: CallRecord, contexts: Contexts): CallChecks {
       ? [...(a.nextStep || call.output?.followUp ? ["goes on after the fact"] : []), ...(ADVICE.test(fold(a.conclusion)) ? ["gives advice nobody asked for"] : []), ...(a.conclusion.includes(facts.byId.get("F1")!.value) || kind === "record" ? [] : ["does not state the count"])]
       : []),
     ...(kind === "record" && !(a.items.length === 1 && spoken(a.items[0]!.title).startsWith("supino")) ? ["the list does not show the record alone"] : []),
-    ...(a.nextStep && /\b(?:compar|registr|anot|acompanh|observ|ritmo|constancia|regularidade)\w*/.test(fold(a.nextStep)) && !ADVICE.test(fold(a.nextStep).replace(/\b(?:siga|mantenha)\b/g, "")) ? ["the next step is not an action"] : []),
+    ...(a.nextStep && /^(?:.*[:;,.] )?(?:siga|continue|keep) (?:compar|registr|anot|acompanh|observ|logging|tracking)\w*[^,;.]*\.?$/.test(fold(a.nextStep)) && !/\b(?:medic|fisio|ortoped|profission|doctor|physio)/.test(fold(a.nextStep)) ? ["the next step is not an action"] : []),
     ...(a.nextStep && newWords(a.nextStep, a.conclusion).length < 3 ? ["the next step repeats the conclusion"] : []),
   ]);
 

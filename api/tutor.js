@@ -1633,6 +1633,8 @@ function sessionScore(s) {
 }
 
 // packages/tutor/src/facts.ts
+var nextTitle = (f, language) => `${f.title} \xB7 ${language === "en" ? "next workout" : "pr\xF3ximo treino"}`;
+var PAST_KINDS = /* @__PURE__ */ new Set(["trend", "last_session", "workout", "record"]);
 var ITEM_KINDS = /* @__PURE__ */ new Set(["muscle", "next", "trend", "last_session", "workout", "record"]);
 var FREQUENCY_GAP = 0.75;
 var MIN_WEEKS_TO_JUDGE = 3;
@@ -1672,57 +1674,61 @@ function performance(w, weightKg, reps) {
   if (weightKg === void 0 || weightKg <= 0) return reps.length > 1 && count3.includes(",") ? count3 : w.reps(reps[0] ?? 0);
   return count3 ? `${w.kg(weightKg)} x ${count3}` : w.kg(weightKg);
 }
-function topSetText(w, s) {
-  const top = s.topSet;
-  if (!top) return void 0;
-  if (top.reps !== void 0) return performance(w, top.weightKg, [top.reps]);
-  if (top.durationSeconds !== void 0) return `${w.num(top.durationSeconds)} s`;
-  if (top.distanceMeters !== void 0) return `${w.num(top.distanceMeters)} m`;
+var mainSet = (s) => s.hardestSet ?? s.topSet;
+function setText(w, set) {
+  if (!set) return void 0;
+  if (set.reps !== void 0) return performance(w, set.weightKg, [set.reps]);
+  if (set.durationSeconds !== void 0) return `${w.num(set.durationSeconds)} s`;
+  if (set.distanceMeters !== void 0) return `${w.num(set.distanceMeters)} m`;
   return void 0;
 }
-function strength(s) {
-  if (s.e1rmKg !== void 0 && s.e1rmKg > 0) return s.e1rmKg;
-  const reps = s.topSet?.reps;
-  return reps === void 0 || reps <= 0 ? void 0 : estimateOneRepMax(s.topSet?.weightKg || 1, reps);
+var REAL_LOSS = -0.05;
+var MAX_REPS_TO_ESTIMATE = 12;
+var isAssisted = (kind) => kind === "bodyweight_assisted_reps";
+function evolution(kind, from, to) {
+  const [a, b] = [mainSet(from), mainSet(to)];
+  if (!a?.reps || !b?.reps) return void 0;
+  const [before, after] = [a.weightKg ?? 0, b.weightKg ?? 0];
+  const harder = Math.sign(after - before) * (isAssisted(kind) ? -1 : 1);
+  const estimated = !!from.e1rmKg && !!to.e1rmKg && before > 0 && after > 0;
+  const change = estimated ? estimateOneRepMax(after, b.reps) / estimateOneRepMax(before, a.reps) - 1 : estimateOneRepMax(1, b.reps) / estimateOneRepMax(1, a.reps) - 1;
+  if (harder === 0) return change || Math.sign(gainedInOtherSets(from, to)) * 2e-3;
+  const step = estimated ? Math.abs(after / before - 1) : Math.abs(after - before) / Math.max(after, before);
+  if (harder > 0) return Math.max(change, step);
+  if (b.reps <= a.reps) return Math.min(change, -step);
+  const reliable = estimated && Math.max(from.topSet?.reps ?? 0, to.topSet?.reps ?? 0) <= MAX_REPS_TO_ESTIMATE;
+  const strength = reliable ? to.e1rmKg / from.e1rmKg - 1 : 0;
+  return strength < REAL_LOSS ? strength : "lighter";
 }
-function evolution(from, to) {
-  const a = strength(from);
-  const b = strength(to);
-  if (a === void 0 || b === void 0) return void 0;
-  const change = b / a - 1;
-  const total = (s) => s.repsPerSet.slice(0, Math.min(from.repsPerSet.length, to.repsPerSet.length)).reduce((x, y) => x + y, 0);
-  if (change === 0) return Math.sign(total(to) - total(from)) * 2e-3;
-  const load = [from.topSet?.weightKg, to.topSet?.weightKg];
-  return load[0] && load[1] && load[1] > load[0] ? Math.max(change, load[1] / load[0] - 1) : change;
-}
-function lighterForReps(from, to) {
-  const [a, b] = [from.topSet, to.topSet];
-  return from.e1rmKg !== void 0 && to.e1rmKg !== void 0 && !!a?.weightKg && !!b?.weightKg && b.weightKg < a.weightKg && (b.reps ?? 0) > (a.reps ?? 0);
-}
-function comparisonWhy(w, pt, from, to) {
-  const reps = [from.topSet?.reps, to.topSet?.reps];
-  if (reps[0] === void 0 || reps[1] === void 0) return null;
-  const load = Math.sign((to.topSet?.weightKg ?? 0) - (from.topSet?.weightKg ?? 0));
-  const diff = reps[1] - reps[0];
+function comparisonWhy(w, pt, kind, from, to) {
+  const [a, b] = [mainSet(from), mainSet(to)];
+  if (a?.reps === void 0 || b?.reps === void 0) return null;
+  const [before, after] = [a.weightKg ?? 0, b.weightKg ?? 0];
+  const diff = b.reps - a.reps;
+  const help = isAssisted(kind);
+  const load = pt ? help ? "ajuda" : "carga" : help ? "help" : "load";
   const gained = pt ? `${w.reps(Math.abs(diff))} a ${diff > 0 ? "mais" : "menos"}` : `${w.reps(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"}`;
-  const loaded = (from.topSet?.weightKg ?? 0) > 0 || (to.topSet?.weightKg ?? 0) > 0;
-  if (load === 0) {
+  if (before === after) {
     if (diff === 0) return pt ? "sem mudan\xE7a" : "no change";
-    return loaded ? pt ? `${gained} com a mesma carga` : `${gained} at the same load` : gained;
+    return before > 0 ? pt ? `${gained} com a mesma ${load}` : `${gained} ${help ? "with" : "at"} the same ${load}` : gained;
   }
-  const heavier = load > 0 ? pt ? "mais carga" : "more load" : pt ? "menos carga" : "less load";
-  if (lighterForReps(from, to)) return pt ? `carga menor e ${gained}` : `lighter load and ${gained}`;
-  return diff === 0 ? pt ? `${heavier}, mesmas reps` : `${heavier}, same reps` : pt ? `${heavier} e ${gained}` : `${heavier} and ${gained}`;
+  if (!help && after < before && diff > 0) return pt ? `carga menor e ${gained}` : `lighter load and ${gained}`;
+  const moved = after > before ? pt ? `mais ${load}` : `more ${load}` : pt ? `menos ${load}` : `less ${load}`;
+  return diff === 0 ? pt ? `${moved}, mesmas reps` : `${moved}, same reps` : pt ? `${moved} e ${gained}` : `${moved} and ${gained}`;
+}
+function gainedInOtherSets(from, to) {
+  const uniform = (s) => s.minWeightKg === s.topSet?.weightKg && s.repsPerSet.length > 0;
+  if (!uniform(from) || !uniform(to) || from.minWeightKg !== to.minWeightKg) return 0;
+  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
+  const total = (s) => s.repsPerSet.slice(0, n).reduce((x, y) => x + y, 0);
+  return total(to) - total(from);
 }
 function otherSets(w, pt, from, to) {
-  const uniform = (s) => s.minWeightKg === s.topSet?.weightKg && s.repsPerSet.length > 0;
-  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
-  if (!uniform(from) || !uniform(to) || from.minWeightKg !== to.minWeightKg) return void 0;
-  const [a, b] = [from.repsPerSet.slice(0, n), to.repsPerSet.slice(0, n)];
-  const gained = b.reduce((x, y) => x + y, 0) - a.reduce((x, y) => x + y, 0);
+  const gained = gainedInOtherSets(from, to);
   if (gained === 0) return void 0;
+  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
   const why = pt ? `${w.reps(Math.abs(gained))} a ${gained > 0 ? "mais" : "menos"} no total das s\xE9ries` : `${w.reps(Math.abs(gained))} ${gained > 0 ? "more" : "fewer"} across the sets`;
-  return { from: performance(w, from.minWeightKg, a), to: performance(w, to.minWeightKg, b), why, gained };
+  return { from: performance(w, from.minWeightKg, from.repsPerSet.slice(0, n)), to: performance(w, to.minWeightKg, to.repsPerSet.slice(0, n)), why };
 }
 var rangeOf = (set) => set.target.repRange;
 function nextWorkout(w, pt, d, row, ex2, ctx) {
@@ -1731,7 +1737,7 @@ function nextWorkout(w, pt, d, row, ex2, ctx) {
   const uniform = last !== void 0 && last.minWeightKg !== void 0 && last.minWeightKg === last.topSet?.weightKg;
   const done = last && uniform ? last.repsPerSet.slice(0, planned.length) : [];
   const load = d.toKg ?? (uniform ? last?.minWeightKg : void 0);
-  const before = done.length ? performance(w, last.minWeightKg, done) : last ? topSetText(w, last) : void 0;
+  const before = done.length ? performance(w, last.minWeightKg, done) : last ? setText(w, last.topSet) : void 0;
   let goals = [];
   if (d.rule === "double_progression" || d.rule === "hold") {
     const all = planned.map((set, i) => {
@@ -1828,9 +1834,9 @@ function buildFacts(ctx) {
     add("N", { kind: "next", title: rowCount.get(d.exerciseId) > 1 ? `${row.name} (${routine.name})` : row.name, ...next, raises: d.rule === "double_progression", note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
   }
   const compare = (ex2, from, to) => {
-    let a = topSetText(w, from);
-    let b = topSetText(w, to);
-    let why = comparisonWhy(w, pt, from, to);
+    let a = setText(w, mainSet(from));
+    let b = setText(w, mainSet(to));
+    let why = comparisonWhy(w, pt, ex2.kind, from, to);
     const rest = a === b ? otherSets(w, pt, from, to) : void 0;
     if (rest) ({ from: a, to: b, why } = rest);
     const period = pt ? `De ${w.date(from.date)} a ${w.date(to.date)}` : `${w.date(from.date)} to ${w.date(to.date)}`;
@@ -1842,12 +1848,13 @@ function buildFacts(ctx) {
     const to = scored[scored.length - 1];
     if (!from || !to || from === to) return [];
     const c = compare(ex2, from, to);
-    const lighter = lighterForReps(from, to);
-    return c ? [{ c, change: lighter ? 0 : evolution(from, to), lighter, muscle: GROUPS.find((g) => g.id === simplifiedGroup(ex2.primaryMuscle)) }] : [];
+    const change = evolution(ex2.kind, from, to);
+    const easier = isAssisted(ex2.kind) ? "more help" : "lighter load";
+    const direction = change === "lighter" ? `${easier}, more reps: NOT evolution, and not a loss either; never count it as progress` : change === void 0 ? "not comparable with the others" : change > 1e-3 ? "got stronger" : change < -1e-3 ? "went down" : "unchanged";
+    return c ? [{ c, change: change === "lighter" ? 0 : change, direction, muscle: GROUPS.find((g) => g.id === simplifiedGroup(ex2.primaryMuscle)) }] : [];
   });
   trends.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
-  trends.forEach(({ c, change, lighter, muscle: muscle2 }, i) => {
-    const direction = lighter ? "lighter load, more reps: NOT evolution, and not a loss either; never count it as progress" : change === void 0 ? "not comparable with the others" : change > 1e-3 ? "got stronger" : change < -1e-3 ? "went down" : "unchanged";
+  trends.forEach(({ c, direction, muscle: muscle2 }, i) => {
     add("T", { kind: "trend", ...c, rank: i + 1, note: `${direction}${muscle2 ? `; ${pt ? muscle2.pt.toLowerCase() : muscle2.en.toLowerCase()}` : ""}` });
   });
   const lastWorkout = ctx.recentWorkouts[ctx.recentWorkouts.length - 1];
@@ -1856,7 +1863,7 @@ function buildFacts(ctx) {
     const from = ex2.recent[ex2.recent.length - 2];
     if (!to || to.workoutId !== lastWorkout.id) continue;
     const c = from && compare(ex2, from, to);
-    const alone = topSetText(w, to);
+    const alone = setText(w, mainSet(to));
     if (c) add("L", { kind: "last_session", ...c, note: "previous time \u2192 last workout" });
     else if (alone) add("L", { kind: "last_session", title: ex2.name, value: alone, exerciseId: ex2.exerciseId, note: "first time in the period", evidenceIds: [ex2.exerciseId, to.workoutId] });
   }
@@ -2376,9 +2383,25 @@ function repeatsConclusion(nextStep, conclusion) {
   const before = contentWords(conclusion);
   return words.length > 0 && words.filter((w) => before.has(w)).length / words.length >= 0.7;
 }
-var ACTION = /\b(?:suba|aumente|mantenha|busque|mire|tente|inclua|incluir|adicione|acrescente|coloque|troque|substitua|procure|consulte|marque|pare|evite|suspenda|confirme|descanse|comece|faca|volte|retome|treine|use|deixe|divida|distribua|espalhe|coma|beba|durma|aqueca|reduza|diminua|ajuste|priorize|complete|feche|filme|raise|increase|keep|aim|add|include|swap|replace|see|stop|avoid|confirm|rest|start|do|go back|return|train|use|eat|sleep|reduce|lower|spread)\b/;
-var NO_ACTION = /\b(?:sig\w+|continu\w+|prossig\w+|keep going|registr\w+|anot\w+|compar\w+|acompanh\w+|monitor\w+|observ\w+|confira|track\w*|record\w*|watch\w*|log\w*|ritmo|constancia|consistencia|regularidade|foco|padrao|evolucao|progressao|progresso|pace|consistency|progress)\b/;
-var isConcreteStep = (text2) => fold2(text2).split(/[.;:,!?]\s*|\s+(?:e|and|para|porque|que|so that|because)\s+/).some((part) => ACTION.test(part) && !NO_ACTION.test(part));
+var HEALTH = /\b(?:medic\w*|fisio\w*|ortoped\w*|profission\w+|saude|consulta\w*|avaliac\w+|dor|dores|doe\w*|doendo|lesao|doctors?|physio\w*|professionals?|health|pain|hurts?|injur\w+)\b/;
+var RECORDING = String.raw`(?:registr|anot|compar|acompanh|monitor|observ|evolu|progred)\w*`;
+var STEADINESS = "(?:ritmo|constancia|consistencia|regularidade|disciplina|evolucao|progresso|progressao)";
+var CARRY_ON = [
+  new RegExp(String.raw`^(?:siga|continue|prossiga) (?:assim|firme|treinando|(?:n?esse|nest[ea]|no mesmo|com o mesmo) (?:ritmo|caminho)|${RECORDING}(?: .*)?)$`),
+  new RegExp(`^mantenha (?:[oa]|ess[ea]|est[ea]|seu|sua)(?: mesm[oa])? ${STEADINESS}(?: (?:d[eo]s? treinos?|nos treinos|atual|assim))?$`),
+  /^(?:compare|acompanhe|observe|monitore|confira) (?:.* )?(?:evolucao|progresso|avanco|resultados|cada treino|cada exercicio|treino anterior|ultimo treino)(?: .*)?$/,
+  new RegExp(`^(?:volte a treinar|retome os treinos|treine|siga treinando|continue treinando) com (?:mais )?${STEADINESS}$`),
+  /^keep (?:going|it up|(?:logging|tracking|recording|comparing|watching)(?: .*)?|(?:the|this|your) (?:pace|consistency|progress))$/
+];
+var STATEMENT = /^[^,]*\bja e (?:progresso|evolucao)$|^(?:[oa]s?|seus?|suas?|the|your) .*\b(?:veio|vieram|foi|foram|ficou|ficaram|subiu|subiram|evoluiu|evoluiram|melhorou|cresceu|came|was|were|went|grew|improved)\b/;
+var OBJECT = /^(?:[oa]s? )?(?:cargas?|reps|repeticoes|series|pesos?|descansos?|loads?|weights?|sets)\b/;
+function isVagueStep(text2) {
+  const folded = fold2(text2);
+  if (HEALTH.test(folded)) return false;
+  const clauses = folded.replace(/[:;,]\s*e isso que [^.;:!?]*/g, "").split(/[.;:!?]/).flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/)).map((x) => x.trim()).filter(Boolean);
+  const empty = (x) => CARRY_ON.some((p) => p.test(x));
+  return clauses.some(empty) && clauses.every((x) => empty(x) || STATEMENT.test(x) || OBJECT.test(x));
+}
 var givesOrder = (text2) => ordersIn(text2).length > 0;
 var INTERNAL = [
   /\b(?:o|do|no|pelo|ao|seu|nosso) motor\b(?! d[eoa]\b)/,
@@ -2800,7 +2823,7 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
     lines = lines.filter((l) => !l.exerciseId || !hurts(l.exerciseId) || !advice && l.kind !== "next");
     if (conclusion === pain.conclusion) soft.length = 0;
   }
-  if (nextStep && !isConcreteStep(nextStep)) {
+  if (nextStep && isVagueStep(nextStep)) {
     nextStep = null;
     flags.push("next_step_vague");
   }
@@ -2814,11 +2837,11 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
   const exerciseIds = /* @__PURE__ */ new Set([...about.flatMap((f) => f.exerciseId ? [f.exerciseId] : []), ...prose.flatMap((text2) => namedExercises(text2, ctx)), ...swap ? [swap.currentExerciseId, swap.proposedExerciseId] : []]);
   const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(about.flatMap((f) => f.muscleGroup ? [f.muscleGroup] : [])) });
   if (warning) flags.push(`warning_added:${warning.level}`);
-  const compares = used.some((f) => f.kind === "trend");
+  const besidePast = used.some((f) => PAST_KINDS.has(f.kind));
   const answer = {
     caution: warning?.text ?? null,
     conclusion: stripRepeatedQuestion(conclusion, followUp),
-    items: used.map((f) => ({ title: compares && f.kind === "next" ? `${f.title} \xB7 ${ctx.profile.language === "en" ? "next workout" : "pr\xF3ximo treino"}` : f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null, ...f.period ? { period: f.period } : {} })),
+    items: used.map((f) => ({ title: besidePast && f.kind === "next" ? nextTitle(f, ctx.profile.language) : f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null, ...f.period ? { period: f.period } : {} })),
     nextStep
   };
   if (!warning?.now) {

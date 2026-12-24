@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ModelAnswer } from "../src";
 import { OpenAIGateway, ScriptedGateway } from "../src/server";
+import { buildFacts } from "../src/facts";
 import { SCENARIOS, captureFetch, checkCall, releaseFailures, type ScenarioKind, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Contexts, type Scenario } from "../eval/checks";
 import { BENCH, OHP, ROW, benchmarkContexts, benchmarkPerson, coachOutput, modelAnswer, type BenchmarkPerson } from "./fixtures";
 
@@ -138,6 +139,14 @@ describe("evolution", () => {
     expect((await said("Você evoluiu mais no leg press, no hack squat e na elevação pélvica, subindo carga ou reps nesses três.")).pass).toBe(false);
     expect((await said("Você ficou mais forte nas pernas: o maior avanço foi no leg press.")).pass).toBe(false);
     expect((await said("O leg press evoluiu e a elevação pélvica também.")).pass).toBe(false);
+  });
+  it("a line of the next workout, labelled by the server, is still what is recorded", async () => {
+    const next = buildFacts(contexts.evolution).facts.find((f) => f.kind === "next")!;
+    const checks = await judge("evolution", { conclusion: "Você ficou mais forte nos braços: o maior avanço foi no tríceps na polia.", items: ["T1", next.id] });
+    expect(checks.loads.notes).toEqual([]);
+  });
+  it("sending the person to a doctor is an action", async () => {
+    expect((await judge("no_swap", { nextStep: "Fale com um médico para acompanhar o ombro." })).direct.notes).not.toContain("the next step is not an action");
   });
   it("all exercises means all of them", async () => {
     expect((await judge("evolution_all", { items })).format.pass).toBe(false);

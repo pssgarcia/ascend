@@ -165,6 +165,8 @@ export interface SessionSummary {
   workoutId: string;
   date: string;
   topSet?: { weightKg?: number; reps?: number; durationSeconds?: number; distanceMeters?: number; rpe?: number };
+  /** The set with the most load (least help on an assisted exercise), when it is not `topSet`, the one with the best estimated 1RM. */
+  hardestSet?: { weightKg?: number; reps?: number };
   workingSets: number;
   /** Reps of each working set, in order (weight_reps / reps based kinds). */
   repsPerSet: number[];
@@ -222,6 +224,7 @@ export interface EngineProgressionRow {
 }
 
 export interface TrainingContext {
+  /** The person's calendar day, as every date here. */
   generatedAt: string;
   generatedAtMs: number;
   windowWeeks: number;

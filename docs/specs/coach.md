@@ -45,7 +45,8 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   cut in the middle. Only three problems of form
   are served after one more attempt: a second sentence in the conclusion, an offer the server took out (AI22), and advice
   beside a recorded fact (AI23). A next step that repeats the conclusion, or that has
-  nothing concrete to go and do ("keep comparing your workouts"), is left out. A load,
+  nothing concrete to go and do ("keep comparing your workouts"), is left out. In doubt it stays, and advice about health
+  or to see a professional is never judged vague. A load,
   pain or a contradiction with the plan is never served as one. There are no other alerts and no "see analysis". The text never goes
   against the plan: an answer that tells the person to hold a load the engine raises, or to raise one it holds, is
   refused.
@@ -73,10 +74,15 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   fact and stops: no next step, no question, no exercise or advice nobody asked for.
 - AI24 Evolution is more load, or more reps at the same load (D49, D50), and the answer says the person got stronger only
   there. A lighter load with more reps is not evolution, whatever the estimated 1RM says, because a lighter set is easier
-  to repeat: its line says the load is lighter, the conclusion says it once, and it is ranked after everything that evolved. Among those, the order follows the
-  estimated strength of the best set (the 1RM table of `tracker.md` A1), or the load itself when it went up. A comparison
-  shows the dates it goes between, once when the whole list shares them. A line about the next workout in the same list
-  says "next workout" in its title.
+  to repeat: its line says the load is lighter, the conclusion says it once, and it is ranked after everything that
+  evolved. It is a loss when the estimated 1RM fell by more than 5% as well (100 kg x 8 → 80 kg x 9), except above 12
+  reps, where the estimate says little. The same holds for weight added to a bodyweight exercise, where there is no
+  estimate and so no such loss; on an assisted exercise the weight is help, and less of it is progress. Two sessions are compared by
+  their heaviest set, never by a lighter one done after it. Among the exercises that evolved, the order follows the
+  estimated strength of that set (the 1RM table of `tracker.md` A1), or the load itself when it went up. A comparison
+  shows the dates it goes between, once when the whole list shares them; every date is the person's calendar day. A line
+  about the next workout beside what was already done (evolution, last workout, a past workout or a record) says "next
+  workout" in its title.
 - AI21 A new answer appears in under a second, block by block, only when it arrives with its conversation open; with
   the system's "reduce motion" on, and in earlier conversations, it is simply there. Text is never typed out. Answers
   from before this format show their text only.

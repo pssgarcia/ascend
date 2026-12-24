@@ -82,17 +82,40 @@ export function repeatsConclusion(nextStep: string, conclusion: string): boolean
   const before = contentWords(conclusion);
   return words.length > 0 && words.filter((w) => before.has(w)).length / words.length >= 0.7;
 }
-const ACTION =
-  /\b(?:suba|aumente|mantenha|busque|mire|tente|inclua|incluir|adicione|acrescente|coloque|troque|substitua|procure|consulte|marque|pare|evite|suspenda|confirme|descanse|comece|faca|volte|retome|treine|use|deixe|divida|distribua|espalhe|coma|beba|durma|aqueca|reduza|diminua|ajuste|priorize|complete|feche|filme|raise|increase|keep|aim|add|include|swap|replace|see|stop|avoid|confirm|rest|start|do|go back|return|train|use|eat|sleep|reduce|lower|spread)\b/;
-/** Going on as before, or watching what happens, is nothing to do. */
-const NO_ACTION =
-  /\b(?:sig\w+|continu\w+|prossig\w+|keep going|registr\w+|anot\w+|compar\w+|acompanh\w+|monitor\w+|observ\w+|confira|track\w*|record\w*|watch\w*|log\w*|ritmo|constancia|consistencia|regularidade|foco|padrao|evolucao|progressao|progresso|pace|consistency|progress)\b/;
+/** Health advice is never judged vague. */
+const HEALTH = /\b(?:medic\w*|fisio\w*|ortoped\w*|profission\w+|saude|consulta\w*|avaliac\w+|dor|dores|doe\w*|doendo|lesao|doctors?|physio\w*|professionals?|health|pain|hurts?|injur\w+)\b/;
+const RECORDING = String.raw`(?:registr|anot|compar|acompanh|monitor|observ|evolu|progred)\w*`;
+const STEADINESS = "(?:ritmo|constancia|consistencia|regularidade|disciplina|evolucao|progresso|progressao)";
+/** Whole clauses that only say to go on as before or to watch what happens. What a pattern does not cover is advice. */
+const CARRY_ON = [
+  new RegExp(String.raw`^(?:siga|continue|prossiga) (?:assim|firme|treinando|(?:n?esse|nest[ea]|no mesmo|com o mesmo) (?:ritmo|caminho)|${RECORDING}(?: .*)?)$`),
+  new RegExp(`^mantenha (?:[oa]|ess[ea]|est[ea]|seu|sua)(?: mesm[oa])? ${STEADINESS}(?: (?:d[eo]s? treinos?|nos treinos|atual|assim))?$`),
+  /^(?:compare|acompanhe|observe|monitore|confira) (?:.* )?(?:evolucao|progresso|avanco|resultados|cada treino|cada exercicio|treino anterior|ultimo treino)(?: .*)?$/,
+  new RegExp(`^(?:volte a treinar|retome os treinos|treine|siga treinando|continue treinando) com (?:mais )?${STEADINESS}$`),
+  /^keep (?:going|it up|(?:logging|tracking|recording|comparing|watching)(?: .*)?|(?:the|this|your) (?:pace|consistency|progress))$/,
+];
+/** "O ganho maior veio nas pernas", "uma rep a mais já é progresso": says what is or was, asks for nothing. */
+const STATEMENT = /^[^,]*\bja e (?:progresso|evolucao)$|^(?:[oa]s?|seus?|suas?|the|your) .*\b(?:veio|vieram|foi|foram|ficou|ficaram|subiu|subiram|evoluiu|evoluiram|melhorou|cresceu|came|was|were|went|grew|improved)\b/;
+/** The rest of a list the clause before it began: "anotando carga | e reps de cada série". */
+const OBJECT = /^(?:[oa]s? )?(?:cargas?|reps|repeticoes|series|pesos?|descansos?|loads?|weights?|sets)\b/;
 
-/** Whether some part of a next step is something the person can go and do. A part that only says to carry on does not count. */
-export const isConcreteStep = (text: string): boolean =>
-  fold(text)
-    .split(/[.;:,!?]\s*|\s+(?:e|and|para|porque|que|so that|because)\s+/)
-    .some((part) => ACTION.test(part) && !NO_ACTION.test(part));
+/**
+ * Whether a next step asks for nothing the person can go and do. It is only so when every clause is recognized as empty and
+ * one of them says to carry on: advice this does not know stays, because dropping good advice costs more than showing a vague one.
+ */
+export function isVagueStep(text: string): boolean {
+  const folded = fold(text);
+  if (HEALTH.test(folded)) return false;
+  const clauses = folded
+    // What comes after "é isso que", "para" or "porque" is the reason, not something else to do.
+    .replace(/[:;,]\s*e isso que [^.;:!?]*/g, "")
+    .split(/[.;:!?]/)
+    .flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/))
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const empty = (x: string) => CARRY_ON.some((p) => p.test(x));
+  return clauses.some(empty) && clauses.every((x) => empty(x) || STATEMENT.test(x) || OBJECT.test(x));
+}
 
 /** Tells the person to do something. */
 export const givesOrder = (text: string): boolean => ordersIn(text).length > 0;
