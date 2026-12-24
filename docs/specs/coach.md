@@ -23,10 +23,12 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
 - AI5 The coach never changes a completed workout. It only reads history; no code path, type or runtime, lets it
   write history (`tracker.md` H2).
 - AI6 The server computes the numbers (frequency, volume, next workout, evolution, last workout, records) and hands
-  them to the model as facts, already in order of importance: evolution by estimated strength, never by load alone, and
+  them to the model as facts, already in order of importance: evolution as in AI24, and
   frequency first when the person trains far below the plan. Frequency covers the last 12 weeks, or the weeks since the
   first recorded workout when that is more recent, and is compared with the plan only from the third week on. Loads and rep counts appear only in the list, each
-  beside its own exercise and written by the server: no sentence, question or swap card says one, typed or cited. An
+  beside its own exercise and written by the server: no sentence, question or swap card says one, typed or cited. Sets
+  done at different loads are never shown under one load: when the load is kept, the next workout's line shows the
+  heaviest set and no target; when it changes, it starts from the load the change was worked out from. An
   answer that depends on a load must show it: the server adds the missing line, and refuses the answer when it cannot
   tell which exercise it is about. A load outside the list, a fact or an id that does not exist, or a number next to a
   lab value or body measurement fails the answer; it gets one repair attempt, and a second failure is an error,
@@ -44,7 +46,9 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   target is 60 words; going over it does not fail the answer, but the length limit of each field does, and nothing is
   cut in the middle. Only three problems of form
   are served after one more attempt: a second sentence in the conclusion, an offer the server took out (AI22), and advice
-  beside a recorded fact (AI23). A next step that repeats the conclusion is left out. A load,
+  beside a recorded fact (AI23). A next step that repeats the conclusion, or that has
+  nothing concrete to go and do ("keep comparing your workouts"), is left out. In doubt it stays, and advice about health
+  or to see a professional is never judged vague. A load,
   pain or a contradiction with the plan is never served as one. There are no other alerts and no "see analysis". The text never goes
   against the plan: an answer that tells the person to hold a load the engine raises, or to raise one it holds, is
   refused.
@@ -70,6 +74,17 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   tells the person to add it to a routine in the routine editor; it does not swap a main lift for it.
 - AI23 A question that only asks for a recorded fact ("how many workouts did I do?", "what is my bench record?") gets the
   fact and stops: no next step, no question, no exercise or advice nobody asked for.
+- AI24 Evolution is more load, or more reps at the same load (D49, D50), and the answer says the person got stronger only
+  there. A lighter load with more reps is not evolution, whatever the estimated 1RM says, because a lighter set is easier
+  to repeat: its line says the load is lighter, the conclusion says it once, and it is ranked after everything that
+  evolved. It is a loss when the estimated 1RM fell by more than 5% as well (100 kg x 8 → 80 kg x 9), except above 12
+  reps, where the estimate says little. The same holds for weight added to a bodyweight exercise, where there is no
+  estimate and so no such loss; on an assisted exercise the weight is help, and less of it is progress. Two sessions are compared by
+  their heaviest set, never by a lighter one done after it. Among the exercises that evolved, the order follows the
+  estimated strength of that set (the 1RM table of `tracker.md` A1), or the load itself when it went up. A comparison
+  shows the dates it goes between, once when the whole list shares them; every date is the person's calendar day. A line
+  about the next workout beside what was already done (evolution, last workout, a past workout or a record) says "next
+  workout" in its title.
 - AI21 A new answer appears in under a second, block by block, only when it arrives with its conversation open; with
   the system's "reduce motion" on, and in earlier conversations, it is simply there. Text is never typed out. Answers
   from before this format show their text only.

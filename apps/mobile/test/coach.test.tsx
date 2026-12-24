@@ -122,6 +122,18 @@ describe("Coach chat", () => {
     expect(runtime().chats.list()[0]!.title).toBe("Can you swap my bench press for a dumbbell one?");
   });
 
+  it("says once the dates a list goes between, or beside each line when they differ", async () => {
+    const item = (title: string, period: string) => ({ title, value: "60 kg x 8 → 60 kg x 10", reason: "2 more reps at the same load", exerciseId: null, period });
+    coachServer((q) => ({ message: q, answer: { caution: null, conclusion: `${q}.`, items: [item("Row", "Dec 2 to Dec 22"), item("Curl", q === "Same" ? "Dec 2 to Dec 22" : "Dec 4 to Dec 20")], nextStep: null } }));
+    await renderScreen(<Coach />, { seed: seedHistory });
+    await ask("Same");
+    expect(await screen.findByTestId("coach-period")).toBeTruthy();
+    expect(screen.getAllByText("Dec 2 to Dec 22")).toHaveLength(1);
+    await ask("Different");
+    expect(await screen.findByText("Dec 4 to Dec 20")).toBeTruthy();
+    expect(screen.getAllByTestId("coach-period")).toHaveLength(1);
+  });
+
   it("shows the AI notice once, under the latest AI answer, not under the composer", async () => {
     coachServer((q) => ({ message: q === "First" ? "First answer." : "Second answer." }));
     await renderScreen(<Coach />, { seed: seedHistory });

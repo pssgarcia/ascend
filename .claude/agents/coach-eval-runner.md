@@ -59,7 +59,7 @@ answer. Never repeat a round just to get a clean one.
    ```markdown
    ## Resultados de <AAAA-MM-DD>: <modelo(s)> (prompt <PROMPT_VERSION>)
    Política em toda chamada: ZDR + deny + require_parameters, `maxRetries: 0`, `max_output_tokens: <n>`. Fixture
-   sintético (`benchmarkContexts`), <runs> rodada(s) de 16 cenários pelo caminho real do servidor (com reparo). Gasto:
+   sintético (`benchmarkContexts`), <runs> rodada(s) de 17 cenários pelo caminho real do servidor (com reparo). Gasto:
    US$ <x> em <n> chamadas.
    - **<modelo>:** schema <a/b>; volume <a/b> (<resumo>); progressão <ok/falha e por quê>; evidência <a/b>; evolução <a/b>; avisos <a/b>; linguagem <a/b>; formato <a/b>;
      privacidade <a/b>; português <avaliação com exemplo>. Latência <min>–<max> s (mediana ~<m> s); ~US$ <custo> por

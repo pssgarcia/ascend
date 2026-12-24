@@ -145,7 +145,7 @@ describe("prompt rendering (Contract A)", () => {
   });
 
   it("asks one purposeful question at most, and none when it has enough", () => {
-    expect(PROMPT_VERSION).toBe("2026-12-24.structured.7");
+    expect(PROMPT_VERSION).toBe("2026-12-24.structured.8");
     expect(SYSTEM_PROMPT).toMatch(/followUp: at most ONE question[\s\S]*materially change/);
     expect(SYSTEM_PROMPT).toMatch(/never ask just to keep the conversation going/i);
     expect(SYSTEM_PROMPT).toMatch(/closed[\s\S]*2-4[\s\S]*options[\s\S]*open[\s\S]*options is null/i);

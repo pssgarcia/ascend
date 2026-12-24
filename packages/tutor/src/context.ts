@@ -36,10 +36,17 @@ export interface ContextInput {
   tzOffsetMinutes?: number;
 }
 
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/** The calendar day it was for the person, not in UTC: a workout at 10 pm in Brasilia is not of the next day. */
+const localDay = (ms: number, tzOffsetMinutes = 0) => new Date(ms + tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-function summarizeSession(w: CompletedWorkout, e: CompletedExercise): SessionSummary {
+/** The set with the most load, and of those the one with most reps. On an assisted exercise the weight is help: the least of it. */
+function hardestSetOf(sets: CompletedExercise["sets"], assisted: boolean): CompletedExercise["sets"][number] | undefined {
+  const load = (s: CompletedExercise["sets"][number]) => (s.weightKg ?? 0) * (assisted ? -1 : 1);
+  return sets.filter((s) => s.reps !== undefined).reduce<CompletedExercise["sets"][number] | undefined>((a, s) => (!a || load(s) > load(a) || (load(s) === load(a) && s.reps! > a.reps!) ? s : a), undefined);
+}
+
+function summarizeSession(w: CompletedWorkout, e: CompletedExercise, tzOffsetMinutes?: number): SessionSummary {
   const working = e.sets.filter((s) => s.type !== "warmup");
   const progressive = working.filter((s) => s.type === "normal" || s.type === "failure");
   let top = progressive[0] ?? working[0];
@@ -55,16 +62,19 @@ function summarizeSession(w: CompletedWorkout, e: CompletedExercise): SessionSum
     if (est !== undefined && (e1rm === undefined || est > e1rm)) e1rm = est;
   }
   const weights = progressive.map((s) => s.weightKg).filter((x): x is number => x !== undefined);
+  const hardest = hardestSetOf(working, e.exercise.kind === "bodyweight_assisted_reps");
   const volume = working.reduce((sum, s) => sum + (s.weightKg ?? 0) * (s.reps ?? 0), 0);
   return {
     workoutId: w.id,
-    date: iso(w.endedAt),
+    date: localDay(w.endedAt, tzOffsetMinutes),
     topSet: top
       ? { weightKg: top.weightKg, reps: top.reps, durationSeconds: top.durationSeconds, distanceMeters: top.distanceMeters, rpe: top.rpe }
       : undefined,
+    ...(hardest && (hardest.weightKg !== top?.weightKg || hardest.reps !== top?.reps) ? { hardestSet: { weightKg: hardest.weightKg, reps: hardest.reps } } : {}),
     workingSets: working.length,
     repsPerSet: progressive.map((s) => s.reps ?? 0),
     minWeightKg: weights.length ? Math.min(...weights) : undefined,
+    ...(new Set(weights).size > 1 ? { maxWeightKg: Math.max(...weights) } : {}),
     volumeKg: r1(volume),
     e1rmKg: e1rm === undefined ? undefined : r1(e1rm),
   };
@@ -112,14 +122,14 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
       const performed = w.exercises.filter((e) => e.exercise.exerciseId === exerciseId);
       if (performed.length === 0) continue;
       // Merge repeated occurrences by taking the first (rare; keeps the summary small).
-      sessions.push(summarizeSession(w, performed[0]!));
+      sessions.push(summarizeSession(w, performed[0]!, input.tzOffsetMinutes));
     }
     const recent = sessions.slice(-perSession);
     const records = computeRecords(all, exerciseId, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
     const recOut: ExerciseSummary["records"] = {};
     for (const t of supportedPRTypes(sample.exercise.kind)) {
       const rec = records[t];
-      if (rec) recOut[t] = { value: r1(rec.value), date: iso(rec.achievedAt) };
+      if (rec) recOut[t] = { value: r1(rec.value), date: localDay(rec.achievedAt, input.tzOffsetMinutes) };
     }
     return {
       exerciseId,
@@ -170,7 +180,7 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
   const last = all[all.length - 1];
 
   return {
-    generatedAt: new Date(now).toISOString(),
+    generatedAt: localDay(now, input.tzOffsetMinutes),
     generatedAtMs: now,
     windowWeeks,
     profile: {
@@ -196,7 +206,7 @@ function buildBaseContext(input: ContextInput): Omit<TrainingContext, "determini
     programs: input.programs.map((p) => ({ id: p.id, name: p.name, nextIndex: p.nextIndex, slots: p.slots.map((s) => ({ label: s.label, routineId: s.routineId })) })),
     recentWorkouts: all.slice(-12).map((w) => ({
       id: w.id,
-      date: iso(w.endedAt),
+      date: localDay(w.endedAt, input.tzOffsetMinutes),
       title: w.title,
       durationMinutes: Math.round(w.durationSeconds / 60),
       exerciseCount: w.exercises.length,

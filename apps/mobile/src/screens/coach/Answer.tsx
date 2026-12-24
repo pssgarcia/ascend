@@ -21,10 +21,14 @@ export function CoachAnswer({ message, reveal, onOpenExercise }: { message: Chat
   const a = message.answer;
   // Answers from before the structured format, and the app's own replies, are plain text.
   if (!a) return <T style={{ lineHeight: 22 }}>{stripRepeatedQuestion(message.text, questionForMessage(message))}</T>;
+  const periods = new Set(a.items.map((i) => i.period));
+  // The same dates for the whole list are said once, above it.
+  const shared = periods.size === 1 ? a.items[0]?.period : undefined;
   const blocks = [
     ...(a.caution ? [<Caution key="caution" text={a.caution} />] : []),
     <T key="conclusion" v="h3" style={{ lineHeight: 25 }} testID="coach-conclusion">{a.conclusion}</T>,
-    ...a.items.map((item, i) => <AnswerItem key={`item-${i}`} item={item} first={i === 0} onOpenExercise={onOpenExercise} />),
+    ...(shared ? [<T key="period" v="small" color={colors.muted} testID="coach-period">{shared}</T>] : []),
+    ...a.items.map((item, i) => <AnswerItem key={`item-${i}`} item={shared ? { ...item, period: undefined } : item} first={i === 0} onOpenExercise={onOpenExercise} />),
     ...(a.nextStep ? [<NextStep key="next" text={a.nextStep} />] : []),
   ];
   const step = Math.min(STEP_MS, LAST_BLOCK_MS / blocks.length);
@@ -45,25 +49,26 @@ function Caution({ text }: { text: string }) {
 }
 
 function AnswerItem({ item, first, onOpenExercise }: { item: Item; first: boolean; onOpenExercise: (id: string) => void }) {
-  const { exerciseId, title, value, reason } = item;
+  const { exerciseId, title, value, reason, period } = item;
   const [before, after] = value.split(" → ");
   const body = (
     <>
-      <T v="small" color={colors.muted}>{title}</T>
+      <T color={colors.accent} style={{ fontWeight: "600", lineHeight: 22 }}>{title}</T>
       <T style={{ fontVariant: ["tabular-nums"], lineHeight: 22 }}>
         {after === undefined ? <T style={{ fontWeight: "600" }}>{value}</T> : (
           <>
-            <T color={colors.muted}>{`${before} → `}</T>
+            {`${before} → `}
             <T style={{ fontWeight: "700" }}>{after}</T>
           </>
         )}
       </T>
-      {reason ? <T v="small" color={colors.muted}>{reason}</T> : null}
+      {reason ? <T v="small">{reason}</T> : null}
+      {period ? <T v="small" color={colors.muted}>{period}</T> : null}
     </>
   );
   const style = [styles.item, !first && styles.divider];
   return exerciseId ? (
-    <Pressable onPress={() => onOpenExercise(exerciseId)} accessibilityRole="button" accessibilityLabel={[title, value, reason].filter(Boolean).join(". ")} testID="coach-item" style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>{body}</Pressable>
+    <Pressable onPress={() => onOpenExercise(exerciseId)} accessibilityRole="button" accessibilityLabel={[title, value, reason, period].filter(Boolean).join(". ")} testID="coach-item" style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>{body}</Pressable>
   ) : (
     <View style={style} testID="coach-item">{body}</View>
   );

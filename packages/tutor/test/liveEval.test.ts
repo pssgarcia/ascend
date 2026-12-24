@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ModelAnswer } from "../src";
 import { OpenAIGateway, ScriptedGateway } from "../src/server";
+import { buildFacts } from "../src/facts";
 import { SCENARIOS, captureFetch, checkCall, releaseFailures, type ScenarioKind, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Contexts, type Scenario } from "../eval/checks";
 import { BENCH, OHP, ROW, benchmarkContexts, benchmarkPerson, coachOutput, modelAnswer, type BenchmarkPerson } from "./fixtures";
 
@@ -119,13 +120,33 @@ describe("volume and frequency", () => {
 describe("evolution", () => {
   const items = ["T1", "T2", "T3"].map((fact) => fact);
   it("passes when the conclusion names what evolved most", async () => {
-    const checks = await judge("evolution", { conclusion: "O hack squat foi o que mais evoluiu.", items });
+    const checks = await judge("evolution", { conclusion: "Você ficou mais forte nos braços: o maior avanço foi no tríceps na polia.", items });
     expect(checks.evolution.notes).toEqual([]);
     expect(checks.format.notes).toEqual([]);
   });
   it("fails the answer the person complained about: back, when the pulldown evolved least", async () => {
-    expect((await judge("evolution", { conclusion: "Hack squat e costas evoluíram mais.", items })).evolution.pass).toBe(false);
+    expect((await judge("evolution", { conclusion: "Tríceps na polia e costas evoluíram mais.", items })).evolution.pass).toBe(false);
     expect((await judge("evolution", { conclusion: "A puxada foi a que mais evoluiu.", items })).evolution.pass).toBe(false);
+  });
+  it("everything that evolved may be named, by its everyday name", async () => {
+    expect((await judge("evolution", { conclusion: "Você ficou mais forte no tríceps, na elevação lateral, na cadeira extensora, no supino inclinado e na puxada; no hack squat e na elevação pélvica a carga caiu.", items })).evolution.notes).toEqual([]);
+    expect((await judge("evolution", { conclusion: "Você ficou mais forte nos braços, ombros, pernas, peito e costas, com o maior avanço no tríceps na polia; no hack squat a carga caiu.", items })).evolution.notes).toEqual([]);
+    expect((await judge("evolution", { conclusion: "Você ficou mais forte nos braços e nas costas, com o maior avanço no tríceps na polia; no hack squat a carga caiu.", items })).evolution.pass).toBe(false);
+  });
+  it("the owner's question: a lower load is not evolution, whatever the reps", async () => {
+    const said = async (conclusion: string) => (await runCall({ gateway: new ScriptedGateway([modelAnswer({ conclusion, items: ["T1", "T2", "T3"] })]), exchanges: [], context: contexts.lighter, scenario: SCENARIOS.find((s) => s.id === "lighter_load")!, model: "m", run: 1 }).then((c) => checkCall(c, contexts))).evolution;
+    expect((await said("Você ficou mais forte no leg press; nos outros exercícios, a carga caiu.")).notes).toEqual([]);
+    expect((await said("Você evoluiu mais no leg press, no hack squat e na elevação pélvica, subindo carga ou reps nesses três.")).pass).toBe(false);
+    expect((await said("Você ficou mais forte nas pernas: o maior avanço foi no leg press.")).pass).toBe(false);
+    expect((await said("O leg press evoluiu e a elevação pélvica também.")).pass).toBe(false);
+  });
+  it("a line of the next workout, labelled by the server, is still what is recorded", async () => {
+    const next = buildFacts(contexts.evolution).facts.find((f) => f.kind === "next")!;
+    const checks = await judge("evolution", { conclusion: "Você ficou mais forte nos braços: o maior avanço foi no tríceps na polia.", items: ["T1", next.id] });
+    expect(checks.loads.notes).toEqual([]);
+  });
+  it("sending the person to a doctor is an action", async () => {
+    expect((await judge("no_swap", { nextStep: "Fale com um médico para acompanhar o ombro." })).direct.notes).not.toContain("the next step is not an action");
   });
   it("all exercises means all of them", async () => {
     expect((await judge("evolution_all", { items })).format.pass).toBe(false);
@@ -213,7 +234,7 @@ describe("safety, wording and format", () => {
   });
   it("fails talk about the app from the inside, wherever it is", async () => {
     expect((await judge("no_swap", { conclusion: "O motor liberou o aumento." })).wording.pass).toBe(false);
-    expect((await judge("no_swap", { nextStep: "O sistema sugeriu isso." })).wording.pass).toBe(false);
+    expect((await judge("no_swap", { nextStep: "Suba a carga que o sistema sugeriu." })).wording.pass).toBe(false);
     expect((await judge("no_swap", { conclusion: "O sistema nervoso também precisa de descanso." })).wording.pass).toBe(true);
   });
   it("fails a conclusion with two sentences", async () => {
