@@ -6,7 +6,7 @@ import { AppProvider } from "../src/core/AppProvider";
 import { CloudProvider, useCloud } from "../src/core/CloudProvider";
 import { createRuntime } from "../src/core/runtime";
 import { SessionProvider } from "../src/core/SessionProvider";
-import { parseOAuthReturn } from "../src/lib/oauthLink";
+import { googleSignInUrl, parseOAuthReturn } from "../src/lib/oauthLink";
 import { AccountGate } from "../src/screens/AccountGate";
 import AuthCallback from "../src/screens/AuthCallback";
 import { mockRouter } from "./harness";
@@ -33,6 +33,12 @@ jest.mock("../src/core/cloud", () => ({
       },
       setSession: async (tokens: { access_token: string; refresh_token: string }) => {
         mockAuth.calls.push(["setSession", tokens]);
+        mockAuth.user = { id: "user-g", email: "g@example.com" };
+        mockAuth.listener?.("SIGNED_IN", { user: mockAuth.user });
+        return { data: {}, error: null };
+      },
+      signInWithIdToken: async (args: unknown) => {
+        mockAuth.calls.push(["signInWithIdToken", args]);
         mockAuth.user = { id: "user-g", email: "g@example.com" };
         mockAuth.listener?.("SIGNED_IN", { user: mockAuth.user });
         return { data: {}, error: null };
@@ -102,8 +108,35 @@ describe("parseOAuthReturn", () => {
     expect(parseOAuthReturn("ascend://auth-callback#access_token=a&refresh_token=r&expires_in=3600")).toEqual({ kind: "session", accessToken: "a", refreshToken: "r" });
     expect(parseOAuthReturn("https://x.app/auth-callback?error=access_denied&error_description=The+user+denied")).toEqual({ kind: "error", message: "The user denied" });
     expect(parseOAuthReturn("https://x.app/auth-callback#error=server_error")).toEqual({ kind: "error", message: "server_error" });
+    expect(parseOAuthReturn("https://x.app/auth-callback#id_token=h.p.s&authuser=0")).toEqual({ kind: "google", idToken: "h.p.s" });
     expect(parseOAuthReturn("https://x.app/auth-callback")).toEqual({ kind: "none" });
     expect(parseOAuthReturn(null)).toEqual({ kind: "none" });
+  });
+});
+
+describe("going to Google directly (#141)", () => {
+  it("asks Google to come back to our own domain with an ID token", () => {
+    const url = new URL(googleSignInUrl("hashed"));
+    expect(url.origin).toBe("https://accounts.google.com");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ redirect_uri: "https://ascendlift.app/auth-callback", response_type: "id_token", nonce: "hashed", prompt: "select_account" });
+  });
+
+  it("opens the session with the nonce kept on this device, once", async () => {
+    mockPathname.current = "/auth-callback";
+    mockKv.set("google-nonce", "raw");
+    mockLinking.url = "https://x.app/auth-callback#id_token=h.p.s";
+    await mount(<AuthCallback />);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/"));
+    expect(mockAuth.calls).toEqual([["signInWithIdToken", { provider: "google", token: "h.p.s", nonce: "raw" }]]);
+    expect(mockKv.get("google-nonce")).toBe("");
+  });
+
+  it("refuses a token for a sign-in this device did not start", async () => {
+    mockPathname.current = "/auth-callback";
+    mockLinking.url = "https://x.app/auth-callback#id_token=h.p.s";
+    await mount(<AuthCallback />);
+    expect(await screen.findByTestId("oauth-error")).toBeTruthy();
+    expect(mockAuth.calls).toEqual([]);
   });
 });
 

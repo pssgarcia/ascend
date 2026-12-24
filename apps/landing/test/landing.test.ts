@@ -108,6 +108,12 @@ describe("Vercel serves the pages at their links (landing.md L11, L24)", () => {
     expect(config.redirects).toContainEqual({ source: "/t/:token", destination: `${app}/t/:token`, permanent: false });
   });
 
+  it("sends Google's sign-in on to the app's callback (sync.md Y16)", () => {
+    const config = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { redirects: unknown };
+    const app = readFileSync(resolve(__dirname, "../../mobile/src/core/publicBaseUrl.ts"), "utf8").match(/"(https:[^"]+)"/)![1];
+    expect(config.redirects).toContainEqual({ source: "/auth-callback", destination: `${app}/auth-callback`, permanent: false });
+  });
+
   it("sends visitors from Instagram, and nobody else, from / to /instagram (L11)", () => {
     type Redirect = { source: string; destination: string; permanent: boolean; has?: { key: string; value: string }[] };
     const { redirects } = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { redirects: Redirect[] };
