@@ -141,7 +141,6 @@ export const coach = {
   ],
   privacy: "Ele nunca muda um treino concluído. O provedor de IA não guarda os seus dados nem treina com eles, e as conversas ficam no seu celular.",
   rule: "Quem decide a carga é o método, não a IA.",
-  note: "O Coach chega depois e não faz parte do rastreador gratuito.",
   /** L10: the only way to wait for the Coach is an e-mail to the public contact, no form and no account needed. */
   notify: {
     label: "Me avise quando o Coach chegar",

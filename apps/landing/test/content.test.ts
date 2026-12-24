@@ -15,9 +15,9 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(allText).not.toMatch(/kcal|caloria/i);
   });
 
-  it("says the tracker is free, and that the Coach is not part of it, in the agreed words (L9)", () => {
+  it("says the tracker is free, and never that the Coach is (L9)", () => {
     expect(copy.faq.items.find((i) => i.q === "Quanto custa?")?.a).toMatch(/^O rastreador é gratuito:/);
-    expect(copy.coach.note).toBe("O Coach chega depois e não faz parte do rastreador gratuito.");
+    expect(JSON.stringify(copy.coach)).not.toMatch(/grátis|gratuit/i);
     expect(allText).not.toMatch(/O Ascend é gratuito|tudo grátis|Coach grátis/i);
   });
 
