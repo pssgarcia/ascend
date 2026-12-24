@@ -167,19 +167,22 @@ const dietCaption: Record<string, string> = {
         <p class="rule">{coach.rule}</p>
         <p class="text muted">{coach.lead}</p>
         <p class="note">{coach.note}</p>
-        <div class="coach-split">
-        <dl class="coach">
-          {
-            coach.items.map((item) => (
-              <div>
-                <dt>{item.title}</dt>
-                <dd class="muted">{item.body}</dd>
-              </div>
-            ))
-          }
-        </dl>
-        <Phone shot={coach.shot} sizes="(min-width: 900px) 320px, 80vw" class="coach-shot" />
+        <div class="row-shots-wrap" role="region" aria-label="Conversas com o Coach" tabindex="0">
+          <ul class="row-shots coach-shots">
+            {
+              coach.items.map((item) => (
+                <li>
+                  <div>
+                    <h3>{item.title}</h3>
+                    <p class="muted">{item.body}</p>
+                  </div>
+                  <Phone shot={item.shot} label={item.title} sizes="(min-width: 900px) 320px, 64vw" />
+                </li>
+              ))
+            }
+          </ul>
         </div>
+        <p class="text muted privacy">{coach.privacy}</p>
         <a class="btn btn-outline notify" href={mailtoHref(coach.notify.subject, coach.notify.body)} data-cta="coach-notify">
           {coach.notify.label}
         </a>
@@ -541,27 +544,30 @@ const dietCaption: Record<string, string> = {
     max-width: 22ch;
     margin-bottom: var(--space-lg);
   }
-  .coach-split {
-    margin: var(--space-xl) 0 var(--space-lg);
+  .next-step .row-shots-wrap {
+    margin-right: calc(-1 * clamp(24px, 4vw, 48px));
+  }
+  /* The texts share a row, so the phones start at the same height. */
+  .coach-shots {
+    grid-template-rows: auto auto;
+    /* Narrower than the block, so the next conversation shows at the edge. */
+    grid-auto-columns: min(64vw, 300px);
+  }
+  .coach-shots > li {
+    grid-row: span 2;
     display: grid;
-    gap: 40px;
+    grid-template-rows: subgrid;
+    row-gap: var(--space-lg);
   }
-  .coach {
-    margin: 0;
-    display: grid;
-  }
-  :global(.coach-shot) {
-    max-width: 320px;
-  }
-  .coach > div {
-    padding: var(--space-xl) 0;
-    border-top: 1px solid var(--color-border);
-  }
-  .coach dt {
+  .coach-shots h3 {
+    font-size: 1.0625rem;
     font-weight: 700;
   }
-  .coach dd {
+  .coach-shots li p {
     margin: var(--space-xs) 0 0;
+  }
+  .privacy {
+    margin-top: var(--space-xl);
   }
   .note {
     margin-top: var(--space-sm);
@@ -761,17 +767,18 @@ const dietCaption: Record<string, string> = {
     .ledger li:nth-child(4) {
       padding-left: 6rem;
     }
-    .coach-split {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
-      gap: 56px;
-      align-items: start;
-    }
     .row-shots-wrap {
       overflow: visible;
     }
     .row-shots {
       grid-auto-flow: row;
       grid-template-columns: repeat(4, 1fr);
+    }
+    .next-step .row-shots-wrap {
+      margin-right: 0;
+    }
+    .coach-shots {
+      grid-template-columns: repeat(3, 1fr);
     }
     .summit {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);

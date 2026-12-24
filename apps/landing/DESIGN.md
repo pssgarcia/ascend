@@ -267,9 +267,9 @@ fold. progression (`#como-funciona`) becomes three columns from 900px, each step
 than the last, all three screen stacks ending on one line. The benefits ledger indents each row 2rem further (0, 2, 4, 6rem) beside
 its screenshot. The summit bars sit left of the final title from 900px (1 : 1.4).
 
-At 900px and up the PDF and benefits sections split into text and a phone column up to 360px, the Coach terms
-sit beside a Coach phone up to 320px, and the diet screenshots sit in a row of four. Below 900px everything stacks and the diet row
-scrolls sideways with scroll snap.
+At 900px and up the PDF and benefits sections split into text and a phone column up to 360px, the three Coach
+conversations sit in a row of three and the diet screenshots in a row of four. Below 900px everything stacks and these two rows
+scroll sideways with scroll snap.
 
 Inside sections the spacing steps are the app's: 4, 8, 12, 16, 24 and 32px; larger structural gaps are 40px and 56px.
 
@@ -342,10 +342,9 @@ the value is a 12rem column aligned on the baseline and each row indents 2rem fu
 The step not built yet: a block with a 2px dashed Card Edge outline and a 4px dashed Progress Green top edge, padding
 clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line (800, clamp 1.25–1.5rem, so the section title
 stays the only headline), a muted intro, then the note that the Coach is outside the free tracker in 700 at body
-size, then a definition list of three 700 terms (reads your history and keeps your data, explains the next load,
-suggests a swap you confirm) with muted descriptions separated by hairlines, beside a real Coach conversation ("Quanto meus exercícios
-principais evoluíram nas últimas semanas?", a full phone up to 320px; from 900px the terms take one column and the screenshot sits
-to their right, below that it follows them).
+size, then three real Coach conversations, each a 700 term and a muted line (reads your history, points at what
+stalled, suggests a swap in the routine) over a full phone. The texts share a row, so the phones start level. Below
+900px the row scrolls sideways, 64vw a phone, with the next one showing at the edge. A muted line on privacy closes it.
 
 ### Summit bars
 Four decorative bars in the final band, bottom-aligned, 6px apart, up to 72px wide, at 25, 50, 75 and 100% of a 120px

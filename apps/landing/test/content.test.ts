@@ -40,6 +40,8 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(copy.coach.lead).toMatch(/^Um chat comum não conhece o seu histórico, a não ser que você conte\./);
     const coachText = JSON.stringify(copy.coach);
     expect(coachText).toMatch(/Você confirma./);
+    // "Aplicar" writes a new version of the routine: the page may not sell it as a change for one day.
+    expect(coachText).toContain("ela vale para a rotina, não só para o treino do dia");
     expect(coachText).not.toMatch(/disponível|já pode|hoje mesmo|decide a sua carga|sugere (uma |a )?carga|assinantes/i);
     expect(copy.coach.items.length).toBeGreaterThanOrEqual(3);
   });
