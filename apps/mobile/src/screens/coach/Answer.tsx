@@ -53,16 +53,16 @@ function AnswerItem({ item, first, onOpenExercise }: { item: Item; first: boolea
   const [before, after] = value.split(" → ");
   const body = (
     <>
-      <T v="small" color={colors.muted}>{title}</T>
+      <T style={{ fontWeight: "600", lineHeight: 22 }}>{title}</T>
       <T style={{ fontVariant: ["tabular-nums"], lineHeight: 22 }}>
         {after === undefined ? <T style={{ fontWeight: "600" }}>{value}</T> : (
           <>
-            <T color={colors.muted}>{`${before} → `}</T>
+            {`${before} → `}
             <T style={{ fontWeight: "700" }}>{after}</T>
           </>
         )}
       </T>
-      {reason ? <T v="small" color={colors.muted}>{reason}</T> : null}
+      {reason ? <T v="small">{reason}</T> : null}
       {period ? <T v="small" color={colors.muted}>{period}</T> : null}
     </>
   );
