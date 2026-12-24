@@ -54,6 +54,21 @@ file in the same PR. The reasons live in `docs/DECISIONS.md` (D25, D28, D29, D32
   equivalence tables read by position (columns or grids of cards, and chains written with "="). Repeated page footers
   are dropped, but never option labels, "choose one" groups or bare meal headings. The person reviews and edits
   everything before saving.
+- I8a Tables are read by position: columns titled meal, time, food, amount, household measure, substitutions, options
+  and remarks in any order (Portuguese or English), a meal merged beside its rows or written over them, wrapped cells,
+  and tables that go on to the next page. Food and amount become one item ("100 g de arroz branco (4 colheres)");
+  nutrient columns and totals are left out. Meals side by side are read one at a time.
+- I8b What the plan offers in place of a food (a substitutions column, "Substituições do arroz: ...", "ou" between two
+  foods) becomes a "choose one" group with that food first. "Ou" between complete lists, and "Outras opções:", make
+  options of the meal. A list of substitutions that does not say which food it replaces is kept as written.
+- I8c A plan with a menu per day (a week in columns or rows, "Dia 1", training and rest days) becomes one list of
+  meals: each meal has an option per day, named after it. Equal days share an option, and a meal that is the same every
+  day has none.
+- I8d Exchange lists after the meals ("Lista de substituições", foods grouped by kind) become equivalence tables.
+  Recipes after the meals and general advice among them ("Beba bastante água...") are not imported. A supplement written inside a meal goes to the supplements, with the meal
+  as its timing.
+- I8e Targets are the plan's own grams: a dose per kilo ("2 g/kg"), a percentage or a glass of water in a meal is not
+  a target, and a water range ("2,5 a 3 L") keeps its lower end.
 
 ## Backup
 

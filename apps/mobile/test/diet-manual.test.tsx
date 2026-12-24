@@ -6,7 +6,12 @@ import { mockParams, mockRouter, renderScreen, runtime } from "./harness";
 
 /** A one-page PDF with a simple font, written by hand (the extractor runs for real). */
 function tinyPdf(lines: string[]): Uint8Array {
-  const content = lines.map((l, i) => `BT /F1 12 Tf 72 ${760 - i * 20} Td (${l}) Tj ET`).join("\n");
+  return pdfOf(lines.map((l, i) => [l, 72, 760 - i * 20]));
+}
+
+/** The same with each text at its own place on the page. */
+function pdfOf(texts: Array<[text: string, x: number, y: number]>): Uint8Array {
+  const content = texts.map(([l, x, y]) => `BT /F1 12 Tf ${x} ${y} Td (${l}) Tj ET`).join("\n");
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -138,5 +143,19 @@ describe("Diet by hand", () => {
     const p = (await runtime().app.diet.active())!;
     expect(p.source).toBe("pdf");
     expect(p.meals[0]!.options).toEqual([{ label: "A", items: ["2 ovos", "1 maçã"] }]);
+  });
+
+  it("reads a table by the position of its columns", async () => {
+    const rows = [["Refeicao", "Alimento", "Quantidade"], ["Almoco", "Arroz", "150 g"], ["", "Frango", "120 g"], ["Jantar", "Omelete", "1 unidade"]];
+    mockPdf.bytes = pdfOf(rows.flatMap((r, i) => r.map((text, col): [string, number, number] => [text, [40, 160, 360][col]!, 760 - i * 30]).filter(([text]) => text)));
+    await renderScreen(<ImportDiet />);
+    await fireEvent.press(await screen.findByText("Choose PDF"));
+    await fireEvent.press(await screen.findByText("Save diet"));
+    await waitFor(async () => expect(await runtime().app.diet.active()).toBeTruthy());
+    const p = (await runtime().app.diet.active())!;
+    expect(p.meals.map((m) => [m.name, m.fixed])).toEqual([
+      ["Almoco", ["150 g de arroz", "120 g de frango"]],
+      ["Jantar", ["1 unidade de omelete"]],
+    ]);
   });
 });
