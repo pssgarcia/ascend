@@ -18,7 +18,8 @@ export type Shot =
   | "dieta-cru-cozido"
   | "coach-evolucao"
   | "coach-estagnou"
-  | "coach-troca";
+  | "coach-troca"
+  | "coach-inicio";
 
 /** What each screenshot shows, for its alt text (L25). */
 export const SHOT_ALT: Record<Shot, string> = {
@@ -43,7 +44,9 @@ export const SHOT_ALT: Record<Shot, string> = {
   "coach-estagnou":
     "Conversa com o Coach: à pergunta “Algum exercício meu estagnou?”, ele responde que sim e lista tríceps na polia, remada curvada, cadeira adutora e panturrilha, cada um com a última carga, a carga do próximo treino e o motivo, como “Foram 3 treinos seguidos com a mesma carga, sem evoluir”.",
   "coach-troca":
-    "Conversa com o Coach: à pergunta “O crucifixo máquina está ocupado. Pelo que eu troco?”, ele sugere o crucifixo reto com halteres e mostra um cartão com a troca na rotina Push e os botões “Dispensar” e “Aplicar”.",
+    "Conversa com o Coach: à pergunta “O crucifixo máquina está ocupado. Pelo que eu troco?”, ele sugere o crucifixo reto com halteres e mostra um cartão com os botões “Trocar só neste treino”, “Trocar na rotina” e “Dispensar”.",
+  "coach-inicio":
+    "Tela inicial do Coach, antes da primeira pergunta: “Como posso ajudar no seu treino?”, três perguntas sugeridas sobre os treinos da pessoa e o campo “Mensagem para o coach”.",
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",
 };
 
@@ -113,8 +116,13 @@ export const coach = {
   badge: "Em breve",
   title: "Coach de IA",
   lead: "Um chat comum não conhece o seu histórico, a não ser que você conte. O Coach responde a partir dos treinos que você registrou e explica o método do Ascend; não inventa carga.",
-  /** One screenshot per item: the question a person would ask, and the real answer. */
+  /** One screenshot per item: the empty screen first, then a question a person would ask and the real answer. */
   items: [
+    {
+      title: "Comece por uma pergunta",
+      body: "Escreva a sua ou toque em uma das sugestões.",
+      shot: "coach-inicio" as Shot,
+    },
     {
       title: "Lê o seu histórico de verdade",
       body: "O que evoluiu, com as cargas, as repetições e as datas dos seus treinos.",

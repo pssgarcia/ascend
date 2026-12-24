@@ -164,23 +164,27 @@ const dietCaption: Record<string, string> = {
 
     <Section id="coach" title={coach.title} badge={coach.badge}>
       <div class="next-step">
-        <p class="rule">{coach.rule}</p>
-        <p class="text muted">{coach.lead}</p>
-        <p class="note">{coach.note}</p>
-        <div class="row-shots-wrap" role="region" aria-label="Conversas com o Coach" tabindex="0">
-          <ul class="row-shots coach-shots">
-            {
-              coach.items.map((item) => (
-                <li>
-                  <div>
-                    <h3>{item.title}</h3>
-                    <p class="muted">{item.body}</p>
-                  </div>
-                  <Phone shot={item.shot} label={item.title} sizes="(min-width: 900px) 320px, 64vw" />
-                </li>
-              ))
-            }
-          </ul>
+        <div class="coach-grid">
+          <div class="coach-intro">
+            <p class="rule">{coach.rule}</p>
+            <p class="text muted">{coach.lead}</p>
+            <p class="note">{coach.note}</p>
+          </div>
+          <div class="row-shots-wrap" role="region" aria-label="Conversas com o Coach" tabindex="0">
+            <ul class="row-shots coach-shots">
+              {
+                coach.items.map((item) => (
+                  <li>
+                    <div>
+                      <h3>{item.title}</h3>
+                      <p class="muted">{item.body}</p>
+                    </div>
+                    <Phone shot={item.shot} label={item.title} sizes="(min-width: 900px) 320px, 64vw" />
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
         </div>
         <p class="text muted privacy">{coach.privacy}</p>
         <a class="btn btn-outline notify" href={mailtoHref(coach.notify.subject, coach.notify.body)} data-cta="coach-notify">
@@ -774,11 +778,23 @@ const dietCaption: Record<string, string> = {
       grid-auto-flow: row;
       grid-template-columns: repeat(4, 1fr);
     }
-    .next-step .row-shots-wrap {
-      margin-right: 0;
-    }
-    .coach-shots {
+    /* One grid of three columns: the intro and the empty screen share the first row, the conversations the second. */
+    .coach-grid {
+      display: grid;
       grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-lg);
+    }
+    .next-step .row-shots-wrap,
+    .coach-shots {
+      display: contents;
+    }
+    .coach-intro {
+      grid-column: span 2;
+      grid-row: span 2;
+      align-self: center;
+    }
+    .coach-shots > li:not(:first-child) {
+      margin-top: 40px;
     }
     .summit {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);

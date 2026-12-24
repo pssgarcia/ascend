@@ -342,8 +342,9 @@ the value is a 12rem column aligned on the baseline and each row indents 2rem fu
 The step not built yet: a block with a 2px dashed Card Edge outline and a 4px dashed Progress Green top edge, padding
 clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line (800, clamp 1.25–1.5rem, so the section title
 stays the only headline), a muted intro, then the note that the Coach is outside the free tracker in 700 at body
-size, then three real Coach conversations, each a 700 term and a muted line (reads your history, points at what
-stalled, suggests a swap) over a full phone. The texts share a row, so the phones start level. Below
+size, then the empty Coach screen and three real conversations, each a 700 term and a muted line (reads your history, points at what
+stalled, suggests a swap) over a full phone. From 900px the intro takes two of three columns with the empty
+screen in the third, and the conversations fill the row below. The texts share a row, so the phones start level. Below
 900px the row scrolls sideways, 64vw a phone, with the next one showing at the edge. A muted line on privacy closes it.
 
 ### Summit bars
