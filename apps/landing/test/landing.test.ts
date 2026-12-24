@@ -105,6 +105,18 @@ describe("Vercel serves the pages at their links (landing.md L11, L24)", () => {
   it("sends the link of a shared workout on to the app (pro.md 2.6)", () => {
     const config = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { redirects: unknown };
     const app = readFileSync(resolve(__dirname, "../../mobile/src/core/publicBaseUrl.ts"), "utf8").match(/"(https:[^"]+)"/)![1];
-    expect(config.redirects).toEqual([{ source: "/t/:token", destination: `${app}/t/:token`, permanent: false }]);
+    expect(config.redirects).toContainEqual({ source: "/t/:token", destination: `${app}/t/:token`, permanent: false });
+  });
+
+  it("sends visitors from Instagram, and nobody else, from / to /instagram (L11)", () => {
+    type Redirect = { source: string; destination: string; permanent: boolean; has?: { key: string; value: string }[] };
+    const { redirects } = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { redirects: Redirect[] };
+    const rules = redirects.filter((r) => r.source === "/");
+    const caught = (headers: Record<string, string>) => rules.some((r) => r.has!.every((h) => new RegExp(`^${h.value}$`).test(headers[h.key] ?? "")));
+    expect(rules.every((r) => r.destination === "/instagram" && !r.permanent && r.has?.length === 1)).toBe(true);
+    expect(caught({ "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/23B85 Instagram 400.0.0.1 (iPhone17,1)" })).toBe(true);
+    expect(caught({ "user-agent": "Mozilla/5.0 Chrome/143.0", referer: "https://l.instagram.com/?u=x" })).toBe(true);
+    expect(caught({ "user-agent": "Mozilla/5.0 Chrome/143.0", referer: "https://notinstagram.com/" })).toBe(false);
+    expect(caught({ "user-agent": "Mozilla/5.0 Chrome/143.0" })).toBe(false);
   });
 });
