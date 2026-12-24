@@ -1,0 +1,16 @@
+{
+  "name": "@ascend/videos",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node src/render.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ascend/brand": "*",
+    "@expo-google-fonts/manrope": "^0.4.2",
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}
