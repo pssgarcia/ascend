@@ -343,7 +343,7 @@ The step not built yet: a block with a 2px dashed Card Edge outline and a 4px da
 clamp(24px, 4vw, 48px), no fill and no corner. Inside: the Rule line (800, clamp 1.25–1.5rem, so the section title
 stays the only headline), a muted intro, then the note that the Coach is outside the free tracker in 700 at body
 size, then three real Coach conversations, each a 700 term and a muted line (reads your history, points at what
-stalled, suggests a swap in the routine) over a full phone. The texts share a row, so the phones start level. Below
+stalled, suggests a swap) over a full phone. The texts share a row, so the phones start level. Below
 900px the row scrolls sideways, 64vw a phone, with the next one showing at the edge. A muted line on privacy closes it.
 
 ### Summit bars

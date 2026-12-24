@@ -72,7 +72,7 @@ Milestone: "Landing page" (#7).
   mentions pain or missing equipment, and the person confirms it; every claim rests on the person's own data and it
   never changes a completed workout; training data goes only to a provider that keeps none and does not train on it,
   and conversations stay on the phone. It shows three real conversations side by side, each under one short text: what
-  evolved, what stalled and a swap, whose text says it changes the routine and not only that day's workout. It leads with the rule that the
+  evolved, what stalled and a swap, whose text says the person chooses between that day's workout and the routine (`coach.md` AI4). It leads with the rule that the
   method decides the load, not the AI (D95), then with what sets it apart from a general chat: that one does not know the
   person's history unless they tell it. It names no other product. It
   never says the Coach is available today or that it decides or suggests loads.

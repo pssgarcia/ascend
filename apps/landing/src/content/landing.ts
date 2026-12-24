@@ -126,8 +126,8 @@ export const coach = {
       shot: "coach-estagnou" as Shot,
     },
     {
-      title: "Sugere uma troca na rotina",
-      body: "Mesmo músculo, com o seu equipamento. Você confirma, e ela vale para a rotina, não só para o treino do dia.",
+      title: "Sugere uma troca quando você precisa",
+      body: "Mesmo músculo, com o seu equipamento. Você confirma e escolhe: só no treino de hoje ou na rotina.",
       shot: "coach-troca" as Shot,
     },
   ],
