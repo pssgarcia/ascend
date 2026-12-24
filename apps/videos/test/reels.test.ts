@@ -9,7 +9,7 @@ describe.each(names)("reel %s", (name) => {
   it("draws every frame with real numbers and keeps the sounds inside the video", async () => {
     const reel = (await import(`../src/reels/${name}.ts`)) as Reel;
     for (let i = 0; i < reel.duration * 30; i++) {
-      const svg = reel.frame(i / 30);
+      const svg = reel.frame(i / 30).replace(/data:image[^"]+/g, "");
       expect(svg.length, `frame ${i}`).toBeGreaterThan(0);
       expect(svg, `frame ${i}`).not.toMatch(/NaN|undefined|Infinity/);
     }

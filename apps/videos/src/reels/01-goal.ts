@@ -1,10 +1,11 @@
 import { palettes } from "@ascend/brand";
 import type { Cue } from "../audio.ts";
+import { asset } from "../asset.ts";
 import { BODY, mascot, type Pose } from "../mascot.ts";
 import { HEIGHT, WIDTH, clamp, during, easeIn, easeOut, group, mix, overshoot, polyline, rect, text, words } from "../svg.ts";
 
 /** Length of the "what to do today" scene; the scenes after it are timed as if it were not there. */
-const PLAN = 4;
+const PLAN = 5;
 export const duration = 21 + PLAN;
 
 const c = palettes.dark;
@@ -89,37 +90,47 @@ function remembers(t: number): string {
   );
 }
 
-const TODAY = [
-  { at: 9.75, exercise: "Supino reto", todo: "1 rep a mais", last: "último: 80 kg × 8" },
-  { at: 10.25, exercise: "Agachamento", todo: "Hora de subir: 102,5 kg", last: "último: 100 kg × 10" },
-  { at: 10.75, exercise: "Remada curvada", todo: "1 rep a mais", last: "último: 60 kg × 9" },
-];
+/** The app's own workout screen, 360 points wide (assets/workout.png; see the README). */
+const SCREEN = { width: 360, height: 1290, href: asset("workout.png") };
+const VIEW = { x: 60, y: 640, width: 960, height: 880 };
+const SCALE = VIEW.width / SCREEN.width;
 
-/** 9 to 13 s: what to do today, exercise by exercise; the bench press stays for the next scene. */
+type Spot = { x: number; y: number; width: number; height: number };
+/** Points of the screen the scene stops on. */
+const RAISE: Spot = { x: 10, y: 373, width: 340, height: 122 };
+const GOAL: Spot = { x: 10, y: 929, width: 340, height: 38 };
+const NINES: Spot = { x: 218, y: 1043, width: 80, height: 180 };
+
+/** 9 to 14 s: what to do today, on the real screen: time to go up on the squat, one more rep on the bench press. */
 function plan(t: number): string {
   const wipe = easeOut((t - 9) / 0.5);
-  const focus = during(t, 12.45, 12.7);
-  const leave = easeIn((t - 12.8) / 0.2);
-  const cards = TODAY.map(({ at, exercise, todo, last }, i) => {
-    const shown = easeOut((t - at) / 0.35);
-    const press = i === 0 ? 1 + focus * 0.06 : 1;
-    const opacity = clamp((t - at) / 0.15) * (i === 0 ? 1 - leave : 1 - focus * 0.75 - leave * 0.25);
-    return group(
-      `translate(${MID} ${800 + i * 236 + (1 - shown) * 90}) scale(${press})`,
-      rect(-440, -102, 880, 204, 44, c.accentInk) +
-        text(-390, -36, exercise, { size: 38, color: c.muted, weight: 600, anchor: "start" }) +
-        text(390, -36, last, { size: 34, color: c.muted, weight: 600, anchor: "end" }) +
-        text(-390, 52, todo, { size: 62, color: c.accent, anchor: "start" }) +
-        polyline([[345, 58], [345, 12]], c.accent, 10) + polyline([[325, 30], [345, 10], [365, 30]], c.accent, 10),
-      opacity,
-    );
-  }).join("");
+  const rise = easeOut((t - 9.45) / 0.5);
+  const leave = easeIn((t - 13.75) / 0.25);
+  const scroll = 165 + 97 * during(t, 9.8, 10.2) + 558 * during(t, 11.6, 12.05) + 85 * during(t, 12.9, 13.15);
+  const spots: [Spot, number, number][] = [[RAISE, 10.25, 11.55], [GOAL, 12.05, 12.95], [NINES, 13.1, 14.2]];
+  const image = `<image href="${SCREEN.href}" width="${SCREEN.width}" height="${SCREEN.height}"/>`;
+  let focus = "";
+  for (const [{ x, y, width, height }, from, to] of spots) {
+    const on = clamp((t - from) / 0.15) * clamp((to - t) / 0.12);
+    if (on <= 0) continue;
+    const grow = mix(5, 0, easeOut((t - from) / 0.3));
+    focus +=
+      `<path fill-rule="evenodd" d="M0 0 H${SCREEN.width} V${SCREEN.height} H0 Z M${x} ${y} v${height} h${width} v${-height} Z" fill="${c.bg}" opacity="${on * 0.55}"/>` +
+      `<rect x="${x - grow}" y="${y - grow}" width="${width + grow * 2}" height="${height + grow * 2}" rx="10" fill="none" stroke="${c.accent}" stroke-width="3" opacity="${on}"/>`;
+  }
   return (
     (wipe < 1 ? remembers(8.999) : "") +
     `<circle cx="${MID}" cy="1380" r="${wipe * 1750}" fill="${c.accent}"/>` +
-    words(t, 430, "E te diz", 9.15, 13, headline(c.accentInk, 116)) +
-    words(t, 560, "o que fazer hoje.", 9.3, 13, headline(c.accentInk, 116)) +
-    cards
+    words(t, 420, "E te diz", 9.15, 14, headline(c.accentInk, 116)) +
+    words(t, 550, "o que fazer hoje.", 9.3, 14, headline(c.accentInk, 116)) +
+    (rise <= 0
+      ? ""
+      : group(
+          `translate(0 ${(1 - rise) * 1300 + leave * 1300})`,
+          rect(VIEW.x - 14, VIEW.y - 14, VIEW.width + 28, VIEW.height + 28, 62, c.accentInk) +
+            `<defs><clipPath id="screen"><rect x="${VIEW.x}" y="${VIEW.y}" width="${VIEW.width}" height="${VIEW.height}" rx="48"/></clipPath></defs>` +
+            `<g clip-path="url(#screen)"><g transform="translate(${VIEW.x} ${VIEW.y - scroll * SCALE}) scale(${SCALE})">${image}${focus}</g></g>`,
+        ))
   );
 }
 
@@ -302,7 +313,10 @@ export const sounds: Cue[] = [
   ...reelTicks(),
   ...beat(),
   ...story.map((cue) => (cue.at < 9 ? cue : { ...cue, at: cue.at + PLAN })),
-  ...TODAY.map(({ at }, i) => ({ at, sound: "clank" as const, gain: 0.4, pitch: 1.2 + i * 0.12 })),
-  { at: 12.45, sound: "pop", gain: 0.4 },
-  { at: 12.8, sound: "whoosh", gain: 0.5 },
+  { at: 9.45, sound: "whoosh", gain: 0.5 },
+  { at: 10.25, sound: "clank", gain: 0.45, pitch: 1.2 },
+  { at: 11.6, sound: "whoosh", gain: 0.4 },
+  { at: 12.05, sound: "clank", gain: 0.45, pitch: 1.35 },
+  { at: 13.1, sound: "pop", gain: 0.5 },
+  { at: 13.7, sound: "whoosh", gain: 0.5 },
 ];
