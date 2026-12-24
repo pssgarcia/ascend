@@ -49,7 +49,8 @@ order by ord;
 -- New accounts per week
 -- select date_trunc('week', created_at at time zone 'America/Sao_Paulo')::date as week, count(*) from auth.users group by 1 order by 1 desc;
 
--- New accounts per week and sign-up source ("landing" = created from the landing's button, #145; "workout" = from a shared
+-- New accounts per week and sign-up source ("landing" = created from the landing's button, #145; "instagram" = from the
+-- link in the Instagram bio, #209; "workout" = from a shared
 -- workout's link, #72; empty = elsewhere)
 -- select date_trunc('week', created_at at time zone 'America/Sao_Paulo')::date as week,
 --   coalesce(raw_user_meta_data->>'signup_source', '') as source, count(*)

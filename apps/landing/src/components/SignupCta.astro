@@ -1,15 +1,16 @@
 ---
 import { hero } from "../content/landing";
-import { signupHref } from "../lib/links";
+import { signupHref, type Source } from "../lib/links";
 
 interface Props {
   place: "hero" | "how" | "pdf" | "final";
+  from: Source;
 }
-const { place } = Astro.props;
+const { place, from } = Astro.props;
 ---
 
 <div class="cta">
-  <a class="btn btn-primary btn-large" href={signupHref()} data-cta="signup" data-place={place}>{hero.cta}</a>
+  <a class="btn btn-primary btn-large" href={signupHref(from)} data-cta="signup" data-place={place}>{hero.cta}</a>
 </div>
 
 <style>

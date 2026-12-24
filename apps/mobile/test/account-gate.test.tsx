@@ -195,6 +195,14 @@ describe("account gate addresses (#145)", () => {
     expect(mockRouter.replace).toHaveBeenCalledWith("/");
   });
 
+  it("records Instagram as the source of an account created from the link in its bio", async () => {
+    mockPathname.current = "/signup";
+    mockParams.current = { from: "instagram" };
+    await mount(withData);
+    await signUp();
+    expect(mockAuth.signUpOptions?.data).toMatchObject({ signup_source: "instagram" });
+  });
+
   it("records no source without the landing parameter, or with an unknown one", async () => {
     mockPathname.current = "/signup";
     mockParams.current = { from: "elsewhere" };

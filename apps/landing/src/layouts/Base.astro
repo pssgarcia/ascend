@@ -13,9 +13,11 @@ interface Props {
   description: string;
   /** The 404 page has no address of its own to point search engines at. */
   canonical?: boolean;
+  /** The public address of the page, when it also answers on another one. */
+  path?: string;
 }
-const { title, description, canonical = true } = Astro.props;
-const url = canonicalUrl(Astro.url.pathname);
+const { title, description, canonical = true, path = Astro.url.pathname } = Astro.props;
+const url = canonicalUrl(path);
 const image = new URL("/og.png", SITE_ORIGIN).href;
 ---
 

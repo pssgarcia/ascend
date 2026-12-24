@@ -22,8 +22,13 @@ describe("landing tokens (landing.md L18)", () => {
 
 describe("account buttons (landing.md L17)", () => {
   it("open the account gate on the matching form, tagged as coming from the landing", () => {
-    expect(signupHref("https://app.example")).toBe("https://app.example/signup?from=landing");
-    expect(loginHref("https://app.example")).toBe("https://app.example/login?from=landing");
+    expect(signupHref("landing", "https://app.example")).toBe("https://app.example/signup?from=landing");
+    expect(loginHref("landing", "https://app.example")).toBe("https://app.example/login?from=landing");
+  });
+
+  it("are tagged as coming from Instagram on the page of the bio link (L11, L22)", () => {
+    expect(signupHref("instagram", "https://app.example")).toBe("https://app.example/signup?from=instagram");
+    expect(readFileSync(resolve(__dirname, "../src/pages/instagram.astro"), "utf8")).toContain('<Home from="instagram" />');
   });
 });
 
