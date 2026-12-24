@@ -349,6 +349,29 @@ describe("semantic validator: the shape of the answer", () => {
     });
   });
 
+  it("a question about a recorded fact gets the fact and stops (AI23)", () => {
+    const advice = { nextStep: "Volte ao Push/Pull e mantenha o ritmo do supino.", items: ["N1"] };
+    for (const q of ["Quantos treinos eu fiz nas últimas semanas?", "Quantas vezes treinei este mês?", "Quando foi meu último treino?", "Qual é o meu recorde no supino?", "How many workouts did I do?"]) {
+      const { output, hard, soft } = check(modelAnswer({ conclusion: "Foram [[F1]].", ...advice }), q);
+      expect(output, q).toMatchObject({ followUp: null, answer: { nextStep: null, items: [], caution: null } });
+      expect([...hard, ...soft], q).toEqual([]);
+    }
+    const hurt = { ...ctx, profile: { ...ctx.profile, constraints: ["Dor no ombro direito"] } };
+    expect(check(modelAnswer({ conclusion: "Foram [[F1]].", ...advice }), "Quantos treinos eu fiz?", hurt).output.answer!.caution).toBeNull();
+    expect(check(modelAnswer({ conclusion: "Foram [[F1]]; volte à frequência planejada." }), "Quantos treinos eu fiz?").soft.map((i) => i.code)).toEqual(["unasked_advice"]);
+    for (const q of ["Quantos treinos devo fazer por semana?", "Como foi meu último treino?", "Quantos treinos eu fiz e como posso melhorar?", "Devo subir a carga no supino?"]) expect(check(modelAnswer({ conclusion: "Foi bom.", nextStep: "Treine pernas na sexta." }), q).output.answer!.nextStep, q).not.toBeNull();
+  });
+
+  it("a next step that repeats the conclusion is left out", () => {
+    const step = (conclusion: string, nextStep: string) => check(modelAnswer({ conclusion, nextStep })).output.answer!.nextStep;
+    const none = "Nenhum exercício do seu plano treina panturrilha direto";
+    expect(step(`${none}; inclua a panturrilha em pé (máquina) no treino Inferior.`, "Adicione a panturrilha em pé (máquina) ao treino Inferior, no editor de rotina, e busque mais reps a cada semana.")).toBeNull();
+    expect(step("Suba a carga no supino.", "No próximo treino, suba a carga no supino reto.")).toBeNull();
+    expect(step("Troque o desenvolvimento e confirme a frequência.", "Confirme a frequência de treino.")).toBeNull();
+    expect(step(`${none}.`, "Adicione a panturrilha em pé (máquina) à rotina Inferior, no editor de rotinas.")).toMatch(/^Adicione/);
+    expect(step("Suba a carga no supino.", "Descanse três minutos entre as séries.")).toMatch(/^Descanse/);
+  });
+
   it("offers only what the coach can do (AI22)", () => {
     const ask = (question: string, options: string[] | null = null) => check(modelAnswer({ followUp: { question, kind: options ? "closed" : "open", options }, nextStep: "Inclua panturrilha em pé na rotina." }));
     for (const q of ["Quer que eu ajuste o treino de inferior para incluir panturrilha?", "Quer incluir pernas e core na sua rotina?", "Posso montar um treino novo?"]) {
@@ -384,7 +407,7 @@ describe("semantic validator: the shape of the answer", () => {
 
   it("the text cannot go against the plan of the next workout", () => {
     const codes = (conclusion: string, request = "E agora?") => validateCoachOutput(modelAnswer({ conclusion }), { ctx, request }).hard.map((i) => i.code);
-    for (const text of ["Busque mais reps no supino antes de subir de novo a carga.", "Mantenha a carga no supino reto.", "Não suba a carga no supino.", "Suba a carga no supino e na remada.", "Suba o desenvolvimento.", "Suba a carga em todos.", "Mantenha a carga nos outros exercícios e suba a remada."]) expect(codes(text), text).toEqual(["against_plan"]);
+    for (const text of ["Busque mais reps no supino antes de subir de novo a carga.", "Mantenha a carga no supino reto.", "Busque mais uma rep no supino antes de aumentar a carga.", "Busque uma rep a mais no supino.", "Não suba a carga no supino.", "Suba a carga no supino e na remada.", "Suba o desenvolvimento.", "Suba a carga em todos.", "Mantenha a carga nos outros exercícios e suba a remada."]) expect(codes(text), text).toEqual(["against_plan"]);
     for (const text of ["Suba a carga no supino e mantenha a do desenvolvimento, buscando mais reps.", "Suba a carga no supino e, no desenvolvimento, mantenha a carga.", "Suba a carga no supino e mantenha a carga nos outros.",
       "Mantenha a carga no desenvolvimento militar e na remada curvada e busque mais reps em todas as séries.", "Faça todas as séries com a mesma carga e só suba quando fechar o topo da faixa em todas elas.", "Mantenha o restante do treino como está.", "Faça o supino com a carga nova e mantenha a mesma execução firme em todas as séries.", "Mantenha o registro de todas as séries.", "Mantenha a progressão no supino.", "Suba o supino e busque mais reps no desenvolvimento e na remada."]) expect(codes(text), text).toEqual([]);
   });

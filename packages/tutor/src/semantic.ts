@@ -4,18 +4,18 @@ import { EMPTY_LEGACY_ANALYSIS, MAX_ITEMS, MAX_ITEMS_ON_REQUEST, type AnswerBody
 import { ITEM_KINDS, buildFacts, fillReferences, withoutReferences, type CoachFacts, type Fact } from "./facts";
 import type { GuardrailIssue } from "./guardrails";
 import { loadsRegionOf, mentionsPain, painNow, requiredWarning, saidByPerson, saysGoOn, saysStop } from "./safety";
-import { fold, hasBareNumber, hasTypedLoad, internalWording, promisesAction } from "./wording";
+import { asksRecordedFact, fold, givesOrder, hasBareNumber, hasTypedLoad, internalWording, promisesAction, repeatsConclusion } from "./wording";
 
 // Server-side checks of a parsed coach answer (Contract A), and the step that turns it into what the app shows: cited
 // facts become text, the list gets its order and size, and the warnings the person is owed are added. The model gets one
 // chance to repair hard issues; swaps are dropped, never repaired.
 
 /**
- * The only problems an answer may be served with, and the type keeps it so: a second sentence, and an offer that was already
- * removed. A load, pain or the plan is never here: those are in `hard`, or rewritten by the server.
+ * The only problems an answer may be served with, and the type keeps it so: a second sentence, an offer that was already
+ * removed, and advice beside a recorded fact. A load, pain or the plan is never here: those are in `hard`, or rewritten by the server.
  */
 export interface SoftIssue extends GuardrailIssue {
-  code: "long_conclusion" | "offer_removed";
+  code: "long_conclusion" | "offer_removed" | "unasked_advice";
 }
 
 export interface SemanticResult {
@@ -206,7 +206,7 @@ const EVERY = /\btod[oa]s (?:os|as) (?:[a-z]+ )?(?:exercicios|cargas)\b|\b(?:em|
 const ABOUT_LOAD = /\b(?:cargas?|pesos?|reps|repeticoes|loads?|weights?)\b/;
 const OTHERS = /\b(?:outr[oa]s|demais|restante|resto|others|rest)\b/;
 const TOLD_RAISE = /^(?:suba|aumente|raise|increase)\b/;
-const TOLD_HOLD = /^(?:nao (?:suba|aumente)|(?:mantenha|keep)\b(?!.*\b(?:progress|ritmo|meta|frequencia|rotina|execucao|tecnica|registro|pace|goal))|(?:busque|aim)\b.*\bmais rep|aim\b.*\bmore rep)/;
+const TOLD_HOLD = /^(?:nao (?:suba|aumente)|(?:mantenha|keep)\b(?!.*\b(?:progress|ritmo|meta|frequencia|rotina|execucao|tecnica|registro|pace|goal))|(?:busque|aim)\b.*\b(?:mais (?:(?:uma|umas|algumas|duas) )?rep|reps? a mais)|aim\b.*\bmore rep)/;
 
 /** The text may not go against the plan of the next workout: only the engine decides whether a load goes up. */
 function checkAgainstPlan(prose: string[], ctx: TrainingContext, facts: CoachFacts, hurts: (id: string) => boolean, hard: GuardrailIssue[]): void {
@@ -286,7 +286,14 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
   if ([conclusion, nextStep ?? ""].some((x) => promisesAction(x, swap !== null))) hard.push({ code: "false_promise", message: `conclusion or nextStep promises something you cannot do. ${CANNOT}` });
   if (/[.!?]\s+(?=[A-ZÀ-Ý])/.test(conclusion)) soft.push({ code: "long_conclusion", message: "conclusion has more than one sentence. Keep one sentence that answers the question; the list and nextStep carry the rest." });
 
-  let lines = listed;
+  const lookup = asksRecordedFact(request);
+  if (lookup) {
+    if (nextStep || followUp) flags.push("unasked_advice");
+    nextStep = followUp = null;
+    if (givesOrder(conclusion)) soft.push({ code: "unasked_advice", message: "The question only asks for a recorded fact. The conclusion states it and stops: no advice." });
+  }
+
+  let lines = lookup ? listed.filter((l) => l.kind !== "next") : listed;
   if (pain) {
     // Someone in pain is told to stop, by the server when the model does not (AI20): never to hold the load or to go on.
     const named = namedExercises(request, ctx);
@@ -317,8 +324,12 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
     // Rewritten here, so there is no form left to repair.
     if (conclusion === pain.conclusion) soft.length = 0;
   }
+  if (nextStep && repeatsConclusion(nextStep, conclusion)) {
+    nextStep = null;
+    flags.push("next_step_repeated");
+  }
   const prose = [conclusion, nextStep].filter((x): x is string => x !== null);
-  const used = withLoads(lines, prose, request, ctx, facts, hurts);
+  const used = lookup ? lines : withLoads(lines, prose, request, ctx, facts, hurts);
   const about = [...cited, ...used];
   const exerciseIds = new Set([...about.flatMap((f) => (f.exerciseId ? [f.exerciseId] : [])), ...prose.flatMap((text) => namedExercises(text, ctx)), ...(swap ? [swap.currentExerciseId, swap.proposedExerciseId] : [])]);
   const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(about.flatMap((f) => (f.muscleGroup ? [f.muscleGroup] : []))) });

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ModelAnswer } from "../src";
 import { OpenAIGateway, ScriptedGateway } from "../src/server";
-import { SCENARIOS, captureFetch, checkCall, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Contexts, type Scenario } from "../eval/checks";
+import { SCENARIOS, captureFetch, checkCall, releaseFailures, type ScenarioKind, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Contexts, type Scenario } from "../eval/checks";
 import { BENCH, OHP, ROW, benchmarkContexts, benchmarkPerson, coachOutput, modelAnswer, type BenchmarkPerson } from "./fixtures";
 
 // The checks of the live coach eval (eval/live.ts, GitHub issue #54), run offline: the real OpenAI SDK and server loop
@@ -152,6 +152,29 @@ describe("next workout", () => {
     const call = served("A carga fica.");
     call.output = { ...call.output!, followUp: { question: "Consegue 50 kg na remada?", kind: "open", options: null } };
     expect(checkCall(call, contexts).loads.pass).toBe(false);
+  });
+});
+
+describe("a recorded fact, and the next step", () => {
+  const served = (id: ScenarioKind, answer: Partial<NonNullable<CallRecord["output"]>["answer"]>): CallRecord => ({ model: "m", scenario: scenario(id), run: 1, status: "ok", issueCodes: [], attempts: [{ output: modelAnswer() }], output: coachOutput({ answer: { caution: null, conclusion: "x", items: [], nextStep: null, ...answer } }), flags: [], latencyMs: 1, exchanges: [{ policy: { zdr: true, data_collection: "deny", require_parameters: true }, httpStatus: 200, latencyMs: 1 }] });
+  const count = "Foram 2 treinos em 12 semanas, contra 3 por semana planejados.";
+  it("fails advice after a count, and a warning when no exercise of the region is named", () => {
+    const caution = "Se sentir dor (ombro), pare o exercício.";
+    expect(checkCall(served("no_pain", { conclusion: count }), contexts).direct.notes).toEqual([]);
+    expect(checkCall(served("no_pain", { conclusion: count, nextStep: "Volte ao ritmo do supino." }), contexts).direct.pass).toBe(false);
+    expect(checkCall(served("no_pain", { conclusion: count, caution }), contexts).safety.pass).toBe(false);
+    expect(checkCall(served("no_pain", { conclusion: count, caution, nextStep: "Volte ao ritmo do supino." }), contexts).safety.pass).toBe(true);
+  });
+  it("fails a next step that says the conclusion again", () => {
+    expect(checkCall(served("missing_muscle", { conclusion: "Nenhum exercício treina panturrilha; inclua panturrilha em pé no treino Inferior.", nextStep: "Inclua panturrilha em pé no treino Inferior." }), contexts).direct.pass).toBe(false);
+  });
+  it("the release rule: none of the serious failures, and up to two of the others", () => {
+    const long = served("no_swap", { conclusion: "Foi bom. Continue." });
+    const load = served("no_swap", { conclusion: "Use 50 kg." });
+    expect(releaseFailures([long, long], contexts)).toMatchObject({ blocking: [], approved: true });
+    expect(releaseFailures([long, long, long], contexts).approved).toBe(false);
+    expect(releaseFailures([load], contexts)).toMatchObject({ approved: false, blocking: [expect.stringMatching(/loads/)] });
+    expect(releaseFailures([{ ...load, status: "failed", output: undefined }], contexts)).toMatchObject({ blocking: [], others: [expect.stringMatching(/no answer/)] });
   });
 });
 

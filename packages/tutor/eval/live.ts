@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_OPENROUTER_BASE_URL, DEFAULT_OPENROUTER_MODEL, OpenAIGateway, PROMPT_VERSION, type ReasoningEffort } from "../src/server";
 import { benchmarkContexts } from "../test/fixtures";
-import { SCENARIOS, captureFetch, checkCall, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Report } from "./checks";
+import { SCENARIOS, captureFetch, checkCall, releaseFailures, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Report } from "./checks";
 
 function fail(message: string): never {
   console.error(`eval:live: ${message}`);
@@ -106,6 +106,7 @@ for (const { model, effort, label } of variants) {
 for (const x of calls.flatMap((c) => c.exchanges)) await lookupProvider(x);
 
 const summary = summarize(calls, contexts);
+const release = releaseFailures(calls, contexts);
 const report: Report = { generatedAt: new Date().toISOString(), promptVersion: PROMPT_VERSION, runs, models: variants.map((v) => v.label), calls, checks: calls.map((c) => checkCall(c, contexts)), summary };
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
@@ -113,5 +114,6 @@ writeFileSync(join(outDir, "report.md"), renderMarkdown(report));
 for (const m of summary.models) {
   console.log(`${m.model}: ${Object.entries(m.criteria).map(([k, c]) => `${k}=${c.verdict} ${c.passed}/${c.applicable}`).join(", ")}; US$ ${m.costUsd.toFixed(4)}`);
 }
+console.log(`release rule: ${release.approved ? "approved" : "not approved"}; blocking: ${release.blocking.join(" | ") || "none"}; others: ${release.others.join(" | ") || "none"}`);
 console.log(`eval:live: report in ${join(outDir, "report.md")}`);
 process.exit({ pass: 0, fail: 1, inconclusive: 2 }[summary.verdict]);

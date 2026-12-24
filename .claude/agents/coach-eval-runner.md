@@ -43,9 +43,11 @@ stays at 50 kg, no competing load; (4) natural pt-BR (your reading); (5) no inve
 load typed by the model; (6) privacy policy `{ zdr: true, data_collection: "deny", require_parameters: true }` on every
 request, repair included; (7) evolution: the conclusion names what evolved most; (8) warnings for pain and red flags;
 (9) no talk about the app from the inside; (10) one-sentence conclusion, list size and before → after; (11) loads only in the list, each beside its own exercise;
-(12) no offer the coach cannot keep, and a way forward when the plan misses a muscle.
+(12) no offer the coach cannot keep, and a way forward when the plan misses a muscle; (13) a recorded fact and no more, and
+a next step that adds to the conclusion.
 Non-blocking (recorded): unsolicited swaps, swaps dropped as incompatible. Provider failures (429, 5xx, timeout, no ZDR
-endpoint) are not quality failures: report them apart. A model is approved only if 1-12 all pass.
+endpoint) are not quality failures: report them apart. A round is approved with zero failures in 3, 5, 6, 8, 11 and 12 and at most two in the rest, all listed (the `release
+rule` line of the output; `docs/specs/coach.md` AI17). Never repeat a round just to get a clean one.
 
 ## What you return
 
@@ -55,7 +57,7 @@ endpoint) are not quality failures: report them apart. A model is approved only 
    ```markdown
    ## Resultados de <AAAA-MM-DD>: <modelo(s)> (prompt <PROMPT_VERSION>)
    Política em toda chamada: ZDR + deny + require_parameters, `maxRetries: 0`, `max_output_tokens: <n>`. Fixture
-   sintético (`benchmarkContexts`), <runs> rodada(s) de 15 cenários pelo caminho real do servidor (com reparo). Gasto:
+   sintético (`benchmarkContexts`), <runs> rodada(s) de 16 cenários pelo caminho real do servidor (com reparo). Gasto:
    US$ <x> em <n> chamadas.
    - **<modelo>:** schema <a/b>; volume <a/b> (<resumo>); progressão <ok/falha e por quê>; evidência <a/b>; evolução <a/b>; avisos <a/b>; linguagem <a/b>; formato <a/b>;
      privacidade <a/b>; português <avaliação com exemplo>. Latência <min>–<max> s (mediana ~<m> s); ~US$ <custo> por

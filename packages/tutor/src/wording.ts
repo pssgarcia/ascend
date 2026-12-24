@@ -47,6 +47,44 @@ export function promisesAction(text: string, swap: boolean): boolean {
   return PROMISES.some((p) => p.test(folded)) || (!swap && SWAP_ON_SCREEN.test(folded));
 }
 
+const RECORD_LOOKUP =
+  /\bquant[oa]s (?:treinos?|vezes|dias|semanas|series|exercicios)\b[^?]*\b(?:fiz|treinei|fui|completei|registrei|tive|foram)\b|\bquando (?:foi|treinei|fiz)\b|\bqual (?:e |foi )?(?:o )?(?:meu|minha) (?:recorde|melhor (?:marca|serie|carga)|maior (?:carga|peso))\b|\bhow many (?:workouts?|times|days|weeks|sets|exercises)\b[^?]*\b(?:did|have)\b|\bwhen (?:did|was)\b|\bwhat(?:'s| is| was) my (?:record|best|heaviest)\b/;
+const WANTS_MORE = /\b(?:devo|deveria|posso|preciso|consigo|como|por ?que|melhorar|analis\w+|equilibrad\w+|suficiente|bom|boa|pouco|muito|ideal|proxim[oa]|agora|o que|should|can|how do|why|enough|good|next|improve)\b/;
+
+/** A question answered by one recorded fact ("quantos treinos eu fiz?"), with nothing that asks for advice or a judgement. */
+export const asksRecordedFact = (request: string): boolean => RECORD_LOOKUP.test(fold(request)) && !WANTS_MORE.test(fold(request));
+
+const ORDERS: RegExp[] = [
+  /\b(?:suba|aumente|raise|increase)\b/,
+  /\b(?:mantenha|keep)\b/,
+  /\b(?:busque|aim)\b/,
+  /\b(?:inclu(?:a|ir)|adicion(?:e|ar)|acrescent(?:e|ar)|coloque|add)\b/,
+  /\b(?:pare|evite|suspenda|stop|avoid)\b/,
+  /\b(?:troque|substitua|swap|replace)\b/,
+  /\bconfirm(?:e|ar)?\b/,
+  /\b(?:volte|voltar|retome|return|go back)\b/,
+];
+const COMMON = new Set(["carga", "cargas", "treino", "treinos", "exerci", "series", "serie", "reps", "proxim", "semana", "todas", "todos", "mais", "para", "como", "quando", "antes", "esse", "esses", "essa", "essas", "cada", "maquin", "barra", "halter", "load", "with", "next", "workou", "until"]);
+const contentWords = (text: string) => new Set((fold(text).match(/[a-z]{4,}/g) ?? []).map((w) => w.slice(0, 6)).filter((w) => !COMMON.has(w)));
+
+/** What a text tells the person to do: each kind of order, with the words up to the next one. */
+function ordersIn(text: string): Array<{ kind: number; words: Set<string> }> {
+  const folded = fold(text);
+  const found = ORDERS.flatMap((p, kind) => [...folded.matchAll(new RegExp(p, "g"))].map((m) => ({ kind, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
+  return found.map((o, i) => ({ kind: o.kind, words: contentWords(folded.slice(o.end, found[i + 1]?.at)) }));
+}
+
+/** The next step gives an order of the conclusion again, or is mostly made of its words. */
+export function repeatsConclusion(nextStep: string, conclusion: string): boolean {
+  const said = ordersIn(conclusion);
+  if (ordersIn(nextStep).some((o) => said.some((s) => s.kind === o.kind && [...o.words].some((w) => s.words.has(w))))) return true;
+  const words = [...contentWords(nextStep)];
+  const before = contentWords(conclusion);
+  return words.length > 0 && words.filter((w) => before.has(w)).length / words.length >= 0.7;
+}
+/** Tells the person to do something. */
+export const givesOrder = (text: string): boolean => ordersIn(text).length > 0;
+
 // By context, never the bare word: "sistema nervoso", "controle motor" and "regra dos terços" are ordinary usage.
 const INTERNAL = [
   /\b(?:o|do|no|pelo|ao|seu|nosso) motor\b(?! d[eoa]\b)/,

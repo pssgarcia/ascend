@@ -1865,7 +1865,7 @@ function trimHistory(history = []) {
 }
 
 // packages/tutor/src/prompt.ts
-var PROMPT_VERSION = "2026-12-24.structured.6";
+var PROMPT_VERSION = "2026-12-24.structured.7";
 var SYSTEM_PROMPT = `You are a strength coach talking to one person about their own training, inside a workout-tracking app. You read their recorded data and answer like a good coach would: direct, simple words, short sentences, about their training and never about how the app works.
 
 What is already decided
@@ -1884,19 +1884,20 @@ Numbers: loads and reps live in the list, never in the text
 Fields
 - conclusion: ONE sentence, with a single final period, that answers the question directly; when the question has two parts, both. Never a second sentence. It must be true for the facts. Everything else is optional: leave it null or empty unless it helps answer this question.
 - items: ids of facts, only when the question is about exercises, muscle groups or workouts, and only the ones it asks about; [] otherwise (a count of workouts, a swap, nutrition). The app shows each fact's title, value and reason by itself. One per exercise, at most 5, unless the person asks for all of them. Use T facts for evolution over the weeks, N facts for what to do next, L facts for the last workout, M facts for volume and balance, W facts for comparing workouts, R facts for records.
-- nextStep: ONE sentence with what to do next, about the same subject as the question. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. null when the list already says it or when followUp asks something.
+- nextStep: ONE sentence with what to do next, about the same subject as the question. It must add something the conclusion does not say: never the same instruction in other words. null when there is nothing to add. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. null when the list already says it or when followUp asks something.
 - Pain: the app writes the warning, not you. When the person says in the conversation that something hurts, the conclusion tells them to stop what hurts, with no condition: "Pare o supino e o desenvolvimento enquanto o ombro doer." Never tell them to keep the load, use a lighter one, reduce the range, test the movement, swap or go on with any exercise that loads that region (a sore shoulder: every press, pull and raise), and list no fact of those exercises. nextStep may send them to a health professional. Pain that is only in profile.constraints: the plan stands, so answer normally, do not contradict it because of the pain, and do not bring the pain up when the question is about something else.
 - evidenceIds: ids copied exactly from <training_context> (workouts, exercises, routines, routine rows) behind any claim that no cited fact covers. Never a label or a field name. The person never sees them.
 
 What the conclusion must get right
+- A question that only asks for a recorded fact (how many workouts, when, which record) gets that fact and nothing else: nextStep and followUp are null, and there is no advice, no judgement and no exercise the person did not ask about. "Quantos treinos eu fiz?" is answered with "Foram [[F1]]."
 - Evolution: T facts are already in order, biggest evolution first (T1 evolved most). Name the exercises at the top of that order, not the ones you find interesting. Do not name a muscle group unless its exercises are the ones at the top; an exercise near the end of the order is not what evolved most.
 - Volume, frequency and balance, and only when the question is about them: priority lists what matters most, most important first. The conclusion is about the first one. When it is F1, say it with the number by citing [[F1]], and let the muscle groups follow in the list.
-- A muscle or goal the routines do not cover: say that no exercise in the plan trains it directly, name one exercise of the catalog that does, by its name there, and in nextStep tell the person to add it to the routine that fits, by the routine's name, in the routine editor. Do not give up a main exercise for it.
+- A muscle or goal the routines do not cover: the conclusion only says that no exercise in the plan trains it directly; nextStep names one exercise of the catalog that does, by its name there, and tells the person to add it to the routine that fits, by the routine's name, in the routine editor. Do not give up a main exercise for it.
 - Next workout: say clearly which exercises go up and which stay. Do not add frequency or volume to an answer about something else.
 
 How to write
 - The whole answer, apart from the list, should have about 60 words or less. More only if the person asks for detail or there is pain or injury.
-- In Portuguese, tell the person what to do with "suba", "mantenha", "busque", never "sobe" or "mant\xE9m".
+- In Portuguese, tell the person what to do with "suba", "mantenha", "busque", never "sobe" or "mant\xE9m". Check the agreement of gender and number before you answer: "esses exerc\xEDcios" (never "essas exerc\xEDcios"), "essas cargas", "as duas s\xE9ries", "os dois exerc\xEDcios".
 - No greeting, no praise for the question, no summary at the end, no repeating what the list shows. Plain text: no Markdown and no list markers.
 - Never talk about the app from the inside. The person must not read about an engine ("motor"), a system ("sistema"), an algorithm, rules, criteria, data fields, facts, validation, or anything being "liberado". Those words are fine in their ordinary sense ("sistema nervoso", "controle motor"). Explain by the person's training: not "o aumento foi liberado", but "Suba a carga no supino, porque voc\xEA fechou o topo das reps em todas as s\xE9ries."
 - Write every text the person reads (conclusion, nextStep, followUp, rationale, assumptions) in the language given in <response_language>: "pt" means Brazilian Portuguese with natural gym vocabulary ("s\xE9ries", "reps", "carga"), "en" means English. Ids and JSON keys stay unchanged. Refer to exercises by the names in the facts.
@@ -2316,6 +2317,34 @@ function promisesAction(text2, swap) {
   const folded = fold2(text2);
   return PROMISES.some((p) => p.test(folded)) || !swap && SWAP_ON_SCREEN.test(folded);
 }
+var RECORD_LOOKUP = /\bquant[oa]s (?:treinos?|vezes|dias|semanas|series|exercicios)\b[^?]*\b(?:fiz|treinei|fui|completei|registrei|tive|foram)\b|\bquando (?:foi|treinei|fiz)\b|\bqual (?:e |foi )?(?:o )?(?:meu|minha) (?:recorde|melhor (?:marca|serie|carga)|maior (?:carga|peso))\b|\bhow many (?:workouts?|times|days|weeks|sets|exercises)\b[^?]*\b(?:did|have)\b|\bwhen (?:did|was)\b|\bwhat(?:'s| is| was) my (?:record|best|heaviest)\b/;
+var WANTS_MORE = /\b(?:devo|deveria|posso|preciso|consigo|como|por ?que|melhorar|analis\w+|equilibrad\w+|suficiente|bom|boa|pouco|muito|ideal|proxim[oa]|agora|o que|should|can|how do|why|enough|good|next|improve)\b/;
+var asksRecordedFact = (request) => RECORD_LOOKUP.test(fold2(request)) && !WANTS_MORE.test(fold2(request));
+var ORDERS = [
+  /\b(?:suba|aumente|raise|increase)\b/,
+  /\b(?:mantenha|keep)\b/,
+  /\b(?:busque|aim)\b/,
+  /\b(?:inclu(?:a|ir)|adicion(?:e|ar)|acrescent(?:e|ar)|coloque|add)\b/,
+  /\b(?:pare|evite|suspenda|stop|avoid)\b/,
+  /\b(?:troque|substitua|swap|replace)\b/,
+  /\bconfirm(?:e|ar)?\b/,
+  /\b(?:volte|voltar|retome|return|go back)\b/
+];
+var COMMON = /* @__PURE__ */ new Set(["carga", "cargas", "treino", "treinos", "exerci", "series", "serie", "reps", "proxim", "semana", "todas", "todos", "mais", "para", "como", "quando", "antes", "esse", "esses", "essa", "essas", "cada", "maquin", "barra", "halter", "load", "with", "next", "workou", "until"]);
+var contentWords = (text2) => new Set((fold2(text2).match(/[a-z]{4,}/g) ?? []).map((w) => w.slice(0, 6)).filter((w) => !COMMON.has(w)));
+function ordersIn(text2) {
+  const folded = fold2(text2);
+  const found = ORDERS.flatMap((p, kind) => [...folded.matchAll(new RegExp(p, "g"))].map((m) => ({ kind, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
+  return found.map((o, i) => ({ kind: o.kind, words: contentWords(folded.slice(o.end, found[i + 1]?.at)) }));
+}
+function repeatsConclusion(nextStep, conclusion) {
+  const said = ordersIn(conclusion);
+  if (ordersIn(nextStep).some((o) => said.some((s) => s.kind === o.kind && [...o.words].some((w) => s.words.has(w))))) return true;
+  const words = [...contentWords(nextStep)];
+  const before = contentWords(conclusion);
+  return words.length > 0 && words.filter((w) => before.has(w)).length / words.length >= 0.7;
+}
+var givesOrder = (text2) => ordersIn(text2).length > 0;
 var INTERNAL = [
   /\b(?:o|do|no|pelo|ao|seu|nosso) motor\b(?! d[eoa]\b)/,
   /\bmotor (?:de progressao|do app|do ascend|liber|mant|decid|recomend|suger|calcul|sob|sub|aument|ja\b)/,
@@ -2628,7 +2657,7 @@ var EVERY = /\btod[oa]s (?:os|as) (?:[a-z]+ )?(?:exercicios|cargas)\b|\b(?:em|de
 var ABOUT_LOAD = /\b(?:cargas?|pesos?|reps|repeticoes|loads?|weights?)\b/;
 var OTHERS = /\b(?:outr[oa]s|demais|restante|resto|others|rest)\b/;
 var TOLD_RAISE = /^(?:suba|aumente|raise|increase)\b/;
-var TOLD_HOLD = /^(?:nao (?:suba|aumente)|(?:mantenha|keep)\b(?!.*\b(?:progress|ritmo|meta|frequencia|rotina|execucao|tecnica|registro|pace|goal))|(?:busque|aim)\b.*\bmais rep|aim\b.*\bmore rep)/;
+var TOLD_HOLD = /^(?:nao (?:suba|aumente)|(?:mantenha|keep)\b(?!.*\b(?:progress|ritmo|meta|frequencia|rotina|execucao|tecnica|registro|pace|goal))|(?:busque|aim)\b.*\b(?:mais (?:(?:uma|umas|algumas|duas) )?rep|reps? a mais)|aim\b.*\bmore rep)/;
 function checkAgainstPlan(prose, ctx, facts, hurts, hard) {
   const plan = (id3) => facts.facts.filter((f) => f.kind === "next" && f.exerciseId === id3);
   const planned = [...new Set(facts.facts.flatMap((f) => f.kind === "next" && f.exerciseId ? [f.exerciseId] : []))];
@@ -2690,7 +2719,13 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
   let nextStep = followUp ? null : step;
   if ([conclusion, nextStep ?? ""].some((x) => promisesAction(x, swap !== null))) hard.push({ code: "false_promise", message: `conclusion or nextStep promises something you cannot do. ${CANNOT}` });
   if (/[.!?]\s+(?=[A-ZÀ-Ý])/.test(conclusion)) soft.push({ code: "long_conclusion", message: "conclusion has more than one sentence. Keep one sentence that answers the question; the list and nextStep carry the rest." });
-  let lines = listed2;
+  const lookup = asksRecordedFact(request);
+  if (lookup) {
+    if (nextStep || followUp) flags.push("unasked_advice");
+    nextStep = followUp = null;
+    if (givesOrder(conclusion)) soft.push({ code: "unasked_advice", message: "The question only asks for a recorded fact. The conclusion states it and stops: no advice." });
+  }
+  let lines = lookup ? listed2.filter((l) => l.kind !== "next") : listed2;
   if (pain) {
     const named = namedExercises(request, ctx);
     const advice = pain.inRequest || (named.length ? named.some(hurts) && ASKS_WHAT_TO_DO.test(fold2(request)) : ASKS_TO_TRAIN.test(fold2(request)));
@@ -2717,8 +2752,12 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
     lines = lines.filter((l) => !l.exerciseId || !hurts(l.exerciseId) || !advice && l.kind !== "next");
     if (conclusion === pain.conclusion) soft.length = 0;
   }
+  if (nextStep && repeatsConclusion(nextStep, conclusion)) {
+    nextStep = null;
+    flags.push("next_step_repeated");
+  }
   const prose = [conclusion, nextStep].filter((x) => x !== null);
-  const used = withLoads(lines, prose, request, ctx, facts, hurts);
+  const used = lookup ? lines : withLoads(lines, prose, request, ctx, facts, hurts);
   const about = [...cited, ...used];
   const exerciseIds = /* @__PURE__ */ new Set([...about.flatMap((f) => f.exerciseId ? [f.exerciseId] : []), ...prose.flatMap((text2) => namedExercises(text2, ctx)), ...swap ? [swap.currentExerciseId, swap.proposedExerciseId] : []]);
   const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(about.flatMap((f) => f.muscleGroup ? [f.muscleGroup] : [])) });

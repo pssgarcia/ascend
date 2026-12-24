@@ -42,8 +42,9 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   most five lines, one per exercise, muscle group or workout, or all of them when the person asks for all; a
   comparison always reads `before → after`, and its reason comes from the data or is left out. Apart from the list, the
   target is 60 words; going over it does not fail the answer, but the length limit of each field does, and nothing is
-  cut in the middle. Only two problems of form are
-  served after one more attempt: a second sentence in the conclusion, and an offer the server took out (AI22). A load,
+  cut in the middle. Only three problems of form
+  are served after one more attempt: a second sentence in the conclusion, an offer the server took out (AI22), and advice
+  beside a recorded fact (AI23). A next step that repeats the conclusion is left out. A load,
   pain or a contradiction with the plan is never served as one. There are no other alerts and no "see analysis". The text never goes
   against the plan: an answer that tells the person to hold a load the engine raises, or to raise one it holds, is
   refused.
@@ -65,6 +66,8 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
 - AI22 The coach offers only what it can do: answer, and propose one swap. It never offers or claims to change, build or
   add to a routine. When the plan has no exercise for the muscle asked about, it says so, names one from the catalog and
   tells the person to add it to a routine in the routine editor; it does not swap a main lift for it.
+- AI23 A question that only asks for a recorded fact ("how many workouts did I do?", "what is my bench record?") gets the
+  fact and stops: no next step, no question, no exercise or advice nobody asked for.
 - AI21 A new answer appears in under a second, block by block, only when it arrives with its conversation open; with
   the system's "reduce motion" on, and in earlier conversations, it is simply there. Text is never typed out. Answers
   from before this format show their text only.
@@ -88,8 +91,10 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
 - AI17 A new coach model, or a prompt change that reaches the model, is enabled only after the live benchmark of
   GitHub issue #54 passes for it: strict Contract A parse, frequency leading the volume answer with its number, the
   exercise that evolved most named in the evolution answer, the app's next loads with none competing, the warnings of
-  AI20, no load outside the list or beside the wrong exercise, no offer AI22 rules out, no leak of AI19, the format of AI9, natural pt-BR, no invented evidence, and the privacy policy on every request
-  (repair included). Provider failures (429, 5xx, timeout, no ZDR endpoint) are reported apart and are not quality
+  AI20 (a warning about pain in the profile is right only when the answer names an exercise of the region), no load outside the list or beside the wrong exercise, no offer AI22 rules out, no leak of AI19, the format of AI9, natural pt-BR, no invented evidence, and the privacy policy on every request
+  (repair included), a recorded fact with nothing after it (AI23), and no next step that repeats the conclusion. A round
+  is approved with no failure in loads, pain, the plan, invented data, promises or privacy, and at most two in the rest,
+  each shown to the owner; a round is never repeated just to get a clean one. Provider failures (429, 5xx, timeout, no ZDR endpoint) are reported apart and are not quality
   failures. The offline eval in `packages/tutor/test/contractA.test.ts` must also keep passing.
 
 ## The "Coming soon" screen
