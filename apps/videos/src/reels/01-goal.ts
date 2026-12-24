@@ -6,7 +6,7 @@ import { HEIGHT, WIDTH, clamp, during, easeIn, easeOut, group, mix, overshoot, p
 
 /** Length of the "what to do today" scene; the scenes after it are timed as if it were not there. */
 const PLAN = 5;
-export const duration = 21 + PLAN;
+export const duration = 22 + PLAN;
 
 const c = palettes.dark;
 const MID = WIDTH / 2;
@@ -232,19 +232,26 @@ const MARK =
   `<path d="M21 84 L50 17 L79 84" fill="none" stroke="${c.accent}" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>` +
   rect(9, 60.5, 82, 5, 2.5, c.accent) + rect(7, 48, 9, 30, 3.5, c.accent) + rect(84, 48, 9, 30, 3.5, c.accent);
 
-/** 17.5 to 21 s: the record closes and leaves the name. */
+/** The mark over the mascot: same width, same feet, so one can turn into the other. */
+const MARK_AS_MASCOT = group("translate(200 352) scale(3.36) translate(-50 -89.75)", MARK);
+
+/** 17.5 to 22 s: the record closes, the mascot lands and becomes the logo. */
 function signature(t: number): string {
   const close = easeIn((t - 17.5) / 0.4);
-  const rise = (from: number) => easeOut((t - from) / 0.45);
-  const hop = t > 18 && t < 18.5 ? 60 * Math.sin((Math.PI * (t - 18)) / 0.5) : 0;
-  const lifted = (from: number, body: string) => group(`translate(0 ${(1 - rise(from)) * 50})`, body, clamp((t - from) / 0.25));
+  const hop = t > 18 && t < 18.5 ? 90 * Math.sin((Math.PI * (t - 18)) / 0.5) : 0;
+  const turn = during(t, 18.5, 18.72);
+  const pop = t > 18.5 ? 1 + 0.12 * Math.sin((t - 18.5) * 14) * Math.exp(-(t - 18.5) * 6) : 1;
+  const lifted = (from: number, body: string) => group(`translate(0 ${(1 - easeOut((t - from) / 0.45)) * 50})`, body, clamp((t - from) / 0.25));
+  const pose: Pose = { mood: "joy", jump: hop, lift: 0.16 * during(t, 18.35, 18.6), plates: { heavy: 1, light: 1, record: 1 } };
+  const ring = clamp((t - 18.5) / 0.5);
   const ending =
     fill(c.bg) +
-    lifted(17.9, stand(mascot({ mood: hop || t > 19.9 ? "joy" : "calm", shrug: 0, lift: 0, jump: hop, blink: blinkAt(t, 19.1), plates: { heavy: 1, light: 1, record: 1 } }), 1.35, 900)) +
-    lifted(18.1, group("translate(262 985) scale(1.5)", MARK) + text(440, 1112, "Ascend", { size: 136, color: c.text, anchor: "start" })) +
-    lifted(18.4, text(MID, 1225, "Progresso real, treino após treino.", { size: 50, color: c.muted, weight: 600 })) +
-    lifted(18.8, rect(270, 1300, 540, 120, 60, c.accent) + text(MID, 1376, "ascendlift.app", { size: 52, color: c.accentInk })) +
-    lifted(19.1, text(MID, 1486, "Crie sua conta grátis", { size: 40, color: c.text, weight: 600 }));
+    (ring > 0 && ring < 1 ? `<circle cx="${MID}" cy="665" r="${200 + ring * 420}" fill="none" stroke="${c.accent}" stroke-width="${(1 - ring) * 22}" opacity="${1 - ring}"/>` : "") +
+    lifted(17.9, group("translate(0 0)", stand(mascot(pose), 2 * pop, 930), 1 - turn) + group("translate(0 0)", stand(MARK_AS_MASCOT, 2 * pop, 930), turn)) +
+    lifted(18.7, text(MID, 1115, "Ascend", { size: 190, color: c.text })) +
+    lifted(18.95, text(MID, 1205, "Progresso real, treino após treino.", { size: 52, color: c.muted, weight: 600 })) +
+    lifted(19.5, text(MID, 1380, "Crie sua conta grátis", { size: 84, color: c.accent })) +
+    lifted(19.7, text(MID, 1455, "link na bio", { size: 52, color: c.text, weight: 600 }));
   if (close >= 1) return ending;
   return `${fill(c.bg)}<defs><clipPath id="iris"><circle cx="${MID}" cy="960" r="${(1 - close) * 1150}"/></clipPath></defs><g clip-path="url(#iris)">${record(t)}</g>`;
 }
@@ -304,7 +311,7 @@ const story: Cue[] = [
   { at: 15.5, sound: "clank", gain: 0.8, pitch: 1.2 },
   { at: 17.45, sound: "whoosh", gain: 0.8 },
   { at: 18, sound: "chord", gain: 0.45, pitch: 0.749 },
-  { at: 18.8, sound: "pop", gain: 0.4 },
+  { at: 18.5, sound: "clank", gain: 0.6 },
   { at: 19.5, sound: "boom", gain: 0.5 },
   { at: 19.5, sound: "chord", gain: 0.55 },
 ];

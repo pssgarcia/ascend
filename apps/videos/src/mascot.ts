@@ -23,7 +23,12 @@ export type Pose = {
   plates?: { heavy: number; light: number; record: number };
 };
 
-export const BODY = `<path d="M200 112 L290 290 L110 290 Z" fill="${c.accent}" stroke="${c.accent}" stroke-width="52" stroke-linejoin="round"/>`;
+/** The mountain as an "A": two feet on the ground and a small gap between them. `q` lowers it into the squat. */
+function body(q: number): string {
+  const knee = [mix(274, 292, q / 34), 262 + q * 0.7];
+  return `<path d="M200 ${110 + q} L${knee[0]} ${knee[1]} L306 329 L254 329 L200 ${264 + q * 0.55} L146 329 L94 329 L${400 - knee[0]!} ${knee[1]} Z" fill="${c.accent}" stroke="${c.accent}" stroke-width="46" stroke-linejoin="round"/>`;
+}
+export const BODY = body(0);
 
 function face(y: number, { mood, blink = 0, look = 0 }: Pose): string {
   const ink = c.bg;
@@ -67,12 +72,7 @@ export function mascot(pose: Pose): string {
   const { squat = 0, lift = 0, shrug = 0, jump = 0, headband = 0 } = pose;
   const q = squat * 34;
   const barY = mix(306, 38 + q * 0.6, lift);
-  const hip = 300 + q;
-  let out = "";
-  for (const s of [-1, 1]) {
-    out += polyline([[200 + s * 52, hip - 5], [200 + s * (58 + q * 0.9), mix(322, hip + 6, 0.4)], [200 + s * 56, 342], [200 + s * 74, 342]], LIMB, 20);
-  }
-  out += `<path d="M200 ${112 + q} L${290 + q * 0.35} ${290 + q} L${110 - q * 0.35} ${290 + q} Z" fill="${c.accent}" stroke="${c.accent}" stroke-width="52" stroke-linejoin="round"/>`;
+  let out = body(q);
   if (headband > 0) {
     const y = 160 + q;
     const w = 47;

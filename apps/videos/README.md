@@ -10,7 +10,7 @@ npm run profile --workspace apps/videos                           # the profile 
 
 Needs Node 24+ (runs TypeScript directly) and `ffmpeg` on the PATH. `dist/` is not committed.
 
-- `src/mascot.ts`: the mountain. The amber headband appears only on a record.
+- `src/mascot.ts`: the mountain, shaped like the "A" of the mark, so it can turn into the logo. The amber headband appears only on a record.
 - `src/reels/`: one file per video: `duration`, `frame(t)` and the `sounds` cues.
 - Keep text between y 250 and y 1500: Instagram covers the rest with its own interface.
 - Claims follow `docs/specs/landing.md` (L7 to L10): only what the app does today, the Coach as "Em breve".
