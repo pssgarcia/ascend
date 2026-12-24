@@ -104,14 +104,15 @@ const OBJECT = /^(?:[oa]s? )?(?:cargas?|reps|repeticoes|series|pesos?|descansos?
  * one of them says to carry on: advice this does not know stays, because dropping good advice costs more than showing a vague one.
  */
 export function isVagueStep(text: string): boolean {
-  const folded = fold(text);
-  if (HEALTH.test(folded)) return false;
-  const clauses = folded
+  if (HEALTH.test(fold(text))) return false;
+  // Split before the accents go: without them "é" is the "e" that joins two clauses.
+  const clauses = text
+    .toLowerCase()
     // What comes after "é isso que", "para" or "porque" is the reason, not something else to do.
-    .replace(/[:;,]\s*e isso que [^.;:!?]*/g, "")
+    .replace(/[:;,]\s*é isso que [^.;:!?]*/g, "")
     .split(/[.;:!?]/)
     .flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/))
-    .map((x) => x.trim())
+    .map((x) => fold(x).trim())
     .filter(Boolean);
   const empty = (x: string) => CARRY_ON.some((p) => p.test(x));
   return clauses.some(empty) && clauses.every((x) => empty(x) || STATEMENT.test(x) || OBJECT.test(x));

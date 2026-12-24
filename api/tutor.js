@@ -2396,9 +2396,8 @@ var CARRY_ON = [
 var STATEMENT = /^[^,]*\bja e (?:progresso|evolucao)$|^(?:[oa]s?|seus?|suas?|the|your) .*\b(?:veio|vieram|foi|foram|ficou|ficaram|subiu|subiram|evoluiu|evoluiram|melhorou|cresceu|came|was|were|went|grew|improved)\b/;
 var OBJECT = /^(?:[oa]s? )?(?:cargas?|reps|repeticoes|series|pesos?|descansos?|loads?|weights?|sets)\b/;
 function isVagueStep(text2) {
-  const folded = fold2(text2);
-  if (HEALTH.test(folded)) return false;
-  const clauses = folded.replace(/[:;,]\s*e isso que [^.;:!?]*/g, "").split(/[.;:!?]/).flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/)).map((x) => x.trim()).filter(Boolean);
+  if (HEALTH.test(fold2(text2))) return false;
+  const clauses = text2.toLowerCase().replace(/[:;,]\s*é isso que [^.;:!?]*/g, "").split(/[.;:!?]/).flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/)).map((x) => fold2(x).trim()).filter(Boolean);
   const empty = (x) => CARRY_ON.some((p) => p.test(x));
   return clauses.some(empty) && clauses.every((x) => empty(x) || STATEMENT.test(x) || OBJECT.test(x));
 }
