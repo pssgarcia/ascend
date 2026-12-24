@@ -19,7 +19,7 @@
     { "source": "/api/billing/webhook/:provider", "destination": "/api/billing/webhook?provider=:provider" },
     {
       "source": "/t/:token",
-      "has": [{ "type": "header", "key": "user-agent", "value": "(WhatsApp/.*|.*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|SkypeUriPreview|Pinterestbot|redditbot|bsky).*)" }],
+      "has": [{ "type": "header", "key": "user-agent", "value": "^(WhatsApp/.*|.*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|SkypeUriPreview|Pinterestbot|redditbot|bsky).*)$" }],
       "destination": "/api/share?token=:token"
     },
     { "source": "/((?!api/|_expo/|_vercel/|assets/|icons/|exercise-media/|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)", "destination": "/index.html" }],
