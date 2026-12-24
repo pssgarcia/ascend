@@ -3,7 +3,9 @@ import type { Cue } from "../audio.ts";
 import { BODY, mascot, type Pose } from "../mascot.ts";
 import { HEIGHT, WIDTH, clamp, during, easeIn, easeOut, group, mix, overshoot, polyline, rect, text, words } from "../svg.ts";
 
-export const duration = 21;
+/** Length of the "what to do today" scene; the scenes after it are timed as if it were not there. */
+const PLAN = 4;
+export const duration = 21 + PLAN;
 
 const c = palettes.dark;
 const MID = WIDTH / 2;
@@ -87,21 +89,53 @@ function remembers(t: number): string {
   );
 }
 
-/** 9 to 12 s: the goal of the day, eight turning into nine. */
-function goal(t: number): string {
+const TODAY = [
+  { at: 9.75, exercise: "Supino reto", todo: "1 rep a mais", last: "último: 80 kg × 8" },
+  { at: 10.25, exercise: "Agachamento", todo: "Hora de subir: 102,5 kg", last: "último: 100 kg × 10" },
+  { at: 10.75, exercise: "Remada curvada", todo: "1 rep a mais", last: "último: 60 kg × 9" },
+];
+
+/** 9 to 13 s: what to do today, exercise by exercise; the bench press stays for the next scene. */
+function plan(t: number): string {
   const wipe = easeOut((t - 9) / 0.5);
+  const focus = during(t, 12.45, 12.7);
+  const leave = easeIn((t - 12.8) / 0.2);
+  const cards = TODAY.map(({ at, exercise, todo, last }, i) => {
+    const shown = easeOut((t - at) / 0.35);
+    const press = i === 0 ? 1 + focus * 0.06 : 1;
+    const opacity = clamp((t - at) / 0.15) * (i === 0 ? 1 - leave : 1 - focus * 0.75 - leave * 0.25);
+    return group(
+      `translate(${MID} ${800 + i * 236 + (1 - shown) * 90}) scale(${press})`,
+      rect(-440, -102, 880, 204, 44, c.accentInk) +
+        text(-390, -36, exercise, { size: 38, color: c.muted, weight: 600, anchor: "start" }) +
+        text(390, -36, last, { size: 34, color: c.muted, weight: 600, anchor: "end" }) +
+        text(-390, 52, todo, { size: 62, color: c.accent, anchor: "start" }) +
+        polyline([[345, 58], [345, 12]], c.accent, 10) + polyline([[325, 30], [345, 10], [365, 30]], c.accent, 10),
+      opacity,
+    );
+  }).join("");
+  return (
+    (wipe < 1 ? remembers(8.999) : "") +
+    `<circle cx="${MID}" cy="1380" r="${wipe * 1750}" fill="${c.accent}"/>` +
+    words(t, 430, "E te diz", 9.15, 13, headline(c.accentInk, 116)) +
+    words(t, 560, "o que fazer hoje.", 9.3, 13, headline(c.accentInk, 116)) +
+    cards
+  );
+}
+
+/** 9 to 12 s: the goal of the bench press, eight turning into nine. */
+function goal(t: number): string {
   const roll = overshoot((t - 10.5) / 0.4);
   const rolled = clamp((t - 10.5) / 0.4);
   const y = 1075;
   const digit = (value: string, offset: number) => text(MID, y + offset, value, { size: 500, color: c.accentInk, opacity: clamp(1 - Math.abs(offset) / 420) });
   const out = easeIn((t - 11.75) / 0.25);
   return (
-    (wipe < 1 ? remembers(8.999) : "") +
-    `<circle cx="${MID}" cy="1380" r="${wipe * 1750}" fill="${c.accent}"/>` +
+    fill(c.accent) +
     group(
       `translate(${MID} 960) scale(${1 + out * 0.5}) translate(${-MID} -960)`,
-      words(t, 440, "Hoje:", 9.2, 12.5, headline(c.accentInk, 92)) +
-        words(t, 570, "só mais uma.", 9.4, 12.5, headline(c.accentInk, 124)) +
+      words(t, 440, "No supino:", 9, 12.5, headline(c.accentInk, 92)) +
+        words(t, 570, "só mais uma.", 9.2, 12.5, headline(c.accentInk, 124)) +
         (t > 9.7 ? group("translate(0 0)", digit("8", -430 * roll) + digit("9", 430 * (1 - roll)), during(t, 9.7, 9.95)) : "") +
         text(MID, 1180, "repetições com 80 kg", { size: 54, color: c.accentInk, opacity: during(t, 9.85, 10.15) }) +
         group(
@@ -204,10 +238,12 @@ function signature(t: number): string {
   return `${fill(c.bg)}<defs><clipPath id="iris"><circle cx="${MID}" cy="960" r="${(1 - close) * 1150}"/></clipPath></defs><g clip-path="url(#iris)">${record(t)}</g>`;
 }
 
-export function frame(t: number): string {
-  if (t < 2.7) return question(t);
-  if (t < 5.5) return forgot(t);
-  if (t < 9) return remembers(t);
+export function frame(at: number): string {
+  if (at < 2.7) return question(at);
+  if (at < 5.5) return forgot(at);
+  if (at < 9) return remembers(at);
+  if (at < 9 + PLAN) return plan(at);
+  const t = at - PLAN;
   if (t < 12) return goal(t);
   if (t < 15) return effort(t);
   if (t < 17.5) return record(t);
@@ -217,7 +253,7 @@ export function frame(t: number): string {
 /** 120 bpm: a beat every half second, and every cut lands on one. */
 function beat(): Cue[] {
   const cues: Cue[] = [];
-  const playing = (at: number) => (at >= 5.5 && at < 12) || (at >= 15 && at < 19.5);
+  const playing = (at: number) => (at >= 5.5 && at < 12 + PLAN) || (at >= 15 + PLAN && at < 19.5 + PLAN);
   const roots = [1, 1, 1.189, 0.891];
   for (let i = 0; i < duration * 4; i++) {
     const at = i * 0.25;
@@ -237,9 +273,7 @@ function reelTicks(): Cue[] {
   return cues;
 }
 
-export const sounds: Cue[] = [
-  ...reelTicks(),
-  ...beat(),
+const story: Cue[] = [
   { at: 0, sound: "boom", gain: 0.6 },
   { at: 2.6, sound: "whoosh", gain: 0.8 },
   { at: 3.5, sound: "pop", gain: 0.3, pitch: 0.8 },
@@ -262,4 +296,13 @@ export const sounds: Cue[] = [
   { at: 18.8, sound: "pop", gain: 0.4 },
   { at: 19.5, sound: "boom", gain: 0.5 },
   { at: 19.5, sound: "chord", gain: 0.55 },
+];
+
+export const sounds: Cue[] = [
+  ...reelTicks(),
+  ...beat(),
+  ...story.map((cue) => (cue.at < 9 ? cue : { ...cue, at: cue.at + PLAN })),
+  ...TODAY.map(({ at }, i) => ({ at, sound: "clank" as const, gain: 0.4, pitch: 1.2 + i * 0.12 })),
+  { at: 12.45, sound: "pop", gain: 0.4 },
+  { at: 12.8, sound: "whoosh", gain: 0.5 },
 ];
