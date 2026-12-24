@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CoachAnswerSchema, RemoteCoach, type CoachQuestion, type ReplyContext, type TrainingContext, type TutorOutput } from "../src";
 import { ScriptedGateway, handleTutorRequest, type TutorEnv } from "../src/server";
-import { QUOTA, coachOutput, world } from "./fixtures";
+import { QUOTA, modelAnswer, world } from "./fixtures";
 
 // Existing, new and reply conversations through the real client contract (RemoteCoach) and the real server validation
 // (handleTutorRequest), joined by an in-process transport. Only the model is scripted.
@@ -52,7 +52,7 @@ describe("session and reply matrix (client contract + server validation)", () =>
   for (const sc of scenarios) {
     for (const [fuLabel, followUp] of followUps) {
       it(`${sc.label} -> model returns ${fuLabel} followUp: the question is never the user's message, the association survives, one call`, async () => {
-        const gateway = new ScriptedGateway([coachOutput({ message: "ok", followUp })]);
+        const gateway = new ScriptedGateway([modelAnswer({ conclusion: "ok", followUp })]);
         const { remote } = transport(gateway);
         const q = sc.question(await ctxPromise);
         const answer = await remote.ask(q);
@@ -71,7 +71,7 @@ describe("session and reply matrix (client contract + server validation)", () =>
 
   it("the wire answer carries the derived legacy followUpQuestions for installed clients, from the validated question only", async () => {
     for (const [, followUp] of followUps) {
-      const gateway = new ScriptedGateway([coachOutput({ message: "ok", followUp })]);
+      const gateway = new ScriptedGateway([modelAnswer({ conclusion: "ok", followUp })]);
       const { seen, remote } = (() => {
         const t = transport(gateway);
         return { seen: t.seen, remote: t.remote };
@@ -85,7 +85,7 @@ describe("session and reply matrix (client contract + server validation)", () =>
 
 describe("invalid requests make zero provider calls", () => {
   const rawPost = async (body: unknown) => {
-    const gateway = new ScriptedGateway([coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer()]);
     const res = await handleTutorRequest(body, env, { authorization: "Bearer jwt", quota: async () => ({ ticket: "t", quota: QUOTA }), callLog: async () => {}, log: () => {}, gatewayFactory: () => gateway });
     return { res, gateway };
   };
@@ -124,7 +124,7 @@ describe("invalid requests make zero provider calls", () => {
 
   it("a reply is context only: it never grants consent to a swap the user did not ask for", async () => {
     const context = await ctxPromise;
-    const swap = coachOutput({
+    const swap = modelAnswer({
       swapProposal: { routineId: "r", rowId: "row", currentExerciseId: "e1", proposedExerciseId: "e2", rationale: "x", assumptions: [] },
     });
     const gateway = new ScriptedGateway([swap]);

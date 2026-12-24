@@ -25,8 +25,8 @@ export const realScheduler: Scheduler = {
   },
 };
 
-/** Poll again after these delays (then the last repeats); a first poll is immediate. ±20% jitter. */
-export const POLL_STEPS_MS = [2_000, 3_000, 5_000, 8_000, 10_000] as const;
+/** Poll again after these delays (then the last repeats); a first poll is immediate. ±20% jitter. Every 2 s in the first minute, when nearly every answer arrives. */
+export const POLL_STEPS_MS: readonly number[] = [...Array<number>(30).fill(2_000), 5_000, 8_000, 10_000];
 /** After a transport failure of a poll or an acknowledgement. */
 export const TRANSPORT_STEPS_MS = [5_000, 10_000, 20_000, 30_000] as const;
 /** Replaying a send whose answer never arrived (same persisted input, same server key). */
@@ -50,7 +50,7 @@ export interface CoordinatorDeps {
   /** The training context a send is made from (read at send time and kept in the persisted snapshot). */
   buildContext: () => Promise<unknown>;
   /** Turns a stored answer into what the chat shows, with a stable recommendation id (idempotent). */
-  materialize: (answer: CoachAnswer, options: { recommendationId: string }) => Promise<{ message: string; followUp: ChatMessage["followUp"]; analysis: ChatMessage["analysis"]; recommendationIds: string[]; discarded: number }>;
+  materialize: (answer: CoachAnswer, options: { recommendationId: string }) => Promise<{ message: string; followUp: ChatMessage["followUp"]; answer: ChatMessage["answer"]; recommendationIds: string[]; discarded: number }>;
   /** The text of a failed answer in the chat: a stored category with the server's safe message, or a local end. */
   failureText: (f: { category: GenerationErrorCategory; message?: string } | { local: LocalFailure; error?: string }) => string;
   /** Whether the chat store survives an app restart. When it does not, nothing is sent in the background and nothing is acknowledged (the server keeps the answer). */
@@ -347,7 +347,7 @@ export function createCoachGenerationCoordinator(deps: CoordinatorDeps) {
       at: scheduler.now(),
       recommendationIds: reply.recommendationIds,
       followUp: reply.followUp,
-      analysis: reply.analysis,
+      answer: reply.answer,
       discarded: reply.discarded,
     };
     const saved = chats.deliver(intent.chatId, intent.userMessageId, message, {

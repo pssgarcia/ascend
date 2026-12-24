@@ -75,7 +75,7 @@ export async function createRuntime(settings: ClientSettingsStore, opts: { force
       const r = await coach.materializeAnswer(answer, { recommendationId: o.recommendationId });
       // A swap dropped for a compatibility reason is worth a line; one dropped because it was not asked for is not.
       const discarded = r.flags.filter((f) => f.startsWith("swap_dropped:") && f !== "swap_dropped:unsolicited").length;
-      return { message: r.message, followUp: r.followUp, analysis: r.analysis, recommendationIds: r.recommendations.map((x) => x.id), discarded };
+      return { message: r.message, followUp: r.followUp, answer: r.answer, recommendationIds: r.recommendations.map((x) => x.id), discarded };
     },
     failureText: (f) => errorText(new GatewayError("api", "local" in f ? localFailureKey(f) : (f.message ?? GENERIC_FAILURE_KEY))),
     // On the web several tabs share one store: only one drives the sends, the others just show what is saved.

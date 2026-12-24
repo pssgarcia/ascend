@@ -256,6 +256,8 @@ export function cacheSessionKey(context: TrainingContext): string {
   return `coach-${createHash("sha256").update(`${PROMPT_VERSION}\n${prefix}`).digest("hex").slice(0, 32)}`;
 }
 
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
+
 export interface OpenAIGatewayOptions {
   apiKey?: string;
   model?: string;
@@ -265,6 +267,8 @@ export interface OpenAIGatewayOptions {
   baseURL?: string;
   timeoutMs?: number;
   maxOutputTokens?: number;
+  /** How much the model reasons before answering; undefined leaves the provider's default. */
+  reasoningEffort?: ReasoningEffort;
   /** OpenRouter attribution headers (optional). */
   referer?: string;
   appTitle?: string;
@@ -283,8 +287,10 @@ export class OpenAIGateway implements ModelGateway, WeeklyGateway {
   private provider: "openai" | "openrouter";
   private maxOutputTokens: number;
   private timeoutMs: number;
+  private reasoningEffort: ReasoningEffort | undefined;
 
   constructor(options: OpenAIGatewayOptions = {}) {
+    this.reasoningEffort = options.reasoningEffort;
     this.provider = options.provider ?? "openai";
     this.model = options.model ?? (this.provider === "openrouter" ? DEFAULT_OPENROUTER_MODEL : DEFAULT_OPENAI_MODEL);
     const defaultTokens = this.provider === "openrouter" ? DEFAULT_OPENROUTER_MAX_OUTPUT_TOKENS : MIN_OUTPUT_TOKENS;
@@ -325,6 +331,7 @@ export class OpenAIGateway implements ModelGateway, WeeklyGateway {
       instructions,
       input,
       text: { format: zodTextFormat(schema, name) },
+      ...(this.reasoningEffort ? { reasoning: { effort: this.reasoningEffort } } : {}),
       // OpenRouter-only routing preferences, on every call. No `models` fallback list: one model, or fail closed.
       ...(this.provider === "openrouter" ? { provider: { ...OPENROUTER_PROVIDER_POLICY }, ...(cacheKey ? { session_id: cacheKey } : {}) } : {}),
       ...(this.provider === "openai" && cacheKey ? { prompt_cache_key: cacheKey } : {}),

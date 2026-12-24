@@ -130,7 +130,7 @@ function setup(opts: { owner?: string | undefined; lock?: ReturnType<typeof crea
       buildContext: async () => ({ ctx: "fresh" }),
       materialize: async (a, o) => {
         materialized.push(o.recommendationId);
-        return { message: a.output.message, followUp: a.output.followUp, analysis: a.output.analysis, recommendationIds: a.output.swapProposal ? [o.recommendationId] : [], discarded: 0 };
+        return { message: a.output.message, followUp: a.output.followUp, answer: a.output.answer, recommendationIds: a.output.swapProposal ? [o.recommendationId] : [], discarded: 0 };
       },
       failureText: (f) => ("local" in f ? `local:${f.local}${f.error ? `:${f.error}` : ""}` : `failed:${f.category}`),
       scheduler: sched,
@@ -211,7 +211,7 @@ describe("send persists first, then goes to the network", () => {
 });
 
 describe("acceptance, polling cadence and delivery", () => {
-  it("saves the server id, drops the snapshot, polls at once then 2,3,5,8,10,10 s (no jitter at random 0.5), delivers and only then acknowledges", async () => {
+  it("saves the server id, drops the snapshot, polls at once then every 2 s (no jitter at random 0.5), delivers and only then acknowledges", async () => {
     const w = setup();
     const chatId = uid();
     const userMessageId = uid();
@@ -228,7 +228,7 @@ describe("acceptance, polling cadence and delivery", () => {
     expect(intentOf(w, a)).toMatchObject({ generationId: "g1", status: "processing" });
     expect(intentOf(w, a)!.submissionSnapshot).toBeUndefined();
     await w.sched.advance(60_000);
-    expect(w.server.of("get").map((c) => c.at - t0)).toEqual([0, 2000, 5000, 10_000, 18_000, 28_000, 38_000, 48_000]);
+    expect(w.server.of("get").map((c) => c.at - t0)).toEqual([0, 2000, 4000, 6000, 8000, 10_000, 12_000, 14_000]);
     expect(chatHadAnswerAtAck).toBe(true);
     const msgs = messagesOf(w, chatId);
     expect(msgs.map((m) => [m.role, m.text])).toEqual([["user", "How is my bench?"], ["coach", "Aqui esta"]]);
@@ -238,6 +238,20 @@ describe("acceptance, polling cadence and delivery", () => {
     expect(intentOf(w, a)).toBeUndefined();
     expect(w.coord.jobCount()).toBe(0);
     expect(w.sched.pending()).toBe(0);
+  });
+
+  it("an answer that takes longer than a minute is looked for less often", async () => {
+    const w = setup();
+    const a = { chatId: uid(), userMessageId: uid() };
+    w.server.queues.create = [accepted(a, "g1")];
+    const processing = { kind: "view", view: view({ ...a, generationId: "g1" }) } as const;
+    w.server.queues.get = [...Array.from({ length: 40 }, () => processing), { kind: "view", view: view({ ...a, generationId: "g1" }, { status: "completed", result: answer("ok") }) }];
+    const t0 = w.sched.now();
+    await w.coord.send({ chatId: a.chatId, title: "Bench", userMessage: userMsg(a.userMessageId), history: [] });
+    await w.sched.advance(110_000);
+    const at = w.server.of("get").map((c) => c.at - t0);
+    expect(at.filter((ms) => ms <= 60_000)).toHaveLength(31);
+    expect(at.filter((ms) => ms > 60_000)).toEqual([65_000, 73_000, 83_000, 93_000, 103_000]);
   });
 
   it("transport failures of a poll back off 5,10,20,30 s and a recovered poll resets the cadence", async () => {

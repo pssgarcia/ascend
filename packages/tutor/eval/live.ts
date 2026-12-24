@@ -1,7 +1,7 @@
 // Live coach eval for GitHub issue #54 (D95): the benchmark scenarios against the real provider, through the production
 // loop (OpenAIGateway + runCoach, repair included). Spends OpenRouter credit (about US$ 0.001 per call); synthetic data only.
 //
-//   npm run eval:live --workspace packages/tutor -- [--model id]... [--runs 2] [--out dir] [--env-file path]
+//   npm run eval:live --workspace packages/tutor -- [--model id]... [--effort default|minimal|low|medium|high]... [--runs 2] [--out dir] [--env-file path]
 //
 // The key comes from TUTOR_API_KEY or from TUTOR_API_KEY in an env file (default: api/.env.local of the current
 // directory or of the main checkout). It is never printed or written. Exit code: 0 pass, 1 a hard automatic criterion
@@ -11,8 +11,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { DEFAULT_OPENROUTER_BASE_URL, DEFAULT_OPENROUTER_MODEL, OpenAIGateway, PROMPT_VERSION } from "../src/server";
-import { benchmarkPerson } from "../test/fixtures";
+import { DEFAULT_OPENROUTER_BASE_URL, DEFAULT_OPENROUTER_MODEL, OpenAIGateway, PROMPT_VERSION, type ReasoningEffort } from "../src/server";
+import { benchmarkContexts } from "../test/fixtures";
 import { SCENARIOS, captureFetch, checkCall, renderMarkdown, runCall, summarize, type CallRecord, type Exchange, type Report } from "./checks";
 
 function fail(message: string): never {
@@ -23,6 +23,7 @@ function fail(message: string): never {
 const { values } = parseArgs({
   options: {
     model: { type: "string", multiple: true },
+    effort: { type: "string", multiple: true },
     runs: { type: "string", default: "2" },
     out: { type: "string" },
     "env-file": { type: "string" },
@@ -32,6 +33,11 @@ const { values } = parseArgs({
 const runs = Number(values.runs);
 if (!Number.isInteger(runs) || runs < 1) fail("--runs must be a positive integer");
 const models = values.model?.length ? values.model : [DEFAULT_OPENROUTER_MODEL];
+
+/** "default" sends no reasoning setting, which is what production does today; several levels are compared side by side. */
+const efforts = values.effort?.length ? values.effort : ["default"];
+const LEVELS = ["default", "minimal", "low", "medium", "high"];
+if (efforts.some((e) => !LEVELS.includes(e))) fail(`--effort must be one of ${LEVELS.join(", ")}`);
 
 /** The main checkout's root (a worktree shares its git dir), or undefined outside git. */
 function mainRepoRoot(): string | undefined {
@@ -78,24 +84,25 @@ async function lookupProvider(x: Exchange): Promise<void> {
   }
 }
 
-const { ctx } = await benchmarkPerson();
+const contexts = await benchmarkContexts();
 const calls: CallRecord[] = [];
-console.log(`eval:live: ${models.length} model(s) x ${runs} run(s) x ${SCENARIOS.length} scenarios; prompt ${PROMPT_VERSION}`);
-for (const model of models) {
+const variants = models.flatMap((model) => efforts.map((effort) => ({ model, effort, label: efforts.length > 1 || effort !== "default" ? `${model} (reasoning ${effort})` : model })));
+console.log(`eval:live: ${variants.length} variant(s) x ${runs} run(s) x ${SCENARIOS.length} scenarios; prompt ${PROMPT_VERSION}`);
+for (const { model, effort, label } of variants) {
   for (let run = 1; run <= runs; run++) {
     for (const scenario of SCENARIOS) {
       const exchanges: Exchange[] = [];
-      const gateway = new OpenAIGateway({ provider: "openrouter", apiKey: key, model, fetch: captureFetch((...a) => fetch(...a), exchanges) });
-      const call = await runCall({ gateway, exchanges, context: ctx, scenario, model, run });
+      const gateway = new OpenAIGateway({ provider: "openrouter", apiKey: key, model, ...(effort === "default" ? {} : { reasoningEffort: effort as ReasoningEffort }), fetch: captureFetch((...a) => fetch(...a), exchanges) });
+      const call = await runCall({ gateway, exchanges, context: contexts[scenario.person], scenario, model: label, run });
       calls.push(call);
-      console.log(`  ${model} ${scenario.id} #${run}: ${call.status}${call.errorCode ? ` (${call.errorCode})` : ""} in ${(call.latencyMs / 1000).toFixed(1)} s`);
+      console.log(`  ${label} ${scenario.id} #${run}: ${call.status}${call.errorCode ? ` (${call.errorCode})` : ""} in ${(call.latencyMs / 1000).toFixed(1)} s`);
     }
   }
 }
 for (const x of calls.flatMap((c) => c.exchanges)) await lookupProvider(x);
 
-const summary = summarize(calls, ctx);
-const report: Report = { generatedAt: new Date().toISOString(), promptVersion: PROMPT_VERSION, runs, models, calls, checks: calls.map((c) => checkCall(c, ctx)), summary };
+const summary = summarize(calls, contexts);
+const report: Report = { generatedAt: new Date().toISOString(), promptVersion: PROMPT_VERSION, runs, models: variants.map((v) => v.label), calls, checks: calls.map((c) => checkCall(c, contexts)), summary };
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
 writeFileSync(join(outDir, "report.md"), renderMarkdown(report));

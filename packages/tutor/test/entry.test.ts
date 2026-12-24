@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { coachOutput, world } from "./fixtures";
+import { modelAnswer, world } from "./fixtures";
 
 // The real Vercel entry (apps/api/src/vercel-tutor.ts) with only the network mocked: correlation id from receipt, exactly
 // one terminal record per request, redaction of what must never be logged, and isolation of concurrent requests.
@@ -85,7 +85,7 @@ const validBody = async () => ({ request: "help me", context: await world().coac
 
 describe("request correlation and the single terminal record", () => {
   it("echoes a valid UUIDv4 request id, sets no-store, and reports app build and schema", async () => {
-    providerQueue.push(async () => responsesOk(JSON.stringify(coachOutput())));
+    providerQueue.push(async () => responsesOk(JSON.stringify(modelAnswer())));
     const res = await post(await validBody(), { "x-ascend-request-id": GOOD_ID, "x-ascend-app-build": "1.2.3+45", "x-ascend-coach-schema": "coach.followup.v1" });
     expect(res.status).toBe(200);
     expect(res.headers.get("x-ascend-request-id")).toBe(GOOD_ID);
@@ -97,7 +97,7 @@ describe("request correlation and the single terminal record", () => {
 
   it("replaces a malformed or oversized id and unknown labels with the server's own, never logging the raw value", async () => {
     const hostile = "not-a-uuid\\u2028{\"event\":\"forged\"}";
-    providerQueue.push(async () => responsesOk(JSON.stringify(coachOutput())));
+    providerQueue.push(async () => responsesOk(JSON.stringify(modelAnswer())));
     const res = await post(await validBody(), { "x-ascend-request-id": hostile, "x-ascend-app-build": "x".repeat(200), "x-ascend-coach-schema": "other" });
     const id = res.headers.get("x-ascend-request-id")!;
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -105,7 +105,7 @@ describe("request correlation and the single terminal record", () => {
     expect(terminals(id)[0]).toMatchObject({ app_build: "unknown", schema_version: "unknown" });
     expect(logs.join("\n")).not.toContain("forged");
     // Missing headers entirely (an older client) work too.
-    providerQueue.push(async () => responsesOk(JSON.stringify(coachOutput())));
+    providerQueue.push(async () => responsesOk(JSON.stringify(modelAnswer())));
     expect((await post(await validBody())).headers.get("x-ascend-request-id")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -178,13 +178,13 @@ describe("what must never be logged", () => {
   });
 
   it("invalid-output validation logs known issue paths and codes only, never the offending values", async () => {
-    providerQueue.push(async () => responsesOk(JSON.stringify({ ...coachOutput(), message: "private training note " + "m".repeat(800), extraSecret: SECRET_KEY })));
+    providerQueue.push(async () => responsesOk(JSON.stringify({ ...modelAnswer(), conclusion: "private training note " + "m".repeat(800), extraSecret: SECRET_KEY })));
     await post(await validBody());
     const serialized = logs.join("\n");
     expect(serialized).not.toContain("private training note");
     expect(serialized).not.toContain(SECRET_KEY);
     const parse = events().find((e) => e.stage === "parse" && e.phase === "error")!;
-    expect(parse.issues).toEqual([{ path: "message", code: "too_big" }]);
+    expect(parse.issues).toEqual([{ path: "conclusion", code: "too_big" }]);
   });
 });
 
@@ -193,7 +193,7 @@ describe("isolation and best effort", () => {
     let releaseA!: () => void;
     const gateA = new Promise<void>((r) => (releaseA = r));
     // A is slow and succeeds with model A; B fails fast with a 402. They overlap on one instance.
-    providerQueue.push(async () => (await gateA, responsesOk(JSON.stringify(coachOutput()), "model/a-returned")));
+    providerQueue.push(async () => (await gateA, responsesOk(JSON.stringify(modelAnswer()), "model/a-returned")));
     providerQueue.push(async () => jsonRes(402, { error: { message: "x", code: 402 } }));
     const idA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const idB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -218,7 +218,7 @@ describe("isolation and best effort", () => {
   });
 
   it("a failing call-log write cannot turn a 200 into a failure (quota_finalize is best effort)", async () => {
-    providerQueue.push(async () => responsesOk(JSON.stringify(coachOutput())));
+    providerQueue.push(async () => responsesOk(JSON.stringify(modelAnswer())));
     finishCallStatus = 500;
     const res = await post(await validBody(), { "x-ascend-request-id": GOOD_ID });
     expect(res.status).toBe(200);
@@ -228,7 +228,7 @@ describe("isolation and best effort", () => {
   });
 
   it("a throwing log sink cannot fail the answer", async () => {
-    providerQueue.push(async () => responsesOk(JSON.stringify(coachOutput())));
+    providerQueue.push(async () => responsesOk(JSON.stringify(modelAnswer())));
     (console.log as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => {
       throw new Error("log pipe closed");
     });

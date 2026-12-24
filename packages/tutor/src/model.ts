@@ -1,5 +1,5 @@
 import type { ModelInfo } from "@ascend/domain";
-import type { ChatTurn, ReplyContext, TokenUsage, TrainingContext, TutorOutput } from "./contracts";
+import type { ChatTurn, ReplyContext, TokenUsage, ModelAnswer, TrainingContext } from "./contracts";
 
 export type { TokenUsage };
 import { GatewayError } from "./gateway";
@@ -20,7 +20,7 @@ export interface TutorRequest {
 }
 
 export interface ModelResult {
-  output: TutorOutput;
+  output: ModelAnswer;
   usage?: TokenUsage;
   /** The model that actually answered, when the provider reports it (routers may differ from the one asked for). */
   model?: string;
@@ -72,7 +72,7 @@ export class ScriptedGateway implements ModelGateway {
   readonly info: ModelInfo = { provider: "scripted", model: "scripted", promptVersion: PROMPT_VERSION };
   readonly requests: TutorRequest[] = [];
   constructor(
-    private outputs: Array<TutorOutput | Error | ((req: TutorRequest) => TutorOutput)>,
+    private outputs: Array<ModelAnswer | Error | ((req: TutorRequest) => ModelAnswer)>,
     /** Reported for every call, to test usage accounting. */
     private usage?: TokenUsage,
   ) {}

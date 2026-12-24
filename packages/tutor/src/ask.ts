@@ -1,9 +1,10 @@
-import { TutorOutputSchema, type CoachAnswer, type TrainingContext, type TutorOutput } from "./contracts";
+import { TutorAnswerSchema, type CoachAnswer, type TrainingContext } from "./contracts";
+import { buildFacts } from "./facts";
 import { GatewayError, trimHistory, type CoachBackend, type CoachQuestion } from "./gateway";
 import { NO_USAGE, addUsage, type ModelExecution, type ModelGateway, type TokenUsage } from "./model";
 import { exceptionClassOf, summarizeIssues, traceStage, type CoachObserver } from "./observability";
 import { deterministicProgression } from "./rules";
-import { validateCoachOutput, type SemanticResult } from "./semantic";
+import { validateCoachOutput, type CheckInput, type SemanticResult } from "./semantic";
 
 // Server-only (reached through @ascend/tutor/server): the question -> model -> checks -> one repair loop.
 
@@ -29,10 +30,10 @@ export function withEngineProgression(ctx: TrainingContext): TrainingContext {
   return { ...ctx, deterministicProgression: { recommendations: deterministicProgression(ctx) } };
 }
 
-function check(output: unknown, ctx: TrainingContext, request: string, observer: CoachObserver | undefined, attempt: number, now: () => number): SemanticResult {
+function check(output: unknown, input: CheckInput, observer: CoachObserver | undefined, attempt: number, now: () => number): SemanticResult {
   // Defense in depth: the SDK already parsed against the schema; a gateway that did not (tests, other providers) is held to it too.
   const runtime = traceStage(observer, "runtime_validate", { attempt }, now);
-  const parsed = TutorOutputSchema.safeParse(output);
+  const parsed = TutorAnswerSchema.safeParse(output);
   if (!parsed.success) {
     // Shape, bounds and the follow-up consistency rules: an output failure, never an internal error. Only known codes/paths are logged.
     runtime.fail({ error_category: "invalid_output", issues: summarizeIssues(parsed.error.issues) });
@@ -41,7 +42,7 @@ function check(output: unknown, ctx: TrainingContext, request: string, observer:
   runtime.end();
   const semantic = traceStage(observer, "semantic_validate", { attempt }, now);
   try {
-    const result = validateCoachOutput(parsed.data, ctx, request);
+    const result = validateCoachOutput(parsed.data, input);
     // Hard issues are expected input to the repair; the stage only fails when the checks themselves crash.
     semantic.end();
     return result;
@@ -58,8 +59,8 @@ export interface RunCoachOptions {
 }
 
 /**
- * Asks the model. The answer is validated (Contract A, see semantic.ts); hard issues (fabricated evidence ids, a load
- * that contradicts the engine, invented lab values) get one repair attempt with the problems listed, and a second
+ * Asks the model. The answer is validated (Contract A, see semantic.ts); hard issues (a load typed by hand, a
+ * fact or id that does not exist, invented lab values) get one repair attempt with the problems listed, and a second
  * failure fails closed. A swap that fails its checks is dropped, never repaired. Transport errors are not retried, and
  * schema or JSON failures are not repaired either: the repair is only for the semantic issues above, within the budget left.
  */
@@ -69,8 +70,10 @@ export async function runCoach(gateway: ModelGateway, question: CoachQuestion, n
   const started = now();
   const engine = traceStage(observer, "context_engine", {}, now);
   let ctx: TrainingContext;
+  let facts: CheckInput["facts"];
   try {
     ctx = withEngineProgression(question.context);
+    facts = buildFacts(ctx);
     engine.end();
   } catch (e) {
     engine.fail({ exception_class: exceptionClassOf(e) });
@@ -78,6 +81,7 @@ export async function runCoach(gateway: ModelGateway, question: CoachQuestion, n
   }
   const history = trimHistory(question.history);
   const reply = replyContext ? { replyContext } : {};
+  const input: CheckInput = { ctx, request, history, facts, ...reply };
   const execution = (attempt: number): ModelExecution => ({ observer, attempt, deadlineMs, now });
   const outOfTime = () => deadlineMs !== undefined && deadlineMs - now() <= 0;
 
@@ -86,7 +90,7 @@ export async function runCoach(gateway: ModelGateway, question: CoachQuestion, n
   let usage = addUsage(NO_USAGE, first.usage);
   let model = first.model;
   let cost = first.costUsd;
-  let sem = check(first.output, ctx, request, observer, 1, now);
+  let sem = check(first.output, input, observer, 1, now);
   const issueCodes = sem.hard.map((i) => i.code);
   let attempts = 1;
 
@@ -99,12 +103,12 @@ export async function runCoach(gateway: ModelGateway, question: CoachQuestion, n
     usage = addUsage(usage, second.usage);
     model = second.model ?? model;
     cost = first.costUsd === undefined && second.costUsd === undefined ? undefined : (first.costUsd ?? 0) + (second.costUsd ?? 0);
-    sem = check(second.output, ctx, request, observer, 2, now);
+    sem = check(second.output, input, observer, 2, now);
     issueCodes.push(...sem.hard.map((i) => i.code));
     if (sem.hard.length > 0) throw new GatewayError("invalid_output", UNRELIABLE, { usage, attempts, issueCodes });
   }
 
-  const output: TutorOutput = sem.output;
+  const { output } = sem;
   return { output, flags: [...new Set(sem.flags)], retried: attempts > 1, model: { ...gateway.info, model: model ?? gateway.info.model }, usage, attempts, issueCodes, swap: output.swapProposal !== null, costUsd: cost };
 }
 

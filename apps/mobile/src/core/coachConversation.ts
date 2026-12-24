@@ -1,5 +1,5 @@
 import type { Recommendation } from "@ascend/domain";
-import type { ChatTurn, FollowUp, ReplyContext } from "@ascend/tutor";
+import { answerText, type ChatTurn, type FollowUp, type ReplyContext } from "@ascend/tutor";
 import type { ChatMessage, ReplyTo } from "./coachChats";
 
 // Pure helpers over the stored coach conversation (no storage, no React): which question a coach message asks, how
@@ -58,7 +58,7 @@ export function toHistory(messages: ChatMessage[], recs: Map<string, Recommendat
     .filter((m) => !m.failed && !m.local)
     .map((m): ChatTurn => {
       if (m.role === "user") return { role: "user", text: m.replyTo ? JSON.stringify({ answer: m.text, replyTo: { question: m.replyTo.question } }) : m.text };
-      const parts = [m.text];
+      const parts = [m.answer ? answerText(m.answer) : m.text];
       const asked = askedLines(m);
       if (asked.length) parts.push(asked.map((q) => `- ${q}`).join("\n"));
       const proposals = (m.recommendationIds ?? []).flatMap((id) => {

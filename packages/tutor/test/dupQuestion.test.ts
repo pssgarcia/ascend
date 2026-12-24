@@ -6,8 +6,8 @@ const Q = "Qual é o seu objetivo principal?";
 
 describe("duplicate follow-up question", () => {
   it("prompt says the question lives only in followUp, and the version is bumped", () => {
-    expect(SYSTEM_PROMPT).toMatch(/message must not contain or repeat the followUp question/i);
-    expect(PROMPT_VERSION).toBe("2026-11-10.conversational.4");
+    expect(SYSTEM_PROMPT).toMatch(/conclusion and nextStep must not contain or repeat it/);
+    expect(PROMPT_VERSION).toBe("2026-12-24.structured.1");
   });
 
   it("strips an exact trailing question", () => {

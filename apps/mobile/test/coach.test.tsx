@@ -77,20 +77,17 @@ describe("Coach chat", () => {
     expect(await screen.findByText("Completed workouts are never edited by the coach.")).toBeTruthy();
   });
 
-  it("chats with the coach: question, reply with the analysis and a swap card, and the thread goes with the next question", async () => {
+  it("chats with the coach: question, structured reply and a swap card, and the thread goes with the next question", async () => {
     const posts = coachServer((q, ctx) =>
       q === "Can you swap my bench press for a dumbbell one?"
         ? {
             message: "Dumbbells are gentler on the shoulders.",
             followUpQuestions: ["Any shoulder pain?"],
-            analysis: {
-              insights: [{ text: "Four sessions at 60 kg with 10 reps on every set.", evidenceIds: [ctx.recentWorkouts[0]!.id, BENCH] }],
-              volumeFrequency: { observations: [{ text: "Chest: 12 sets in 4 weeks.", evidenceIds: [] }], imbalances: ["No pulling work recorded."] },
-              potentialIssues: [{ text: "Shoulder pain would rule out the barbell.", evidenceIds: [] }],
-              recommendations: [
-                { text: "Other note: keep the same rep range.", explainsEngineRecommendation: false, evidenceIds: [] },
-                { text: "The app moves bench to 62.5 kg because every set reached 10 reps.", explainsEngineRecommendation: true, evidenceIds: [BENCH] },
-              ],
+            answer: {
+              caution: "Stop if the shoulder hurts.",
+              conclusion: "Dumbbells are gentler on the shoulders.",
+              items: [{ title: "Bench Press (Barbell)", value: "60 kg x 10 → 62.5 kg x 8", reason: "Every set reached 10 reps", exerciseId: BENCH }],
+              nextStep: "Start light and add from there.",
             },
             swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle, easier on the shoulders.", assumptions: ["You have dumbbells."] },
           }
@@ -101,23 +98,13 @@ describe("Coach chat", () => {
     expect(await screen.findByText("Dumbbells are gentler on the shoulders.")).toBeTruthy();
     expect(screen.getByText("Can you swap my bench press for a dumbbell one?")).toBeTruthy();
     expect(screen.getByText(/Any shoulder pain\?/)).toBeTruthy();
-    // Collapsed: the conclusion, ONE recommendation line (the one that explains the engine) and the alert.
-    expect(screen.getByText(/The app moves bench to 62.5 kg/)).toBeTruthy();
-    expect(screen.getByText(/Shoulder pain would rule out the barbell/)).toBeTruthy();
-    expect(screen.queryByText(/Other note: keep the same rep range/)).toBeNull();
-    expect(screen.queryByText(/Four sessions at 60 kg/)).toBeNull();
-    expect(screen.queryByText(/Chest: 12 sets in 4 weeks/)).toBeNull();
-    expect(screen.queryByText(/No pulling work recorded/)).toBeNull();
-    // The swap is a card the user must apply, and it is not behind the collapse.
+    // The warning first, then the answer, the list and the next step.
+    const drawn = JSON.stringify(screen.toJSON());
+    const order = ["Stop if the shoulder hurts.", "Dumbbells are gentler", "62.5 kg x 8", "Start light and add from there."].map((x) => drawn.indexOf(x));
+    expect(order.every((x) => x >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // The swap is a card the user must apply, 
     expect(await screen.findByText(/^Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\)$/)).toBeTruthy();
-    // "See analysis" opens the rest, and carries no prescription of its own.
-    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
-    expect(await screen.findByText(/Four sessions at 60 kg/)).toBeTruthy();
-    expect(screen.getByText(/Chest: 12 sets in 4 weeks/)).toBeTruthy();
-    expect(screen.getByText(/No pulling work recorded/)).toBeTruthy();
-    expect(screen.getByText(/Other note: keep the same rep range/)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
-    expect(screen.queryByText(/Four sessions at 60 kg/)).toBeNull();
     expect((await runtime().app.routines.list())[0]!.exercises[0]!.exerciseId).toBe(BENCH);
     expect(posts[0]!.headers.authorization).toBe("Bearer test-token");
     expect(posts[0]!.body.history).toEqual([]);
@@ -472,44 +459,7 @@ describe("Coach chat", () => {
     });
   });
 
-  it("draws no repeated highlight under the message, while a real warning and the swap card stay outside the collapse", async () => {
-    coachServer((_q, ctx) => ({
-      message: "Dumbbells are gentler on the shoulders. Keep the same rep range.",
-      analysis: {
-        insights: [{ text: "Four sessions at 60 kg.", evidenceIds: [] }],
-        volumeFrequency: null,
-        potentialIssues: [{ text: "Shoulder pain would rule out the barbell.", evidenceIds: [] }],
-        recommendations: [{ text: "Keep the same rep range.", explainsEngineRecommendation: false, evidenceIds: [] }],
-      },
-      swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle, easier on the shoulders.", assumptions: [] },
-    }));
-    await renderScreen(<Coach />, { seed: seedHistory });
-    await ask("Can you swap my bench press for a dumbbell one?");
-    expect(await screen.findByText(/^Dumbbells are gentler on the shoulders\. Keep the same rep range\.$/)).toBeTruthy();
-    // The recommendation only repeated a sentence of the message: drawn once, as part of the message.
-    expect(screen.getAllByText(/Keep the same rep range/)).toHaveLength(1);
-    expect(screen.queryByTestId("coach-analysis")).not.toBeNull();
-    expect(screen.getByText(/Shoulder pain would rule out the barbell/)).toBeTruthy();
-    expect(await screen.findByText(/^Swap Bench Press \(Barbell\) for Bench Press \(Dumbbell\)$/)).toBeTruthy();
-    // The novel supporting line is still behind the toggle.
-    expect(screen.queryByText(/Four sessions at 60 kg/)).toBeNull();
-    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
-    expect(await screen.findByText(/Four sessions at 60 kg/)).toBeTruthy();
-    expect(screen.getAllByText(/Keep the same rep range/)).toHaveLength(1);
-  });
-
-  it("has no 'see analysis' toggle when the analysis has nothing beyond the visible parts", async () => {
-    coachServer(() => ({
-      message: "Protein: about 1.6 to 2.2 g per kg a day.",
-      analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
-    }));
-    await renderScreen(<Coach />, { seed: seedHistory });
-    await ask("How much protein should I eat?");
-    expect(await screen.findByText(/1.6 to 2.2 g per kg/)).toBeTruthy();
-    expect(screen.queryByTestId("coach-analysis-toggle")).toBeNull();
-  });
-
-  it("draws a chat saved before the concise contract (summary, 6 insights, 8 observations, 4 issues, 5 recommendations) without the summary and capped", async () => {
+  it("draws a chat saved before the structured answer as its text, without the old analysis", async () => {
     const item = (text: string) => ({ text, evidenceIds: [] as string[] });
     const legacyAnalysis = {
       summary: "LEGACY SUMMARY repeats the message",
@@ -542,23 +492,7 @@ describe("Coach chat", () => {
     expect(screen.getByText("Reply")).toBeTruthy();
     expect(screen.queryByText("Old follow-up 2?")).toBeNull();
     expect(runtime().chats.get("legacy-chat")!.messages[1]!.followUps).toHaveLength(4);
-    // One recommendation (the one that explains the engine), the first two issues, nothing else until expanded.
-    expect(screen.getByText(/legacy rec 3/)).toBeTruthy();
-    expect(screen.queryByText(/legacy rec 0/)).toBeNull();
-    expect(screen.getByText(/legacy issue 0/)).toBeTruthy();
-    expect(screen.getByText(/legacy issue 1/)).toBeTruthy();
-    expect(screen.queryByText(/legacy issue 2/)).toBeNull();
-    expect(screen.queryByText(/legacy insight 0/)).toBeNull();
-    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
-    // Expanded: capped lists (3 insights, 4 observations), the issues and recommendations that were not visible are kept.
-    expect(screen.getByText(/legacy insight 2/)).toBeTruthy();
-    expect(screen.queryByText(/legacy insight 3/)).toBeNull();
-    expect(screen.getByText(/legacy observation 3/)).toBeTruthy();
-    expect(screen.queryByText(/legacy observation 4/)).toBeNull();
-    expect(screen.getByText(/legacy issue 3/)).toBeTruthy();
-    expect(screen.getByText(/legacy rec 0/)).toBeTruthy();
-    expect(screen.getByText(/legacy rec 4/)).toBeTruthy();
-    expect(screen.queryByText(/LEGACY SUMMARY/)).toBeNull();
+    expect(screen.queryByText(/legacy (insight|observation|imbalance|issue|rec)/)).toBeNull();
     // What is stored is untouched.
     expect(runtime().chats.get("legacy-chat")!.messages[1]!.analysis).toEqual(legacyAnalysis);
   });
@@ -709,10 +643,6 @@ describe("Coach chat", () => {
 describe("Coach layout and scrolling", () => {
   const scrollToEnd = () => (ScrollView.prototype as unknown as { scrollToEnd: jest.Mock }).scrollToEnd;
   const grow = (height = 1000) => fireEvent(screen.getByTestId("coach-thread"), "contentSizeChange", 390, height);
-  const analysisReply = {
-    message: "Seu volume esta concentrado em peito.",
-    analysis: { insights: [{ text: "Peito recebeu 12 series.", evidenceIds: [] }], volumeFrequency: null, potentialIssues: [], recommendations: [] },
-  };
   const realFetch = global.fetch;
   beforeEach(() => scrollToEnd().mockClear());
   afterEach(() => {
@@ -737,17 +667,11 @@ describe("Coach layout and scrolling", () => {
     expect(scrollToEnd()).toHaveBeenCalledTimes(2);
   });
 
-  it("does not scroll when the analysis is expanded or collapsed, or when the draft or composer changes", async () => {
-    coachServer(() => analysisReply);
+  it("does not scroll when the draft or composer changes", async () => {
+    coachServer(() => ({ message: "First answer." }));
     await renderScreen(<Coach />, { seed: seedHistory });
     await ask("Como esta meu volume?");
-    await screen.findByText("Seu volume esta concentrado em peito.");
-    await grow(800);
-    expect(scrollToEnd()).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
-    await grow(1400);
-    expect(screen.getByText(/Peito recebeu 12 series/)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("coach-analysis-toggle"));
+    await screen.findByText("First answer.");
     await grow(800);
     await fireEvent.changeText(screen.getByLabelText("Message the coach"), "uma mensagem\nmuito\nlonga");
     await grow(850);
@@ -818,16 +742,5 @@ describe("Coach layout and scrolling", () => {
     expect(input.props.multiline).toBe(true);
     expect(StyleSheet.flatten(input.props.style).maxHeight).toBe(120);
     add.mockRestore();
-  });
-
-  it("the analysis toggle is a 44 point target with an accessible expanded state", async () => {
-    coachServer(() => analysisReply);
-    await renderScreen(<Coach />, { seed: seedHistory });
-    await ask("Como esta meu volume?");
-    const toggle = await screen.findByTestId("coach-analysis-toggle");
-    expect(StyleSheet.flatten(toggle.props.style).minHeight).toBeGreaterThanOrEqual(44);
-    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
-    await fireEvent.press(toggle);
-    expect(screen.getByTestId("coach-analysis-toggle").props.accessibilityState).toMatchObject({ expanded: true });
   });
 });

@@ -6,9 +6,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, useAction, useApp, useData } from "../core/AppProvider";
-import { normalizeAnalysis } from "../core/coachAnalysis";
 import { chatTitle, type ChatMessage, type CoachChat } from "../core/coachChats";
-import { questionForMessage, questionState, replyMetadata, retryReply, stripRepeatedQuestion, toHistory } from "../core/coachConversation";
+import { questionForMessage, questionState, replyMetadata, retryReply, toHistory } from "../core/coachConversation";
 import { useCloud } from "../core/CloudProvider";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
@@ -16,10 +15,10 @@ import { Icon } from "../ui/graphics";
 import { Button, IconButton, Row, T, useConfirm } from "../ui/kit";
 import { colors, radius, space, typeface } from "../ui/theme";
 import { AboutSheet, ChatsSheet, DismissSheet, HelpSheet } from "./coach/CoachSheets";
-import { AnalysisDetails, AnalysisHighlights } from "./coach/Analysis";
+import { CoachAnswer } from "./coach/Answer";
 import { ProposalCard } from "./coach/ProposalCard";
 
-// The coach as a chat (D63): questions on the right, answers on the left with the analysis and, when asked for, an
+// The coach as a chat (D63): questions on the right, answers on the left and, when asked for, an
 // exercise-swap card inline, a composer at the bottom. Contract A: the coach analyzes and explains; loads come from the
 // app's progression engine ("Check my training"), never from the AI. How it works sits behind the help button; past conversations behind the history button.
 
@@ -86,7 +85,7 @@ export default function Coach() {
   const scroll = useRef<ScrollView>(null);
   const input = useRef<TextInput>(null);
   // Scrolling to the end belongs to ARRIVALS (a conversation opened, a message added, the typing indicator shown), not to
-  // every size change: expanding the analysis or growing the composer must leave the reader where they are. An arrival
+  // every size change: growing the composer must leave the reader where they are. An arrival
   // raises a flag; the next measured content size consumes it once.
   const scrollPending = useRef(false);
   const seen = useRef<{ chatId: string | null; lastId: string | null; waiting: boolean }>({ chatId: null, lastId: null, waiting: false });
@@ -167,12 +166,12 @@ export default function Coach() {
     scrollPending.current = false;
     scroll.current?.scrollToEnd({ animated: true });
   };
-  // What of each reply's analysis is drawn (old chats included); computed once per open conversation, never written back.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const views = useMemo(() => new Map(messages.flatMap((m) => (m.analysis ? [[m.id, normalizeAnalysis(m.analysis, m.text)] as const] : []))), [chat]);
+  /** When this conversation came on screen: only answers that arrive after it, with the person watching, are revealed. */
+  const openedAt = useRef(Date.now());
 
   const showChat = (c: CoachChat | null) => {
     openId.current = c?.id ?? null;
+    openedAt.current = Date.now();
     setOpenChatId(c?.id ?? null);
     // Coming back to a conversation with an answer on its way: look at once instead of waiting for the next poll.
     if (c) rt.coordinator.kick(c.id);
@@ -243,7 +242,7 @@ export default function Coach() {
       const r = await rt.coach.ask(question, toHistory(withQuestion.messages.slice(0, -1), recsById), association?.replyContext);
       // A swap dropped for a compatibility reason is worth a line; one dropped because it was not asked for is not.
       const dropped = r.flags.filter((f) => f.startsWith("swap_dropped:") && f !== "swap_dropped:unsolicited").length;
-      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUp: r.followUp, analysis: r.analysis, discarded: dropped };
+      reply = { id: newId(), role: "coach", text: r.message, at: Date.now(), recommendationIds: r.recommendations.map((x) => x.id), followUp: r.followUp, answer: r.answer, discarded: dropped };
       setRejectedLogin(false);
       bump();
     } catch (e) {
@@ -353,7 +352,7 @@ export default function Coach() {
                 <Icon name="spark" size={26} color={colors.accent} />
               </View>
               <T v="h2" style={{ textAlign: "center" }}>{t("How can I help with your training?")}</T>
-              <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("Ask about your workouts, volume and progress. Loads come from the app's progression engine; the coach explains them.")}</T>
+              <T v="small" color={colors.muted} style={{ textAlign: "center" }}>{t("Ask about your workouts, volume and progress. The coach also explains the load suggested for each exercise.")}</T>
             </View>
             <View style={{ gap: space.sm }}>
               {needsLogin ? null : suggestions.map((s) => <Suggestion key={s} label={s} onPress={() => void send(s)} testID="coach-suggestion" />)}
@@ -374,8 +373,7 @@ export default function Coach() {
               </View>
             ) : (
               <View key={m.id} style={{ gap: space.md }}>
-                <T style={{ lineHeight: 22 }} color={m.failed ? colors.danger : colors.text}>{m.failed ? m.text : stripRepeatedQuestion(m.text, questionForMessage(m))}</T>
-                {views.get(m.id) ? <AnalysisHighlights view={views.get(m.id)!} /> : null}
+                {m.failed ? <T style={{ lineHeight: 22 }} color={colors.danger}>{m.text}</T> : <CoachAnswer message={m} reveal={m.at >= openedAt.current} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} />}
                 {(m.recommendationIds ?? []).map((id) => {
                   const r = recsById.get(id);
                   return r ? (
@@ -394,7 +392,6 @@ export default function Coach() {
                 })}
                 {m.discarded ? <T v="small" color={colors.faint}>{tn(m.discarded, "{n} exercise swap was discarded because it did not pass the compatibility checks.", "{n} exercise swaps were discarded because they did not pass the compatibility checks.")}</T> : null}
                 <CoachQuestion message={m} state={questionState(messages, mi)} pending={pending} onAnswer={(q, option) => void send(option, chat, replyMetadata(m.id, q, option))} onReply={(q) => startReply(m.id, q)} />
-                {views.get(m.id) ? <AnalysisDetails view={views.get(m.id)!} names={data?.names ?? {}} onOpenExercise={(e) => router.push(`/exercise/${encodeURIComponent(e)}`)} /> : null}
                 {m.failed && !needsLogin && !pending ? (
                   <Pressable onPress={() => retry(m)} accessibilityRole="button" hitSlop={6}>
                     <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("Try again")}</T>
@@ -529,7 +526,7 @@ function Suggestion({ label, hint, icon, onPress, testID }: { label: string; hin
   );
 }
 
-/** Three pulsing dots while the coach is answering. */
+/** Three pulsing dots and what is going on, while the coach is answering. */
 function Typing() {
   const dots = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
   useEffect(() => {
@@ -543,10 +540,11 @@ function Typing() {
     return () => loop.stop();
   }, [dots]);
   return (
-    <View accessibilityLabel={t("The coach is typing")} style={{ flexDirection: "row", gap: 5, paddingVertical: space.sm }}>
+    <View accessible accessibilityLabel={t("Looking at your workouts…")} style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: space.sm }}>
       {dots.map((d, i) => (
         <Animated.View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted, opacity: d }} />
       ))}
+      <T v="small" color={colors.muted} style={{ marginLeft: space.xs }}>{t("Looking at your workouts…")}</T>
     </View>
   );
 }

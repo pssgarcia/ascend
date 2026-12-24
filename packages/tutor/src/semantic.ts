@@ -1,33 +1,32 @@
 import { checkSwapCompatibility, type ExerciseDefinition } from "@ascend/domain";
-import type { EngineProgressionRow, SwapProposalOutput, TrainingContext, TutorOutput } from "./contracts";
+import { answerMessage } from "./answer";
+import { EMPTY_LEGACY_ANALYSIS, MAX_ITEMS, type AnswerBody, type ChatTurn, type ModelAnswer, type ReplyContext, type SwapProposalOutput, type TrainingContext, type TutorOutput } from "./contracts";
+import { ITEM_KINDS, buildFacts, fillReferences, withoutReferences, type CoachFacts, type Fact } from "./facts";
 import type { GuardrailIssue } from "./guardrails";
+import { mentionsPain, painOnRecord, requiredWarning, saidByPerson } from "./safety";
+import { fold, hasTypedLoad, internalWording } from "./wording";
 
-// Server-side semantic validation of a parsed coach answer (Contract A, spec section 5). The schema already stops the
-// model from emitting anything that looks like a load, a set count or a rep target; this checks what the schema
-// cannot: that the ids it cites exist, that no load contradicts the engine, that no lab values are invented, and that
-// a swap is wanted and compatible. The model gets one chance to repair hard issues; swaps are dropped, never repaired.
+// Server-side checks of a parsed coach answer (Contract A), and the step that turns it into what the app shows: cited
+// facts become text, the list gets its order and size, and the warnings the person is owed are added. The model gets one
+// chance to repair hard issues; swaps are dropped, never repaired.
 
 export interface SemanticResult {
-  /** The answer to return: identical to the input except that a swap that failed its checks is null. */
+  /** The answer to return, with every number written by the server; a swap that failed its checks is null. */
   output: TutorOutput;
-  /** Problems that make the answer unusable (fabricated evidence, a load that contradicts the engine, invented labs). */
+  /** Problems that make the answer unusable (a load typed by hand, a fact or id that does not exist, invented labs). */
   hard: GuardrailIssue[];
-  /** Codes of what was dropped or looked unsupported but did not block the answer. Never text from the model. */
+  /** Codes of what was dropped or looked off but did not block the answer. Never text from the model. */
   flags: string[];
 }
 
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/** Every free-text field of the answer that reaches the user. */
-export function answerTexts(o: TutorOutput): string[] {
-  const a = o.analysis;
+/** Every free-text field the model wrote that reaches the user. */
+export function modelTexts(o: ModelAnswer): string[] {
   return [
-    o.message,
+    ...(o.caution ? [o.caution] : []),
+    o.conclusion,
+    ...o.items.flatMap((i) => (i.reason ? [i.reason] : [])),
+    ...(o.nextStep ? [o.nextStep] : []),
     ...(o.followUp ? [o.followUp.question, ...(o.followUp.options ?? [])] : []),
-    ...a.insights.map((x) => x.text),
-    ...(a.volumeFrequency ? [...a.volumeFrequency.observations.map((x) => x.text), ...a.volumeFrequency.imbalances] : []),
-    ...a.potentialIssues.map((x) => x.text),
-    ...a.recommendations.map((x) => x.text),
     ...(o.swapProposal ? [o.swapProposal.rationale, ...o.swapProposal.assumptions] : []),
   ];
 }
@@ -52,19 +51,6 @@ export function stripRepeatedQuestion(message: string, followUp: { question: str
   return parts.slice(0, -1).join(" ").trim() || message;
 }
 
-/** Numbers written before "kg" in a text: "102.5 kg", "102,5kg", "11.800 kg" (thousands separator). */
-export function kgMentions(text: string): number[] {
-  const out: number[] = [];
-  for (const m of text.matchAll(/(\d+(?:[.,]\d+)*)\s*kg\b/gi)) {
-    let raw = m[1]!;
-    if (/^\d{1,3}(\.\d{3})+$/.test(raw) || /^\d{1,3}(,\d{3})+$/.test(raw)) raw = raw.replace(/[.,]/g, "");
-    else raw = raw.replace(",", ".");
-    const n = Number(raw);
-    if (Number.isFinite(n)) out.push(n);
-  }
-  return out;
-}
-
 /** Ids the coach may cite: workouts, exercises, routines and routine rows of this context. */
 export function contextIds(ctx: TrainingContext): Set<string> {
   const ids = new Set<string>();
@@ -84,102 +70,17 @@ export function contextIds(ctx: TrainingContext): Set<string> {
   return ids;
 }
 
-function collectNumbers(v: unknown, out: Set<number>): void {
-  if (typeof v === "number" && Number.isFinite(v)) out.add(v);
-  else if (Array.isArray(v)) for (const x of v) collectNumbers(x, out);
-  else if (v && typeof v === "object") for (const x of Object.values(v)) collectNumbers(x, out);
-}
-
-/** Every number in the context and the engine output: what a kg value in the answer may legitimately be. */
-function recordedNumbers(ctx: TrainingContext, engine: EngineProgressionRow[]): Set<number> {
-  const out = new Set<number>();
-  collectNumbers({ ...ctx, catalog: undefined, deterministicProgression: undefined }, out);
-  collectNumbers(engine, out);
-  return out;
-}
-
-const near = (a: number, b: number) => Math.abs(a - b) < 0.051;
-const has = (set: Set<number>, v: number) => [...set].some((x) => near(x, v));
-
-/** Weights recorded or prescribed for one exercise, plus what the engine says for it. */
-function exerciseWeights(ctx: TrainingContext, exerciseId: string, rows: EngineProgressionRow[]): Set<number> {
-  const out = new Set<number>();
-  const ex = ctx.exercises.find((e) => e.exerciseId === exerciseId);
-  for (const s of ex?.recent ?? []) {
-    collectNumbers([s.topSet?.weightKg, s.minWeightKg, s.e1rmKg], out);
-  }
-  collectNumbers(ex?.records, out);
-  for (const r of ctx.routines) for (const row of r.exercises) if (row.exerciseId === exerciseId) for (const set of row.sets) collectNumbers(set.target.weightKg, out);
-  for (const r of rows) if (r.exerciseId === exerciseId) collectNumbers([r.fromKg, r.toKg], out);
-  return out;
-}
-
-type Evidenced = { text: string; evidenceIds: string[] };
-
-function evidencedFields(o: TutorOutput): Array<{ where: string; ids: string[] }> {
-  const a = o.analysis;
-  const out: Array<{ where: string; ids: string[] }> = [];
-  a.insights.forEach((x: Evidenced, i) => out.push({ where: `analysis.insights[${i}]`, ids: x.evidenceIds }));
-  a.volumeFrequency?.observations.forEach((x: Evidenced, i) => out.push({ where: `analysis.volumeFrequency.observations[${i}]`, ids: x.evidenceIds }));
-  a.potentialIssues.forEach((x: Evidenced, i) => out.push({ where: `analysis.potentialIssues[${i}]`, ids: x.evidenceIds }));
-  a.recommendations.forEach((x, i) => out.push({ where: `analysis.recommendations[${i}]`, ids: x.evidenceIds }));
-  return out;
-}
-
-/** evidenceIds must be ids that appear in the context. A label like "training_context" is not an id. */
-function checkEvidenceIds(o: TutorOutput, ctx: TrainingContext, hard: GuardrailIssue[]): void {
-  const known = contextIds(ctx);
-  for (const f of evidencedFields(o)) {
-    const bad = f.ids.filter((id) => !known.has(id));
-    if (bad.length) hard.push({ code: "unknown_evidence_id", message: `${f.where}: evidenceIds ${bad.map((b) => JSON.stringify(b)).join(", ")} are not ids from the training context. Cite only workout, exercise, routine or row ids that appear in it.` });
-  }
-}
-
-/**
- * A load stated for an exercise the engine has a row for must be the engine's. In a sentence naming that exercise, a
- * kg value that is not one of its recorded/engine weights, is not any recorded weight in the context and lies within
- * 25% of the engine's load, reads as a competing prescription. (Heuristic by design: the engine's own numbers are
- * shown to the user separately, and this only decides whether to ask the model to correct itself.)
- */
-function checkLoadConflicts(o: TutorOutput, ctx: TrainingContext, rows: EngineProgressionRow[], hard: GuardrailIssue[]): void {
-  const recorded = recordedNumbers(ctx, rows);
-  const names = new Map<string, string>();
-  for (const e of ctx.exercises) names.set(e.exerciseId, e.name);
-  for (const r of ctx.routines) for (const row of r.exercises) names.set(row.exerciseId, row.name);
-  const reported = new Set<string>();
-  for (const text of answerTexts(o)) {
-    for (const sentence of sentences(text)) {
-      const folded = fold(sentence);
-      const values = kgMentions(sentence);
-      if (values.length === 0) continue;
-      for (const row of rows) {
-        const name = names.get(row.exerciseId);
-        const ref = row.toKg ?? row.fromKg;
-        if (!name || !ref || ref <= 0 || !folded.includes(fold(name))) continue;
-        const allowed = exerciseWeights(ctx, row.exerciseId, rows);
-        for (const v of values) {
-          if (has(allowed, v) || has(recorded, v) || Math.abs(v - ref) / ref > 0.25) continue;
-          const key = `${row.rowId}:${v}`;
-          if (reported.has(key)) continue;
-          reported.add(key);
-          hard.push({ code: "load_conflict", message: `"${name}": the text says ${v} kg, but the engine recommends ${row.kind === "hold" ? "holding" : row.kind === "deload" ? "reducing to" : "increasing to"} ${ref} kg. Explain the engine's number; never state another load.` });
-        }
-      }
-    }
-  }
-}
-
 const LAB_TERMS = [
   "testosteron", "estrogen", "cortisol", "colesterol", "cholesterol", "ldl", "hdl", "triglicer", "glicemia", "glicose", "glucose", "hemoglobina", "hba1c", "ferritina", "insulina", "tsh", "creatinina", "vitamina d", "vitamin d", "pressao arterial", "blood pressure", "gordura corporal", "body fat", "% de gordura", "percentual de gordura", "bf%", "circunferencia", "cintura", "waist", "dobras cutaneas", "skinfold", "bioimpedancia", "exame de sangue", "blood test",
 ];
 
 /** A lab value or body measurement stated with a number. The profile carries goals, constraints and bodyweight only. */
-function checkInventedLabs(o: TutorOutput, hard: GuardrailIssue[]): void {
-  for (const text of answerTexts(o)) {
+function checkInventedLabs(o: ModelAnswer, hard: GuardrailIssue[]): void {
+  for (const text of modelTexts(o)) {
     for (const sentence of sentences(text)) {
       const folded = fold(sentence);
       const term = LAB_TERMS.find((t) => folded.includes(t));
-      if (term && /\d/.test(sentence) && !/\?\s*$/.test(sentence.trim())) {
+      if (term && /\d/.test(withoutReferences(sentence)) && !/\?\s*$/.test(sentence.trim())) {
         hard.push({ code: "invented_measurement", message: `A number is stated next to "${term}", but no lab values or body measurements were provided. Do not state values that are not in the training context; ask for them instead.` });
         return;
       }
@@ -187,39 +88,13 @@ function checkInventedLabs(o: TutorOutput, hard: GuardrailIssue[]): void {
   }
 }
 
-function contextDates(ctx: TrainingContext): Set<string> {
-  const dates = new Set<string>([ctx.generatedAt.slice(0, 10)]);
-  for (const w of ctx.recentWorkouts) dates.add(w.date);
-  for (const e of ctx.exercises) {
-    if (e.lastPerformed) dates.add(e.lastPerformed);
-    for (const s of e.recent) dates.add(s.date);
-    for (const r of Object.values(e.records)) if (r) dates.add(r.date);
-  }
-  return dates;
-}
-
-/** Soft checks: kg values and dates that do not appear in the supplied records (sums and averages are legitimate). */
-function softChecks(o: TutorOutput, ctx: TrainingContext, rows: EngineProgressionRow[], flags: string[]): void {
-  const recorded = recordedNumbers(ctx, rows);
-  const dates = contextDates(ctx);
-  let unknownKg = 0;
-  let unknownDate = 0;
-  for (const text of answerTexts(o)) {
-    for (const v of kgMentions(text)) if (!has(recorded, v)) unknownKg++;
-    for (const m of text.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g)) if (!dates.has(m[1]!)) unknownDate++;
-  }
-  if (unknownKg) flags.push(`unverified_kg:${unknownKg}`);
-  if (unknownDate) flags.push(`unknown_date:${unknownDate}`);
-}
-
 const SWAP_INTENT = /\b(troc\w*|troqu\w*|substitu\w*|swap\w*|replac\w*|alternativ\w*|variac\w*|variation\w*|em vez|no lugar|instead|sem (equipamento|halter\w*|barra|maquina|polia|banco)|nao tenho|n[aã]o tenho|don'?t have|indispon\w*|unavailable|trocar)\b/i;
-const PAIN = /\b(dor|dores|doi|doendo|doeu|machuc\w*|les(a|o)\w*|injur\w*|pain\w*|hurt\w*|incomod\w*|desconforto|discomfort|tendin\w*)\b/i;
 
 /** The user asked for a swap, or the profile states a pain / equipment constraint that makes one reasonable. */
 export function swapSolicited(request: string, ctx: Pick<TrainingContext, "profile">): boolean {
   const q = fold(request);
-  if (SWAP_INTENT.test(q) || PAIN.test(q)) return true;
-  return ctx.profile.constraints.some((c) => PAIN.test(fold(c)) || /\b(equipament|equipment|sem acesso|no access)\b/i.test(fold(c)));
+  if (SWAP_INTENT.test(q) || mentionsPain(q)) return true;
+  return ctx.profile.constraints.some((c) => mentionsPain(fold(c)) || /\b(equipament|equipment|sem acesso|no access)\b/i.test(fold(c)));
 }
 
 /** Exercise definitions the server can reconstruct from the context (it has no catalog of its own). */
@@ -248,30 +123,123 @@ export function swapIssues(swap: SwapProposalOutput, ctx: TrainingContext): stri
   return checkSwapCompatibility({ current, proposed, availableEquipment: ctx.profile.availableEquipment, usedExerciseIds: used }).map((i) => i.code);
 }
 
-/**
- * Validates a parsed coach answer against the context it was produced from. `rows` is the engine output the answer
- * must agree with (recomputed by the server, never taken from the request).
- */
-export function validateCoachOutput(output: TutorOutput, ctx: TrainingContext, request: string, rows: EngineProgressionRow[] = ctx.deterministicProgression.recommendations): SemanticResult {
-  const hard: GuardrailIssue[] = [];
-  const flags: string[] = [];
-  checkEvidenceIds(output, ctx, hard);
-  checkLoadConflicts(output, ctx, rows, hard);
-  checkInventedLabs(output, hard);
-  softChecks(output, ctx, rows, flags);
+/** The model has no list markup to use: what it leaves anyway would be drawn as typed. */
+const withoutMarkup = (s: string) => s.replace(/\*\*|__|`/g, "").replace(/^\s*(?:[-•*#]+\s+)+/, "").replace(/\s+/g, " ").trim();
+const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  let result: TutorOutput = { ...output, message: stripRepeatedQuestion(output.message, output.followUp) };
-  if (output.swapProposal) {
-    if (!swapSolicited(request, ctx)) {
-      flags.push("swap_dropped:unsolicited");
-      result = { ...result, swapProposal: null };
-    } else {
-      const issues = swapIssues(output.swapProposal, ctx);
-      if (issues.length) {
-        flags.push(...issues.map((c) => `swap_dropped:${c}`));
-        result = { ...result, swapProposal: null };
+/** The person asked for every exercise, so the list is not cut to its usual size. */
+const wantsAll = (request: string) => /\b(todos|todas|cada|completa|inteir[ao]|all|every|each|whole|entire)\b/.test(fold(request));
+
+/** Names in a text, to know which exercises an answer is about beyond its list. */
+function namedExercises(text: string, ctx: TrainingContext): string[] {
+  const folded = fold(text);
+  const names = [...ctx.exercises.map((e) => [e.exerciseId, e.name] as const), ...ctx.routines.flatMap((r) => r.exercises.map((e) => [e.exerciseId, e.name] as const))];
+  return names.filter(([, name]) => folded.includes(fold(name).replace(/\s*\(.*\)$/, ""))).map(([id]) => id);
+}
+
+/** The list: known facts once each, trends in order of evolution, and at most five lines unless all were asked for. */
+function buildItems(o: ModelAnswer, facts: CoachFacts, request: string, hard: GuardrailIssue[], flags: string[]): { items: AnswerBody["items"]; used: Fact[] } {
+  const lines: Array<{ fact: Fact; reason: string | null }> = [];
+  for (const [i, item] of o.items.entries()) {
+    const fact = facts.byId.get(item.fact.replace(/[[\]\s]/g, ""));
+    if (!fact) {
+      hard.push({ code: "unknown_fact", message: `items[${i}]: there is no fact ${JSON.stringify(item.fact)}. Use only ids listed in the facts.` });
+      continue;
+    }
+    if (!ITEM_KINDS.has(fact.kind)) flags.push("item_dropped:kind");
+    else if (!lines.some((l) => l.fact.id === fact.id)) {
+      // The reason of the next workout is always the recorded one; elsewhere a reason with typed numbers gives way to it.
+      let reason = fact.kind === "next" ? null : item.reason;
+      if (reason) {
+        const filled = fillReferences(reason, facts);
+        if (filled.unknown.length || hasTypedLoad(withoutReferences(reason))) {
+          flags.push("reason_dropped");
+          reason = null;
+        } else reason = filled.text;
       }
+      const text = withoutMarkup(reason ?? fact.why ?? "");
+      lines.push({ fact, reason: text ? capitalized(text) : null });
     }
   }
-  return { output: result, hard, flags };
+  const trends = lines.filter((l) => l.fact.rank !== undefined).sort((a, b) => a.fact.rank! - b.fact.rank!);
+  const ordered = lines.map((l) => (l.fact.rank === undefined ? l : trends.shift()!));
+  if (ordered.length > MAX_ITEMS && !wantsAll(request)) flags.push("items_trimmed");
+  const kept = wantsAll(request) ? ordered : ordered.slice(0, MAX_ITEMS);
+  return { items: kept.map(({ fact, reason }) => ({ title: fact.title, value: fact.value, reason, exerciseId: fact.exerciseId ?? null })), used: kept.map((l) => l.fact) };
+}
+
+export interface CheckInput {
+  ctx: TrainingContext;
+  request: string;
+  /** Earlier turns: pain the person mentioned in them still counts. */
+  history?: ChatTurn[];
+  replyContext?: ReplyContext;
+  facts?: CoachFacts;
+}
+
+/** Checks a parsed answer against the context it was produced from and renders it for the app. */
+export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = [], replyContext, facts = buildFacts(ctx) }: CheckInput): SemanticResult {
+  const hard: GuardrailIssue[] = [];
+  const flags: string[] = [];
+
+  const known = contextIds(ctx);
+  const bad = raw.evidenceIds.filter((id) => !known.has(id) && !facts.byId.has(id));
+  if (bad.length) hard.push({ code: "unknown_evidence_id", message: `evidenceIds ${bad.map((b) => JSON.stringify(b)).join(", ")} are not ids from the training context. Cite only workout, exercise, routine or row ids that appear in it.` });
+  checkInventedLabs(raw, hard);
+
+  const { items, used } = buildItems(raw, facts, request, hard, flags);
+  const cited: Fact[] = [...used];
+  const write = (field: string, text: string): string => {
+    if (hasTypedLoad(withoutReferences(text))) hard.push({ code: "typed_load", message: `${field}: a load or a number of reps is written by hand. Never type them: cite the fact that has them, like [[N1.load]] or [[T1]], or leave the number out.` });
+    const filled = fillReferences(text, facts);
+    if (filled.unknown.length) hard.push({ code: "unknown_fact", message: `${field}: ${filled.unknown.join(", ")} is not a fact, or not a piece it has. Use only the ids and forms listed in the facts.` });
+    cited.push(...filled.cited);
+    return capitalized(withoutMarkup(filled.text));
+  };
+  const optional = (field: string, text: string | null) => (text?.trim() ? write(field, text) : null);
+
+  const said = saidByPerson(history, request, replyContext);
+  const written = optional("caution", raw.caution);
+  // The field is for the person's own pain or injury, not a place for general alerts.
+  const caution = written && painOnRecord(said, ctx) ? written : null;
+  if (written && !caution) flags.push("caution_dropped");
+  const conclusion = write("conclusion", raw.conclusion);
+  if (!conclusion) hard.push({ code: "empty_conclusion", message: "conclusion is empty. Answer the question in one sentence." });
+  const step = optional("nextStep", raw.nextStep);
+  const nextStep = raw.followUp ? null : step;
+  if (raw.followUp) for (const text of [raw.followUp.question, ...(raw.followUp.options ?? [])]) if (hasTypedLoad(text) || text.includes("[[")) hard.push({ code: "typed_load", message: "followUp: no loads, reps or fact references in the question or its options." });
+
+  let swap = raw.swapProposal;
+  if (swap) {
+    const issues = swapSolicited(request, ctx) ? swapIssues(swap, ctx) : ["unsolicited"];
+    if (issues.length) {
+      flags.push(...issues.map((c) => `swap_dropped:${c}`));
+      swap = null;
+    } else swap = { ...swap, rationale: write("swapProposal.rationale", swap.rationale), assumptions: swap.assumptions.map((a) => write("swapProposal.assumptions", a)) };
+  }
+
+  const prose = [conclusion, nextStep, caution].filter((x): x is string => x !== null);
+  const exerciseIds = new Set([...cited.flatMap((f) => (f.exerciseId ? [f.exerciseId] : [])), ...prose.flatMap((text) => namedExercises(text, ctx)), ...(swap ? [swap.currentExerciseId, swap.proposedExerciseId] : [])]);
+  const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(cited.flatMap((f) => (f.muscleGroup ? [f.muscleGroup] : []))) });
+  if (warning && (warning.level === "red_flag" || !caution)) flags.push(`warning_added:${warning.level}`);
+
+  const answer: AnswerBody = {
+    caution: warning?.level === "red_flag" ? warning.text : (caution ?? warning?.text ?? null),
+    conclusion: stripRepeatedQuestion(conclusion, raw.followUp),
+    items,
+    nextStep,
+  };
+  let followUp = raw.followUp;
+  if (warning?.now) {
+    // Someone who has just described a red flag is told to stop: nothing here may read as a plan to train.
+    answer.conclusion = ctx.profile.language === "en" ? "Leave training for after a medical check." : "Deixe o treino para depois da avaliação médica.";
+    answer.items = [];
+    answer.nextStep = null;
+    followUp = null;
+    swap = null;
+  }
+  const jargon = [...prose, ...items.flatMap((i) => (i.reason ? [i.reason] : [])), ...(raw.followUp ? [raw.followUp.question, ...(raw.followUp.options ?? [])] : []), ...(swap ? [swap.rationale] : [])].some((x) => internalWording(x));
+  if (jargon) flags.push("internal_wording");
+
+  return { output: { message: answerMessage(answer), answer, followUp, analysis: EMPTY_LEGACY_ANALYSIS, swapProposal: swap }, hard, flags };
 }

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { GatewayError } from "../../packages/tutor/src/gateway";
-import { coachOutput } from "../../packages/tutor/test/fixtures";
+import { modelAnswer } from "../../packages/tutor/test/fixtures";
 import { world } from "../../packages/tutor/test/fixtures";
 import {
   ScriptedGateway,
@@ -56,13 +56,13 @@ const get = (id: string, d: GenerationDeps) => send({ kind: "get", id }, undefin
 const usage = async (user: string) => (await db.query<{ calls: number; refunds: number }>("select coalesce(sum(calls),0)::int as calls, coalesce(sum(refunds),0)::int as refunds from public.coach_usage where user_id = $1", [user])).rows[0]!;
 const count = async (sql: string, p: unknown[] = []) => Number((await db.query<{ n: string }>(sql, p)).rows[0]!.n);
 const idOf = (r: { json?: unknown }) => (r.json as { generationId: string }).generationId;
-const scripted = (...o: Array<Parameters<typeof coachOutput>[0] | Error>) => new ScriptedGateway(o.map((x) => (x instanceof Error ? x : coachOutput(x))));
+const scripted = (...o: Array<Parameters<typeof modelAnswer>[0] | Error>) => new ScriptedGateway(o.map((x) => (x instanceof Error ? x : modelAnswer(x))));
 
 describe("send, close the app, come back: the answer is in the mailbox", () => {
   it("create answers 202, the worker completes, GET returns the answer, ACK clears it, GET then reports delivery", async () => {
     const chat = uuid();
     const msg = uuid();
-    const gateway = scripted({ message: "Aqui esta sua resposta" });
+    const gateway = scripted({ conclusion: "Aqui esta sua resposta" });
     const d = deps(gateway);
     const res = await create(chat, msg, input(), d);
     expect(res.status).toBe(202);
@@ -82,7 +82,7 @@ describe("send, close the app, come back: the answer is in the mailbox", () => {
   it("the same send posted again (lost 202, double tap) never runs the model twice nor counts twice", async () => {
     const chat = uuid();
     const msg = uuid();
-    const gateway = scripted({ message: "once" }, { message: "twice" });
+    const gateway = scripted({ conclusion: "once" }, { conclusion: "twice" });
     const d = deps(gateway);
     const before = await usage(OWNER);
     const first = await create(chat, msg, input(), d);
@@ -102,7 +102,7 @@ describe("send, close the app, come back: the answer is in the mailbox", () => {
   it("the same send with different content is a 409 and changes nothing", async () => {
     const chat = uuid();
     const msg = uuid();
-    const gateway = scripted({ message: "a" }, { message: "b" });
+    const gateway = scripted({ conclusion: "a" }, { conclusion: "b" });
     const d = deps(gateway);
     await (await create(chat, msg, input("first"), d)).background;
     const changed = await create(chat, msg, input("something else"), d);
@@ -113,7 +113,7 @@ describe("send, close the app, come back: the answer is in the mailbox", () => {
   it("two chats run independently; a second send in a busy chat is refused", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const slow: ModelGateway = { info: { provider: "s", model: "m", promptVersion: "v" }, generate: async () => (await gate, { output: coachOutput() }) };
+    const slow: ModelGateway = { info: { provider: "s", model: "m", promptVersion: "v" }, generate: async () => (await gate, { output: modelAnswer() }) };
     const d = deps(slow);
     const chatA = uuid();
     const a = await create(chatA, uuid(), input(), d);
@@ -133,7 +133,7 @@ describe("provider failure, then one explicit retry", () => {
   it("a stored failure refunds the question once; the manual retry makes one new attempt for the same message and no extra user bubble", async () => {
     const chat = uuid();
     const msg = uuid();
-    const gateway = scripted(new GatewayError("provider_billing", "Synthetic upstream credit admission failure"), { message: "second try works" });
+    const gateway = scripted(new GatewayError("provider_billing", "Synthetic upstream credit admission failure"), { conclusion: "second try works" });
     const d = deps(gateway);
     const before = await usage(OWNER);
     const first = await create(chat, msg, input(), d);
@@ -153,7 +153,7 @@ describe("provider failure, then one explicit retry", () => {
     expect(idOf(again)).toBe(idOf(retry));
     expect(again.background).toBeUndefined();
     await retry.background;
-    expect((await get(idOf(retry), d)).json).toMatchObject({ status: "completed", attemptNo: 2, result: { output: { message: "second try works" } } });
+    expect((await get(idOf(retry), d)).json).toMatchObject({ status: "completed", attemptNo: 2, result: { output: { message: "Second try works" } } });
     // The original create key now points at the current attempt: it can never start another execution.
     const replay = await create(chat, msg, input(), d);
     expect(idOf(replay)).toBe(idOf(retry));
@@ -164,7 +164,7 @@ describe("provider failure, then one explicit retry", () => {
   it("a stale retry names an old failed attempt: it returns the current one and creates no grandchild", async () => {
     const chat = uuid();
     const msg = uuid();
-    const gateway = scripted(new GatewayError("timeout", "x"), new GatewayError("timeout", "y"), { message: "third" });
+    const gateway = scripted(new GatewayError("timeout", "x"), new GatewayError("timeout", "y"), { conclusion: "third" });
     const d = deps(gateway);
     const first = await create(chat, msg, input(), d);
     await first.background;
@@ -182,7 +182,7 @@ describe("provider failure, then one explicit retry", () => {
   it("a retry of an attempt that did not fail, or with other anchors, is refused", async () => {
     const chat = uuid();
     const msg = uuid();
-    const d = deps(scripted({ message: "ok" }));
+    const d = deps(scripted({ conclusion: "ok" }));
     const done = await create(chat, msg, input(), d);
     await done.background;
     expect((await send({ kind: "retry", id: idOf(done) }, { chatId: chat, userMessageId: msg, input: input() }, d)).status).toBe(409);
@@ -202,7 +202,7 @@ describe("a worker that never finishes: the lease turns it into a recoverable fa
     const res = await create(chat, msg, input(), deps(hang, { startedAtMs: longAgo, now: () => longAgo + 1 }));
     expect(res.status).toBe(202);
     // Never awaited: the process is gone. Poll as the app would after reopening.
-    const d = deps(scripted({ message: "unused" }));
+    const d = deps(scripted({ conclusion: "unused" }));
     const polled = await get(idOf(res), d);
     expect(polled.json).toMatchObject({ status: "failed", errorCategory: "generation_expired", error: { category: "generation_expired" }, result: null });
     expect(await usage(OWNER)).toMatchObject({ refunds: expect.any(Number) });
@@ -216,7 +216,7 @@ describe("a worker that never finishes: the lease turns it into a recoverable fa
     const msg = uuid();
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const late: ModelGateway = { info: { provider: "s", model: "m", promptVersion: "v" }, generate: async () => (await gate, { output: coachOutput({ message: "too late" }) }) };
+    const late: ModelGateway = { info: { provider: "s", model: "m", promptVersion: "v" }, generate: async () => (await gate, { output: modelAnswer({ conclusion: "too late" }) }) };
     const longAgo = Date.now() - 70_000;
     // The lease (start + 65 s) has already passed when the worker is accepted; the model is then slow.
     const res = await create(chat, msg, input(), deps(late, { startedAtMs: longAgo, now: () => longAgo + 1 }));
@@ -232,7 +232,7 @@ describe("a worker that never finishes: the lease turns it into a recoverable fa
     const hang: ModelGateway = { info: { provider: "s", model: "m", promptVersion: "v" }, generate: () => new Promise(() => {}) };
     const longAgo = Date.now() - 70_000;
     await create(chat, uuid(), input(), deps(hang, { startedAtMs: longAgo, now: () => longAgo + 1 }));
-    const next = await create(chat, uuid(), input("next"), deps(scripted({ message: "fine" })));
+    const next = await create(chat, uuid(), input("next"), deps(scripted({ conclusion: "fine" })));
     expect(next.status).toBe(202);
     await next.background;
   });
@@ -242,7 +242,7 @@ describe("ownership", () => {
   it("another account (even an allowed one) cannot read, ack or retry someone else's generation", async () => {
     const chat = uuid();
     const msg = uuid();
-    const mine = deps(scripted({ message: "private answer" }));
+    const mine = deps(scripted({ conclusion: "private answer" }));
     const res = await create(chat, msg, input(), mine);
     await res.background;
     const id = idOf(res);
@@ -252,7 +252,7 @@ describe("ownership", () => {
     expect((await send({ kind: "ack", id }, { assistantMessageId: view.assistantMessageId }, theirs)).status).toBe(404);
     expect((await send({ kind: "retry", id }, { chatId: chat, userMessageId: msg, input: input() }, theirs)).status).toBe(404);
     // And the owner still has the answer (their ack was not consumed by the stranger).
-    expect((await get(id, mine)).json).toMatchObject({ result: { output: { message: "private answer" } } });
+    expect((await get(id, mine)).json).toMatchObject({ result: { output: { message: "Private answer" } } });
   });
 });
 
@@ -260,7 +260,7 @@ describe("the plan and the daily limit (0017)", () => {
   it("refuses a Free account with 403 plan_required before anything is stored or run", async () => {
     const user = uuid();
     await db.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.com`]);
-    const gateway = scripted({ message: "a" });
+    const gateway = scripted({ conclusion: "a" });
     const res = await create(uuid(), uuid(), input(), deps(gateway, {}, user));
     expect(res).toMatchObject({ status: 403, json: { error: "plan_required", left: 0, bonus_left: 0 } });
     expect(res.background).toBeUndefined();
@@ -272,7 +272,7 @@ describe("the plan and the daily limit (0017)", () => {
     const user = uuid();
     await db.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.com`]);
     await db.query("insert into public.entitlement_grants (user_id, plan_code, reason) values ($1, 'pro', 'tester')", [user]);
-    const d = { ...deps(scripted({ message: "a" }, { message: "b" }), {}, user), env: { ...env, COACH_DAILY_LIMIT: "1" } };
+    const d = { ...deps(scripted({ conclusion: "a" }, { conclusion: "b" }), {}, user), env: { ...env, COACH_DAILY_LIMIT: "1" } };
     const first = await create(uuid(), uuid(), input(), d);
     expect(first.status).toBe(202);
     expect(first.json).toMatchObject({ left: 0, left_30d: 149, bonus_left: 0 });

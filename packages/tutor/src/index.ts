@@ -1,5 +1,6 @@
 // App-side entry. The prompt, the model gateways and the coach loop are server-only (@ascend/tutor/server).
 export * from "./contracts";
+export * from "./answer";
 export * from "./signals";
 export * from "./context";
 export * from "./rules";

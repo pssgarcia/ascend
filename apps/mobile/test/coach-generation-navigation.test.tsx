@@ -108,7 +108,7 @@ describe("Coach with the background mailbox", () => {
     expect(await screen.findByText("Your bench is progressing.")).toBeTruthy();
     expect(screen.getAllByText("How is my bench?")).toHaveLength(1);
     expect(onlyChat().generations ?? []).toEqual([]);
-    expect(screen.queryByLabelText("The coach is typing")).toBeNull();
+    expect(screen.queryByLabelText("Looking at your workouts…")).toBeNull();
   });
 
   it("coming back before the answer shows the typing indicator, then the answer arrives into the open screen without any action", async () => {
@@ -118,12 +118,12 @@ describe("Coach with the background mailbox", () => {
     await waitFor(() => expect(server.posts.length).toBeGreaterThan(0));
     await navigate(false);
     await navigate(true);
-    expect(await screen.findByLabelText("The coach is typing")).toBeTruthy();
+    expect(await screen.findByLabelText("Looking at your workouts…")).toBeTruthy();
     expect(screen.getAllByText("Explain my loads")).toHaveLength(1);
     server.view = (a) => OWNER_VIEW({ ...a, status: "completed", result: answerBody("Here is why.") });
     await act(async () => runtime().coordinator.kick());
     expect(await screen.findByText("Here is why.")).toBeTruthy();
-    expect(screen.queryByLabelText("The coach is typing")).toBeNull();
+    expect(screen.queryByLabelText("Looking at your workouts…")).toBeNull();
     expect(screen.getAllByText("Explain my loads")).toHaveLength(1);
   });
 
