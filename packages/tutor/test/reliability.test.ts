@@ -1,8 +1,8 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
-import { TutorModelOutputSchema, type TutorOutput } from "../src";
+import { TutorModelOutputSchema, type ModelAnswer } from "../src";
 import { cacheSessionKey, createCoachObserver, handleTutorRequest, OpenAIGateway, renderUserTurn, SYSTEM_PROMPT, type CoachObserver, type TutorEnv } from "../src/server";
-import { QUOTA, BENCH, coachOutput, world } from "./fixtures";
+import { QUOTA, BENCH, modelAnswer, world } from "./fixtures";
 
 // The real OpenAI SDK parser and the real server handler, with ONLY the HTTP transport mocked: what the production path does
 // with each upstream status and each kind of broken model output. Synthetic data only; never a paid call.
@@ -68,7 +68,7 @@ function harness(responses: Array<Response | Error | ((init: RequestInit) => Pro
   } as Harness;
 }
 
-const okText = (over: Partial<TutorOutput> = {}) => JSON.stringify(coachOutput(over));
+const okText = (over: Partial<ModelAnswer> = {}) => JSON.stringify(modelAnswer(over));
 
 describe("upstream HTTP failures reach the app as distinct, safe categories (real SDK, mocked transport)", () => {
   const matrix: Array<{ upstream: number; publicStatus: number; error: string; category: string }> = [
@@ -156,14 +156,14 @@ describe("structured-output failures are output failures, never a generic 500 (r
     expect(h.events.find((e) => e.stage === "parse" && e.phase === "error")).toMatchObject({ error_category: "unparseable", exception_class: "SyntaxError" });
   });
 
-  const tooLongMessage = okText({ message: "m".repeat(701) });
+  const tooLong = okText({ conclusion: "m".repeat(301) });
   // Shape and bounds fail inside the SDK parse; the follow-up consistency rules (refine) fail in the runtime validation right after.
   const bad: Array<[string, string]> = [
-    ["message of 701 characters", tooLongMessage],
-        ["a question over 160 characters", okText({ followUp: { question: "q".repeat(161), kind: "open", options: null } })],
+    ["conclusion of 301 characters", tooLong],
+    ["a question over 160 characters", okText({ followUp: { question: "q".repeat(161), kind: "open", options: null } })],
     ["more than 4 options", okText({ followUp: { question: "Q?", kind: "closed", options: ["a", "b", "c", "d", "e"] } })],
-    ["a missing required field", JSON.stringify({ message: "ok" })],
-    ["a wrong type", JSON.stringify({ ...coachOutput(), message: 5 })],
+    ["a missing required field", JSON.stringify({ conclusion: "ok" })],
+    ["a wrong type", JSON.stringify({ ...modelAnswer(), conclusion: 5 })],
   ];
   it("a closed question with one option, or duplicate options, fails the runtime validation as invalid_output", async () => {
     for (const options of [["A"], ["A", "a"], ["", "B"]]) {
@@ -220,8 +220,8 @@ describe("structured-output failures are output failures, never a generic 500 (r
   });
 
   it("the existing semantic repair is the only second transport call, and it is attempt 2 of the same request", async () => {
-    const fabricated = okText({ analysis: { insights: [{ text: "x", evidenceIds: ["not-an-id"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
-    const h = harness([responsesOk(fabricated), responsesOk(okText({ analysis: { insights: [{ text: "x", evidenceIds: [BENCH] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } }))]);
+    const fabricated = okText({ evidenceIds: ["not-an-id"] });
+    const h = harness([responsesOk(fabricated), responsesOk(okText({ evidenceIds: [BENCH] }))]);
     const res = await h.run();
     expect(res.status).toBe(200);
     expect(h.calls).toHaveLength(2);
@@ -233,7 +233,7 @@ describe("structured-output failures are output failures, never a generic 500 (r
   });
 
   it("the request leaves with the pinned model, the 16000 cap and the full privacy policy on every attempt", async () => {
-    const fabricated = okText({ analysis: { insights: [{ text: "x", evidenceIds: ["nope"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const fabricated = okText({ evidenceIds: ["nope"] });
     const h = harness([responsesOk(fabricated), responsesOk(okText())]);
     await h.run();
     for (const c of h.calls) {
@@ -284,7 +284,7 @@ describe("one shared deadline covers auth, quota, the first call and the repair 
       callLog: async (_a, _t, record) => void (closed = record.status),
       now: () => t,
       deadlineMs: 1_000_000 + 57_000,
-      gatewayFactory: () => ({ info: { provider: "s", model: "m", promptVersion: "1" }, generate: async (...a: unknown[]) => (calls.push(a), { output: coachOutput() }) }),
+      gatewayFactory: () => ({ info: { provider: "s", model: "m", promptVersion: "1" }, generate: async (...a: unknown[]) => (calls.push(a), { output: modelAnswer() }) }),
     });
     expect(res).toMatchObject({ status: 504, json: { error: "timeout" } });
     expect(calls).toHaveLength(0);
@@ -295,13 +295,13 @@ describe("one shared deadline covers auth, quota, the first call and the repair 
   it("the first attempt gets min(configured timeout, what is left); the repair gets only the remainder", async () => {
     let t = 0;
     const seen: Array<{ attempt: number; left: number }> = [];
-    const fabricated = coachOutput({ analysis: { insights: [{ text: "x", evidenceIds: ["nope"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const fabricated = modelAnswer({ evidenceIds: ["nope"] });
     const gateway = {
       info: { provider: "s", model: "m", promptVersion: "1" },
       generate: async (_req: unknown, ex?: { attempt: number; deadlineMs?: number; now?: () => number }) => {
         seen.push({ attempt: ex!.attempt, left: ex!.deadlineMs! - ex!.now!() });
         t += ex!.attempt === 1 ? 29_000 : 10_000;
-        return { output: ex!.attempt === 1 ? fabricated : coachOutput() };
+        return { output: ex!.attempt === 1 ? fabricated : modelAnswer() };
       },
     };
     const res = await handleTutorRequest({ request: "x", context: await ctxPromise }, env, { ...asOwner, quota: async () => ({ ticket: "t", quota: QUOTA }), now: () => t, deadlineMs: 57_000, gatewayFactory: () => gateway });
@@ -314,7 +314,7 @@ describe("one shared deadline covers auth, quota, the first call and the repair 
 
   it("a repair is not started when the shared deadline passed during the first call (timeout, no second call)", async () => {
     let t = 0;
-    const fabricated = coachOutput({ analysis: { insights: [{ text: "x", evidenceIds: ["nope"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const fabricated = modelAnswer({ evidenceIds: ["nope"] });
     let calls = 0;
     const gateway = {
       info: { provider: "s", model: "m", promptVersion: "1" },

@@ -176,11 +176,16 @@ sends it, with the question and the last turns, to the coach server. Behavior ru
   (`cacheSessionKey`, D125): questions about the same data stay on the upstream provider that already caches that
   prefix. It names no account. Structured output
   with zod; SDK retries 0; no fallback model; no forced `tool_choice`, `temperature` or `thinking`.
-- **Checks** (`ask.ts`, `semantic.ts`, `guardrails.ts`): the server recomputes the engine's
-  `deterministicProgression` from the context, parses the answer with `TutorOutputSchema`, checks evidence ids
-  against the context, load conflicts with the engine and lab or body-measurement numbers; hard issues get one repair
-  attempt, then fail closed (`invalid_output`). A swap is dropped unless `validateSwap` passes. The app checks
-  returned evidence again against its own history before storing anything (`historyEvidence`, D61).
+- **Facts and checks** (`facts.ts`, `ask.ts`, `semantic.ts`, D141): the server recomputes the engine's
+  `deterministicProgression` from the context and builds the facts, each with an id, a title and a value in the person's
+  language. The model answers in `TutorAnswerSchema` (conclusion, items, nextStep, followUp, swapProposal,
+  evidenceIds), citing facts (`[[F1]]` in the text, ids in `items`; loads only in `items`). `validateCoachOutput` refuses loads in the text
+  (`wording.ts`), promises, words against the plan, unknown facts or ids and lab numbers: one repair attempt, then fail closed (`invalid_output`). Then it
+  writes the numbers, adds the lines the answer owes, orders and trims the list, rewrites what pain rules out and writes the warnings (`safety.ts`). A swap is dropped
+  unless it is asked for and compatible; the app checks it again before storing it.
+- **Wire shape** (`TutorOutputSchema`): `answer` is what current apps draw. `message` holds the same answer as text, up
+  to 700 characters (`answer.ts`), and `analysis` is always empty: both exist for installed apps from before `answer`
+  (D97).
 - **Deadlines** (D122): one deadline per invocation, start + 60 s (or the platform's earlier one) − 3 s; each model
   attempt gets min(55 s, what is left), the repair only what remains. A mailbox send past its lease
   (`deadline_at`, start + 65 s) reads as `failed(generation_expired)`; late writes are fenced by `claim_token`.
@@ -195,17 +200,17 @@ sends it, with the question and the last turns, to the coach server. Behavior ru
   `coach_request_end`, through an allowlist serializer (`observability.ts`): never upstream text or personal data.
   Each call is recorded in `coach_calls` (tokens, cost, guardrail codes; D64).
 - **Live eval** (`packages/tutor/eval/`, issue #54, AI17): `npm run eval:live --workspace packages/tutor -- [--model
-  id]... [--runs 2] [--out dir] [--env-file path]` asks the benchmark scenarios (`eval/checks.ts` `SCENARIOS`) of the
-  synthetic person in `test/fixtures.ts` (`benchmarkPerson`, shared with the offline eval) through the real
+  id]... [--effort level]... [--runs 2] [--out dir] [--env-file path]` asks the benchmark scenarios (`eval/checks.ts` `SCENARIOS`) of the
+  synthetic people in `test/fixtures.ts` (`benchmarkContexts`, shared with the offline eval) through the real
   `OpenAIGateway` and `runCoach`, repair included. A wrapper around the SDK's fetch records each request's
-  `provider` policy and each response's provider, tokens and cost; the checks of criteria 1, 2, 3, 5 and 6 are pure
+  `provider` policy and each response's provider, tokens and cost; the checks of every criterion but 4 are pure
   functions tested offline (`test/liveEval.test.ts`). It writes `report.json` and `report.md` (every answer's text,
   for criterion 4) and exits non-zero on a failed or inconclusive criterion. It spends OpenRouter credit, so it is
   never part of `npm test`; the `coach-eval-runner` agent (`.claude/agents/`) runs it and drafts the #54 comment.
 - **App side** (`apps/mobile/src/core`): `RemoteCoach` (synchronous transport); `coachGenerationClient` and
   `coachGenerationCoordinator` (mailbox transport). The coordinator starts with the runtime, not with the Coach
-  screen: it persists a send before submitting it, replays the same send until the server answers, polls with
-  backoff, writes the answer into its chat and only then acknowledges it. The transport is chosen from
+  screen: it persists a send before submitting it, replays the same send until the server answers, polls every
+  2 s for a minute and then less often, writes the answer into its chat and only then acknowledges it. The transport is chosen from
   `GET /api/tutor` before the first request.
 
 ## Weekly summary

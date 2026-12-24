@@ -1,5 +1,4 @@
-import type { FollowUp, GenerationErrorCategory, GenerationStatus } from "@ascend/tutor";
-import type { StoredCoachAnalysis } from "./coachAnalysis";
+import type { AnswerBody, FollowUp, GenerationErrorCategory, GenerationStatus } from "@ascend/tutor";
 import type { KvStore } from "./kvStore";
 
 // Coach conversations, kept on this device only (not synced; the recommendations they point to are). The text
@@ -28,8 +27,10 @@ export interface ChatMessage {
   followUps?: string[];
   /** On a user message: the coach question it answers. */
   replyTo?: ReplyTo;
-  /** What the coach saw in the data (Contract A); display only. Older chats also hold a `summary` that is kept but never drawn. */
-  analysis?: StoredCoachAnalysis;
+  /** The structured answer the screen draws; absent on chats from before it, which show `text`. */
+  answer?: AnswerBody;
+  /** Chats from before `answer`: kept as stored, never drawn. */
+  analysis?: unknown;
   /** Exercise swaps the compatibility checks discarded. */
   discarded?: number;
   /** A failed request: the text is the error to show, and the question can be sent again. */

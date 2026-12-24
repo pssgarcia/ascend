@@ -19,10 +19,9 @@ describe("coach visual fixture", () => {
     expect(visualReply("unscripted")).toBeUndefined();
   });
 
-  it("has a short answer whose first recommendation repeats a sentence of the message", () => {
-    const reply = visualReply(VISUAL_REQUESTS.normal) as { message: string; analysis: { recommendations: Array<{ text: string }> } };
-    expect(reply.message).toContain(reply.analysis.recommendations[0]!.text);
-    expect(reply.message).not.toContain(reply.analysis.recommendations[1]!.text);
+  it("the structured answer carries its conclusion in the text older apps draw", () => {
+    const reply = visualReply(VISUAL_REQUESTS.volume) as { message: string; answer: { conclusion: string } };
+    expect(reply.message).toContain(reply.answer.conclusion);
   });
 
   it("stores the historical chat the way an older build did", () => {

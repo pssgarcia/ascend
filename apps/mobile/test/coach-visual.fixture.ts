@@ -15,7 +15,7 @@ export const VISUAL_REQUESTS = {
   normal: "Quanta proteina devo comer por dia?",
   closed: "Quero orientacao para o meu treino",
   open: "Meu progresso esta lento",
-  analysis: "Como esta meu volume semanal?",
+  volume: "Como esta meu volume semanal?",
 } as const;
 
 const emptyAnalysis = { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] };
@@ -30,14 +30,7 @@ export function visualReply(request: string): Record<string, unknown> | undefine
         message: PROTEIN_MESSAGE,
         followUp: null,
         followUpQuestions: [],
-        // The first recommendation repeats a sentence of the message on purpose; the second is new.
-        analysis: {
-          ...emptyAnalysis,
-          recommendations: [
-            { text: "Mire em 1,6 a 2,2 g de proteina por kg de peso corporal por dia, ou 128 a 176 g com 80 kg.", explainsEngineRecommendation: false, evidenceIds: [] },
-            { text: "Prefira fontes magras e inclua uma porcao apos o treino.", explainsEngineRecommendation: false, evidenceIds: [] },
-          ],
-        },
+        analysis: emptyAnalysis,
         swapProposal: null,
       };
     case VISUAL_REQUESTS.closed:
@@ -56,23 +49,21 @@ export function visualReply(request: string): Record<string, unknown> | undefine
         analysis: emptyAnalysis,
         swapProposal: null,
       };
-    case VISUAL_REQUESTS.analysis:
+    case VISUAL_REQUESTS.volume:
       return {
-        message: "Seu volume esta concentrado em peito e costas; pernas ficaram abaixo do resto.",
+        message: "O principal e a frequencia: foram 2 treinos em 12 semanas, contra 3 por semana planejados.",
+        answer: {
+          caution: null,
+          conclusion: "O principal e a frequencia: foram 2 treinos em 12 semanas, contra 3 por semana planejados.",
+          items: [
+            { title: "Pernas", value: "0 series em 28 dias", reason: null, exerciseId: null },
+            { title: "Supino reto (barra)", value: "100 kg x 10 → 102,5 kg x 8", reason: "Voce fez 10 reps nas 3 series do ultimo treino", exerciseId: "lib:barbell-bench-press" },
+          ],
+          nextStep: "Volte aos 3 treinos por semana antes de mexer no resto.",
+        },
         followUp: null,
         followUpQuestions: [],
-        analysis: {
-          insights: [{ text: "Peito recebeu 12 series nas ultimas 4 semanas.", evidenceIds: [] }],
-          volumeFrequency: {
-            observations: [
-              { text: "Costas: 10 series em 4 semanas.", evidenceIds: [] },
-              { text: "Pernas: 4 series em 4 semanas.", evidenceIds: [] },
-            ],
-            imbalances: ["Empurrar supera puxar em duas series por semana."],
-          },
-          potentialIssues: [{ text: "Pernas tiveram poucas series nas ultimas semanas.", evidenceIds: [] }],
-          recommendations: [{ text: "O app sugere manter o supino em 60 kg por ora.", explainsEngineRecommendation: true, evidenceIds: [] }],
-        },
+        analysis: emptyAnalysis,
         swapProposal: null,
       };
     default:

@@ -1,7 +1,7 @@
 import { createAppServices, type AppServices } from "@ascend/app";
 import type { IdGenerator, Storage } from "@ascend/domain";
 import { createMemoryStorage } from "@ascend/storage";
-import { CoachService, type PlanReader, type TrainingContext, type TutorOutput } from "../src";
+import { CoachService, type ModelAnswer, type PlanReader, type TrainingContext, type TutorOutput } from "../src";
 import { InProcessCoach, type ModelGateway } from "../src/server";
 
 export const BENCH = "lib:barbell-bench-press";
@@ -113,12 +113,16 @@ export interface BenchmarkPerson {
 /**
  * The synthetic person of the Contract A benchmark (GitHub issue #54), shared by the offline eval (contractA.test.ts) and
  * the live one (eval/live.ts): two Push/Pull sessions, so the engine raises bench 100 -> 102.5 and holds overhead press
- * at 50 and barbell row at 80.
+ * at 50 and barbell row at 80. An older workout, outside the 12 weeks, makes the gap in frequency real: this person came back.
  */
 export async function benchmarkPerson(): Promise<BenchmarkPerson> {
   const w = world();
   await setup(w, { language: "pt" });
   const work = (kg: number) => Array.from({ length: 3 }, () => ({ type: "normal" as const, target: { repRange: { min: 8, max: 10 }, weightKg: kg } }));
+  const before = await w.app.routines.create({ name: "Antigo", exercises: [{ exerciseId: "lib:leg-extension", restSeconds: 90, notes: "", sets: work(40) }] });
+  await train(w, before.id, { "lib:leg-extension": sets(40, 10, 10, 10) });
+  await w.app.routines.archive(before.id);
+  w.clock.advanceDays(100);
   const routine = await w.app.routines.create({
     name: "Push/Pull",
     exercises: [
@@ -133,6 +137,46 @@ export async function benchmarkPerson(): Promise<BenchmarkPerson> {
     { [BENCH]: sets(100, 10, 10, 10), [OHP]: sets(50, 8, 8, 7), [ROW]: sets(80, 9, 9, 8) },
   ]);
   return { w, ctx: await w.coach().buildContext(), routineId: routine.id, rows, workoutIds };
+}
+
+export const HACK = "lib:hack-squat";
+export const THRUST = "lib:hip-thrust";
+export const PULLDOWN = "lib:lat-pulldown";
+export const INCLINE = "lib:incline-dumbbell-press";
+export const LATERAL_CABLE = "lib:lateral-raise-cable";
+
+/**
+ * Seven weeks of a lower and an upper day whose first and last sessions are the ones of issue #207's first example: hack
+ * squat evolved most and the lat pulldown least, although the pulldown is the only one that went up in load.
+ */
+export async function evolutionPerson(): Promise<{ w: World; ctx: TrainingContext }> {
+  const w = world();
+  await setup(w, { language: "pt" });
+  const row = (exerciseId: string, kg: number, min: number, max: number) => ({ exerciseId, restSeconds: 120, notes: "", sets: Array.from({ length: 3 }, () => ({ type: "normal" as const, target: { repRange: { min, max }, weightKg: kg } })) });
+  const lower = await w.app.routines.create({ name: "Inferior", exercises: [row(HACK, 70, 6, 10), row(THRUST, 200, 6, 10), row("lib:leg-extension", 60, 10, 15)] });
+  const upper = await w.app.routines.create({ name: "Superior", exercises: [row(PULLDOWN, 103, 8, 12), row(INCLINE, 34, 6, 10), row(LATERAL_CABLE, 15, 6, 12), row("lib:triceps-pushdown", 42.5, 8, 12)] });
+  const three = (kg: number, reps: number) => sets(kg, reps, reps, reps);
+  const lowerDays = [[72.5, 5, 210, 6, 60, 10], [72.5, 5, 210, 6, 60, 10], [70, 7, 200, 8, 60, 11], [70, 8, 200, 9, 60, 11], [70, 9, 200, 9, 60, 12], [70, 10, 200, 10, 60, 12]] as const;
+  const upperDays = [[101, 8, 34, 7, 15, 6, 40, 10], [101, 8, 34, 7, 15, 6, 40, 10], [101, 8, 34, 7, 15, 7, 40, 11], [101, 8, 34, 7, 15, 7, 40, 12], [103, 8, 34, 7, 15, 8, 42.5, 10], [103, 8, 34, 8, 15, 8, 42.5, 10]] as const;
+  for (const [i, l] of lowerDays.entries()) {
+    const u = upperDays[i]!;
+    await train(w, lower.id, { [HACK]: three(l[0], l[1]), [THRUST]: three(l[2], l[3]), "lib:leg-extension": three(l[4], l[5]) });
+    w.clock.advanceDays(3);
+    await train(w, upper.id, { [PULLDOWN]: three(u[0], u[1]), [INCLINE]: three(u[2], u[3]), [LATERAL_CABLE]: three(u[4], u[5]), "lib:triceps-pushdown": three(u[6], u[7]) });
+    w.clock.advanceDays(4);
+  }
+  return { w, ctx: await w.coach().buildContext() };
+}
+
+/**
+ * The people of the live benchmark (eval/checks.ts): `shoulder` is the first one with shoulder pain in the profile only, and
+ * `calves` the second one with the same, whose routines have no calf exercise.
+ */
+export async function benchmarkContexts(): Promise<Record<"benchmark" | "evolution" | "shoulder" | "calves", TrainingContext>> {
+  const benchmark = (await benchmarkPerson()).ctx;
+  const evolution = (await evolutionPerson()).ctx;
+  const calves = { ...evolution, profile: { ...evolution.profile, constraints: ["Dor no ombro direito"] } };
+  return { benchmark, evolution, calves, shoulder: { ...benchmark, profile: { ...benchmark.profile, constraints: ["Dor no ombro direito"] } } };
 }
 
 /** Hash of everything recorded: workouts (including deleted) and their revisions. */
@@ -151,10 +195,17 @@ export function forbidHistoryWrites(storage: Storage): void {
   storage.history.applyRevision = fail as never;
 }
 
-/** A valid Contract A answer; override only what a test is about. */
+/** A valid answer as the model writes it; override only what a test is about. */
+export function modelAnswer(over: Partial<ModelAnswer> = {}): ModelAnswer {
+  return { conclusion: "Here is what I see.", items: [], nextStep: null, followUp: null, swapProposal: null, evidenceIds: [], ...over };
+}
+
+/** A valid answer as the server sends it to the app. */
 export function coachOutput(over: Partial<TutorOutput> = {}): TutorOutput {
+  const message = over.message ?? "Here is what I see.";
   return {
-    message: "Here is what I see.",
+    message,
+    answer: { caution: null, conclusion: message, items: [], nextStep: null },
     followUp: null,
     analysis: { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] },
     swapProposal: null,

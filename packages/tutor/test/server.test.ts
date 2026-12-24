@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CoachAnalysisSchema, CoachAnswerSchema, GatewayError, RemoteCoach, SwapProposalSchema, contextEvidence, type CoachAnswer, type TrainingContext, type TutorOutput } from "../src";
+import { CoachAnswerSchema, GatewayError, RemoteCoach, SwapProposalSchema, contextEvidence, type CoachAnswer, type ModelAnswer, type TrainingContext, type TutorOutput } from "../src";
 import { ScriptedGateway, bearerToken, createRateLimiter, handleTutorRequest, supabaseCallLog, supabaseQuota, supabaseUser, tutorStatus, type CallLog, type CoachCallRecord, type CoachLogEntry, type QuotaCheck, type TutorEnv } from "../src/server";
-import { QUOTA, BENCH, OHP, coachOutput, pushRoutine, runSessions, setup, sets, world } from "./fixtures";
+import { QUOTA, BENCH, OHP, coachOutput, modelAnswer, pushRoutine, runSessions, setup, sets, world } from "./fixtures";
 
 const OWNER = "d41da888-43c0-481c-ad30-9eacd9388724";
-const output: TutorOutput = coachOutput({ message: "ok" });
+const output: ModelAnswer = modelAnswer({ conclusion: "ok" });
 const env: TutorEnv = { TUTOR_API_KEY: "k", SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "anon" };
 const allowAll: QuotaCheck = async () => ({ ticket: "ticket-1", quota: QUOTA });
 const noLog: CallLog = async () => {};
@@ -68,7 +68,7 @@ describe("tutor request handler", () => {
     const body0 = await body();
     const run = (g: ScriptedGateway) => handleTutorRequest(body0, env, ownerOpts({ gatewayFactory: () => g }));
     const ok = await run(new ScriptedGateway([output]));
-    expect(ok).toMatchObject({ status: 200, json: { output, flags: [], retried: false, model: { provider: "scripted" } } });
+    expect(ok).toMatchObject({ status: 200, json: { output: { ...coachOutput({ message: "Ok" }), followUpQuestions: [] }, flags: [], retried: false, model: { provider: "scripted" } } });
     const failure = async (code: ConstructorParameters<typeof GatewayError>[0]) => run(new ScriptedGateway([new GatewayError(code, "Model request failed (429): upstream said sk-LEAKED and https://provider.internal/x")]));
     expect((await failure("refusal")).status).toBe(422);
     expect((await failure("api")).status).toBe(502);
@@ -251,7 +251,7 @@ function fakeFetch(res: { ok: boolean; status: number; json: unknown } | Error) 
   return { impl, calls };
 }
 
-const answer: CoachAnswer = { output, flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } };
+const answer: CoachAnswer = { output: coachOutput({ message: "ok" }), flags: [], retried: false, model: { provider: "openrouter", model: "m", promptVersion: "1" } };
 const signedIn = async () => "user-jwt";
 
 describe("RemoteCoach", () => {
@@ -276,7 +276,7 @@ describe("RemoteCoach", () => {
     const ctx = (await body()).context;
     const ask = (r: Parameters<typeof fakeFetch>[0]) => new RemoteCoach({ endpoint: "/x", accessToken: signedIn }, fakeFetch(r).impl).ask({ request: "x", context: ctx });
     await expect(ask({ ok: true, status: 200, json: { output: { message: 1 } } })).rejects.toMatchObject({ code: "unparseable" });
-    await expect(ask({ ok: true, status: 200, json: { output } })).rejects.toMatchObject({ code: "unparseable" });
+    await expect(ask({ ok: true, status: 200, json: { output: answer.output } })).rejects.toMatchObject({ code: "unparseable" });
     await expect(ask({ ok: true, status: 200, json: { ...answer, output: { message: "m", followUpQuestions: [], proposals: [] } } })).rejects.toMatchObject({ code: "unparseable" });
     await expect(ask({ ok: false, status: 401, json: { error: "unauthorized" } })).rejects.toMatchObject({ code: "unauthorized" });
     await expect(ask({ ok: false, status: 403, json: { error: "forbidden" } })).rejects.toMatchObject({ code: "forbidden" });
@@ -335,7 +335,7 @@ describe("usage and quality metrics (one record per question)", () => {
     return { request, context: await w.coach().buildContext() };
   }
 
-  const withEvidence = (ids: string[]) => coachOutput({ analysis: { insights: [{ text: "Bench is steady.", evidenceIds: ids }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+  const withEvidence = (ids: string[]) => modelAnswer({ evidenceIds: ids });
 
   it("records tokens summed across the repair, the check codes and the outcome, and no text of the conversation", async () => {
     const records: Array<{ token: string; ticket: string; record: CoachCallRecord }> = [];
@@ -399,7 +399,7 @@ describe("usage and quality metrics (one record per question)", () => {
 
   it("logs one structured line per question: latency, model, tokens, outcome; never the key, token, question or answer", async () => {
     const logs: CoachLogEntry[] = [];
-    const gateway = new ScriptedGateway([coachOutput({ message: "PRIVATE ANSWER TEXT" })], usage);
+    const gateway = new ScriptedGateway([modelAnswer({ conclusion: "PRIVATE ANSWER TEXT" })], usage);
     const res = await handleTutorRequest(await trainedBody("PRIVATE QUESTION TEXT"), env, ownerOpts({ log: (e: CoachLogEntry) => void logs.push(e), gatewayFactory: () => gateway }));
     await res.after;
     expect(logs).toHaveLength(1);
@@ -437,11 +437,17 @@ describe("usage and quality metrics (one record per question)", () => {
 // Reply context (an answer to a coach question) and the legacy wire alias.
 
 /** The answer shape installed clients validate: they require followUpQuestions and tolerate extra keys. */
+const legacyTexts = z.array(z.object({ text: z.string(), evidenceIds: z.array(z.string()) }));
 const legacyAnswerSchema = z.object({
   output: z.object({
     message: z.string().max(700),
     followUpQuestions: z.array(z.string().max(160)).max(3),
-    analysis: CoachAnalysisSchema,
+    analysis: z.object({
+      insights: legacyTexts.max(3),
+      volumeFrequency: z.object({ observations: legacyTexts.max(4), imbalances: z.array(z.string()).max(3) }).nullable(),
+      potentialIssues: legacyTexts.max(2),
+      recommendations: legacyTexts.max(3),
+    }),
     swapProposal: SwapProposalSchema.nullable(),
   }),
   flags: z.array(z.string()),
@@ -508,7 +514,7 @@ describe("reply context", () => {
   });
 
   it("is the same on the single repair attempt", async () => {
-    const bad = coachOutput({ analysis: { insights: [{ text: "x", evidenceIds: ["nope"] }], volumeFrequency: null, potentialIssues: [], recommendations: [] } });
+    const bad = modelAnswer({ evidenceIds: ["nope"] });
     const gateway = new ScriptedGateway([bad, output]);
     const res = await handleTutorRequest(await body({ request: "Ganhar massa", replyContext: closedReply }), env, ownerOpts({ gatewayFactory: () => gateway }));
     expect(res).toMatchObject({ status: 200, json: { retried: true } });
@@ -528,7 +534,7 @@ describe("legacy wire alias for installed clients", () => {
 
   for (const [name, followUp] of followUps) {
     it(`derives followUpQuestions after the checks for ${name}, and the previous client accepts the answer`, async () => {
-      const gateway = new ScriptedGateway([coachOutput({ followUp })]);
+      const gateway = new ScriptedGateway([modelAnswer({ followUp })]);
       const res = await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => gateway }));
       expect(res.status).toBe(200);
       const wire = JSON.parse(JSON.stringify(res.json)) as { output: { followUp: unknown; followUpQuestions: string[] } };
@@ -541,7 +547,7 @@ describe("legacy wire alias for installed clients", () => {
   }
 
   it("is never asked of the model, and an invalid answer never reaches the alias", async () => {
-    const gateway = new ScriptedGateway([coachOutput({ followUp: { question: "Q?", kind: "closed", options: ["a", "A"] } })]);
+    const gateway = new ScriptedGateway([modelAnswer({ followUp: { question: "Q?", kind: "closed", options: ["a", "A"] } })]);
     const res = await handleTutorRequest(await body(), env, ownerOpts({ gatewayFactory: () => gateway }));
     expect(res.status).toBe(422);
     expect(JSON.stringify(res.json)).not.toContain("followUpQuestions");

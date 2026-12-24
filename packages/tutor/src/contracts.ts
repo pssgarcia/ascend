@@ -5,40 +5,14 @@ import { EQUIPMENT, EXERCISE_KINDS, MUSCLES } from "@ascend/domain";
 //
 // The deterministic engine (rules.ts, domain progression.ts) alone owns load, progression, sets, reps and deload.
 // The AI coach analyzes the history, explains what the engine recommends and may propose ONE exercise swap that the
-// user confirms. Its output therefore has no field that can carry a load, a set count, a rep target or a rest time.
+// user confirms. It writes short fields and cites facts (facts.ts) by id; the server writes every load and rep count.
 //
 // Optional fields are `nullable` (explicit null) because strict structured output (OpenAI / OpenRouter) needs every
 // key to be present.
 
-/** A statement and the ids in the training context it relies on (workout, exercise, routine or routine-row ids). */
-export const EvidencedTextSchema = z.object({
-  text: z.string().max(240),
-  evidenceIds: z.array(z.string()).describe("Ids that appear in the training context; never invent or paraphrase an id"),
-});
-
-// The analysis is supporting detail behind an optional "see analysis" view: `message` is the conclusion (there is no
-// separate summary). The bounds are about twice the size of a good concise answer, so one never hits them; a reply
-// that does fails validation and the app shows the usual "try again" (no silent truncation of model output).
-export const CoachAnalysisSchema = z.object({
-  insights: z.array(EvidencedTextSchema).max(3).describe("Only what this question needs; [] is fine"),
-  volumeFrequency: z
-    .object({
-      observations: z.array(EvidencedTextSchema).max(4).describe("Weekly sets and sessions per muscle group, with the numbers from the context"),
-      imbalances: z.array(z.string().max(160)).max(3),
-    })
-    .nullable()
-    .describe("Null unless the question concerns volume, frequency or balance"),
-  potentialIssues: z.array(EvidencedTextSchema).max(2),
-  recommendations: z
-    .array(
-      z.object({
-        text: z.string().max(240),
-        explainsEngineRecommendation: z.boolean().describe("True when this explains an item of deterministicProgression"),
-        evidenceIds: z.array(z.string()),
-      }),
-    )
-    .max(3),
-});
+/** Most lines the list may have when the person asks for all of them; {@link MAX_ITEMS} otherwise. */
+export const MAX_ITEMS_ON_REQUEST = 20;
+export const MAX_ITEMS = 5;
 
 export const SwapProposalSchema = z.object({
   routineId: z.string(),
@@ -73,16 +47,49 @@ export const FollowUpSchema = FollowUpShapeSchema.superRefine((q, ctx) => {
 
 const followUpDescription = "Null when you have enough information; never ask just to keep the conversation going";
 
-/** What the provider is asked to produce: the plain shape (the server validates {@link TutorOutputSchema} afterwards). */
+/** What the provider is asked to produce: the plain shape (the server validates and renders it afterwards, answer.ts). */
 export const TutorModelOutputSchema = z.object({
-  message: z.string().max(700).describe("Plain text, conclusion first, ideally 30-100 words, grounded in the data"),
+  conclusion: z.string().max(300).describe("One sentence that answers the question"),
+  items: z.array(z.string().max(12)).max(MAX_ITEMS_ON_REQUEST).describe("Ids of facts, for example T1. Only when the question is about exercises, muscles or workouts; [] otherwise"),
+  nextStep: z.string().max(300).nullable().describe("One sentence with what to do next; null when there is nothing to add or followUp asks something"),
   followUp: FollowUpShapeSchema.nullable().describe(followUpDescription),
-  analysis: CoachAnalysisSchema,
   swapProposal: SwapProposalSchema.nullable().describe("Null unless the user asked for a swap or states a pain/equipment constraint"),
+  evidenceIds: z.array(z.string()).max(30).describe("Ids of the training context behind claims that no cited fact covers; never invent an id. Internal, never shown"),
 });
+/** The model's answer with the follow-up consistency rules. */
+export const TutorAnswerSchema = TutorModelOutputSchema.extend({ followUp: FollowUpSchema.nullable() });
+export type ModelAnswer = z.infer<typeof TutorAnswerSchema>;
 
-/** The runtime contract: the model's shape plus the follow-up consistency rules. */
-export const TutorOutputSchema = TutorModelOutputSchema.extend({ followUp: FollowUpSchema.nullable() });
+/** A line of the answer's list as the app draws it. Comparisons read "before → after". */
+export const AnswerItemSchema = z.object({
+  title: z.string(),
+  value: z.string(),
+  reason: z.string().nullable(),
+  exerciseId: z.string().nullable(),
+});
+export const AnswerBodySchema = z.object({
+  caution: z.string().nullable(),
+  conclusion: z.string(),
+  items: z.array(AnswerItemSchema),
+  nextStep: z.string().nullable(),
+});
+export type AnswerBody = z.infer<typeof AnswerBodySchema>;
+
+/** Installed apps from before the structured answer refuse a longer `message` and need an `analysis` with these keys. */
+export const LEGACY_MESSAGE_MAX = 700;
+const LegacyAnalysisSchema = z.object({ insights: z.array(z.unknown()), volumeFrequency: z.unknown().nullable(), potentialIssues: z.array(z.unknown()), recommendations: z.array(z.unknown()) });
+export const EMPTY_LEGACY_ANALYSIS = { insights: [], volumeFrequency: null, potentialIssues: [], recommendations: [] };
+
+/** What the server sends: checked, with every number written by the server. `message` is the same answer as plain text. */
+export const TutorOutputSchema = z.object({
+  message: z.string().max(LEGACY_MESSAGE_MAX),
+  /** Absent on results stored before the structured answer. */
+  answer: AnswerBodySchema.optional(),
+  followUp: FollowUpSchema.nullable(),
+  /** Always empty now; kept on the wire for installed apps only. */
+  analysis: LegacyAnalysisSchema.optional(),
+  swapProposal: SwapProposalSchema.nullable(),
+});
 
 export type TutorOutput = z.infer<typeof TutorOutputSchema>;
 export type FollowUp = TutorOutput["followUp"];
@@ -102,7 +109,6 @@ export const ReplyContextSchema = z
   .refine((r) => r.selectedOption === undefined || r.kind === "closed", { message: "selectedOption is only for a closed question" });
 
 export type ReplyContext = z.infer<typeof ReplyContextSchema>;
-export type CoachAnalysis = z.infer<typeof CoachAnalysisSchema>;
 export type SwapProposalOutput = z.infer<typeof SwapProposalSchema>;
 
 /** One earlier message of a coach conversation, sent with a new question so the coach can follow the thread. */

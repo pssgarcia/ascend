@@ -94,7 +94,7 @@ describe("the coordinator slot is freed and the same send is replayed", () => {
       client: createGenerationClient({ ...base, timeoutMs: 30, fetchImpl }),
       owner: () => "o",
       buildContext: async () => ({}),
-      materialize: async () => ({ message: "", followUp: null, analysis: undefined, recommendationIds: [], discarded: 0 }),
+      materialize: async () => ({ message: "", followUp: null, answer: undefined, recommendationIds: [], discarded: 0 }),
       failureText: () => "failed",
       scheduler: sched,
       random: () => 0.5,

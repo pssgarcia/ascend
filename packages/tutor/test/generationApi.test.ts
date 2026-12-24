@@ -15,7 +15,7 @@ import {
   type ModelGateway,
   type TutorEnv,
 } from "../src/server";
-import { QUOTA, coachOutput, world } from "./fixtures";
+import { QUOTA, coachOutput, modelAnswer, world } from "./fixtures";
 
 // The generation endpoints and the worker with a recording fake store: who may do what, what is written, when the model runs
 // and what happens when things go wrong. The SQL lifecycle itself is proven against Postgres in supabase/test.
@@ -166,7 +166,7 @@ describe("a request that fails validation or authentication writes nothing and r
   for (const c of cases) {
     it(c.label, async () => {
       const s = fakeStore();
-      const gateway = new ScriptedGateway([coachOutput()]);
+      const gateway = new ScriptedGateway([modelAnswer()]);
       const res = await c.run(deps(s.store, gateway));
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(s.calls).toEqual([]);
@@ -178,7 +178,7 @@ describe("a request that fails validation or authentication writes nothing and r
     const s = fakeStore();
     const seen: string[] = [];
     const store = { ...s.store, accept: async (a: Parameters<GenerationRepository["accept"]>[0]) => (seen.push(a.userId), s.store.accept(a)) };
-    await call(CREATE, { ...(await body()), userId: STRANGER, user_id: STRANGER }, deps(store, new ScriptedGateway([coachOutput()])));
+    await call(CREATE, { ...(await body()), userId: STRANGER, user_id: STRANGER }, deps(store, new ScriptedGateway([modelAnswer()])));
     expect(seen).toEqual([OWNER]);
   });
 });
@@ -193,7 +193,7 @@ describe("create: 202 first, the model keeps running after it", () => {
       generate: async () => {
         modelCalls++;
         await gate;
-        return { output: coachOutput({ message: "done" }) };
+        return { output: modelAnswer({ conclusion: "done" }) };
       },
     };
     const s = fakeStore();
@@ -213,7 +213,7 @@ describe("create: 202 first, the model keeps running after it", () => {
     const finish = s.finishes[0]!;
     expect(finish.claimToken).toBe(s.claims[0]);
     expect(finish.errorCategory).toBeNull();
-    expect(finish.result).toMatchObject({ output: { message: "done" }, flags: [], retried: false });
+    expect(finish.result).toMatchObject({ output: { message: "Done" }, flags: [], retried: false });
     expect(finish.metrics).toMatchObject({ status: "ok", attempts: 1, history_turns: 0 });
   });
 
@@ -222,7 +222,7 @@ describe("create: 202 first, the model keeps running after it", () => {
     const accepts: Array<Parameters<GenerationRepository["accept"]>[0]> = [];
     const store = { ...s.store, accept: async (a: Parameters<GenerationRepository["accept"]>[0]) => (accepts.push(a), s.store.accept(a)) };
     const start = 1_800_000_000_000;
-    const res = await call(CREATE, await body(), deps(store, new ScriptedGateway([coachOutput()]), { startedAtMs: start, now: () => start + 100 }));
+    const res = await call(CREATE, await body(), deps(store, new ScriptedGateway([modelAnswer()]), { startedAtMs: start, now: () => start + 100 }));
     await res.background;
     const a = accepts[0]!;
     expect(a).toMatchObject({ userId: OWNER, chatId: CHAT, userMessageId: MSG, schemaVersion: "coach.followup.v1", dailyLimit: null });
@@ -238,7 +238,7 @@ describe("create: 202 first, the model keeps running after it", () => {
     const store = { ...s.store, accept: async (a: Parameters<GenerationRepository["accept"]>[0]) => (accepts.push(a), s.store.accept(a)) };
     const start = 1_800_000_000_000;
     const executions: Array<number | undefined> = [];
-    const gateway: ModelGateway = { info: { provider: "s", model: "m", promptVersion: "v" }, generate: async (_r, ex) => (executions.push(ex?.deadlineMs), { output: coachOutput() }) };
+    const gateway: ModelGateway = { info: { provider: "s", model: "m", promptVersion: "v" }, generate: async (_r, ex) => (executions.push(ex?.deadlineMs), { output: modelAnswer() }) };
     const res = await call(CREATE, await body(), deps(store, gateway, { startedAtMs: start, now: () => start, platformDeadlineMs: start + 20_000 }));
     await res.background;
     expect(Date.parse(accepts[0]!.deadlineAt)).toBe(start + 25_000);
@@ -248,7 +248,7 @@ describe("create: 202 first, the model keeps running after it", () => {
   it("only a newly created attempt runs: a replay of the same send returns state and starts no worker", async () => {
     const existing = view({ status: "processing" });
     const s = fakeStore({ accept: async () => ({ outcome: "existing", generation: existing }) });
-    const gateway = new ScriptedGateway([coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer()]);
     const res = await call(CREATE, await body(), deps(s.store, gateway));
     expect(res.status).toBe(202);
     expect(res.json).toMatchObject({ generationId: existing.generationId, status: "processing" });
@@ -258,7 +258,7 @@ describe("create: 202 first, the model keeps running after it", () => {
 
   it("a created attempt answers 202 with what is left of the quota", async () => {
     const s = fakeStore();
-    const res = await call(CREATE, await body(), deps(s.store, new ScriptedGateway([coachOutput()])));
+    const res = await call(CREATE, await body(), deps(s.store, new ScriptedGateway([modelAnswer()])));
     expect(res.status).toBe(202);
     expect(res.json).toMatchObject(QUOTA);
     await res.background;
@@ -268,7 +268,7 @@ describe("create: 202 first, the model keeps running after it", () => {
     const empty = { left: 0, left_30d: 0, bonus_left: 0, renews_at: QUOTA.renews_at };
     for (const [outcome, status, error] of [["plan_required", 403, "plan_required"], ["over_quota", 429, "quota_exceeded"]] as const) {
       const s = fakeStore({ accept: async () => ({ outcome, quota: empty }) });
-      const gateway = new ScriptedGateway([coachOutput()]);
+      const gateway = new ScriptedGateway([modelAnswer()]);
       const res = await call(CREATE, await body(), deps(s.store, gateway));
       expect(res).toMatchObject({ status, json: { error, ...empty } });
       expect(res.background).toBeUndefined();
@@ -280,14 +280,14 @@ describe("create: 202 first, the model keeps running after it", () => {
 
   it("a stranger's get finds nothing: the store predicates on the verified user id", async () => {
     const s = fakeStore();
-    const res = await call({ kind: "get", id: CHAT }, undefined, deps(s.store, new ScriptedGateway([coachOutput()]), { user: async () => ({ id: STRANGER }) }));
+    const res = await call({ kind: "get", id: CHAT }, undefined, deps(s.store, new ScriptedGateway([modelAnswer()]), { user: async () => ({ id: STRANGER }) }));
     expect(res.status).toBe(404);
   });
 
   it("maps refused admissions: changed content, a busy chat", async () => {
     for (const [outcome, status] of [["fingerprint_conflict", 409], ["active_conflict", 409]] as const) {
       const s = fakeStore({ accept: async () => ({ outcome }) });
-      const gateway = new ScriptedGateway([coachOutput()]);
+      const gateway = new ScriptedGateway([modelAnswer()]);
       const res = await call(CREATE, await body(), deps(s.store, gateway));
       expect(res.status).toBe(status);
       expect(res.background).toBeUndefined();
@@ -341,7 +341,7 @@ describe("the worker: failures, deadline and an unclear commit", () => {
 
   it("slow auth or storage leave a shortened model budget; none left means a timeout without a model call", async () => {
     const s = fakeStore();
-    const gateway = new ScriptedGateway([coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer()]);
     const start = 1_800_000_000_000;
     // The invocation is already 58 s old when accept returns: past the 57 s model cutoff.
     const res = await call(CREATE, await body(), deps(s.store, gateway, { startedAtMs: start, now: () => start + 58_000 }));
@@ -352,7 +352,7 @@ describe("the worker: failures, deadline and an unclear commit", () => {
 
   it("a claim lost to another transaction runs no model", async () => {
     const s = fakeStore({ claim: async () => false });
-    const gateway = new ScriptedGateway([coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer()]);
     const res = await call(CREATE, await body(), deps(s.store, gateway));
     await res.background;
     expect(gateway.requests).toHaveLength(0);
@@ -361,7 +361,7 @@ describe("the worker: failures, deadline and an unclear commit", () => {
 
   it("a store that fails to claim leaves the lease to settle the row (no model, no rejection)", async () => {
     const s = fakeStore({ claim: async () => { throw new Error("db down"); } });
-    const gateway = new ScriptedGateway([coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer()]);
     const res = await call(CREATE, await body(), deps(s.store, gateway));
     await expect(res.background).resolves.toBeUndefined();
     expect(gateway.requests).toHaveLength(0);
@@ -378,7 +378,7 @@ describe("the worker: failures, deadline and an unclear commit", () => {
       },
       get: async () => view({ status: "completed" }),
     });
-    const gateway = new ScriptedGateway([coachOutput(), coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer(), modelAnswer()]);
     const res = await call(CREATE, await body(), deps(s.store, gateway, { sleep: async () => {} }));
     await res.background;
     expect(finishCalls).toBe(1);
@@ -395,7 +395,7 @@ describe("the worker: failures, deadline and an unclear commit", () => {
       },
       get: async () => view({ status: "processing" }),
     });
-    const gateway = new ScriptedGateway([coachOutput(), coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer(), modelAnswer()]);
     const res = await call(CREATE, await body(), deps(s.store, gateway, { sleep: async (ms) => void sleeps.push(ms) }));
     await expect(res.background).resolves.toBeUndefined();
     expect(finishCalls).toBe(3);
@@ -405,7 +405,7 @@ describe("the worker: failures, deadline and an unclear commit", () => {
 
   it("a fenced-out finish (the lease already settled the row) is a no-op, not an error", async () => {
     const s = fakeStore({ finish: async () => "ignored" });
-    const res = await call(CREATE, await body(), deps(s.store, new ScriptedGateway([coachOutput()])));
+    const res = await call(CREATE, await body(), deps(s.store, new ScriptedGateway([modelAnswer()])));
     await expect(res.background).resolves.toBeUndefined();
   });
 });
@@ -413,7 +413,7 @@ describe("the worker: failures, deadline and an unclear commit", () => {
 describe("get, ack and retry never run a model on their own", () => {
   it("GET returns the validated view with a safe error object for a failed attempt; unknown ids are 404", async () => {
     const failed = view({ status: "failed", errorCategory: "provider_billing", finishedAt: new Date().toISOString() });
-    const gateway = new ScriptedGateway([coachOutput()]);
+    const gateway = new ScriptedGateway([modelAnswer()]);
     const s = fakeStore({ get: async (id) => (id === failed.generationId ? failed : null) });
     const ok = await call({ kind: "get", id: failed.generationId }, undefined, deps(s.store, gateway));
     expect(ok.status).toBe(200);
@@ -446,13 +446,13 @@ describe("get, ack and retry never run a model on their own", () => {
 
   it("retry: only for the stored anchors, creating one child that runs once; a replay returns state without a worker", async () => {
     const failed = view({ status: "failed", errorCategory: "timeout", finishedAt: new Date().toISOString() });
-    const gateway = new ScriptedGateway([coachOutput({ message: "second try" })]);
+    const gateway = new ScriptedGateway([modelAnswer({ conclusion: "second try" })]);
     const s = fakeStore({ get: async (id) => (id === failed.generationId ? failed : null) });
     const res = await call({ kind: "retry", id: failed.generationId }, await body(), deps(s.store, gateway));
     expect(res.status).toBe(202);
     expect(res.background).toBeInstanceOf(Promise);
     await res.background;
-    expect(s.finishes[0]).toMatchObject({ errorCategory: null, result: { output: { message: "second try" } } });
+    expect(s.finishes[0]).toMatchObject({ errorCategory: null, result: { output: { message: "Second try" } } });
     // Anchors that do not match the stored request are refused before anything is written.
     const other = fakeStore({ get: async () => failed });
     const mismatch = await call({ kind: "retry", id: failed.generationId }, { ...(await body()), userMessageId: newId() }, deps(other.store, gateway));
@@ -477,7 +477,7 @@ describe("what the stage log may say", () => {
     const lines: string[] = [];
     const observer = createCoachObserver({ requestId: "0b7d8c1e-5a44-4f0b-8f6a-3c1d2e9f7a21", now: Date.now, startedAtMs: Date.now(), sink: (l) => lines.push(l) });
     const s = fakeStore();
-    const res = await call(CREATE, await body({ request: "private training note" }), deps(s.store, new ScriptedGateway([coachOutput({ message: "private answer text" })]), { observer }));
+    const res = await call(CREATE, await body({ request: "private training note" }), deps(s.store, new ScriptedGateway([modelAnswer({ conclusion: "private answer text" })]), { observer }));
     await res.background;
     const text = lines.join("\n");
     for (const forbidden of [CHAT, MSG, OWNER, "private training note", "private answer text", "Bearer", inputFingerprint({ request: "private training note", context: (await body()).input.context as never })]) expect(text).not.toContain(forbidden);
