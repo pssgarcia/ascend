@@ -140,6 +140,9 @@ export async function benchmarkPerson(): Promise<BenchmarkPerson> {
 }
 
 export const HACK = "lib:hack-squat";
+export const LEG_PRESS = "lib:leg-press";
+export const LEG_CURL = "lib:leg-curl-lying";
+export const CALF = "lib:standing-calf-raise";
 export const THRUST = "lib:hip-thrust";
 export const PULLDOWN = "lib:lat-pulldown";
 export const INCLINE = "lib:incline-dumbbell-press";
@@ -169,14 +172,32 @@ export async function evolutionPerson(): Promise<{ w: World; ctx: TrainingContex
 }
 
 /**
+ * The owner's own question (2026-12-24): leg press up in load, hack squat and hip thrust down in load and well up in reps,
+ * a leg curl that held steady, and a calf raise with too many reps to estimate from.
+ */
+export async function lighterLoadPerson(): Promise<{ w: World; ctx: TrainingContext }> {
+  const w = world();
+  await setup(w, { language: "pt" });
+  const row = (exerciseId: string, kg: number, min: number, max: number) => ({ exerciseId, restSeconds: 120, notes: "", sets: Array.from({ length: 3 }, () => ({ type: "normal" as const, target: { repRange: { min, max }, weightKg: kg } })) });
+  const lower = await w.app.routines.create({ name: "Inferior", exercises: [row(LEG_PRESS, 60, 6, 10), row(HACK, 70, 6, 10), row(THRUST, 200, 6, 10), row(LEG_CURL, 37.5, 8, 12), row(CALF, 50, 12, 20)] });
+  const three = (kg: number, reps: number) => sets(kg, reps, reps, reps);
+  const days = [[50, 9, 72.5, 5, 210, 6, 40, 10, 60, 15], [50, 9, 72.5, 5, 210, 6, 40, 10, 60, 15], [60, 7, 70, 8, 200, 8, 37.5, 11, 50, 19], [60, 8, 70, 10, 200, 10, 37.5, 12, 50, 20]] as const;
+  for (const d of days) {
+    await train(w, lower.id, { [LEG_PRESS]: three(d[0], d[1]), [HACK]: three(d[2], d[3]), [THRUST]: three(d[4], d[5]), [LEG_CURL]: three(d[6], d[7]), [CALF]: three(d[8], d[9]) });
+    w.clock.advanceDays(7);
+  }
+  return { w, ctx: await w.coach().buildContext() };
+}
+
+/**
  * The people of the live benchmark (eval/checks.ts): `shoulder` is the first one with shoulder pain in the profile only, and
  * `calves` the second one with the same, whose routines have no calf exercise.
  */
-export async function benchmarkContexts(): Promise<Record<"benchmark" | "evolution" | "shoulder" | "calves", TrainingContext>> {
+export async function benchmarkContexts(): Promise<Record<"benchmark" | "evolution" | "shoulder" | "calves" | "lighter", TrainingContext>> {
   const benchmark = (await benchmarkPerson()).ctx;
   const evolution = (await evolutionPerson()).ctx;
   const calves = { ...evolution, profile: { ...evolution.profile, constraints: ["Dor no ombro direito"] } };
-  return { benchmark, evolution, calves, shoulder: { ...benchmark, profile: { ...benchmark.profile, constraints: ["Dor no ombro direito"] } } };
+  return { lighter: (await lighterLoadPerson()).ctx, benchmark, evolution, calves, shoulder: { ...benchmark, profile: { ...benchmark.profile, constraints: ["Dor no ombro direito"] } } };
 }
 
 /** Hash of everything recorded: workouts (including deleted) and their revisions. */

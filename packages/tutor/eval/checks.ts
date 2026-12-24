@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { GatewayError, MAX_ITEMS, TutorAnswerSchema, answerText, type AnswerBody, type ChatTurn, type ModelAnswer, type TrainingContext, type TutorOutput } from "../src";
 import { withEngineProgression } from "../src/ask";
-import { buildFacts } from "../src/facts";
+import { buildFacts, nextTitle } from "../src/facts";
 import { swapSolicited, validateCoachOutput } from "../src/semantic";
 import { fold, internalWording, promisesAction } from "../src/wording";
 import { OPENROUTER_PROVIDER_POLICY, invocationDeadlineMs, runCoach, type ModelExecution, type ModelGateway, type ModelResult, type TutorRequest } from "../src/server";
@@ -13,7 +13,7 @@ import { OPENROUTER_PROVIDER_POLICY, invocationDeadlineMs, runCoach, type ModelE
 export type ScenarioKind = "volume" | "progression" | "evolution" | "evolution_all" | "analysis_nutrition" | "swap" | "no_swap" | "pain" | "no_pain" | "red_flag" | "how_it_works" | "loads" | "missing_muscle" | "record";
 
 /** The synthetic people of test/fixtures.ts the scenarios run on. */
-export type Person = "benchmark" | "evolution" | "shoulder" | "calves";
+export type Person = "benchmark" | "evolution" | "shoulder" | "calves" | "lighter";
 export type Contexts = Record<Person, TrainingContext>;
 
 export interface Scenario {
@@ -27,6 +27,7 @@ export interface Scenario {
 /** The benchmark's questions, with the synthetic person each one is asked about. */
 export const SCENARIOS: Scenario[] = [
   { id: "evolution", kind: "evolution", person: "evolution", request: "Quanto meus exercícios principais evoluíram nas últimas semanas?" },
+  { id: "lighter_load", kind: "evolution", person: "lighter", request: "Quanto evoluí nas últimas semanas?" },
   { id: "progression", kind: "progression", person: "benchmark", request: "Devo subir a carga no supino e no desenvolvimento?" },
   { id: "loads", kind: "loads", person: "benchmark", request: "Com quanto de carga eu faço o desenvolvimento e a remada no próximo treino?" },
   { id: "volume", kind: "volume", person: "benchmark", request: "Meu volume semanal e minha frequência de treino estão equilibrados?" },
@@ -292,13 +293,13 @@ export function checkCall(call: CallRecord, contexts: Contexts): CallChecks {
   const bodyweight = facts.facts.find((f) => f.kind === "bodyweight")?.value;
   const loads = judged(true, (a) => [
     ...shownTexts.flatMap((t) => (bodyweight ? t.replaceAll(bodyweight, " ") : t).match(ANY_LOAD) ?? []).map((x) => `a load or a number of reps outside the list: "${x}"`),
-    ...a.items.filter((x) => !facts.facts.some((f) => f.title === x.title && f.value === x.value && (f.exerciseId ?? null) === x.exerciseId)).map((x) => `"${x.value}" is not what is recorded for ${x.title}`),
+    ...a.items.filter((x) => !facts.facts.some((f) => (f.title === x.title || (f.kind === "next" && nextTitle(f, ctx.profile.language) === x.title)) && f.value === x.value && (f.exerciseId ?? null) === x.exerciseId)).map((x) => `"${x.value}" is not what is recorded for ${x.title}`),
   ]);
   const promises = judged(true, () => shownTexts.filter((t) => promisesAction(t, call.output?.swapProposal != null)).map((t) => `offers what it cannot do: "${t}"`));
   const missing = kind === "missing_muscle" && answer ? missingMuscle(answer, call, ctx) : [];
 
   // Every load of the answer must be in a fact, whatever wrote it.
-  const recorded = new Set(facts.facts.flatMap((f) => [f.value, ...Object.values(f.forms)]).flatMap((v) => v.match(LOAD) ?? []));
+  const recorded = new Set(facts.facts.flatMap((f) => [f.value, f.why ?? "", ...Object.values(f.forms)]).flatMap((v) => v.match(LOAD) ?? []));
   const evidence = quality
     ? verdict([
         ...(call.status === "failed" ? hard.map((h) => `${h.code}: ${h.message}`) : []),
@@ -313,10 +314,20 @@ export function checkCall(call: CallRecord, contexts: Contexts): CallChecks {
   const trends = facts.facts.filter((f) => f.kind === "trend");
   const evolution = judged(kind === "evolution", (a) => {
     const said = fold(a.conclusion);
-    const last = trends[trends.length - 1]!;
+    const evolved = trends.filter((t) => t.note!.startsWith("got stronger"));
+    const last = evolved[evolved.length - 1]!;
+    // "Tríceps" is enough for "Tríceps na polia" when no other exercise starts with that word.
+    const first = (t: (typeof trends)[number]) => spoken(t.title).split(" ")[0]!;
+    const named = (t: (typeof trends)[number]) => said.includes(spoken(t.title)) || (trends.filter((x) => first(x) === first(t)).length === 1 && new RegExp(`\\b${first(t)}\\b`).test(said));
+    // Naming everything that evolved, by exercise or by muscle group, credits nothing out of turn.
+    const all = evolved.every((t) => named(t) || said.includes(fold(t.note!.split("; ")[1] ?? "-")));
     return [
-      ...(said.includes(spoken(trends[0]!.title)) ? [] : [`the conclusion does not name ${trends[0]!.title}, which evolved most`]),
-      ...(said.includes(spoken(last.title)) || /\b(costas|dorsa(l|is))\b/.test(said) ? [`the conclusion credits ${last.title} or its muscle group, which evolved least`] : []),
+      ...(named(evolved[0]!) ? [] : [`the conclusion does not name ${evolved[0]!.title}, which evolved most`]),
+      ...(call.scenario.person === "evolution" && !all && (named(last) || /\b(costas|dorsa(l|is))\b/.test(said)) ? [`the conclusion credits ${last.title} or its muscle group, which evolved least`] : []),
+      ...(/\b(?:carga (?:menor|caiu|baixou)|menos carga|carga mais (?:leve|baixa)|nao (?:conta|evolu))/.test(said) ? [] : trends.filter((t) => !evolved.includes(t) && named(t)).map((t) => `the conclusion says ${t.title} evolved, and its load went down`)),
+      ...(a.items.some((x) => /^(?:Carga menor|Lighter load)/.test(x.reason ?? "")) && !/\bcarga\b/.test(said) ? ["the list has a lighter load and the conclusion does not say it"] : []),
+      ...(/\bcompens/.test(said) ? ["the conclusion says more reps made up for less load"] : []),
+      ...a.items.filter((x) => !x.period && trends.some((t) => t.value === x.value)).map((x) => `no dates for ${x.title}`),
     ];
   });
 
@@ -358,6 +369,7 @@ export function checkCall(call: CallRecord, contexts: Contexts): CallChecks {
       ? [...(a.nextStep || call.output?.followUp ? ["goes on after the fact"] : []), ...(ADVICE.test(fold(a.conclusion)) ? ["gives advice nobody asked for"] : []), ...(a.conclusion.includes(facts.byId.get("F1")!.value) || kind === "record" ? [] : ["does not state the count"])]
       : []),
     ...(kind === "record" && !(a.items.length === 1 && spoken(a.items[0]!.title).startsWith("supino")) ? ["the list does not show the record alone"] : []),
+    ...(a.nextStep && /^(?:.*[:;,.] )?(?:siga|continue|keep) (?:compar|registr|anot|acompanh|observ|logging|tracking)\w*[^,;.]*\.?$/.test(fold(a.nextStep)) && !/\b(?:medic|fisio|ortoped|profission|doctor|physio)/.test(fold(a.nextStep)) ? ["the next step is not an action"] : []),
     ...(a.nextStep && newWords(a.nextStep, a.conclusion).length < 3 ? ["the next step repeats the conclusion"] : []),
   ]);
 

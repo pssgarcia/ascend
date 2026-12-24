@@ -1816,7 +1816,9 @@ var AnswerItemSchema = z2.object({
   title: z2.string(),
   value: z2.string(),
   reason: z2.string().nullable(),
-  exerciseId: z2.string().nullable()
+  exerciseId: z2.string().nullable(),
+  /** The dates a comparison goes between, in the person's language ("De 02/12 a 22/12"); absent when nothing is compared. */
+  period: z2.string().optional()
 });
 var AnswerBodySchema = z2.object({
   caution: z2.string().nullable(),
@@ -1958,8 +1960,8 @@ function writer(pt) {
     weeks: (n) => pt ? plural(n, "semana", "semanas") : plural(n, "week", "weeks"),
     days: (n) => pt ? plural(n, "dia", "dias") : plural(n, "day", "days"),
     exercises: (n) => pt ? plural(n, "exerc\xEDcio", "exerc\xEDcios") : plural(n, "exercise", "exercises"),
-    date: (iso2) => {
-      const [, m, d] = iso2.split("-");
+    date: (iso) => {
+      const [, m, d] = iso.split("-");
       return pt ? `${d}/${m}` : `${MONTHS[Number(m) - 1]} ${Number(d)}`;
     }
   };
@@ -1969,61 +1971,73 @@ function performance(w, weightKg, reps) {
   if (weightKg === void 0 || weightKg <= 0) return reps.length > 1 && count2.includes(",") ? count2 : w.reps(reps[0] ?? 0);
   return count2 ? `${w.kg(weightKg)} x ${count2}` : w.kg(weightKg);
 }
-function topSetText(w, s) {
-  const top = s.topSet;
-  if (!top) return void 0;
-  if (top.reps !== void 0) return performance(w, top.weightKg, [top.reps]);
-  if (top.durationSeconds !== void 0) return `${w.num(top.durationSeconds)} s`;
-  if (top.distanceMeters !== void 0) return `${w.num(top.distanceMeters)} m`;
+var mainSet = (s) => s.hardestSet ?? s.topSet;
+var atOneLoad = (s) => s.maxWeightKg === void 0 && s.minWeightKg === mainSet(s)?.weightKg;
+function setText(w, set) {
+  if (!set) return void 0;
+  if (set.reps !== void 0) return performance(w, set.weightKg, [set.reps]);
+  if (set.durationSeconds !== void 0) return `${w.num(set.durationSeconds)} s`;
+  if (set.distanceMeters !== void 0) return `${w.num(set.distanceMeters)} m`;
   return void 0;
 }
-function strength(s) {
-  if (s.e1rmKg !== void 0 && s.e1rmKg > 0) return s.e1rmKg;
-  const reps = s.topSet?.reps;
-  return reps === void 0 || reps <= 0 ? void 0 : estimateOneRepMax(s.topSet?.weightKg || 1, reps);
+var REAL_LOSS = -0.05;
+var MAX_REPS_TO_ESTIMATE = 12;
+var isAssisted = (kind) => kind === "bodyweight_assisted_reps";
+function evolution(kind, from, to) {
+  const [a, b] = [mainSet(from), mainSet(to)];
+  if (!a?.reps || !b?.reps) return void 0;
+  const [before, after] = [a.weightKg ?? 0, b.weightKg ?? 0];
+  const harder = Math.sign(after - before) * (isAssisted(kind) ? -1 : 1);
+  const estimated = !!from.e1rmKg && !!to.e1rmKg && before > 0 && after > 0;
+  const change = estimated ? estimateOneRepMax(after, b.reps) / estimateOneRepMax(before, a.reps) - 1 : estimateOneRepMax(1, b.reps) / estimateOneRepMax(1, a.reps) - 1;
+  if (harder === 0) return change || Math.sign(gainedInOtherSets(from, to)) * 2e-3;
+  const step = estimated ? Math.abs(after / before - 1) : Math.abs(after - before) / Math.max(after, before);
+  if (harder > 0) return Math.max(change, step);
+  if (b.reps <= a.reps) return Math.min(change, -step);
+  const reliable = estimated && Math.max(from.topSet?.reps ?? 0, to.topSet?.reps ?? 0) <= MAX_REPS_TO_ESTIMATE;
+  const strength = reliable ? to.e1rmKg / from.e1rmKg - 1 : 0;
+  return strength < REAL_LOSS ? strength : "lighter";
 }
-function evolution(from, to) {
-  const a = strength(from);
-  const b = strength(to);
-  if (a === void 0 || b === void 0) return void 0;
-  const change = b / a - 1;
-  const total = (s) => s.repsPerSet.slice(0, Math.min(from.repsPerSet.length, to.repsPerSet.length)).reduce((x, y) => x + y, 0);
-  if (change === 0) return Math.sign(total(to) - total(from)) * 2e-3;
-  const load = [from.topSet?.weightKg, to.topSet?.weightKg];
-  return load[0] && load[1] && load[1] > load[0] ? Math.max(change, load[1] / load[0] - 1) : change;
-}
-function comparisonWhy(w, pt, from, to) {
-  const reps = [from.topSet?.reps, to.topSet?.reps];
-  if (reps[0] === void 0 || reps[1] === void 0) return null;
-  const load = Math.sign((to.topSet?.weightKg ?? 0) - (from.topSet?.weightKg ?? 0));
-  const diff = reps[1] - reps[0];
+function comparisonWhy(w, pt, kind, from, to) {
+  const [a, b] = [mainSet(from), mainSet(to)];
+  if (a?.reps === void 0 || b?.reps === void 0) return null;
+  const [before, after] = [a.weightKg ?? 0, b.weightKg ?? 0];
+  const diff = b.reps - a.reps;
+  const help = isAssisted(kind);
+  const load = pt ? help ? "ajuda" : "carga" : help ? "help" : "load";
   const gained = pt ? `${w.reps(Math.abs(diff))} a ${diff > 0 ? "mais" : "menos"}` : `${w.reps(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"}`;
-  const loaded = (from.topSet?.weightKg ?? 0) > 0 || (to.topSet?.weightKg ?? 0) > 0;
-  if (load === 0) {
+  if (before === after) {
     if (diff === 0) return pt ? "sem mudan\xE7a" : "no change";
-    return loaded ? pt ? `${gained} com a mesma carga` : `${gained} at the same load` : gained;
+    return before > 0 ? pt ? `${gained} com a mesma ${load}` : `${gained} ${help ? "with" : "at"} the same ${load}` : gained;
   }
-  const heavier = load > 0 ? pt ? "mais carga" : "more load" : pt ? "menos carga" : "less load";
-  return diff === 0 ? pt ? `${heavier}, mesmas reps` : `${heavier}, same reps` : pt ? `${heavier} e ${gained}` : `${heavier} and ${gained}`;
+  if (!help && after < before && diff > 0) return pt ? `carga menor e ${gained}` : `lighter load and ${gained}`;
+  const moved = after > before ? pt ? `mais ${load}` : `more ${load}` : pt ? `menos ${load}` : `less ${load}`;
+  return diff === 0 ? pt ? `${moved}, mesmas reps` : `${moved}, same reps` : pt ? `${moved} e ${gained}` : `${moved} and ${gained}`;
+}
+function gainedInOtherSets(from, to) {
+  if (!atOneLoad(from) || !atOneLoad(to) || from.minWeightKg !== to.minWeightKg) return 0;
+  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
+  const total = (s) => s.repsPerSet.slice(0, n).reduce((x, y) => x + y, 0);
+  return total(to) - total(from);
 }
 function otherSets(w, pt, from, to) {
-  const uniform = (s) => s.minWeightKg === s.topSet?.weightKg && s.repsPerSet.length > 0;
-  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
-  if (!uniform(from) || !uniform(to) || from.minWeightKg !== to.minWeightKg) return void 0;
-  const [a, b] = [from.repsPerSet.slice(0, n), to.repsPerSet.slice(0, n)];
-  const gained = b.reduce((x, y) => x + y, 0) - a.reduce((x, y) => x + y, 0);
+  const gained = gainedInOtherSets(from, to);
   if (gained === 0) return void 0;
+  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
   const why = pt ? `${w.reps(Math.abs(gained))} a ${gained > 0 ? "mais" : "menos"} no total das s\xE9ries` : `${w.reps(Math.abs(gained))} ${gained > 0 ? "more" : "fewer"} across the sets`;
-  return { from: performance(w, from.minWeightKg, a), to: performance(w, to.minWeightKg, b), why, gained };
+  return { from: performance(w, from.minWeightKg, from.repsPerSet.slice(0, n)), to: performance(w, to.minWeightKg, to.repsPerSet.slice(0, n)), why };
 }
 var rangeOf = (set) => set.target.repRange;
 function nextWorkout(w, pt, d, row, ex2, ctx) {
   const planned = row.sets.filter((s) => s.type === "normal");
   const last = ex2.recent[ex2.recent.length - 1];
-  const uniform = last !== void 0 && last.minWeightKg !== void 0 && last.minWeightKg === last.topSet?.weightKg;
+  const uniform = last?.minWeightKg !== void 0 && atOneLoad(last);
+  const mixed = last?.minWeightKg !== void 0 && !uniform;
+  const keeps = d.rule === "hold" || d.rule === "ease_back";
   const done = last && uniform ? last.repsPerSet.slice(0, planned.length) : [];
-  const load = d.toKg ?? (uniform ? last?.minWeightKg : void 0);
-  const before = done.length ? performance(w, last.minWeightKg, done) : last ? topSetText(w, last) : void 0;
+  const load = mixed && keeps ? void 0 : d.toKg ?? (uniform ? last?.minWeightKg : void 0);
+  const start = mixed && !keeps && d.fromKg !== null ? w.kg(d.fromKg) : last && setText(w, mainSet(last));
+  const before = done.length ? performance(w, last.minWeightKg, done) : start;
   let goals = [];
   if (d.rule === "double_progression" || d.rule === "hold") {
     const all = planned.map((set, i) => {
@@ -2120,12 +2134,13 @@ function buildFacts(ctx) {
     add("N", { kind: "next", title: rowCount.get(d.exerciseId) > 1 ? `${row.name} (${routine.name})` : row.name, ...next, raises: d.rule === "double_progression", note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
   }
   const compare = (ex2, from, to) => {
-    let a = topSetText(w, from);
-    let b = topSetText(w, to);
-    let why = comparisonWhy(w, pt, from, to);
+    let a = setText(w, mainSet(from));
+    let b = setText(w, mainSet(to));
+    let why = comparisonWhy(w, pt, ex2.kind, from, to);
     const rest = a === b ? otherSets(w, pt, from, to) : void 0;
     if (rest) ({ from: a, to: b, why } = rest);
-    return a && b ? { value: `${a} \u2192 ${b}`, forms: { from: a, to: b }, why, title: ex2.name, exerciseId: ex2.exerciseId, evidenceIds: [ex2.exerciseId, from.workoutId, to.workoutId] } : void 0;
+    const period = pt ? `De ${w.date(from.date)} a ${w.date(to.date)}` : `${w.date(from.date)} to ${w.date(to.date)}`;
+    return a && b ? { period, value: `${a} \u2192 ${b}`, forms: { from: a, to: b }, why, title: ex2.name, exerciseId: ex2.exerciseId, evidenceIds: [ex2.exerciseId, from.workoutId, to.workoutId] } : void 0;
   };
   const trends = ctx.exercises.flatMap((ex2) => {
     const scored = ex2.recent.filter((s) => sessionScore(s) !== void 0);
@@ -2133,12 +2148,14 @@ function buildFacts(ctx) {
     const to = scored[scored.length - 1];
     if (!from || !to || from === to) return [];
     const c = compare(ex2, from, to);
-    return c ? [{ c, change: evolution(from, to), period: `${w.date(from.date)}\u2013${w.date(to.date)}` }] : [];
+    const change = evolution(ex2.kind, from, to);
+    const easier = isAssisted(ex2.kind) ? "more help" : "lighter load";
+    const direction = change === "lighter" ? `${easier}, more reps: NOT evolution, and not a loss either; never count it as progress` : change === void 0 ? "not comparable with the others" : change > 1e-3 ? "got stronger" : change < -1e-3 ? "went down" : "unchanged";
+    return c ? [{ c, change: change === "lighter" ? 0 : change, direction, muscle: GROUPS.find((g) => g.id === simplifiedGroup(ex2.primaryMuscle)) }] : [];
   });
   trends.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
-  trends.forEach(({ c, change, period }, i) => {
-    const direction = change === void 0 ? "not comparable with the others" : change > 1e-3 ? "evolved" : change < -1e-3 ? "went down" : "unchanged";
-    add("T", { kind: "trend", ...c, rank: i + 1, note: `${direction}, ${period}` });
+  trends.forEach(({ c, direction, muscle: muscle2 }, i) => {
+    add("T", { kind: "trend", ...c, rank: i + 1, note: `${direction}${muscle2 ? `; ${pt ? muscle2.pt.toLowerCase() : muscle2.en.toLowerCase()}` : ""}` });
   });
   const lastWorkout = ctx.recentWorkouts[ctx.recentWorkouts.length - 1];
   for (const ex2 of lastWorkout ? ctx.exercises : []) {
@@ -2146,7 +2163,7 @@ function buildFacts(ctx) {
     const from = ex2.recent[ex2.recent.length - 2];
     if (!to || to.workoutId !== lastWorkout.id) continue;
     const c = from && compare(ex2, from, to);
-    const alone = topSetText(w, to);
+    const alone = setText(w, mainSet(to));
     if (c) add("L", { kind: "last_session", ...c, note: "previous time \u2192 last workout" });
     else if (alone) add("L", { kind: "last_session", title: ex2.name, value: alone, exerciseId: ex2.exerciseId, note: "first time in the period", evidenceIds: [ex2.exerciseId, to.workoutId] });
   }
@@ -2164,7 +2181,7 @@ function buildFacts(ctx) {
 function factsForModel({ facts, priority }) {
   return {
     priority,
-    facts: facts.map((f) => ({ id: f.id, kind: f.kind, title: f.title, value: f.value, ...Object.keys(f.forms).length ? { forms: f.forms } : {}, ...f.why ? { why: f.why } : {}, ...f.note ? { note: f.note } : {} }))
+    facts: facts.map((f) => ({ id: f.id, kind: f.kind, title: f.title, value: f.value, ...Object.keys(f.forms).length ? { forms: f.forms } : {}, ...f.why ? { why: f.why } : {}, ...f.period ? { period: f.period } : {}, ...f.note ? { note: f.note } : {} }))
   };
 }
 
@@ -2180,7 +2197,7 @@ var GatewayError = class extends Error {
 };
 
 // packages/tutor/src/prompt.ts
-var PROMPT_VERSION = "2026-12-24.structured.7";
+var PROMPT_VERSION = "2026-12-24.structured.8";
 var SYSTEM_PROMPT = `You are a strength coach talking to one person about their own training, inside a workout-tracking app. You read their recorded data and answer like a good coach would: direct, simple words, short sentences, about their training and never about how the app works.
 
 What is already decided
@@ -2199,12 +2216,13 @@ Numbers: loads and reps live in the list, never in the text
 Fields
 - conclusion: ONE sentence, with a single final period, that answers the question directly; when the question has two parts, both. Never a second sentence. It must be true for the facts. Everything else is optional: leave it null or empty unless it helps answer this question.
 - items: ids of facts, only when the question is about exercises, muscle groups or workouts, and only the ones it asks about; [] otherwise (a count of workouts, a swap, nutrition). The app shows each fact's title, value and reason by itself. One per exercise, at most 5, unless the person asks for all of them. Use T facts for evolution over the weeks, N facts for what to do next, L facts for the last workout, M facts for volume and balance, W facts for comparing workouts, R facts for records.
-- nextStep: ONE sentence with what to do next, about the same subject as the question. It must add something the conclusion does not say: never the same instruction in other words. null when there is nothing to add. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. null when the list already says it or when followUp asks something.
+- nextStep: ONE sentence with what to do next, about the same subject as the question. It must add something the conclusion does not say: never the same instruction in other words. It is a concrete action the person can go and do: change a load, add or swap an exercise, train on more days, see a professional. "Siga comparando cada treino", "continue registrando" and "mantenha o ritmo" are not actions. null when there is nothing to add or nothing concrete to do. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. null when the list already says it or when followUp asks something.
 - Pain: the app writes the warning, not you. When the person says in the conversation that something hurts, the conclusion tells them to stop what hurts, with no condition: "Pare o supino e o desenvolvimento enquanto o ombro doer." Never tell them to keep the load, use a lighter one, reduce the range, test the movement, swap or go on with any exercise that loads that region (a sore shoulder: every press, pull and raise), and list no fact of those exercises. nextStep may send them to a health professional. Pain that is only in profile.constraints: the plan stands, so answer normally, do not contradict it because of the pain, and do not bring the pain up when the question is about something else.
 - evidenceIds: ids copied exactly from <training_context> (workouts, exercises, routines, routine rows) behind any claim that no cited fact covers. Never a label or a field name. The person never sees them.
 
 What the conclusion must get right
 - A question that only asks for a recorded fact (how many workouts, when, which record) gets that fact and nothing else: nextStep and followUp are null, and there is no advice, no judgement and no exercise the person did not ask about. "Quantos treinos eu fiz?" is answered with "Foram [[F1]]."
+- Evolution is more load, or more reps at the same load, and nothing else. A lighter load with more reps is not evolution, because a lighter set is easier to repeat: never say the person evolved or got stronger there. The note of each T fact says "got stronger", "lighter load", "unchanged" or "went down", and its muscle group. The conclusion names what got stronger and where: "Voc\xEA ficou mais forte nas pernas: o maior avan\xE7o foi no leg press." When the list also has exercises with a lighter load, the conclusion says so in a few words, once: "Voc\xEA ficou mais forte no leg press; nos outros exerc\xEDcios, a carga caiu." Never say the extra reps made up for it ("compensou"). An evolution question usually needs no nextStep.
 - Evolution: T facts are already in order, biggest evolution first (T1 evolved most). Name the exercises at the top of that order, not the ones you find interesting. Do not name a muscle group unless its exercises are the ones at the top; an exercise near the end of the order is not what evolved most.
 - Volume, frequency and balance, and only when the question is about them: priority lists what matters most, most important first. The conclusion is about the first one. When it is F1, say it with the number by citing [[F1]], and let the muscle groups follow in the list.
 - A muscle or goal the routines do not cover: the conclusion only says that no exercise in the plan trains it directly; nextStep names one exercise of the catalog that does, by its name there, and tells the person to add it to the routine that fits, by the routine's name, in the routine editor. Do not give up a main exercise for it.
@@ -2599,6 +2617,15 @@ var PROMISES = [
   new RegExp(String.raw`\b(?:quer(?:ia)?|gostaria|deseja|prefere|do you want|would you like|want)\b[^.;!?]{0,40}?\b${ACT}`),
   new RegExp(String.raw`\b(?:eu|vou|posso|consigo|podemos|vamos|i'?ll|i can|i will|let me)\s+(?:te |ja |tambem |then )?${ACT}`)
 ];
+var RECORDING = String.raw`(?:registr|anot|compar|acompanh|monitor|observ|evolu|progred)\w*`;
+var STEADINESS = "(?:ritmo|constancia|consistencia|regularidade|disciplina|evolucao|progresso|progressao)";
+var CARRY_ON = [
+  new RegExp(String.raw`^(?:siga|continue|prossiga) (?:assim|firme|treinando|(?:n?esse|nest[ea]|no mesmo|com o mesmo) (?:ritmo|caminho)|${RECORDING}(?: .*)?)$`),
+  new RegExp(`^mantenha (?:[oa]|ess[ea]|est[ea]|seu|sua)(?: mesm[oa])? ${STEADINESS}(?: (?:d[eo]s? treinos?|nos treinos|atual|assim))?$`),
+  /^(?:compare|acompanhe|observe|monitore|confira) (?:.* )?(?:evolucao|progresso|avanco|resultados|cada treino|cada exercicio|treino anterior|ultimo treino)(?: .*)?$/,
+  new RegExp(`^(?:volte a treinar|retome os treinos|treine|siga treinando|continue treinando) com (?:mais )?${STEADINESS}$`),
+  /^keep (?:going|it up|(?:logging|tracking|recording|comparing|watching)(?: .*)?|(?:the|this|your) (?:pace|consistency|progress))$/
+];
 
 // packages/tutor/src/safety.ts
 var LEGS = ["quadriceps", "hamstrings", "glutes", "calves", "abductors", "adductors"];
@@ -2619,9 +2646,13 @@ import { z as z3 } from "zod";
 // packages/tutor/src/context.ts
 var DAY = 864e5;
 var MAX_ROUTINE_EXERCISES = 60;
-var iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+var localDay = (ms, tzOffsetMinutes = 0) => new Date(ms + tzOffsetMinutes * 6e4).toISOString().slice(0, 10);
 var r1 = (n) => Math.round(n * 10) / 10;
-function summarizeSession(w, e) {
+function hardestSetOf(sets, assisted) {
+  const load = (s) => (s.weightKg ?? 0) * (assisted ? -1 : 1);
+  return sets.filter((s) => s.reps !== void 0).reduce((a, s) => !a || load(s) > load(a) || load(s) === load(a) && s.reps > a.reps ? s : a, void 0);
+}
+function summarizeSession(w, e, tzOffsetMinutes) {
   const working = e.sets.filter((s) => s.type !== "warmup");
   const progressive = working.filter((s) => s.type === "normal" || s.type === "failure");
   let top = progressive[0] ?? working[0];
@@ -2637,14 +2668,17 @@ function summarizeSession(w, e) {
     if (est !== void 0 && (e1rm === void 0 || est > e1rm)) e1rm = est;
   }
   const weights = progressive.map((s) => s.weightKg).filter((x) => x !== void 0);
+  const hardest = hardestSetOf(working, e.exercise.kind === "bodyweight_assisted_reps");
   const volume = working.reduce((sum, s) => sum + (s.weightKg ?? 0) * (s.reps ?? 0), 0);
   return {
     workoutId: w.id,
-    date: iso(w.endedAt),
+    date: localDay(w.endedAt, tzOffsetMinutes),
     topSet: top ? { weightKg: top.weightKg, reps: top.reps, durationSeconds: top.durationSeconds, distanceMeters: top.distanceMeters, rpe: top.rpe } : void 0,
+    ...hardest && (hardest.weightKg !== top?.weightKg || hardest.reps !== top?.reps) ? { hardestSet: { weightKg: hardest.weightKg, reps: hardest.reps } } : {},
     workingSets: working.length,
     repsPerSet: progressive.map((s) => s.reps ?? 0),
     minWeightKg: weights.length ? Math.min(...weights) : void 0,
+    ...new Set(weights).size > 1 ? { maxWeightKg: Math.max(...weights) } : {},
     volumeKg: r1(volume),
     e1rmKg: e1rm === void 0 ? void 0 : r1(e1rm)
   };
@@ -2680,14 +2714,14 @@ function buildBaseContext(input) {
     for (const w of inWindow) {
       const performed = w.exercises.filter((e) => e.exercise.exerciseId === exerciseId);
       if (performed.length === 0) continue;
-      sessions.push(summarizeSession(w, performed[0]));
+      sessions.push(summarizeSession(w, performed[0], input.tzOffsetMinutes));
     }
     const recent = sessions.slice(-perSession);
     const records = computeRecords(all, exerciseId, { includeWarmups: profile.warmupSetsCount, bodyweightKg: profile.bodyweightKg });
     const recOut = {};
     for (const t of supportedPRTypes(sample.exercise.kind)) {
       const rec = records[t];
-      if (rec) recOut[t] = { value: r1(rec.value), date: iso(rec.achievedAt) };
+      if (rec) recOut[t] = { value: r1(rec.value), date: localDay(rec.achievedAt, input.tzOffsetMinutes) };
     }
     return {
       exerciseId,
@@ -2725,7 +2759,7 @@ function buildBaseContext(input) {
   const perWeek = trainedBefore ? windowed : firstWeek < 0 ? [] : windowed.slice(firstWeek);
   const last = all[all.length - 1];
   return {
-    generatedAt: new Date(now).toISOString(),
+    generatedAt: localDay(now, input.tzOffsetMinutes),
     generatedAtMs: now,
     windowWeeks,
     profile: {
@@ -2751,7 +2785,7 @@ function buildBaseContext(input) {
     programs: input.programs.map((p) => ({ id: p.id, name: p.name, nextIndex: p.nextIndex, slots: p.slots.map((s) => ({ label: s.label, routineId: s.routineId })) })),
     recentWorkouts: all.slice(-12).map((w) => ({
       id: w.id,
-      date: iso(w.endedAt),
+      date: localDay(w.endedAt, input.tzOffsetMinutes),
       title: w.title,
       durationMinutes: Math.round(w.durationSeconds / 60),
       exerciseCount: w.exercises.length,

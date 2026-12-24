@@ -66,6 +66,8 @@ export const AnswerItemSchema = z.object({
   value: z.string(),
   reason: z.string().nullable(),
   exerciseId: z.string().nullable(),
+  /** The dates a comparison goes between, in the person's language ("De 02/12 a 22/12"); absent when nothing is compared. */
+  period: z.string().optional(),
 });
 export const AnswerBodySchema = z.object({
   caution: z.string().nullable(),
@@ -163,11 +165,15 @@ export interface SessionSummary {
   workoutId: string;
   date: string;
   topSet?: { weightKg?: number; reps?: number; durationSeconds?: number; distanceMeters?: number; rpe?: number };
+  /** The set with the most load (least help on an assisted exercise), when it is not `topSet`, the one with the best estimated 1RM. */
+  hardestSet?: { weightKg?: number; reps?: number };
   workingSets: number;
   /** Reps of each working set, in order (weight_reps / reps based kinds). */
   repsPerSet: number[];
   /** Lowest weight across working sets. */
   minWeightKg?: number;
+  /** Highest weight across working sets, when they were not all done at `minWeightKg`. */
+  maxWeightKg?: number;
   volumeKg: number;
   e1rmKg?: number;
 }
@@ -220,6 +226,7 @@ export interface EngineProgressionRow {
 }
 
 export interface TrainingContext {
+  /** The person's calendar day, as every date here. */
   generatedAt: string;
   generatedAtMs: number;
   windowWeeks: number;

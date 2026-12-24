@@ -226,7 +226,7 @@ describe("semantic validator: evidence ids", () => {
 
 describe("semantic validator: loads belong to the engine", () => {
   it("the list shows the load beside its exercise, written by the server", () => {
-    const { output, hard } = check(modelAnswer({ conclusion: "Suba o supino e mantenha o desenvolvimento.", nextStep: "Foram [[F1]].", items: ["N1", "N2"] }));
+    const { output, hard } = check(modelAnswer({ conclusion: "Suba o supino e mantenha o desenvolvimento.", items: ["N1", "N2"] }));
     expect(hard).toEqual([]);
     expect(output.answer).toEqual({
       caution: null,
@@ -235,7 +235,7 @@ describe("semantic validator: loads belong to the engine", () => {
         { title: expect.stringMatching(/^Supino reto/), value: "100 kg x 10 → 102,5 kg x 8", reason: expect.any(String), exerciseId: BENCH },
         { title: expect.stringMatching(/^Desenvolvimento/), value: "50 kg x 8, 8, 7 → 50 kg x 9, 9, 8", reason: expect.any(String), exerciseId: OHP },
       ],
-      nextStep: expect.stringMatching(/^Foram 2 treinos em 12 semanas/),
+      nextStep: null,
     });
   });
 
@@ -380,6 +380,77 @@ describe("semantic validator: the shape of the answer", () => {
     expect(check(modelAnswer({ conclusion: "Foram [[F1]].", ...advice }), "Quantos treinos eu fiz?", hurt).output.answer!.caution).toBeNull();
     expect(check(modelAnswer({ conclusion: "Foram [[F1]]; volte à frequência planejada." }), "Quantos treinos eu fiz?").soft.map((i) => i.code)).toEqual(["unasked_advice"]);
     for (const q of ["Quantos treinos devo fazer por semana?", "Como foi meu último treino?", "Quantos treinos eu fiz e como posso melhorar?", "Devo subir a carga no supino?"]) expect(check(modelAnswer({ conclusion: "Foi bom.", nextStep: "Treine pernas na sexta." }), q).output.answer!.nextStep, q).not.toBeNull();
+  });
+
+  it("a next step with nothing to go and do is left out", () => {
+    const step = (nextStep: string) => check(modelAnswer({ conclusion: "Foi bem.", nextStep })).output.answer!.nextStep;
+    for (const text of [
+      "O ganho maior veio nas pernas: siga comparando cada treino com o anterior para confirmar o avanço.",
+      "Siga registrando todas as séries, porque é isso que mostra a evolução.",
+      "Continue anotando carga e reps de cada série.",
+      "Mantenha o ritmo de treinos para essa evolução continuar.",
+      "Compare cada exercício com o treino anterior.",
+      "Volte a treinar com regularidade.",
+      "Continue registrando cada série: é isso que mostra, semana a semana, se a evolução segue nesse ritmo.",
+      "Compare cada exercício com o treino anterior: uma rep a mais com a mesma carga já é progresso.",
+      "Keep logging every set.",
+    ]) expect(step(text), text).toBeNull();
+    for (const text of [
+      "No próximo treino, suba a carga no supino.",
+      "Volte às três sessões por semana.",
+      "Inclua agachamento livre no Push/Pull, no editor de rotinas.",
+      "Procure um fisioterapeuta para avaliar o ombro.",
+      "Siga assim e, no próximo treino, busque mais reps na remada.",
+      "Descanse três minutos entre as séries.",
+    ]) expect(step(text), text).toBe(text);
+  });
+
+  it("in doubt a next step stays, above all one that sends the person to a doctor", () => {
+    const step = (nextStep: string) => check(modelAnswer({ conclusion: "Foi bem.", nextStep })).output.answer!.nextStep;
+    for (const text of [
+      "Fale com um médico sobre o ombro.",
+      "Agende uma consulta com um fisioterapeuta.",
+      "Continue acompanhando o ombro com um fisioterapeuta.",
+      "Siga registrando a dor e mostre ao ortopedista.",
+      "O ideal é passar por uma avaliação médica.",
+      "Treine pernas com foco em quadríceps.",
+      "Experimente uma pegada mais aberta na puxada.",
+      "Observe a posição dos joelhos no agachamento.",
+      "Mantenha o foco em quadríceps no próximo treino.",
+      "Registre a carga de cada série no próximo treino.",
+      "Siga registrando as séries e treine pernas duas vezes por semana.",
+      "Talk to a doctor about the shoulder.",
+      "Keep tracking the pain and show it to a physio.",
+    ]) expect(step(text), text).toBe(text);
+  });
+
+  it("a workout is dated by the person's day, not by UTC", async () => {
+    const at = Date.UTC(2027, 0, 6, 1, 30); // January 5, 22:30 in Brasilia
+    const { w } = await benchmarkPerson();
+    const workouts = (await w.storage.history.listWorkouts()).slice(-1).map((x) => ({ ...x, endedAt: at, exercises: x.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, completedAt: at })) })) }));
+    const profile = await w.app.profile.get();
+    const c = buildTrainingContext({ workouts, routines: [], programs: [], profile, exercises: [], now: at + 60_000, tzOffsetMinutes: -180 });
+    expect(c.recentWorkouts[0]!.date).toBe("2027-01-05");
+    expect(c.exercises[0]!.recent[0]!.date).toBe("2027-01-05");
+    expect(c.exercises[0]!.records.best_weight!.date).toBe("2027-01-05");
+    // "Today" is the same day: the workout was not yesterday.
+    expect(c.generatedAt.slice(0, 10)).toBe("2027-01-05");
+  });
+
+  it("a comparison brings its dates, and what is not compared brings none", async () => {
+    const { ctx: c } = await evolutionPerson();
+    const { output } = check(modelAnswer({ conclusion: "Você ficou mais forte nas pernas.", items: ["T1", "T3"] }), "Quanto evoluí?", c);
+    expect(output.answer!.items.map((i) => i.period)).toEqual(["De 08/01 a 13/02", "De 05/01 a 10/02"]);
+    expect(output.message).toContain("Mais carga, mesmas reps. De 08/01 a 13/02");
+    expect(check(modelAnswer({ items: ["N1"] })).output.answer!.items[0]).not.toHaveProperty("period");
+    // A line of the next workout among them says so.
+    const next = buildFacts(c).facts.find((f) => f.kind === "next" && f.title.startsWith("Hack"))!;
+    expect(check(modelAnswer({ conclusion: "Você ficou mais forte nos braços.", items: ["T1", next.id] }), "Quanto evoluí?", c).output.answer!.items[1]!.title).toBe(`${next.title} · próximo treino`);
+  });
+
+  it("the next workout is labelled beside the last one too", () => {
+    const { output } = check(modelAnswer({ conclusion: "Foi um bom treino.", items: ["L1", "N2"] }), "Como foi o último treino e o que faço no próximo?");
+    expect(output.answer!.items.map((i) => i.title)).toEqual([expect.not.stringContaining("próximo treino"), expect.stringMatching(/ · próximo treino$/)]);
   });
 
   it("a next step that repeats the conclusion is left out", () => {

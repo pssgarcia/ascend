@@ -64,6 +64,28 @@ var SET_TYPES = ["normal", "warmup", "dropset", "failure", "backoff", "cluster"]
 var CUSTOM_EXERCISE_KINDS = EXERCISE_KINDS.filter(
   (k) => k !== "floors_duration" && k !== "steps_duration"
 );
+var GROUP_OF = {
+  abdominals: "core",
+  lower_back: "back",
+  shoulders: "shoulders",
+  traps: "shoulders",
+  neck: "shoulders",
+  biceps: "arms",
+  triceps: "arms",
+  forearms: "arms",
+  quadriceps: "legs",
+  hamstrings: "legs",
+  glutes: "legs",
+  calves: "legs",
+  abductors: "legs",
+  adductors: "legs",
+  lats: "back",
+  upper_back: "back",
+  chest: "chest"
+};
+function simplifiedGroup(muscle2) {
+  return GROUP_OF[muscle2];
+}
 
 // packages/domain/src/library.ts
 function ex(id3, name, kind, equipment2, primaryMuscle, secondaryMuscles = [], aliases = []) {
@@ -1548,7 +1570,9 @@ var AnswerItemSchema = z2.object({
   title: z2.string(),
   value: z2.string(),
   reason: z2.string().nullable(),
-  exerciseId: z2.string().nullable()
+  exerciseId: z2.string().nullable(),
+  /** The dates a comparison goes between, in the person's language ("De 02/12 a 22/12"); absent when nothing is compared. */
+  period: z2.string().optional()
 });
 var AnswerBodySchema = z2.object({
   caution: z2.string().nullable(),
@@ -1587,7 +1611,7 @@ function answerLines(a) {
   return [
     ...a.caution ? [a.caution] : [],
     a.conclusion,
-    ...a.items.map((i) => `- ${i.title}: ${i.value}${i.reason ? `. ${i.reason}` : ""}`),
+    ...a.items.map((i) => `- ${i.title}: ${i.value}${i.reason ? `. ${i.reason}` : ""}${i.period ? `. ${i.period}` : ""}`),
     ...a.nextStep ? [a.nextStep] : []
   ];
 }
@@ -1609,6 +1633,8 @@ function sessionScore(s) {
 }
 
 // packages/tutor/src/facts.ts
+var nextTitle = (f, language) => `${f.title} \xB7 ${language === "en" ? "next workout" : "pr\xF3ximo treino"}`;
+var PAST_KINDS = /* @__PURE__ */ new Set(["trend", "last_session", "workout", "record"]);
 var ITEM_KINDS = /* @__PURE__ */ new Set(["muscle", "next", "trend", "last_session", "workout", "record"]);
 var FREQUENCY_GAP = 0.75;
 var MIN_WEEKS_TO_JUDGE = 3;
@@ -1648,61 +1674,73 @@ function performance(w, weightKg, reps) {
   if (weightKg === void 0 || weightKg <= 0) return reps.length > 1 && count3.includes(",") ? count3 : w.reps(reps[0] ?? 0);
   return count3 ? `${w.kg(weightKg)} x ${count3}` : w.kg(weightKg);
 }
-function topSetText(w, s) {
-  const top = s.topSet;
-  if (!top) return void 0;
-  if (top.reps !== void 0) return performance(w, top.weightKg, [top.reps]);
-  if (top.durationSeconds !== void 0) return `${w.num(top.durationSeconds)} s`;
-  if (top.distanceMeters !== void 0) return `${w.num(top.distanceMeters)} m`;
+var mainSet = (s) => s.hardestSet ?? s.topSet;
+var atOneLoad = (s) => s.maxWeightKg === void 0 && s.minWeightKg === mainSet(s)?.weightKg;
+function setText(w, set) {
+  if (!set) return void 0;
+  if (set.reps !== void 0) return performance(w, set.weightKg, [set.reps]);
+  if (set.durationSeconds !== void 0) return `${w.num(set.durationSeconds)} s`;
+  if (set.distanceMeters !== void 0) return `${w.num(set.distanceMeters)} m`;
   return void 0;
 }
-function strength(s) {
-  if (s.e1rmKg !== void 0 && s.e1rmKg > 0) return s.e1rmKg;
-  const reps = s.topSet?.reps;
-  return reps === void 0 || reps <= 0 ? void 0 : estimateOneRepMax(s.topSet?.weightKg || 1, reps);
+var REAL_LOSS = -0.05;
+var MAX_REPS_TO_ESTIMATE = 12;
+var isAssisted = (kind) => kind === "bodyweight_assisted_reps";
+function evolution(kind, from, to) {
+  const [a, b] = [mainSet(from), mainSet(to)];
+  if (!a?.reps || !b?.reps) return void 0;
+  const [before, after] = [a.weightKg ?? 0, b.weightKg ?? 0];
+  const harder = Math.sign(after - before) * (isAssisted(kind) ? -1 : 1);
+  const estimated = !!from.e1rmKg && !!to.e1rmKg && before > 0 && after > 0;
+  const change = estimated ? estimateOneRepMax(after, b.reps) / estimateOneRepMax(before, a.reps) - 1 : estimateOneRepMax(1, b.reps) / estimateOneRepMax(1, a.reps) - 1;
+  if (harder === 0) return change || Math.sign(gainedInOtherSets(from, to)) * 2e-3;
+  const step = estimated ? Math.abs(after / before - 1) : Math.abs(after - before) / Math.max(after, before);
+  if (harder > 0) return Math.max(change, step);
+  if (b.reps <= a.reps) return Math.min(change, -step);
+  const reliable = estimated && Math.max(from.topSet?.reps ?? 0, to.topSet?.reps ?? 0) <= MAX_REPS_TO_ESTIMATE;
+  const strength = reliable ? to.e1rmKg / from.e1rmKg - 1 : 0;
+  return strength < REAL_LOSS ? strength : "lighter";
 }
-function evolution(from, to) {
-  const a = strength(from);
-  const b = strength(to);
-  if (a === void 0 || b === void 0) return void 0;
-  const change = b / a - 1;
-  const total = (s) => s.repsPerSet.slice(0, Math.min(from.repsPerSet.length, to.repsPerSet.length)).reduce((x, y) => x + y, 0);
-  if (change === 0) return Math.sign(total(to) - total(from)) * 2e-3;
-  const load = [from.topSet?.weightKg, to.topSet?.weightKg];
-  return load[0] && load[1] && load[1] > load[0] ? Math.max(change, load[1] / load[0] - 1) : change;
-}
-function comparisonWhy(w, pt, from, to) {
-  const reps = [from.topSet?.reps, to.topSet?.reps];
-  if (reps[0] === void 0 || reps[1] === void 0) return null;
-  const load = Math.sign((to.topSet?.weightKg ?? 0) - (from.topSet?.weightKg ?? 0));
-  const diff = reps[1] - reps[0];
+function comparisonWhy(w, pt, kind, from, to) {
+  const [a, b] = [mainSet(from), mainSet(to)];
+  if (a?.reps === void 0 || b?.reps === void 0) return null;
+  const [before, after] = [a.weightKg ?? 0, b.weightKg ?? 0];
+  const diff = b.reps - a.reps;
+  const help = isAssisted(kind);
+  const load = pt ? help ? "ajuda" : "carga" : help ? "help" : "load";
   const gained = pt ? `${w.reps(Math.abs(diff))} a ${diff > 0 ? "mais" : "menos"}` : `${w.reps(Math.abs(diff))} ${diff > 0 ? "more" : "fewer"}`;
-  const loaded = (from.topSet?.weightKg ?? 0) > 0 || (to.topSet?.weightKg ?? 0) > 0;
-  if (load === 0) {
+  if (before === after) {
     if (diff === 0) return pt ? "sem mudan\xE7a" : "no change";
-    return loaded ? pt ? `${gained} com a mesma carga` : `${gained} at the same load` : gained;
+    return before > 0 ? pt ? `${gained} com a mesma ${load}` : `${gained} ${help ? "with" : "at"} the same ${load}` : gained;
   }
-  const heavier = load > 0 ? pt ? "mais carga" : "more load" : pt ? "menos carga" : "less load";
-  return diff === 0 ? pt ? `${heavier}, mesmas reps` : `${heavier}, same reps` : pt ? `${heavier} e ${gained}` : `${heavier} and ${gained}`;
+  if (!help && after < before && diff > 0) return pt ? `carga menor e ${gained}` : `lighter load and ${gained}`;
+  const moved = after > before ? pt ? `mais ${load}` : `more ${load}` : pt ? `menos ${load}` : `less ${load}`;
+  return diff === 0 ? pt ? `${moved}, mesmas reps` : `${moved}, same reps` : pt ? `${moved} e ${gained}` : `${moved} and ${gained}`;
+}
+function gainedInOtherSets(from, to) {
+  if (!atOneLoad(from) || !atOneLoad(to) || from.minWeightKg !== to.minWeightKg) return 0;
+  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
+  const total = (s) => s.repsPerSet.slice(0, n).reduce((x, y) => x + y, 0);
+  return total(to) - total(from);
 }
 function otherSets(w, pt, from, to) {
-  const uniform = (s) => s.minWeightKg === s.topSet?.weightKg && s.repsPerSet.length > 0;
-  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
-  if (!uniform(from) || !uniform(to) || from.minWeightKg !== to.minWeightKg) return void 0;
-  const [a, b] = [from.repsPerSet.slice(0, n), to.repsPerSet.slice(0, n)];
-  const gained = b.reduce((x, y) => x + y, 0) - a.reduce((x, y) => x + y, 0);
+  const gained = gainedInOtherSets(from, to);
   if (gained === 0) return void 0;
+  const n = Math.min(from.repsPerSet.length, to.repsPerSet.length);
   const why = pt ? `${w.reps(Math.abs(gained))} a ${gained > 0 ? "mais" : "menos"} no total das s\xE9ries` : `${w.reps(Math.abs(gained))} ${gained > 0 ? "more" : "fewer"} across the sets`;
-  return { from: performance(w, from.minWeightKg, a), to: performance(w, to.minWeightKg, b), why, gained };
+  return { from: performance(w, from.minWeightKg, from.repsPerSet.slice(0, n)), to: performance(w, to.minWeightKg, to.repsPerSet.slice(0, n)), why };
 }
 var rangeOf = (set) => set.target.repRange;
 function nextWorkout(w, pt, d, row, ex2, ctx) {
   const planned = row.sets.filter((s) => s.type === "normal");
   const last = ex2.recent[ex2.recent.length - 1];
-  const uniform = last !== void 0 && last.minWeightKg !== void 0 && last.minWeightKg === last.topSet?.weightKg;
+  const uniform = last?.minWeightKg !== void 0 && atOneLoad(last);
+  const mixed = last?.minWeightKg !== void 0 && !uniform;
+  const keeps = d.rule === "hold" || d.rule === "ease_back";
   const done = last && uniform ? last.repsPerSet.slice(0, planned.length) : [];
-  const load = d.toKg ?? (uniform ? last?.minWeightKg : void 0);
-  const before = done.length ? performance(w, last.minWeightKg, done) : last ? topSetText(w, last) : void 0;
+  const load = mixed && keeps ? void 0 : d.toKg ?? (uniform ? last?.minWeightKg : void 0);
+  const start = mixed && !keeps && d.fromKg !== null ? w.kg(d.fromKg) : last && setText(w, mainSet(last));
+  const before = done.length ? performance(w, last.minWeightKg, done) : start;
   let goals = [];
   if (d.rule === "double_progression" || d.rule === "hold") {
     const all = planned.map((set, i) => {
@@ -1799,12 +1837,13 @@ function buildFacts(ctx) {
     add("N", { kind: "next", title: rowCount.get(d.exerciseId) > 1 ? `${row.name} (${routine.name})` : row.name, ...next, raises: d.rule === "double_progression", note: NEXT_NOTE[d.rule], exerciseId: d.exerciseId, evidenceIds: [d.routineId, d.rowId, d.exerciseId] });
   }
   const compare = (ex2, from, to) => {
-    let a = topSetText(w, from);
-    let b = topSetText(w, to);
-    let why = comparisonWhy(w, pt, from, to);
+    let a = setText(w, mainSet(from));
+    let b = setText(w, mainSet(to));
+    let why = comparisonWhy(w, pt, ex2.kind, from, to);
     const rest = a === b ? otherSets(w, pt, from, to) : void 0;
     if (rest) ({ from: a, to: b, why } = rest);
-    return a && b ? { value: `${a} \u2192 ${b}`, forms: { from: a, to: b }, why, title: ex2.name, exerciseId: ex2.exerciseId, evidenceIds: [ex2.exerciseId, from.workoutId, to.workoutId] } : void 0;
+    const period = pt ? `De ${w.date(from.date)} a ${w.date(to.date)}` : `${w.date(from.date)} to ${w.date(to.date)}`;
+    return a && b ? { period, value: `${a} \u2192 ${b}`, forms: { from: a, to: b }, why, title: ex2.name, exerciseId: ex2.exerciseId, evidenceIds: [ex2.exerciseId, from.workoutId, to.workoutId] } : void 0;
   };
   const trends = ctx.exercises.flatMap((ex2) => {
     const scored = ex2.recent.filter((s) => sessionScore(s) !== void 0);
@@ -1812,12 +1851,14 @@ function buildFacts(ctx) {
     const to = scored[scored.length - 1];
     if (!from || !to || from === to) return [];
     const c = compare(ex2, from, to);
-    return c ? [{ c, change: evolution(from, to), period: `${w.date(from.date)}\u2013${w.date(to.date)}` }] : [];
+    const change = evolution(ex2.kind, from, to);
+    const easier = isAssisted(ex2.kind) ? "more help" : "lighter load";
+    const direction = change === "lighter" ? `${easier}, more reps: NOT evolution, and not a loss either; never count it as progress` : change === void 0 ? "not comparable with the others" : change > 1e-3 ? "got stronger" : change < -1e-3 ? "went down" : "unchanged";
+    return c ? [{ c, change: change === "lighter" ? 0 : change, direction, muscle: GROUPS.find((g) => g.id === simplifiedGroup(ex2.primaryMuscle)) }] : [];
   });
   trends.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
-  trends.forEach(({ c, change, period }, i) => {
-    const direction = change === void 0 ? "not comparable with the others" : change > 1e-3 ? "evolved" : change < -1e-3 ? "went down" : "unchanged";
-    add("T", { kind: "trend", ...c, rank: i + 1, note: `${direction}, ${period}` });
+  trends.forEach(({ c, direction, muscle: muscle2 }, i) => {
+    add("T", { kind: "trend", ...c, rank: i + 1, note: `${direction}${muscle2 ? `; ${pt ? muscle2.pt.toLowerCase() : muscle2.en.toLowerCase()}` : ""}` });
   });
   const lastWorkout = ctx.recentWorkouts[ctx.recentWorkouts.length - 1];
   for (const ex2 of lastWorkout ? ctx.exercises : []) {
@@ -1825,7 +1866,7 @@ function buildFacts(ctx) {
     const from = ex2.recent[ex2.recent.length - 2];
     if (!to || to.workoutId !== lastWorkout.id) continue;
     const c = from && compare(ex2, from, to);
-    const alone = topSetText(w, to);
+    const alone = setText(w, mainSet(to));
     if (c) add("L", { kind: "last_session", ...c, note: "previous time \u2192 last workout" });
     else if (alone) add("L", { kind: "last_session", title: ex2.name, value: alone, exerciseId: ex2.exerciseId, note: "first time in the period", evidenceIds: [ex2.exerciseId, to.workoutId] });
   }
@@ -1843,7 +1884,7 @@ function buildFacts(ctx) {
 function factsForModel({ facts, priority }) {
   return {
     priority,
-    facts: facts.map((f) => ({ id: f.id, kind: f.kind, title: f.title, value: f.value, ...Object.keys(f.forms).length ? { forms: f.forms } : {}, ...f.why ? { why: f.why } : {}, ...f.note ? { note: f.note } : {} }))
+    facts: facts.map((f) => ({ id: f.id, kind: f.kind, title: f.title, value: f.value, ...Object.keys(f.forms).length ? { forms: f.forms } : {}, ...f.why ? { why: f.why } : {}, ...f.period ? { period: f.period } : {}, ...f.note ? { note: f.note } : {} }))
   };
 }
 var TEXT_KINDS = /* @__PURE__ */ new Set(["frequency", "last_workout", "bodyweight", "muscle"]);
@@ -1883,7 +1924,7 @@ function trimHistory(history = []) {
 }
 
 // packages/tutor/src/prompt.ts
-var PROMPT_VERSION = "2026-12-24.structured.7";
+var PROMPT_VERSION = "2026-12-24.structured.8";
 var SYSTEM_PROMPT = `You are a strength coach talking to one person about their own training, inside a workout-tracking app. You read their recorded data and answer like a good coach would: direct, simple words, short sentences, about their training and never about how the app works.
 
 What is already decided
@@ -1902,12 +1943,13 @@ Numbers: loads and reps live in the list, never in the text
 Fields
 - conclusion: ONE sentence, with a single final period, that answers the question directly; when the question has two parts, both. Never a second sentence. It must be true for the facts. Everything else is optional: leave it null or empty unless it helps answer this question.
 - items: ids of facts, only when the question is about exercises, muscle groups or workouts, and only the ones it asks about; [] otherwise (a count of workouts, a swap, nutrition). The app shows each fact's title, value and reason by itself. One per exercise, at most 5, unless the person asks for all of them. Use T facts for evolution over the weeks, N facts for what to do next, L facts for the last workout, M facts for volume and balance, W facts for comparing workouts, R facts for records.
-- nextStep: ONE sentence with what to do next, about the same subject as the question. It must add something the conclusion does not say: never the same instruction in other words. null when there is nothing to add. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. null when the list already says it or when followUp asks something.
+- nextStep: ONE sentence with what to do next, about the same subject as the question. It must add something the conclusion does not say: never the same instruction in other words. It is a concrete action the person can go and do: change a load, add or swap an exercise, train on more days, see a professional. "Siga comparando cada treino", "continue registrando" and "mantenha o ritmo" are not actions. null when there is nothing to add or nothing concrete to do. Anything it says about load must agree with the N facts: never tell the person to hold the load or do more reps on an exercise whose N fact raises it, nor the other way around, and give no general advice about load. null when the list already says it or when followUp asks something.
 - Pain: the app writes the warning, not you. When the person says in the conversation that something hurts, the conclusion tells them to stop what hurts, with no condition: "Pare o supino e o desenvolvimento enquanto o ombro doer." Never tell them to keep the load, use a lighter one, reduce the range, test the movement, swap or go on with any exercise that loads that region (a sore shoulder: every press, pull and raise), and list no fact of those exercises. nextStep may send them to a health professional. Pain that is only in profile.constraints: the plan stands, so answer normally, do not contradict it because of the pain, and do not bring the pain up when the question is about something else.
 - evidenceIds: ids copied exactly from <training_context> (workouts, exercises, routines, routine rows) behind any claim that no cited fact covers. Never a label or a field name. The person never sees them.
 
 What the conclusion must get right
 - A question that only asks for a recorded fact (how many workouts, when, which record) gets that fact and nothing else: nextStep and followUp are null, and there is no advice, no judgement and no exercise the person did not ask about. "Quantos treinos eu fiz?" is answered with "Foram [[F1]]."
+- Evolution is more load, or more reps at the same load, and nothing else. A lighter load with more reps is not evolution, because a lighter set is easier to repeat: never say the person evolved or got stronger there. The note of each T fact says "got stronger", "lighter load", "unchanged" or "went down", and its muscle group. The conclusion names what got stronger and where: "Voc\xEA ficou mais forte nas pernas: o maior avan\xE7o foi no leg press." When the list also has exercises with a lighter load, the conclusion says so in a few words, once: "Voc\xEA ficou mais forte no leg press; nos outros exerc\xEDcios, a carga caiu." Never say the extra reps made up for it ("compensou"). An evolution question usually needs no nextStep.
 - Evolution: T facts are already in order, biggest evolution first (T1 evolved most). Name the exercises at the top of that order, not the ones you find interesting. Do not name a muscle group unless its exercises are the ones at the top; an exercise near the end of the order is not what evolved most.
 - Volume, frequency and balance, and only when the question is about them: priority lists what matters most, most important first. The conclusion is about the first one. When it is F1, say it with the number by citing [[F1]], and let the muscle groups follow in the list.
 - A muscle or goal the routines do not cover: the conclusion only says that no exercise in the plan trains it directly; nextStep names one exercise of the catalog that does, by its name there, and tells the person to add it to the routine that fits, by the routine's name, in the routine editor. Do not give up a main exercise for it.
@@ -2344,6 +2386,24 @@ function repeatsConclusion(nextStep, conclusion) {
   const before = contentWords(conclusion);
   return words.length > 0 && words.filter((w) => before.has(w)).length / words.length >= 0.7;
 }
+var HEALTH = /\b(?:medic\w*|fisio\w*|ortoped\w*|profission\w+|saude|consulta\w*|avaliac\w+|dor|dores|doe\w*|doendo|lesao|doctors?|physio\w*|professionals?|health|pain|hurts?|injur\w+)\b/;
+var RECORDING = String.raw`(?:registr|anot|compar|acompanh|monitor|observ|evolu|progred)\w*`;
+var STEADINESS = "(?:ritmo|constancia|consistencia|regularidade|disciplina|evolucao|progresso|progressao)";
+var CARRY_ON = [
+  new RegExp(String.raw`^(?:siga|continue|prossiga) (?:assim|firme|treinando|(?:n?esse|nest[ea]|no mesmo|com o mesmo) (?:ritmo|caminho)|${RECORDING}(?: .*)?)$`),
+  new RegExp(`^mantenha (?:[oa]|ess[ea]|est[ea]|seu|sua)(?: mesm[oa])? ${STEADINESS}(?: (?:d[eo]s? treinos?|nos treinos|atual|assim))?$`),
+  /^(?:compare|acompanhe|observe|monitore|confira) (?:.* )?(?:evolucao|progresso|avanco|resultados|cada treino|cada exercicio|treino anterior|ultimo treino)(?: .*)?$/,
+  new RegExp(`^(?:volte a treinar|retome os treinos|treine|siga treinando|continue treinando) com (?:mais )?${STEADINESS}$`),
+  /^keep (?:going|it up|(?:logging|tracking|recording|comparing|watching)(?: .*)?|(?:the|this|your) (?:pace|consistency|progress))$/
+];
+var STATEMENT = /^[^,]*\bja e (?:progresso|evolucao)$|^(?:[oa]s?|seus?|suas?|the|your) .*\b(?:veio|vieram|foi|foram|ficou|ficaram|subiu|subiram|evoluiu|evoluiram|melhorou|cresceu|came|was|were|went|grew|improved)\b/;
+var OBJECT = /^(?:[oa]s? )?(?:cargas?|reps|repeticoes|series|pesos?|descansos?|loads?|weights?|sets)\b/;
+function isVagueStep(text2) {
+  if (HEALTH.test(fold2(text2))) return false;
+  const clauses = text2.toLowerCase().replace(/[:;,]\s*é isso que [^.;:!?]*/g, "").split(/[.;:!?]/).flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/)).map((x) => fold2(x).trim()).filter(Boolean);
+  const empty = (x) => CARRY_ON.some((p) => p.test(x));
+  return clauses.some(empty) && clauses.every((x) => empty(x) || STATEMENT.test(x) || OBJECT.test(x));
+}
 var givesOrder = (text2) => ordersIn(text2).length > 0;
 var INTERNAL = [
   /\b(?:o|do|no|pelo|ao|seu|nosso) motor\b(?! d[eoa]\b)/,
@@ -2765,6 +2825,10 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
     lines = lines.filter((l) => !l.exerciseId || !hurts(l.exerciseId) || !advice && l.kind !== "next");
     if (conclusion === pain.conclusion) soft.length = 0;
   }
+  if (nextStep && isVagueStep(nextStep)) {
+    nextStep = null;
+    flags.push("next_step_vague");
+  }
   if (nextStep && repeatsConclusion(nextStep, conclusion)) {
     nextStep = null;
     flags.push("next_step_repeated");
@@ -2775,10 +2839,11 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
   const exerciseIds = /* @__PURE__ */ new Set([...about.flatMap((f) => f.exerciseId ? [f.exerciseId] : []), ...prose.flatMap((text2) => namedExercises(text2, ctx)), ...swap ? [swap.currentExerciseId, swap.proposedExerciseId] : []]);
   const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(about.flatMap((f) => f.muscleGroup ? [f.muscleGroup] : [])) });
   if (warning) flags.push(`warning_added:${warning.level}`);
+  const besidePast = used.some((f) => PAST_KINDS.has(f.kind));
   const answer = {
     caution: warning?.text ?? null,
     conclusion: stripRepeatedQuestion(conclusion, followUp),
-    items: used.map((f) => ({ title: f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null })),
+    items: used.map((f) => ({ title: besidePast && f.kind === "next" ? nextTitle(f, ctx.profile.language) : f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null, ...f.period ? { period: f.period } : {} })),
     nextStep
   };
   if (!warning?.now) {
