@@ -25,7 +25,7 @@ export type Pose = {
 
 export const BODY = `<path d="M200 112 L290 290 L110 290 Z" fill="${c.accent}" stroke="${c.accent}" stroke-width="52" stroke-linejoin="round"/>`;
 
-function face(y: number, { mood, blink = 0, look = 0 }: Pose): string {
+export function face(y: number, { mood, blink = 0, look = 0 }: Pose): string {
   const ink = c.bg;
   let out = "";
   for (const side of [-1, 1]) {

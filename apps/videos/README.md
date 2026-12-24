@@ -5,6 +5,7 @@ Instagram reels drawn in code: each frame is an SVG, the sound is synthesized, f
 ```bash
 npm run render --workspace apps/videos -- 01-goal                 # dist/01-goal.mp4 and its contact sheet
 npm run render --workspace apps/videos -- 01-goal --still 6.5     # one frame, dist/01-goal-6.5.png
+npm run profile --workspace apps/videos                           # the profile picture, dist/profile.png
 ```
 
 Needs Node 24+ (runs TypeScript directly) and `ffmpeg` on the PATH. `dist/` is not committed.
