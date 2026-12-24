@@ -33,7 +33,7 @@ export function createAppServices(deps: AppDeps): AppServices {
   const routines = new RoutineService(deps);
   const history = new HistoryService(deps);
   const session = new SessionService(deps, exercises, routines, history, profile);
-  const recommendations = new RecommendationService(deps);
+  const recommendations = new RecommendationService(deps, session);
   const diet = new DietService(deps);
   return { deps, exercises, profile, routines, history, session, recommendations, diet };
 }

@@ -509,6 +509,43 @@ describe("Coach chat", () => {
     expect(runtime().chats.get("legacy-chat")!.messages[1]!.analysis).toEqual(legacyAnalysis);
   });
 
+  describe("a swap with a workout in progress", () => {
+    const swapServer = () =>
+      coachServer((_q, ctx) => ({
+        message: "Here is a swap.",
+        swapProposal: { routineId: ctx.routines[0]!.id, rowId: ctx.routines[0]!.exercises[0]!.rowId, currentExerciseId: BENCH, proposedExerciseId: DB_BENCH, rationale: "Same muscle.", assumptions: [] },
+      }));
+    const start = async (rt: ReturnType<typeof runtime>, sets = 0) => {
+      await seedHistory(rt);
+      await rt.app.session.start({ kind: "routine", routineId: (await rt.app.routines.list())[0]!.id });
+      for (let j = 0; j < sets; j++) {
+        await rt.app.session.updateValues(0, j, { weightKg: 60, reps: 10 });
+        await rt.app.session.complete(0, j, true);
+      }
+    };
+
+    it("swaps only in this workout and leaves the routine as it was", async () => {
+      swapServer();
+      await renderScreen(<Coach />, { seed: (rt) => start(rt) });
+      await ask("The bench is taken. What do I do instead?");
+      expect(await screen.findByText("Swap in the routine")).toBeTruthy();
+      await fireEvent.press(screen.getByText("Swap only in this workout"));
+      expect(await screen.findByText("Swapped only in this workout")).toBeTruthy();
+      expect((await runtime().app.session.current()).session!.exercises[0]!.exercise.exerciseId).toBe(DB_BENCH);
+      const [routine] = await runtime().app.routines.list();
+      expect([routine!.version, routine!.exercises[0]!.exerciseId]).toEqual([1, BENCH]);
+    });
+
+    it("keeps an exercise with logged sets and says why", async () => {
+      swapServer();
+      await renderScreen(<Coach />, { seed: (rt) => start(rt, 1) });
+      await ask("The bench is taken. What do I do instead?");
+      expect(await screen.findByText(/You already logged sets of this exercise/)).toBeTruthy();
+      expect(screen.queryByText("Swap only in this workout")).toBeNull();
+      expect(screen.getByText("Swap in the routine")).toBeTruthy();
+    });
+  });
+
   it("applying a swap changes the exercise in a new routine version and no load; history is untouched", async () => {
     coachServer((_q, ctx) => ({
       message: "Here is a swap.",
@@ -518,15 +555,15 @@ describe("Coach chat", () => {
     const before = JSON.stringify(await runtime().app.history.list({ includeDeleted: true }));
     await ask("Swap my bench press please");
     await screen.findByText(/^Swap Bench Press/);
-    void fireEvent.press(screen.getByText("Apply"));
-    await waitFor(() => expect(screen.getAllByText("Apply").length).toBe(2));
-    await fireEvent.press(screen.getAllByText("Apply")[1]!);
+    expect(screen.getByText("To swap for one workout only, start it and come back here.")).toBeTruthy();
+    void fireEvent.press(screen.getByText("Swap in the routine"));
+    await fireEvent.press(await screen.findByText("Apply"));
     await waitFor(async () => expect((await runtime().app.routines.list())[0]!.version).toBe(2));
     const [routine] = await runtime().app.routines.list();
     expect(routine!.exercises[0]!.exerciseId).toBe(DB_BENCH);
     expect(routine!.exercises[0]!.sets.map((s) => s.target.weightKg)).toEqual([60, 60, 60]);
     expect(routine!.lastVersionSource).toBe("tutor_approved");
-    expect(await screen.findByText("Applied")).toBeTruthy();
+    expect(await screen.findByText("Swapped in the routine")).toBeTruthy();
     expect(JSON.stringify(await runtime().app.history.list({ includeDeleted: true }))).toBe(before);
   });
 

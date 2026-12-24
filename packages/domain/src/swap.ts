@@ -2,6 +2,7 @@ import type { ExerciseDefinition } from "./catalog";
 import { err } from "./errors";
 import type { Recommendation } from "./coaching";
 import type { Routine } from "./planning";
+import type { ActiveSession } from "./session";
 
 // Exercise swaps proposed by the AI coach (Contract A). The coach may only suggest replacing one exercise of a
 // routine by a compatible one; it never sets loads, sets or reps (the deterministic engine does). A swap is a
@@ -99,4 +100,18 @@ export function assertCoachRecommendationApplicable(
     const issues = validateSwap({ routineId: c.routineId, rowId: c.rowId, currentExerciseId: row.exerciseId, proposedExerciseId: c.newExerciseId }, data);
     if (issues.length > 0) throw err.invalid(`This swap is not compatible: ${issues.map((i) => i.message).join("; ")}`);
   }
+}
+
+/**
+ * Where a proposed swap lands in the workout in progress. "logged": every place it could go already has a completed set,
+ * and replacing the exercise would lose it. Undefined when the workout does not have the exercise.
+ */
+export function swapInWorkout(rec: Pick<Recommendation, "changes">, routines: readonly Routine[], session: ActiveSession | undefined): { index: number; newExerciseId: string } | "logged" | undefined {
+  const change = rec.changes.length === 1 ? rec.changes[0]! : undefined;
+  if (!session || change?.op !== "swap_exercise") return undefined;
+  const current = routines.find((r) => r.id === change.routineId)?.exercises.find((e) => e.id === change.rowId)?.exerciseId;
+  const places = session.exercises.flatMap((e, index) => (e.exercise.exerciseId === current ? [{ index, logged: e.sets.some((x) => x.completed) }] : []));
+  if (places.length === 0) return undefined;
+  const free = places.find((p) => !p.logged);
+  return free ? { index: free.index, newExerciseId: change.newExerciseId } : "logged";
 }

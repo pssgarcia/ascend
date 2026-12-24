@@ -75,6 +75,8 @@ export interface Recommendation {
   feedback?: string;
   /** Routine ids -> versions created when applied. */
   appliedVersions?: Record<string, number>;
+  /** Set when a swap was applied to the workout in progress only: no routine changed. */
+  appliedTo?: "workout";
 }
 
 interface Ctx {
@@ -240,6 +242,11 @@ export function applyRecommendation(input: {
     folders: newFolders,
     recommendation: { ...structuredClone(rec), status: "applied", decidedAt: ctx.clock.now(), appliedVersions },
   };
+}
+
+export function markAppliedToWorkout(rec: Recommendation, ctx: Ctx): Recommendation {
+  if (rec.status !== "proposed" && rec.status !== "accepted") throw err.invalid(`A ${rec.status} recommendation cannot be applied`);
+  return { ...structuredClone(rec), status: "applied", decidedAt: ctx.clock.now(), appliedTo: "workout" };
 }
 
 export function rejectRecommendation(rec: Recommendation, ctx: Ctx, feedback?: string): Recommendation {
