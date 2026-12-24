@@ -284,6 +284,14 @@ export default function Coach() {
     void send(draft, chat, association);
   };
 
+  // A browser's textarea starts two lines tall and never grows by itself; the native input does it alone.
+  useLayoutEffect(() => {
+    if (Platform.OS !== "web" || !input.current) return;
+    const field = input.current as unknown as HTMLTextAreaElement;
+    field.style.height = "auto";
+    if (draft) field.style.height = `${field.scrollHeight}px`;
+  }, [draft, needsLogin]);
+
   /** Reply: prepares the composer (quote and focus); nothing is sent until Send. */
   const startReply = (messageId: string, q: NonNullable<ReturnType<typeof questionForMessage>>) => {
     setActiveReply(replyMetadata(messageId, q));
@@ -452,6 +460,7 @@ export default function Coach() {
                 placeholder={t("Message the coach")}
                 placeholderTextColor={colors.faint}
                 multiline
+                {...(Platform.OS === "web" ? { rows: 1 } : {})}
                 accessibilityLabel={t("Message the coach")}
                 style={styles.input}
               />
