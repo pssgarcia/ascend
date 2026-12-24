@@ -45,7 +45,7 @@ describe("root Vercel entry api/tutor", () => {
     expect(cmd).toMatch(/bundle:vercel-tutor/);
     expect(cmd.indexOf("bundle:vercel-tutor")).toBeLessThan(cmd.indexOf("build:web"));
     // Both coach functions state their own duration: the generation catch-all is not covered by the tutor.js rule.
-    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/billing/cancel.js", "api/billing/checkout.js", "api/billing/reconcile.js", "api/billing/webhook.js", "api/summary.js", "api/tutor-generations.js", "api/tutor.js"]);
+    expect(Object.keys(vercel.functions ?? {}).sort()).toEqual(["api/billing/cancel.js", "api/billing/checkout.js", "api/billing/reconcile.js", "api/billing/webhook.js", "api/share.js", "api/summary.js", "api/tutor-generations.js", "api/tutor.js"]);
     expect(vercel.functions["api/tutor.js"].maxDuration).toBe(60);
     expect(vercel.functions["api/tutor-generations.js"].maxDuration).toBe(60);
   });
@@ -79,6 +79,18 @@ describe("root Vercel entry api/tutor", () => {
     const { bundleVercelSummary } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
     const fresh: string = await bundleVercelSummary({ write: false });
     expect(fresh === js, "api/summary.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
+  }, 30_000);
+
+  it("ships an up-to-date link preview bundle, and sends only the services that read previews to it", async () => {
+    const js = read(resolve(root, "api/share.js"));
+    expect(js).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
+    const { bundleVercelShare } = await import(pathToFileURL(resolve(root, "scripts/bundle-vercel-tutor.mjs")).href);
+    expect((await bundleVercelShare({ write: false })) === js, "api/share.js is stale: run `npm run bundle:vercel-tutor` and commit it").toBe(true);
+    const at = vercel.rewrites.findIndex((r: { source: string }) => r.source === "/t/:token");
+    expect(at).toBeLessThan(vercel.rewrites.findIndex((r: { destination: string }) => r.destination === "/index.html"));
+    const agent = new RegExp(`^${vercel.rewrites[at].has[0].value}$`);
+    for (const bot of ["WhatsApp/2.23.20.0", "WhatsApp/2.24.1 i", "facebookexternalhit/1.1 Facebot Twitterbot/1.0", "TelegramBot (like TwitterBot)"]) expect(bot).toMatch(agent);
+    for (const person of ["Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1", "Mozilla/5.0 (Linux; Android 15) Chrome/140 WhatsApp/2.24"]) expect(person).not.toMatch(agent);
   }, 30_000);
 
   it("ships up-to-date billing bundles that carry neither the coach nor the service key", async () => {

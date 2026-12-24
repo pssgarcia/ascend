@@ -92,6 +92,41 @@ describe("shared workout link", () => {
     expect((await read(token))!.workout).toMatchObject({ title: "Push w1" });
   });
 
+  describe("the picture of the link (0027)", () => {
+    const jpeg = (n: number) => Buffer.from([0xff, 0xd8, 0xff, n]).toString("base64");
+    const send = (caller: Caller, token: string, preview: string, id = "w1") =>
+      as(db, caller, (tx) => tx.query("select public.share_workout(p_token => $1, p_workout_id => $2, p_volume_kg => 1, p_records => '{}', p_preview => $3)", [token, id, preview]));
+    const see = async (token: string) => (await as(db, "anon", (tx) => tx.query<{ r: unknown }>("select public.shared_workout_preview($1) as r", [token]))).rows[0]?.r ?? null;
+
+    it("is read by anyone with the link, with the first name only, until the workout is deleted", async () => {
+      const [token, early, none] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+      await as(db, { user: owner }, (tx) => tx.query("insert into public.workouts (id, data, deleted, updated_at) values ('w3', $1, false, 1)", [JSON.stringify(workout("w3"))]));
+      await send({ user: owner }, token, jpeg(1), "w3");
+      expect(await see(token)).toEqual({ name: "Ana", preview: jpeg(1) });
+      await as(db, { user: owner }, (tx) => tx.query("update public.workouts set data = $1, updated_at = 2 where id = 'w3'", [JSON.stringify({ ...workout("w3"), deleted: true })]));
+      expect(await see(token)).toBeNull();
+      await send({ user: owner }, early, jpeg(2), "not-synced-yet");
+      expect(await see(early)).toEqual({ name: "Ana", preview: jpeg(2) });
+      await share({ user: owner }, none);
+      expect(await see(none)).toEqual({ name: "Ana", preview: null });
+      expect(await see(crypto.randomUUID())).toBeNull();
+    });
+
+    it("takes only a small JPEG, from someone signed in", async () => {
+      expect(await errorCode(() => send({ user: owner }, crypto.randomUUID(), Buffer.from("<svg>").toString("base64")))).toBe("23514");
+      expect(await errorCode(() => send({ user: owner }, crypto.randomUUID(), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(250_000)]).toString("base64")))).toBe("23514");
+      expect(await errorCode(() => send("anon", crypto.randomUUID(), jpeg(1)))).toBe("42501");
+    });
+
+    it("keeps the newest 50 of a person; older links stay", async () => {
+      const user = await newUser(db);
+      const tokens = Array.from({ length: 52 }, () => crypto.randomUUID());
+      for (const token of tokens) await send({ user }, token, jpeg(3));
+      expect(await see(tokens[0]!)).toEqual({ name: null, preview: null });
+      expect(await see(tokens[51]!)).toEqual({ name: null, preview: jpeg(3) });
+    });
+  });
+
   it("needs an account to share, a random token, and hides the list of links", async () => {
     expect(await errorCode(() => share("anon", crypto.randomUUID()))).toBe("42501");
     expect(await errorCode(() => share({ user: owner }, "push-day"))).toBe("23514");

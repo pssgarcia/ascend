@@ -24,6 +24,10 @@ export interface Layer {
   scale: number;
   /** A figure, kept in the middle when the picture shrinks over a photo; text keeps to the left edge. */
   figure?: boolean;
+  /** Not a figure, but goes beside the words in the wide picture of a link (linkPicture.ts). */
+  beside?: boolean;
+  /** The brand at the bottom. */
+  foot?: boolean;
 }
 export interface CardDrawing {
   layers: Layer[];
@@ -96,6 +100,7 @@ function pile(card: Extract<ShareCard, { kind: "pile" }>, deck: ShareDeck, look:
       x: CARD_WIDTH / 2 - cx * scale,
       y,
       scale,
+      beside: true,
     },
   ];
 }
@@ -124,16 +129,18 @@ function numbers(card: Extract<ShareCard, { kind: "numbers" }>, deck: ShareDeck,
   const line = plateColors("plain", look.scheme).face;
   const rows = Math.ceil(card.stats.length / 2);
   return [
-    flat([
-      meta(look, deck.title, deck.date),
-      title(look, heading),
-      ...card.stats.flatMap((s, i) => {
-        const x = LEFT + (i % 2) * 490;
-        const y = 830 + Math.floor(i / 2) * 330;
-        return [text(x - 4, y, fitted(s.value, 150, 430), toneColor(s.tone, look), s.value, { spacing: -6 }), text(x, y + 66, fitted(s.label, 42, 430), look.muted, s.label, { weight: 700, spacing: 0 })];
-      }),
-      ...Array.from({ length: rows - 1 }, (_, i): Shape => ({ kind: "path", d: `M${LEFT} ${960 + i * 330}H${RIGHT}`, stroke: line, strokeWidth: 3 })),
-    ]),
+    flat([meta(look, deck.title, deck.date), title(look, heading)]),
+    {
+      ...flat([
+        ...card.stats.flatMap((s, i) => {
+          const x = LEFT + (i % 2) * 490;
+          const y = 830 + Math.floor(i / 2) * 330;
+          return [text(x - 4, y, fitted(s.value, 150, 430), toneColor(s.tone, look), s.value, { spacing: -6 }), text(x, y + 66, fitted(s.label, 42, 430), look.muted, s.label, { weight: 700, spacing: 0 })];
+        }),
+        ...Array.from({ length: rows - 1 }, (_, i): Shape => ({ kind: "path", d: `M${LEFT} ${960 + i * 330}H${RIGHT}`, stroke: line, strokeWidth: 3 })),
+      ]),
+      beside: true,
+    },
   ];
 }
 
@@ -249,7 +256,7 @@ function simple(card: Extract<ShareCard, { kind: "simple" }>, look: Look): Layer
     const y = 960 + (i - (n - 1) / 2) * 330;
     return [text(540, y, fitted(s.value, 170, WIDTH), look.text, s.value, { anchor: "middle", spacing: -7 }), text(540, y + 72, 44, look.muted, s.label, { anchor: "middle", weight: 700, spacing: 0 })];
   });
-  return [flat([...stats, text(500, FOOT, 46, look.text, "Ascend")]), { shapes: mark(look.accent), x: 420, y: FOOT - 52, scale: 0.64 }];
+  return [flat(stats), { ...flat([text(500, FOOT, 46, look.text, "Ascend")]), foot: true }, { shapes: mark(look.accent), x: 420, y: FOOT - 52, scale: 0.64, foot: true }];
 }
 
 export interface CardWords {
@@ -287,7 +294,7 @@ export function drawCard(deck: ShareDeck, card: ShareCard, backdrop: Backdrop, w
     return { from: top - 460, to: top + 220 };
   };
   return {
-    layers: card.kind === "simple" ? layers : [...layers, ...signature(look)],
+    layers: card.kind === "simple" ? layers : [...layers, ...signature(look).map((l) => ({ ...l, foot: true }))],
     background: backdrop === "none" ? undefined : backdrop === "photo" ? PHOTO_COLOR : c.bg,
     fade: photo ? fade() : undefined,
   };

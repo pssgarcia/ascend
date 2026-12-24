@@ -17,8 +17,8 @@ export interface SharedWorkout {
   workout: CompletedWorkout;
 }
 
-export async function publishWorkout(token: string, workoutId: string, facts: { volumeKg: number; records: string[] }): Promise<void> {
-  const { error } = await supabase().rpc("share_workout", { p_token: token, p_workout_id: workoutId, p_volume_kg: facts.volumeKg, p_records: facts.records });
+export async function publishWorkout(token: string, workoutId: string, facts: { volumeKg: number; records: string[] }, preview?: string): Promise<void> {
+  const { error } = await supabase().rpc("share_workout", { p_token: token, p_workout_id: workoutId, p_volume_kg: facts.volumeKg, p_records: facts.records, ...(preview ? { p_preview: preview } : {}) });
   if (error) throw new Error(error.message);
 }
 

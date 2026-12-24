@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type Svg from "react-native-svg";
 import { shapeFont, UNIT_GAP } from "../ui/pileShapes";
-import { CARD_HEIGHT, CARD_WIDTH, PHOTO_COLOR, type CardDrawing } from "../ui/shareShapes";
+import { CARD_HEIGHT, CARD_WIDTH, PHOTO_COLOR, type CardDrawing, type Layer } from "../ui/shareShapes";
 import { detectInstallEnv } from "./installApp";
 
 /** The finished picture, ready to leave the app. */
@@ -22,33 +22,20 @@ async function loadPhoto(uri: string): Promise<HTMLImageElement> {
   return img;
 }
 
-/** Draws the picture on a canvas: an SVG turned into an image cannot use the page's fonts. */
-export async function makePicture({ drawing: { layers, background, fade }, photo }: PictureSource): Promise<SharePicture> {
-  const canvas = document.createElement("canvas");
-  canvas.width = CARD_WIDTH;
-  canvas.height = CARD_HEIGHT;
-  const ctx = canvas.getContext("2d")!;
-  if (background) {
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-  }
-  if (photo) {
-    const img = await loadPhoto(photo);
-    const k = Math.max(CARD_WIDTH / img.naturalWidth, CARD_HEIGHT / img.naturalHeight);
-    const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
-    ctx.drawImage(img, (CARD_WIDTH - w) / 2, (CARD_HEIGHT - h) / 2, w, h);
-  }
-  if (fade) {
-    const shade = ctx.createLinearGradient(0, fade.from, 0, fade.to);
-    shade.addColorStop(0, `${PHOTO_COLOR}00`);
-    shade.addColorStop(1, `${PHOTO_COLOR}E6`);
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-  }
+/** Covers the box with the photo, cutting what does not fit. */
+export async function drawPhoto(ctx: CanvasRenderingContext2D, uri: string, box: { x: number; y: number; w: number; h: number }): Promise<void> {
+  const img = await loadPhoto(uri);
+  const k = Math.max(box.w / img.naturalWidth, box.h / img.naturalHeight);
+  const [w, h] = [box.w / k, box.h / k];
+  ctx.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) / 2, w, h, box.x, box.y, box.w, box.h);
+}
+
+export function paintLayers(ctx: CanvasRenderingContext2D, layers: Layer[], at: { x: number; y: number; scale: number }): void {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const layer of layers) {
-    ctx.setTransform(layer.scale, 0, 0, layer.scale, layer.x, layer.y);
+    const scale = layer.scale * at.scale;
+    ctx.setTransform(scale, 0, 0, scale, at.x + layer.x * at.scale, at.y + layer.y * at.scale);
     for (const s of layer.shapes) {
       ctx.globalAlpha = s.kind === "path" ? (s.opacity ?? 1) : 1;
       if (s.kind === "path") {
@@ -77,6 +64,28 @@ export async function makePicture({ drawing: { layers, background, fade }, photo
       }
     }
   }
+  ctx.resetTransform();
+}
+
+/** Draws the picture on a canvas: an SVG turned into an image cannot use the page's fonts. */
+export async function makePicture({ drawing: { layers, background, fade }, photo }: PictureSource): Promise<SharePicture> {
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_WIDTH;
+  canvas.height = CARD_HEIGHT;
+  const ctx = canvas.getContext("2d")!;
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  }
+  if (photo) await drawPhoto(ctx, photo, { x: 0, y: 0, w: CARD_WIDTH, h: CARD_HEIGHT });
+  if (fade) {
+    const shade = ctx.createLinearGradient(0, fade.from, 0, fade.to);
+    shade.addColorStop(0, `${PHOTO_COLOR}00`);
+    shade.addColorStop(1, `${PHOTO_COLOR}E6`);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  }
+  paintLayers(ctx, layers, { x: 0, y: 0, scale: 1 });
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
   if (!blob) throw new Error("The picture could not be created.");
   return new File([blob], FILE_NAME, { type: "image/png" });
@@ -123,23 +132,27 @@ export async function savePicture(picture: SharePicture): Promise<void> {
 export type ShareApp = "Instagram" | "WhatsApp" | "X";
 
 const platform = () => detectInstallEnv(navigator.userAgent, navigator.maxTouchPoints).platform;
-/** A computer has no Instagram to open. */
-export const shareApps = (): ShareApp[] => (typeof navigator === "undefined" || platform() === "desktop" ? ["WhatsApp", "X"] : ["Instagram", "WhatsApp", "X"]);
+/** Instagram only takes the picture from a phone's share sheet. */
+export const shareApps = (): ShareApp[] => (opensShareSheet() && platform() !== "desktop" ? ["Instagram", "WhatsApp", "X"] : ["WhatsApp", "X"]);
 
 /** On an iPhone, an https address opened from the home-screen app stays in a browser inside it; the app's own scheme leaves. */
-export function appAddress(app: ShareApp, text: string, on: "ios" | "android" | "desktop"): string {
+export function appAddress(app: Exclude<ShareApp, "Instagram">, text: string, on: "ios" | "android" | "desktop"): string {
   const q = encodeURIComponent(text);
-  if (app === "Instagram") return "instagram://story-camera";
   if (app === "WhatsApp") return on === "desktop" ? `https://wa.me/?text=${q}` : `whatsapp://send?text=${q}`;
   return on === "ios" ? `twitter://post?message=${q}` : `https://x.com/intent/post?text=${q}`;
 }
 
 /**
- * Opens the app itself. A web page cannot attach a file there, so the picture goes on the clipboard, to be pasted. The
- * copy comes first: Safari only allows it right from the tap. `ready` is the page of the link being created: a phone may
- * freeze this app as soon as the other one opens, so it gets a moment to finish.
+ * Opens the app itself, except Instagram: its address opens an empty camera, so the share sheet takes the picture there,
+ * with no text, which could leave Instagram out of the list. In the others a web page cannot attach a file: the link
+ * shows the picture, which is also copied, to be pasted. The copy comes first: Safari only allows it right from the tap.
+ * `ready` is the page of the link being created: the chat reads it as soon as it opens, and a phone may freeze this app.
  */
 export async function openShareApp(app: ShareApp, picture: SharePicture, text: string, ready?: Promise<unknown>): Promise<{ copied: boolean }> {
+  if (app === "Instagram") {
+    await sharePicture(picture);
+    return { copied: false };
+  }
   const copied = await navigator.clipboard.write([new ClipboardItem({ "image/png": picture })]).then(() => true, () => false);
   const on = platform();
   const address = appAddress(app, text, on);
@@ -147,7 +160,7 @@ export async function openShareApp(app: ShareApp, picture: SharePicture, text: s
     window.open(address, "_blank", "noopener");
     return { copied };
   }
-  await Promise.race([ready, new Promise((done) => setTimeout(done, 2000))]);
+  await Promise.race([ready, new Promise((done) => setTimeout(done, 3000))]);
   window.location.href = address;
   return { copied };
 }

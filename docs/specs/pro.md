@@ -328,11 +328,12 @@ For everyone, from the end of a workout and from the share button or the menu of
 - The headline of the pile is the heaviest-load record of the day ("22 kg. My record:
   Dumbbell bench press"); without one, how many exercises beat the last workout; without that, the sets done.
 - No picture shows what went below last time: that plate has the best set instead.
-- The person sees the result before sharing. The picture is made on the device; neither it nor the photo goes to
-  Ascend's servers.
-- Instagram, WhatsApp and X open that app itself. A web page cannot attach a file there, so the picture is copied and the
-  person pastes it; WhatsApp and X open with the text and the link (2.6) already written, Instagram on the story camera.
-  Instagram is not offered on a computer.
+- The person sees the result before sharing. The picture is made on the device. It goes to Ascend only as the
+  picture of a link (2.6), and with a photo as background, the photo goes in it.
+- WhatsApp and X open that app itself, with the text and the link (2.6) already written. A web page cannot attach a file
+  there, so the link shows the picture (2.6), which is also copied, for the person to paste.
+- Instagram opens the phone's share sheet with only the picture, and the person picks Instagram there: that is the only
+  way a web page gets the picture into it. Where there is no share sheet (a computer) it is not offered.
 - "Other apps" opens the phone's share sheet with the picture, the text and the link. Downloading saves the picture; on
   an iPhone it opens the share sheet, which has "Save Image".
 - The workout can also be copied as text: title, date, each exercise with its sets and what went up.
@@ -342,11 +343,16 @@ For everyone, from the end of a workout and from the share button or the menu of
 For everyone. Sharing to WhatsApp, X or other apps, or copying the text, also sends a link, `ascendlift.app/t/<token>`, that opens the
 workout. There is nothing to turn on: sharing creates the page, and only whoever has the link can open it (the token is
 random and search engines are told not to index it). Downloading the picture or
-opening Instagram creates no page and sends no link.
+sharing to Instagram creates no page and sends no link.
 
 - **What it shows**, with or without an account: the first name of whoever shared it, the date, the title, time, volume,
   sets, each exercise with its sets, and which exercises were a weight record. Never notes, RPE, body weight, other
   workouts or the e-mail.
+- **In a chat, the link shows the picture the person chose** (D140), above the text: the same content laid out wide, with
+  the words on the left and the drawing, or their photo, on the right, because chats only show wide pictures large. Its
+  title is "Treino de <first name> no Ascend". Each chosen picture gets a link of its own. Ascend keeps the newest 50 of
+  a person and stops serving one when the workout or the account is deleted; a chat that already showed it keeps its
+  copy. Links from before this, and the native app's, show the logo.
 - It shows the workout as it is now: a correction appears there, and deleting the workout or the account ends the link.
 - **Save this workout to my routines** keeps exercises, sets and reps, without the other person's loads. An exercise they
   created is matched by name or created. It counts toward the routine limit (2.1 of the plan). Without an account the

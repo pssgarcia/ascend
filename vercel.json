@@ -6,6 +6,7 @@
   "functions": {
     "api/tutor.js": { "maxDuration": 60 },
     "api/tutor-generations.js": { "maxDuration": 60 },
+    "api/share.js": { "maxDuration": 10 },
     "api/summary.js": { "maxDuration": 60 },
     "api/billing/checkout.js": { "maxDuration": 30 },
     "api/billing/cancel.js": { "maxDuration": 30 },
@@ -16,6 +17,11 @@
   "rewrites": [
     { "source": "/api/tutor/generations/:path*", "destination": "/api/tutor-generations?path=:path*" },
     { "source": "/api/billing/webhook/:provider", "destination": "/api/billing/webhook?provider=:provider" },
+    {
+      "source": "/t/:token",
+      "has": [{ "type": "header", "key": "user-agent", "value": "^(WhatsApp/.*|.*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|SkypeUriPreview|Pinterestbot|redditbot|bsky).*)$" }],
+      "destination": "/api/share?token=:token"
+    },
     { "source": "/((?!api/|_expo/|_vercel/|assets/|icons/|exercise-media/|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)", "destination": "/index.html" }],
   "headers": [
     { "source": "/t/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },

@@ -16,8 +16,9 @@ owner_tables(name, readable) as (values ('coach_usage', true), ('coach_calls', t
   ('user_storage', false), ('plans', false), ('billing_customers', false), ('billing_events', false),
   ('subscriptions', true), ('entitlement_grants', true), ('coach_bonus_credits', true), ('app_flags', false),
   ('weekly_summaries', true), ('shared_workouts', false)),
--- Functions anyone may call without signing in (0009-0011, 0026).
-anon_functions(name) as (values ('app_ping'), ('app_report_error'), ('app_submit_feedback'), ('shared_workout')),
+-- Functions anyone may call without signing in (0009-0011, 0026, 0027).
+anon_functions(name) as (values ('app_ping'), ('app_report_error'), ('app_submit_feedback'), ('shared_workout'),
+  ('shared_workout_preview')),
 public_tables as (
   select c.oid, c.relname as name, c.relrowsecurity as rls
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
