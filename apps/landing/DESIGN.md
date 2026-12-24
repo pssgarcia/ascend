@@ -387,6 +387,8 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
   wrapping row, hairline rule above; hover turns them to the text colour. Under them, on its own line, "© {year}
   Ascend. Todos os direitos reservados." in muted 0.875rem (the year is the build's), with "Made by @pitringym" at
   the other end (below it on a phone), the handle underlined and linked to Instagram.
+- **Instagram link** (maker section): the one icon in another brand's colours, Instagram's own gradient, 24px, with
+  the handle in Progress Green beside it.
 - **Skip link:** "Pular para o conteúdo", the first focus stop, hidden above the viewport until focused, then a Card
   chip at the top left.
 
