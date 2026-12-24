@@ -14,10 +14,9 @@ export function messages(lang: Lang) {
   return {
     swap: {
       title: (from: string, to: string) => (pt ? `Trocar ${from} por ${to}` : `Swap ${from} for ${to}`),
-      summary: (routine: string) =>
-        pt
-          ? `Troca o exercício na rotina ${routine}. As cargas não mudam por aqui: a carga do novo exercício vem do histórico dele.`
-          : `Swaps the exercise in ${routine}. Loads are not set here: the new exercise's load comes from its own history.`,
+      summary: pt
+        ? "As cargas não mudam por aqui: a carga do novo exercício vem do histórico dele."
+        : "Loads are not set here: the new exercise's load comes from its own history.",
     },
     easeBack: {
       title: pt ? "Volte com calma depois da pausa" : "Ease back in after your break",

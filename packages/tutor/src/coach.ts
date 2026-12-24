@@ -159,7 +159,7 @@ export class CoachService {
           createdAt: this.deps.clock.now(),
           kind: "swap_exercise",
           title: msg.swap.title(nameOf(swap.currentExerciseId), nameOf(swap.proposedExerciseId)).slice(0, 100),
-          summary: msg.swap.summary(routine.name).slice(0, 400),
+          summary: msg.swap.summary,
           rationale: swap.rationale.trim().slice(0, 2500),
           evidence: [],
           assumptions: swap.assumptions.slice(0, 3).map((a) => a.trim().slice(0, 300)),

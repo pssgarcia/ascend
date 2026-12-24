@@ -17,8 +17,11 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
 - AI3 A swap is offered only when the person asked for one, or mentioned pain or missing equipment. It must keep the
   same routine and row, a catalog exercise of the same kind and the same primary muscle, with equipment the person has.
   A swap that breaks any of these is dropped, never repaired. A swap sets no load.
-- AI4 The person confirms a swap. Applying it checks it again against the person's own routines, catalog and
-  equipment, and creates a new routine version; a recommendation from the coach that is not a swap cannot be applied.
+- AI4 The person confirms a swap and chooses how far it goes. With a workout in progress that has the exercise, the
+  first choice is to swap only in this workout: the routine keeps its version, also after finishing. The other choice,
+  and the only one with no such workout, swaps in the routine and creates a new version. An exercise with completed sets
+  is not replaced in the workout, so no logged set is lost; the card says so. Both check the swap again against the
+  person's own routines, catalog and equipment; a recommendation from the coach that is not a swap cannot be applied.
   Dismissing stores the person's feedback.
 - AI5 The coach never changes a completed workout. It only reads history; no code path, type or runtime, lets it
   write history (`tracker.md` H2).

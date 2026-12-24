@@ -1,6 +1,7 @@
 import type { EvidenceRef, Recommendation, Routine, UserProfile } from "@ascend/domain";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { canTrainHere } from "../../core/device";
 import { t } from "../../i18n";
 import { proposalBlocks, type ProposalBlock } from "../../lib/describe";
 import { Icon } from "../../ui/graphics";
@@ -16,7 +17,9 @@ export function ProposalCard({
   routines,
   names,
   profile,
+  inWorkout,
   onApply,
+  onApplyToWorkout,
   onDismiss,
   onOpenWorkout,
   onOpenExercise,
@@ -25,7 +28,10 @@ export function ProposalCard({
   routines: Routine[];
   names: Record<string, string>;
   profile: UserProfile;
+  /** Whether a swap can go to the workout in progress: "logged" when the exercise already has completed sets there. */
+  inWorkout: "free" | "logged" | undefined;
   onApply: () => void;
+  onApplyToWorkout: () => void;
   onDismiss: () => void;
   onOpenWorkout: (id: string) => void;
   onOpenExercise: (id: string) => void;
@@ -37,6 +43,7 @@ export function ProposalCard({
     return !r || r.version !== v;
   });
   const handled = rec.status !== "proposed";
+  const swap = rec.kind === "swap_exercise";
   return (
     <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surface3, borderRadius: radius.lg, padding: space.md + 2, gap: space.sm, backgroundColor: colors.card }}>
       <Row style={{ justifyContent: "space-between" }}>
@@ -45,9 +52,8 @@ export function ProposalCard({
       </Row>
       <T v="h3">{rec.title}</T>
       {rec.summary ? <T v="small" color={colors.muted}>{rec.summary}</T> : null}
-      {blocks.map((b, i) => (
-        <RoutinePreview key={i} block={b} />
-      ))}
+      {/* The title already says the whole swap: only the routine it belongs to is missing. */}
+      {swap ? <T v="small" color={colors.muted}>{t("Routine: {name}", { name: blocks[0]?.routine ?? "" })}</T> : blocks.map((b, i) => <RoutinePreview key={i} block={b} />)}
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={open ? t("Hide the reasoning") : t("Show the reasoning")} hitSlop={6}>
         <Row gap={4}>
           <T v="small" color={colors.accent} style={{ fontWeight: "600" }}>{open ? t("Hide reasoning") : t("Why?")}</T>
@@ -77,16 +83,29 @@ export function ProposalCard({
         <Row gap={6}>
           <Icon name={rec.status === "applied" ? "check" : "x"} size={16} color={rec.status === "applied" ? colors.success : colors.faint} />
           <T v="small" color={rec.status === "applied" ? colors.success : colors.faint}>
-            {rec.status === "applied" ? t("Applied") : rec.status === "rejected" ? t("Dismissed") : t("Replaced by a newer suggestion")}
+            {rec.status === "applied" ? (rec.appliedTo === "workout" ? t("Swapped only in this workout") : swap ? t("Swapped in the routine") : t("Applied")) : rec.status === "rejected" ? t("Dismissed") : t("Replaced by a newer suggestion")}
           </T>
         </Row>
       ) : (
         <>
           {stale ? <T v="small" color={colors.warn}>{t("Your routine changed after this was suggested; refresh suggestions to get an up-to-date one.")}</T> : null}
-          <Row style={{ marginTop: 2 }}>
-            <Button label={t("Dismiss")} kind="surface" small onPress={onDismiss} style={{ flex: 1 }} />
-            {rec.changes.length > 0 ? <Button label={t("Apply")} kind="primary" small onPress={onApply} disabled={stale} style={{ flex: 1 }} testID={`apply-${rec.id}`} /> : null}
-          </Row>
+          {swap && (inWorkout === "logged" || (!inWorkout && canTrainHere())) ? (
+            <T v="small" color={colors.muted}>
+              {inWorkout === "logged" ? t("You already logged sets of this exercise in this workout, so it stays there.") : t("To swap for one workout only, start it and come back here.")}
+            </T>
+          ) : null}
+          {swap ? (
+            <View style={{ gap: space.sm, marginTop: 2 }}>
+              {inWorkout === "free" ? <Button label={t("Swap only in this workout")} kind="primary" small onPress={onApplyToWorkout} testID={`apply-workout-${rec.id}`} /> : null}
+              <Button label={t("Swap in the routine")} kind={inWorkout === "free" ? "secondary" : "primary"} small onPress={onApply} disabled={stale} testID={`apply-${rec.id}`} />
+              <Button label={t("Dismiss")} kind="surface" small onPress={onDismiss} />
+            </View>
+          ) : (
+            <Row style={{ marginTop: 2 }}>
+              <Button label={t("Dismiss")} kind="surface" small onPress={onDismiss} style={{ flex: 1 }} />
+              {rec.changes.length > 0 ? <Button label={t("Apply")} kind="primary" small onPress={onApply} disabled={stale} style={{ flex: 1 }} testID={`apply-${rec.id}`} /> : null}
+            </Row>
+          )}
         </>
       )}
     </View>
