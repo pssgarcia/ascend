@@ -153,6 +153,6 @@ Milestone: "Landing page" (#7).
   describes what the screenshot shows.
 - L26 Right after the hero, "Para quem treina em busca de alta performance" says two things. "Feito por um atleta, para atletas": "O Ascend é feito por um atleta de fisiculturismo natural que registra
   cada treino nele. As capturas desta página vêm desses treinos." It states facts about the maker only (L19 makes the
-  second sentence true), with a link to the owner's Instagram ("@pitringym no Instagram") under it and a photo of the owner when one is supplied; never a quote from a user. And that anyone can train this way: "Você não precisa competir
+  second sentence true), with a link to the owner's Instagram (its icon and "@pitringym") under it and a photo of the owner when one is supplied; never a quote from a user. And that anyone can train this way: "Você não precisa competir
   para treinar assim", because the goal comes from the person's own loads. It never says the method is proven better than
   others or promises a result.

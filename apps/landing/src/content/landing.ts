@@ -158,7 +158,7 @@ export const athletes = {
     {
       title: "Feito por um atleta, para atletas",
       body: "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
-      link: { label: `${MAKER.handle} no Instagram`, href: MAKER.href },
+      instagram: MAKER,
     },
     {
       title: "Você não precisa competir para treinar assim",
