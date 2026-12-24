@@ -334,6 +334,7 @@ export function CellInput({
   placeholder,
   placeholderColor,
   onCommit,
+  display,
   align = "center",
   keyboardType = "decimal-pad",
   testID,
@@ -345,6 +346,8 @@ export function CellInput({
   /** Overrides the faint placeholder colour (e.g. a rep goal in the accent colour). */
   placeholderColor?: string;
   onCommit: (text: string) => void;
+  /** What the field shows for the typed text once left, when it is stored as something else ("10" as "8-12"). */
+  display?: (text: string) => string;
   align?: "center" | "left";
   keyboardType?: TextInputProps["keyboardType"];
   testID?: string;
@@ -367,6 +370,7 @@ export function CellInput({
     setEditing(false);
     if (activeCell === flush) activeCell = null;
     if (text !== (sentRef.current ?? value)) onCommit(text);
+    if (display) setText(display(text));
     sentRef.current = null;
   };
   // Sends the typed text without leaving the field: blurring would close the keyboard and re-lay out the list on

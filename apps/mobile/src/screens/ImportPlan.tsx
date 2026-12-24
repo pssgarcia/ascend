@@ -1,4 +1,4 @@
-import { inferPlanExercise, LIMITS, planNotes, type ExerciseDefinition } from "@ascend/domain";
+import { inferPlanExercise, LIMITS, planNotes, rangeAround, type ExerciseDefinition } from "@ascend/domain";
 import type { PlanDraft, PlanDraftExercise } from "@ascend/app";
 import { PDF_LIMITS, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
@@ -55,8 +55,14 @@ const newName = (ne: PlanDraftExercise["newExercise"]) => (getLang() === "pt" ? 
 
 const span = (r: { min: number; max: number }) => (r.min === r.max ? `${r.min}` : `${r.min}-${r.max}`);
 
-const repsLabel = (e: PlanDraftExercise) =>
-  e.duration ? t("{time} s", { time: span(e.duration) }) : e.setReps ? t("{list} reps", { list: e.setReps.map(span).join("/") }) : e.repMin === undefined ? (e.technique ?? "") : e.repMax !== undefined && e.repMax !== e.repMin ? t("{a}-{b} reps", { a: e.repMin, b: e.repMax }) : tn(e.repMin, "{n} rep", "{n} reps");
+/** The rep range the routine will be saved with (D143). */
+const repSpan = (min: number, max = min) => span(min === max ? rangeAround(min) : { min, max });
+
+const repsLabel = (e: PlanDraftExercise) => {
+  if (e.duration) return t("{time} s", { time: span(e.duration) });
+  if (e.setReps) return t("{list} reps", { list: e.setReps.map((r) => repSpan(r.min, r.max)).join("/") });
+  return e.repMin === undefined ? (e.technique ?? "") : t("{list} reps", { list: repSpan(e.repMin, e.repMax) });
+};
 
 /**
  * Imports a training plan from a PDF (for example the one a personal trainer sends). The file is read on the
