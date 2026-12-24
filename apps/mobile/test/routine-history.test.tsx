@@ -35,6 +35,7 @@ describe("Routine editor", () => {
     await fireEvent.press(screen.getByTestId("save-routine"));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     const [routine] = await runtime().app.routines.list();
+    expect(routine!.exercises[0]!.sets[1]!.target).toEqual({ repRange: { min: 8, max: 12 } });
     expect(routine!.name).toBe("Push A");
     expect(routine!.exercises[0]!.exerciseId).toBe(BENCH);
     expect(routine!.exercises[0]!.sets).toHaveLength(3);
@@ -57,6 +58,31 @@ describe("Routine editor", () => {
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     const versions = await runtime().app.routines.versions(routineId);
     expect(versions.map((v) => [v.version, v.name])).toEqual([[1, "Legs"], [2, "Leg Day"]]);
+  });
+
+  it("a working set only takes a rep range: a single number becomes the range around it (R9)", async () => {
+    mockParams.current = { id: "" };
+    await renderScreen(<RoutineEditor />, {
+      seed: async (rt) => {
+        const range = { repRange: { min: 6, max: 8 } };
+        const r = await rt.app.routines.create({ name: "Legs", exercises: [{ exerciseId: "lib:back-squat", restSeconds: 120, notes: "", sets: [{ type: "warmup", target: {} }, { type: "normal", target: range }] }] });
+        mockParams.current = { id: r.id };
+      },
+    });
+    const cell = async (set: string) => (await screen.findByLabelText(new RegExp(`set ${set} reps$`))).props.value;
+    const squat = (await screen.findByLabelText(/set 1 reps$/)).props.accessibilityLabel as string;
+    await typeIntoCell(squat, "10");
+    expect(await cell("1")).toBe("8-12");
+    await typeIntoCell(squat, "10");
+    expect(await cell("1")).toBe("8-12");
+    await typeIntoCell(squat, "12-8");
+    expect(await cell("1")).toBe("8-12");
+    await typeIntoCell(squat.replace("set 1", "set W"), "12");
+    expect(await cell("W")).toBe("12");
+    await fireEvent.press(screen.getByTestId("save-routine"));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    const [routine] = await runtime().app.routines.list();
+    expect(routine!.exercises[0]!.sets.map((s) => s.target)).toEqual([{ reps: 12 }, { repRange: { min: 8, max: 12 } }]);
   });
 
   it("will not save a routine without a name", async () => {

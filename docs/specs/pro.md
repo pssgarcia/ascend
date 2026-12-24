@@ -355,7 +355,7 @@ sharing to Instagram creates no page and sends no link.
   a person and stops serving one when the workout or the account is deleted; a chat that already showed it keeps its
   copy. Links from before this, and the native app's, show the logo.
 - It shows the workout as it is now: a correction appears there, and deleting the workout or the account ends the link.
-- **Save this workout to my routines** keeps exercises, sets and reps, without the other person's loads. An exercise they
+- **Save this workout to my routines** keeps exercises, sets and reps (as rep ranges, `tracker.md` R9), without the other person's loads. An exercise they
   created is matched by name or created. It counts toward the routine limit (2.1 of the plan). Without an account the
   person creates one first and comes back to the workout; the account gets `signup_source = workout`.
 - Without a connection the picture goes without a link. Some apps drop the text that comes with a picture. The native app

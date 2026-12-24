@@ -186,6 +186,13 @@ describe("context: the engine's recommendations travel with it", () => {
     expect(deterministicProgression(forged)).toEqual(engine());
   });
 
+  it("a row without a rep range is not said to have missed the top of one", () => {
+    const open = { ...ctx, routines: ctx.routines.map((r) => ({ ...r, exercises: r.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, target: {} })) })) })) };
+    const row = deterministicProgression(open).find((r) => r.exerciseId === OHP)!;
+    expect(row).toMatchObject({ rule: "hold" });
+    expect(row.reason).toContain("no rep range");
+  });
+
   it("a stalled lift gets a deload row with the engine's number; a long break holds everything", async () => {
     const s = world();
     await setup(s, { language: "pt" });

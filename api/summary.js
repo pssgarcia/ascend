@@ -2578,6 +2578,7 @@ function engineReason(d, ex2, row, ctx) {
     case "ease_back":
       return `The last logged workout was ${ctx.adherence.daysSinceLastWorkout} days ago: the engine proposes no load change after a break of ${BREAK_DAYS}+ days.`;
     case "hold":
+      if (d.setIndexes.some((i) => topReps(row.sets[i].target) === void 0)) return `The routine has no rep range for every working set of ${row.name}, so there is no top to reach and the engine proposes no load step.`;
       return `Not every working set of ${row.name} reached the top of the rep range in the last session: keep ${d.toKg === null ? "the current load" : `${r2(d.toKg)} kg`} and aim for one more rep than last time.`;
   }
 }

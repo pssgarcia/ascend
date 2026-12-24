@@ -15,7 +15,7 @@ const BENCH = "lib:barbell-bench-press";
 async function seedRoutineSession(rt: ReturnType<typeof runtime>) {
   const r = await rt.app.routines.create({
     name: "Push A",
-    exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [{ type: "normal", target: { reps: 8, weightKg: 60 } }, { type: "normal", target: { reps: 8, weightKg: 60 } }] }],
+    exercises: [{ exerciseId: BENCH, restSeconds: 90, notes: "", sets: [{ type: "normal", target: { repRange: { min: 8, max: 10 }, weightKg: 60 } }, { type: "normal", target: { repRange: { min: 8, max: 10 }, weightKg: 60 } }] }],
   });
   await rt.app.session.start({ kind: "routine", routineId: r.id });
 }

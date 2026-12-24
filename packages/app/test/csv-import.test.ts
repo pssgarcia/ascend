@@ -48,7 +48,7 @@ describe("CSV import", () => {
     expect(res).toEqual({ created: ["Upper"], replaced: [], kept: [], exercisesCreated: 1 });
     const [upper] = await app.routines.list();
     expect(upper!.exercises.map((e) => e.sets.length)).toEqual([2, 1]);
-    expect(upper!.exercises[0]!.sets[1]).toEqual({ type: "normal", target: { reps: 8, weightKg: 80 } });
+    expect(upper!.exercises[0]!.sets[1]).toEqual({ type: "normal", target: { repRange: { min: 6, max: 10 }, weightKg: 80 } });
     const manguito = (await app.exercises.all()).find((e) => e.id === upper!.exercises[1]!.exerciseId)!;
     expect(manguito).toMatchObject({ name: "Rotator Cuff", namePt: "Manguito", isCustom: true });
     expect(await app.history.list()).toEqual([]);

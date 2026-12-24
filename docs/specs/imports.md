@@ -13,7 +13,8 @@ file in the same PR. The reasons live in `docs/DECISIONS.md` (D25, D28, D29, D32
 
 - I2 The plan a personal trainer sends becomes routines. Workout headings ("TREINO A", weekdays, "1º dia", "Treino de
   pernas", "A - Peito") start a routine; a list with no heading is one routine; a workout printed twice is imported
-  once. Schemes like "3X 6-10" become sets with a rep range, "4x12/10/8/6" gives each set its own reps, "3x 30s" a time
+  once. Schemes like "3X 6-10" become sets with a rep range, "4x12/10/8/6" gives each set its own, a single number becomes the range around it (`tracker.md` R9; the review shows
+  that range and the notes keep the number the plan has), "3x 30s" a time
   to hold; the scheme may come before the name, on the line below it or in labelled fields ("Séries: 4"); text in brackets and qualifiers become notes, with the
   rep target first; a "cluster" technique becomes cluster sets; rest is the middle of the stated range:
   the exercise's own when the plan writes one, else the plan's, which the person can change in the review. Lines
@@ -34,7 +35,7 @@ file in the same PR. The reasons live in `docs/DECISIONS.md` (D25, D28, D29, D32
 
 - I4 A CSV workout log exported from another app (one row per set) is used to create routines, not history: the app
   lists the workout titles (recent ones preselected) and creates one routine per chosen title from its latest
-  workout: exercises, order, sets, set types, weights, reps and notes; rest is the profile default. Only the custom
+  workout: exercises, order, sets, set types, weights, rep ranges (`tracker.md` R9) and notes; rest is the profile default. Only the custom
   exercises those routines use are created. The interface names no other app.
 - I5 History imported from a CSV log by earlier versions can be deleted in Settings. This is the one hard removal of
   workouts (`tracker.md` H4): they are removed on this device and in the account.
