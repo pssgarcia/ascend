@@ -77,7 +77,10 @@ Milestone: "Landing page" (#7).
 
 ## Pages and sections
 
-- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`. Every page has the same footer: the Ascend mark
+- L11 Pages: `/` (the landing), `/privacidade`, `/termos`, `/suporte`, and `/instagram`, for visitors from Instagram: the
+  same landing, whose buttons record Instagram as the source (L22). It is the same page for search engines (canonical `/`,
+  not in the sitemap). The bio shows only `ascendlift.app`: `/` sends a visit from Instagram (its in-app browser, or a
+  link on instagram.com) to `/instagram`, and everyone else stays on `/`. Every page has the same footer: the Ascend mark
   and name, privacy, terms, support, the public contact e-mail (L15) and "© {year} Ascend. Todos os direitos
   reservados."; account deletion (`/delete-account` on the app host) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
@@ -109,7 +112,7 @@ Milestone: "Landing page" (#7).
 
 - L16 Header: "Entrar" (quiet) and "Criar conta" (primary). Hero, the end of "how it works", the end of the PDF import
   section (after the CSV import) and the final band: "Criar conta grátis". Same buttons on phone and computer.
-- L17 "Criar conta" opens `/signup?from=landing` on the app host (L5); "Entrar" opens `/login?from=landing`. The app
+- L17 "Criar conta" opens `/signup?from=landing` on the app host (L5); "Entrar" opens `/login?from=landing` (on `/instagram`, `from=instagram`). The app
   opens the account gate on the matching form (`sync.md` Y12; app issue #145). When the store listings exist, the
   sign-up buttons lead to them (D137), and this rule, L8 and L13 change in the same PR.
 
@@ -134,7 +137,7 @@ Milestone: "Landing page" (#7).
   advertising pixels, no session replay, no decorative cookie banner. `/privacidade` describes it.
 - L22 The landing measures visits; account creation and first workout are counted by the app. An
   account created from `/signup?from=landing` records `landing` as its sign-up source in the account metadata
-  (#145), so sign-ups from the landing can be compared with its visits. Sign-ins are not tagged, and neither is a
+  (#145), and one created from `/instagram` records `instagram`, so sign-ups from each can be compared with its visits. Sign-ins are not tagged, and neither is a
   sign-up with Google (the source is lost on the way through Google), so the count is a floor.
 
 ## Quality bar

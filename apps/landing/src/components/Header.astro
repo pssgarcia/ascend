@@ -1,6 +1,11 @@
 ---
 import mark from "@ascend/brand/mark.svg?raw";
-import { loginHref, signupHref } from "../lib/links";
+import { loginHref, signupHref, type Source } from "../lib/links";
+
+interface Props {
+  from?: Source;
+}
+const { from } = Astro.props;
 ---
 
 <header class="header">
@@ -10,8 +15,8 @@ import { loginHref, signupHref } from "../lib/links";
       <span>Ascend</span>
     </a>
     <nav class="actions" aria-label="Conta">
-      <a class="btn btn-quiet" href={loginHref()} data-cta="signin" data-place="header">Entrar</a>
-      <a class="btn btn-signup" href={signupHref()} data-cta="signup" data-place="header">Criar conta</a>
+      <a class="btn btn-quiet" href={loginHref(from)} data-cta="signin" data-place="header">Entrar</a>
+      <a class="btn btn-signup" href={signupHref(from)} data-cta="signup" data-place="header">Criar conta</a>
     </nav>
   </div>
 </header>

@@ -7,9 +7,12 @@ export const SITE_ORIGIN = "https://ascendlift.app";
 /** Public contact until an address on the domain exists (landing.md L15). */
 export const CONTACT_EMAIL = "ascend.the.app@gmail.com";
 
+/** Where the visitor came from, recorded on the account they create (landing.md L22). */
+export type Source = "landing" | "instagram";
+
 /** "Criar conta" and "Entrar" open the account gate on the matching form (landing.md L17, sync.md Y12). */
-export const signupHref = (origin: string = APP_ORIGIN) => `${origin}/signup?from=landing`;
-export const loginHref = (origin: string = APP_ORIGIN) => `${origin}/login?from=landing`;
+export const signupHref = (from: Source = "landing", origin: string = APP_ORIGIN) => `${origin}/signup?from=${from}`;
+export const loginHref = (from: Source = "landing", origin: string = APP_ORIGIN) => `${origin}/login?from=${from}`;
 export const mailtoHref = (subject: string, body: string) =>
   `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 export const deleteAccountHref = (origin: string = APP_ORIGIN) => `${origin}/delete-account`;
