@@ -17,29 +17,28 @@ const fill = (color: string) => rect(0, 0, WIDTH, HEIGHT, 0, color);
 const blinkAt = (t: number, ...times: number[]) => (times.some((x) => t > x && t < x + 0.11) ? 1 : 0);
 const headline = (color: string, size = 104) => ({ size, color });
 
-const LOADS = ["40", "52,5", "65", "72,5", "60", "80", "47,5", "90", "75", "82,5", "55", "70", "?"];
+const REPS = ["6", "11", "7", "9", "12", "8", "10", "5", "9", "7", "10", "8", "?"];
 const REEL_STOP = 1.9;
-const reelPosition = (t: number) => (LOADS.length - 1) * easeOut(t / REEL_STOP);
+const reelPosition = (t: number) => (REPS.length - 1) * easeOut(t / REEL_STOP);
 
-/** 0 to 3 s: the question, over a reel of loads that stops on "?". */
+/** 0 to 3 s: the question, the load is easy, the reps roll and stop on "?". */
 function question(t: number): string {
   const at = reelPosition(t);
   let reel = "";
-  LOADS.forEach((load, i) => {
+  REPS.forEach((reps, i) => {
     const d = i - at;
     if (Math.abs(d) > 3.4) return;
-    const last = i === LOADS.length - 1;
     const near = clamp(1 - Math.abs(d));
-    const label = last ? "? kg" : `${load} kg`;
-    const pulse = last && t > REEL_STOP ? 1 + 0.06 * Math.sin((t - REEL_STOP) * 12) * Math.exp(-(t - REEL_STOP) * 3) : 1;
-    reel += group(`translate(${MID} ${1130 + d * 205}) scale(${pulse})`, text(0, 60, label, { size: mix(120, 190, near), color: c.accentInk, opacity: mix(0.24, 1, near) * clamp(3.4 - Math.abs(d)) }));
+    const pulse = i === REPS.length - 1 && t > REEL_STOP ? 1 + 0.14 * Math.sin((t - REEL_STOP) * 12) * Math.exp(-(t - REEL_STOP) * 3) : 1;
+    reel += group(`translate(870 ${1130 + d * 205}) scale(${pulse})`, text(0, 60, reps, { size: mix(120, 190, near), color: c.accentInk, opacity: mix(0.24, 1, near) * clamp(3.4 - Math.abs(d)) }));
   });
   return (
     fill(c.accent) +
     reel +
+    text(745, 1190, "80 kg ×", { size: 170, color: c.accentInk, anchor: "end" }) +
     rect(0, 0, WIDTH, 700, 0, c.accent) +
-    words(t, 430, "Quanto você levantou", -0.25, 3, headline(c.accentInk, 94)) +
-    words(t, 550, "no último treino?", 0, 3, headline(c.accentInk, 94))
+    words(t, 430, "Quantas reps você fez", -0.25, 3, headline(c.accentInk, 90)) +
+    words(t, 550, "no último supino?", 0, 3, headline(c.accentInk, 90))
   );
 }
 
@@ -282,7 +281,7 @@ function beat(): Cue[] {
   return cues;
 }
 
-/** One tick each time a load crosses the middle of the reel. */
+/** One tick each time a number crosses the middle of the reel. */
 function reelTicks(): Cue[] {
   const cues: Cue[] = [];
   for (let f = 1; f / 240 < REEL_STOP; f++) {
