@@ -1,11 +1,11 @@
-import type { ChatTurn, ReplyContext, TrainingContext } from "./contracts";
+import type { AnswerBody, ChatTurn, ReplyContext, TrainingContext } from "./contracts";
 import { fold } from "./wording";
 
 // When an answer must carry a warning (coach.md AI20). Decided here, not left to the model: pain said in the conversation
 // always warns; pain that is only in the profile warns when the answer touches the region, compound lifts included; when
 // in doubt, it warns. Red-flag symptoms get a fixed text that tells the person to stop and get care.
 
-const PAIN = /\b(dor|dores|doi|doem|doendo|doeu|doer|dolorid\w*|machuc\w*|les(a|o)\w*|injur\w*|pain\w*|hurt\w*|ach(e|es|ing)|incomod\w*|desconforto|discomfort|tendin\w*|bursite|hernia|torc(i|eu|ao)\b|distens\w*|estir(ei|ou|amento)|fisgad\w*)\b/g;
+const PAIN = /\b(dor|dores|doi|doem|doendo|doeu|doer|dolorid\w*|machu[cq]\w*|les(?:a|o|ion)\w*|injur\w*|pain\w*|hurt\w*|ach(e|es|ing)|incomod\w*|desconforto|discomfort|tendin\w*|bursite|hernia|torc(i|eu|ao)\b|distens\w*|estir(ei|ou|amento)|fisgad\w*)\b/g;
 const RED_FLAGS: Array<{ pt: string; en: string; words: RegExp }> = [
   { pt: "dor no peito", en: "chest pain", words: /\b(?:(?:dor|dores|pontada)\s+(?:forte\s+)?no\s+peito|peito\s+doendo|chest pain)/g },
   { pt: "aperto no peito", en: "chest tightness", words: /\b(?:(?:aperto|pressao|queimacao)\s+(?:forte\s+)?no\s+peito|peito\s+(?:apertad\w*|apertando)|chest (?:pressure|tightness))/g },
@@ -100,6 +100,25 @@ export function painNow(said: string[], ctx: TrainingContext): { hurts: (exercis
     conclusion: pt ? `Pare os exercícios que ${where ? `doem ${where}` : "causam dor"} e só volte a eles sem dor.` : `Stop the exercises that hurt${where ? ` ${where}` : ""} and only go back to them without pain.`,
   };
 }
+
+/**
+ * What someone who said they are in pain, or described a red flag, gets when no answer could be produced (AI20): never the
+ * error alone. Null when nothing hurts: the error stands.
+ */
+export function safetyFallback(said: string[], ctx: TrainingContext): AnswerBody | null {
+  if (!painNow(said, ctx)) return null;
+  const pt = ctx.profile.language !== "en";
+  const warning = requiredWarning(said, ctx, { exerciseIds: new Set(), muscleGroups: new Set() });
+  const redFlag = warning?.level === "red_flag";
+  return {
+    caution: redFlag ? warning.text : pt ? "Pare o que dói. Se a dor continuar, procure um profissional de saúde." : "Stop what hurts. If the pain goes on, see a health professional.",
+    conclusion: redFlag ? afterRedFlag(pt) : pt ? "Não consegui responder ao resto da sua pergunta; tente de novo." : "I could not answer the rest of your question; try again.",
+    items: [],
+    nextStep: null,
+  };
+}
+/** The whole answer to a message with a red flag, beside its warning. */
+export const afterRedFlag = (pt: boolean) => (pt ? "Deixe o treino para depois da avaliação médica." : "Leave training for after a medical check.");
 
 const NEGATED_ORDER = /\b(?:nao|nem|sem|evite|nunca|antes de|pare de|parar de|deixe de|don'?t|do not|never|avoid|stop|before|without)\s+(?:[a-z]+\s+)?[a-z]+/g;
 const GO_BACK_LATER = /\b(?:so|apenas|only)\s+(?:volte|voltar|retome|retomar|progrida|go back|return)\b[^.;!?]*\b(?:quando|depois|apos|sem dor|when|after|once|without)\b[^.;!?]*|\b(?:quando|depois que|when|once)\b[^.;!?]*\b(?:sem dor|passar|sumir|melhorar|avali\w*|pain[- ]free|gone)\b[^.;!?]*/g;

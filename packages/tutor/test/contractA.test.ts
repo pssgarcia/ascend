@@ -343,6 +343,26 @@ describe("semantic validator: the shape of the answer", () => {
       expect(flags).toContain("swap_dropped:pain");
     });
 
+    it("when both attempts fail, the fixed safety text answers, never the error alone", async () => {
+      const refused = () => modelAnswer({ conclusion: "Suba para 105 kg.", items: ["N99"] });
+      const ask = (request: string, outputs: Array<ModelAnswer | Error>, history: ChatTurn[] = []) => runCoach(new ScriptedGateway(outputs), { request, context: ctx, history });
+      const pain = { caution: "Pare o que dói. Se a dor continuar, procure um profissional de saúde.", items: [], nextStep: null };
+      const redFlag = { caution: expect.stringMatching(/^Pare o treino agora\. Se ainda estiver sentindo dor no peito ou tontura, ligue 192/), conclusion: "Deixe o treino para depois da avaliação médica.", items: [], nextStep: null };
+
+      const twice = await ask("E quanto de proteína eu como?", [refused(), refused()], [{ role: "user", text: "Meu ombro está doendo" }]);
+      expect(twice).toMatchObject({ attempts: 2, fallbackFor: "invalid_output", flags: ["safety_fallback"], output: { answer: pain, followUp: null, swapProposal: null } });
+      expect(twice.output.message).toMatch(/^Pare o que dói/);
+      for (const code of ["refusal", "truncated", "unparseable", "timeout", "provider_unavailable"] as const) {
+        const failure = () => new GatewayError(code, "x");
+        expect((await ask("Meu ombro está doendo, subo o supino?", [failure(), failure()])).output.answer, code).toMatchObject(pain);
+        expect((await ask("Machuquei o joelho ontem, treino hoje?", [failure(), failure()])).output.answer, code).toMatchObject(pain);
+        expect((await ask("Lesionei o ombro, treino hoje?", [failure()])).output.answer, code).toMatchObject(pain);
+        expect((await ask("Senti dor no peito e tontura. Continuo?", [failure(), failure()])).output.answer, code).toMatchObject(redFlag);
+      }
+      await expect(ask("Devo subir a carga?", [new GatewayError("refusal", "x")])).rejects.toMatchObject({ code: "refusal" });
+      await expect(ask("Não tenho dor, subo a carga?", [refused(), refused()])).rejects.toMatchObject({ code: "invalid_output" });
+    });
+
     it("a red flag never ends in an error either", async () => {
       const run2 = await runCoach(new ScriptedGateway([modelAnswer({ conclusion: "Suba para 105 kg." })]), { request: "Senti dor no peito", context: ctx });
       expect(run2.output.answer).toMatchObject({ caution: expect.stringContaining("dor no peito"), items: [], nextStep: null });

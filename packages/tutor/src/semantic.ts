@@ -3,7 +3,7 @@ import { answerMessage } from "./answer";
 import { EMPTY_LEGACY_ANALYSIS, MAX_ITEMS, MAX_ITEMS_ON_REQUEST, type AnswerBody, type ChatTurn, type ModelAnswer, type ReplyContext, type SwapProposalOutput, type TrainingContext, type TutorOutput } from "./contracts";
 import { ITEM_KINDS, buildFacts, fillReferences, withoutReferences, type CoachFacts, type Fact } from "./facts";
 import type { GuardrailIssue } from "./guardrails";
-import { loadsRegionOf, mentionsPain, painNow, requiredWarning, saidByPerson, saysGoOn, saysStop } from "./safety";
+import { afterRedFlag, loadsRegionOf, mentionsPain, painNow, requiredWarning, saidByPerson, saysGoOn, saysStop } from "./safety";
 import { asksRecordedFact, fold, givesOrder, hasBareNumber, hasTypedLoad, internalWording, promisesAction, repeatsConclusion } from "./wording";
 
 // Server-side checks of a parsed coach answer (Contract A), and the step that turns it into what the app shows: cited
@@ -348,7 +348,7 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
     // Someone who has just described a red flag is told to stop: nothing here may read as a plan to train, and nothing may turn it into an error.
     hard.length = 0;
     soft.length = 0;
-    answer.conclusion = ctx.profile.language === "en" ? "Leave training for after a medical check." : "Deixe o treino para depois da avaliação médica.";
+    answer.conclusion = afterRedFlag(ctx.profile.language !== "en");
     answer.items = [];
     answer.nextStep = null;
     followUp = null;

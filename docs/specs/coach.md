@@ -62,7 +62,9 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   region, shows no load for it and offers no swap for it. The server rewrites an answer that does, so it never ends in
   an error. Chest pain, dizziness, fainting or abnormal shortness of breath always come first, with a fixed text that
   names the symptoms the person told, says to stop, to call 192 or go to an emergency room if they are still there, and
-  to see a doctor before training again; the answer to that message says nothing about training.
+  to see a doctor before training again; the answer to that message says nothing about training. When no
+  answer can be produced (refused twice, or the model fails), someone who said they are in pain or described one of these
+  symptoms gets a fixed safety text, never the error alone.
 - AI22 The coach offers only what it can do: answer, and propose one swap. It never offers or claims to change, build or
   add to a routine. When the plan has no exercise for the muscle asked about, it says so, names one from the catalog and
   tells the person to add it to a routine in the routine editor; it does not swap a main lift for it.
@@ -94,7 +96,9 @@ exercise swap. It is never a human (see `GLOSSARY.md`).
   AI20 (a warning about pain in the profile is right only when the answer names an exercise of the region), no load outside the list or beside the wrong exercise, no offer AI22 rules out, no leak of AI19, the format of AI9, natural pt-BR, no invented evidence, and the privacy policy on every request
   (repair included), a recorded fact with nothing after it (AI23), and no next step that repeats the conclusion. A round
   is approved with no failure in loads, pain, the plan, invented data, promises or privacy, and at most two in the rest,
-  each shown to the owner; a round is never repeated just to get a clean one. Provider failures (429, 5xx, timeout, no ZDR endpoint) are reported apart and are not quality
+  each shown to the owner. A question that ends without an answer blocks when it is about pain, or when the same question
+  ends that way twice in the round; otherwise it counts among the two. Each one is traced to its cause, and a check that
+  refused a correct answer is fixed first; a round is never repeated just to get a clean one. Provider failures (429, 5xx, timeout, no ZDR endpoint) are reported apart and are not quality
   failures. The offline eval in `packages/tutor/test/contractA.test.ts` must also keep passing.
 
 ## The "Coming soon" screen

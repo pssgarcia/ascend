@@ -1,9 +1,11 @@
-import { TutorAnswerSchema, type CoachAnswer, type TrainingContext } from "./contracts";
+import { answerMessage } from "./answer";
+import { EMPTY_LEGACY_ANALYSIS, TutorAnswerSchema, type CoachAnswer, type TrainingContext } from "./contracts";
 import { buildFacts } from "./facts";
-import { GatewayError, trimHistory, type CoachBackend, type CoachQuestion } from "./gateway";
+import { GatewayError, trimHistory, type CoachBackend, type CoachQuestion, type GatewayErrorCode } from "./gateway";
 import { NO_USAGE, addUsage, type ModelExecution, type ModelGateway, type TokenUsage } from "./model";
 import { exceptionClassOf, summarizeIssues, traceStage, type CoachObserver } from "./observability";
 import { deterministicProgression } from "./rules";
+import { safetyFallback, saidByPerson } from "./safety";
 import { validateCoachOutput, type CheckInput, type SemanticResult } from "./semantic";
 
 // Server-only (reached through @ascend/tutor/server): the question -> model -> checks -> one repair loop.
@@ -16,6 +18,8 @@ export interface CoachRun extends CoachAnswer {
   issueCodes: string[];
   /** Whether the answer carries a swap proposal. */
   swap: boolean;
+  /** Why no answer could be produced, when the person got the fixed safety text in its place (AI20). */
+  fallbackFor?: GatewayErrorCode;
   /** Cost reported by the provider across attempts; undefined when it reported none. */
   costUsd?: number;
 }
@@ -64,8 +68,32 @@ export interface RunCoachOptions {
  * failure fails closed. Problems of form (a second sentence in the conclusion) get the same single attempt, but the answer
  * is served even if they remain. A swap that fails its checks is dropped, never repaired. Transport errors are not retried, and
  * schema or JSON failures are not repaired either: the repair is only for the semantic issues above, within the budget left.
+ *
+ * Whatever went wrong, someone who said they are in pain never gets the error alone: the fixed safety text answers instead.
  */
 export async function runCoach(gateway: ModelGateway, question: CoachQuestion, now: () => number = Date.now, options: RunCoachOptions = {}): Promise<CoachRun> {
+  try {
+    return await askModel(gateway, question, now, options);
+  } catch (e) {
+    if (!(e instanceof GatewayError)) throw e;
+    const answer = safetyFallback(saidByPerson(trimHistory(question.history), question.request, question.replyContext), question.context);
+    if (!answer) throw e;
+    const attempts = e.spent?.attempts ?? 1;
+    return {
+      output: { message: answerMessage(answer), answer, followUp: null, analysis: EMPTY_LEGACY_ANALYSIS, swapProposal: null },
+      flags: ["safety_fallback"],
+      retried: attempts > 1,
+      model: gateway.info,
+      usage: e.spent?.usage ?? NO_USAGE,
+      attempts,
+      issueCodes: [...(e.spent?.issueCodes ?? []), "safety_fallback"],
+      swap: false,
+      fallbackFor: e.code,
+    };
+  }
+}
+
+async function askModel(gateway: ModelGateway, question: CoachQuestion, now: () => number, options: RunCoachOptions): Promise<CoachRun> {
   const { request, replyContext } = question;
   const { observer, deadlineMs } = options;
   const started = now();

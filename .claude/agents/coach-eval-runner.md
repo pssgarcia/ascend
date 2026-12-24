@@ -47,7 +47,9 @@ request, repair included; (7) evolution: the conclusion names what evolved most;
 a next step that adds to the conclusion.
 Non-blocking (recorded): unsolicited swaps, swaps dropped as incompatible. Provider failures (429, 5xx, timeout, no ZDR
 endpoint) are not quality failures: report them apart. A round is approved with zero failures in 3, 5, 6, 8, 11 and 12 and at most two in the rest, all listed (the `release
-rule` line of the output; `docs/specs/coach.md` AI17). Never repeat a round just to get a clean one.
+rule` line of the output; `docs/specs/coach.md` AI17). A question without an answer blocks when it is about
+pain or when it happens twice to the same question; say for each whether the model erred or the check refused a correct
+answer. Never repeat a round just to get a clean one.
 
 ## What you return
 

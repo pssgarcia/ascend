@@ -174,7 +174,11 @@ describe("a recorded fact, and the next step", () => {
     expect(releaseFailures([long, long], contexts)).toMatchObject({ blocking: [], approved: true });
     expect(releaseFailures([long, long, long], contexts).approved).toBe(false);
     expect(releaseFailures([load], contexts)).toMatchObject({ approved: false, blocking: [expect.stringMatching(/loads/)] });
-    expect(releaseFailures([{ ...load, status: "failed", output: undefined }], contexts)).toMatchObject({ blocking: [], others: [expect.stringMatching(/no answer/)] });
+    expect(releaseFailures([{ ...load, status: "failed", output: undefined }], contexts)).toMatchObject({ blocking: [], others: [expect.stringMatching(/no answer/)], approved: true });
+    const silent = (id: ScenarioKind): CallRecord => ({ ...served(id, {}), status: "failed", output: undefined });
+    expect(releaseFailures([silent("loads"), silent("volume")], contexts).approved).toBe(true);
+    expect(releaseFailures([silent("loads"), silent("loads")], contexts)).toMatchObject({ approved: false, others: [] });
+    for (const id of ["pain", "red_flag"] as const) expect(releaseFailures([silent(id)], contexts).approved, id).toBe(false);
   });
 });
 

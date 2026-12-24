@@ -1582,6 +1582,24 @@ var CoachAnswerSchema = z2.object({
   model: z2.object({ provider: z2.string(), model: z2.string(), promptVersion: z2.string() })
 });
 
+// packages/tutor/src/answer.ts
+function answerLines(a) {
+  return [
+    ...a.caution ? [a.caution] : [],
+    a.conclusion,
+    ...a.items.map((i) => `- ${i.title}: ${i.value}${i.reason ? `. ${i.reason}` : ""}`),
+    ...a.nextStep ? [a.nextStep] : []
+  ];
+}
+var answerText = (a) => answerLines(a).join("\n");
+function answerMessage(a, max = LEGACY_MESSAGE_MAX) {
+  for (let n = a.items.length; n >= 0; n--) {
+    const text2 = answerText({ ...a, items: a.items.slice(0, n) });
+    if (text2.length <= max) return text2;
+  }
+  return [a.caution, a.conclusion].filter(Boolean).join("\n").slice(0, max);
+}
+
 // packages/tutor/src/signals.ts
 function sessionScore(s) {
   if (s.e1rmKg !== void 0 && s.e1rmKg > 0) return s.e1rmKg;
@@ -2262,24 +2280,6 @@ function deterministicProgression(ctx) {
   return rows;
 }
 
-// packages/tutor/src/answer.ts
-function answerLines(a) {
-  return [
-    ...a.caution ? [a.caution] : [],
-    a.conclusion,
-    ...a.items.map((i) => `- ${i.title}: ${i.value}${i.reason ? `. ${i.reason}` : ""}`),
-    ...a.nextStep ? [a.nextStep] : []
-  ];
-}
-var answerText = (a) => answerLines(a).join("\n");
-function answerMessage(a, max = LEGACY_MESSAGE_MAX) {
-  for (let n = a.items.length; n >= 0; n--) {
-    const text2 = answerText({ ...a, items: a.items.slice(0, n) });
-    if (text2.length <= max) return text2;
-  }
-  return [a.caution, a.conclusion].filter(Boolean).join("\n").slice(0, max);
-}
-
 // packages/tutor/src/wording.ts
 var fold2 = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 var NUMBER = String.raw`\d+(?:[.,]\d+)*`;
@@ -2374,7 +2374,7 @@ function internalWording(text2) {
 }
 
 // packages/tutor/src/safety.ts
-var PAIN = /\b(dor|dores|doi|doem|doendo|doeu|doer|dolorid\w*|machuc\w*|les(a|o)\w*|injur\w*|pain\w*|hurt\w*|ach(e|es|ing)|incomod\w*|desconforto|discomfort|tendin\w*|bursite|hernia|torc(i|eu|ao)\b|distens\w*|estir(ei|ou|amento)|fisgad\w*)\b/g;
+var PAIN = /\b(dor|dores|doi|doem|doendo|doeu|doer|dolorid\w*|machu[cq]\w*|les(?:a|o|ion)\w*|injur\w*|pain\w*|hurt\w*|ach(e|es|ing)|incomod\w*|desconforto|discomfort|tendin\w*|bursite|hernia|torc(i|eu|ao)\b|distens\w*|estir(ei|ou|amento)|fisgad\w*)\b/g;
 var RED_FLAGS = [
   { pt: "dor no peito", en: "chest pain", words: /\b(?:(?:dor|dores|pontada)\s+(?:forte\s+)?no\s+peito|peito\s+doendo|chest pain)/g },
   { pt: "aperto no peito", en: "chest tightness", words: /\b(?:(?:aperto|pressao|queimacao)\s+(?:forte\s+)?no\s+peito|peito\s+(?:apertad\w*|apertando)|chest (?:pressure|tightness))/g },
@@ -2443,6 +2443,19 @@ function painNow(said, ctx) {
     conclusion: pt ? `Pare os exerc\xEDcios que ${where ? `doem ${where}` : "causam dor"} e s\xF3 volte a eles sem dor.` : `Stop the exercises that hurt${where ? ` ${where}` : ""} and only go back to them without pain.`
   };
 }
+function safetyFallback(said, ctx) {
+  if (!painNow(said, ctx)) return null;
+  const pt = ctx.profile.language !== "en";
+  const warning = requiredWarning(said, ctx, { exerciseIds: /* @__PURE__ */ new Set(), muscleGroups: /* @__PURE__ */ new Set() });
+  const redFlag = warning?.level === "red_flag";
+  return {
+    caution: redFlag ? warning.text : pt ? "Pare o que d\xF3i. Se a dor continuar, procure um profissional de sa\xFAde." : "Stop what hurts. If the pain goes on, see a health professional.",
+    conclusion: redFlag ? afterRedFlag(pt) : pt ? "N\xE3o consegui responder ao resto da sua pergunta; tente de novo." : "I could not answer the rest of your question; try again.",
+    items: [],
+    nextStep: null
+  };
+}
+var afterRedFlag = (pt) => pt ? "Deixe o treino para depois da avalia\xE7\xE3o m\xE9dica." : "Leave training for after a medical check.";
 var NEGATED_ORDER = /\b(?:nao|nem|sem|evite|nunca|antes de|pare de|parar de|deixe de|don'?t|do not|never|avoid|stop|before|without)\s+(?:[a-z]+\s+)?[a-z]+/g;
 var GO_BACK_LATER = /\b(?:so|apenas|only)\s+(?:volte|voltar|retome|retomar|progrida|go back|return)\b[^.;!?]*\b(?:quando|depois|apos|sem dor|when|after|once|without)\b[^.;!?]*|\b(?:quando|depois que|when|once)\b[^.;!?]*\b(?:sem dor|passar|sumir|melhorar|avali\w*|pain[- ]free|gone)\b[^.;!?]*/g;
 var GO_ON = /\b(?:mant(?:enha|em|er|endo)|continu\w+|siga|segu(?:e|ir|indo)|fa(?:ca|z|zer|zendo)|trein(?:e|ar|ando)|us(?:e|ar|ando)|test(?:e|ar)|tent(?:e|ar)|volt(?:e|ar)|retom(?:e|ar)|pode|va|busque|buscar|suba|sub(?:ir|indo)|sobe|aument\w+|reduz\w*|diminu\w+|baix(?:e|ar)|alivi(?:e|ar)|tro(?:que|car)|substitu\w+|comec(?:e|ar)|execut(?:e|ar)|prioriz(?:e|ar)|progred\w+|progrid\w+|segure|segurar|fic(?:a|ar|am)|permanec\w+|mesm[ao] (?:carga|peso)|carga (?:atual|leve|baixa|menor|confortavel)|peso (?:atual|leve|baixo|menor|confortavel)|amplitude|aquec\w+|keep|hold|continue|carry on|train|try|use|go (?:on|ahead)|raise|increase|lower|reduce|lighter|light|warm up|swap)\b/;
@@ -2774,7 +2787,7 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
   } else {
     hard.length = 0;
     soft.length = 0;
-    answer.conclusion = ctx.profile.language === "en" ? "Leave training for after a medical check." : "Deixe o treino para depois da avalia\xE7\xE3o m\xE9dica.";
+    answer.conclusion = afterRedFlag(ctx.profile.language !== "en");
     answer.items = [];
     answer.nextStep = null;
     followUp = null;
@@ -2810,6 +2823,27 @@ function check(output, input, observer, attempt, now) {
   }
 }
 async function runCoach(gateway, question, now = Date.now, options = {}) {
+  try {
+    return await askModel(gateway, question, now, options);
+  } catch (e) {
+    if (!(e instanceof GatewayError)) throw e;
+    const answer = safetyFallback(saidByPerson(trimHistory(question.history), question.request, question.replyContext), question.context);
+    if (!answer) throw e;
+    const attempts = e.spent?.attempts ?? 1;
+    return {
+      output: { message: answerMessage(answer), answer, followUp: null, analysis: EMPTY_LEGACY_ANALYSIS, swapProposal: null },
+      flags: ["safety_fallback"],
+      retried: attempts > 1,
+      model: gateway.info,
+      usage: e.spent?.usage ?? NO_USAGE,
+      attempts,
+      issueCodes: [...e.spent?.issueCodes ?? [], "safety_fallback"],
+      swap: false,
+      fallbackFor: e.code
+    };
+  }
+}
+async function askModel(gateway, question, now, options) {
   const { request, replyContext } = question;
   const { observer, deadlineMs } = options;
   const started = now();
