@@ -1,6 +1,7 @@
 {
   "cleanUrls": true,
   "redirects": [
+    { "source": "/auth-callback", "destination": "https://ascend-one-amber.vercel.app/auth-callback", "permanent": false },
     { "source": "/t/:token", "destination": "https://ascend-one-amber.vercel.app/t/:token", "permanent": false },
     { "source": "/", "has": [{ "type": "header", "key": "user-agent", "value": ".*Instagram.*" }], "destination": "/instagram", "permanent": false },
     { "source": "/", "has": [{ "type": "header", "key": "referer", "value": "https://([a-z]+\\.)?instagram\\.com/.*" }], "destination": "/instagram", "permanent": false }

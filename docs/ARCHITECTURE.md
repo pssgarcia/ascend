@@ -111,7 +111,12 @@ coordinator; the cached plan (`entitlement:<userId>`); telemetry install id; dis
   `src/screens/AuthCallback.tsx` reads the tokens from the fragment of `Linking.useLinkingURL()`
   (`parseOAuthReturn`, `src/lib/oauthLink.ts`), calls `openSession` (`setSession`, shared with the password reset)
   and leaves with `location.replace("/")` on the web so the token leaves the URL. Provider and allowed redirect URLs:
-  `docs/CLOUD-SETUP.md` step 4e.
+  `docs/CLOUD-SETUP.md` step 4e. Google's screen names the domain it goes back to, so the web app at its production
+  address goes to Google itself (`googleSignInUrl`, #141): Google answers with an ID token at
+  `ascendlift.app/auth-callback`, which the landing's `vercel.json` redirects to the app's callback (the browser keeps
+  the fragment), and `openGoogleSession` trades it with `signInWithIdToken`. The raw nonce stays in the browser and only
+  its hash goes to Google, so a token from another browser is refused. Previews, localhost and the installed app keep
+  the way through Supabase.
 - **Account deletion** (#127, D129): `src/screens/DeleteAccount.tsx` (route `/delete-account`, also the Play Store's
   web link) calls `CloudProvider.deleteAccount`: `rpc("delete_my_account")` (0019), then the same local leave as a
   sign-out (`leave`: local `signOut`, chats cleared, storage wiped when the device is the account's), with no last

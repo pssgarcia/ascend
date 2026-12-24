@@ -99,8 +99,9 @@ reinstall or on another phone (Android APK, iPhone web app, browser).
       users you list can sign in (up to 100); **Publish app** to open it to everyone.
    2. **Clients → Create client → Web application**. Authorized JavaScript origins: the PWA address
       (`https://ascend-one-amber.vercel.app`) and `http://localhost:8081`. Authorized redirect URI: the project's
-      callback, `https://<ref>.supabase.co/auth/v1/callback` (Supabase shows it on the Google provider page). Copy the
-      client ID and secret.
+      callback, `https://<ref>.supabase.co/auth/v1/callback` (Supabase shows it on the Google provider page), and
+      `https://ascendlift.app/auth-callback`, which the production web app uses (#141). Copy the client ID and secret;
+      the ID is also in `apps/mobile/src/lib/oauthLink.ts`.
    3. Supabase → **Authentication → Sign In / Providers → Google**: enable, paste the client ID and secret, save.
    4. **URL Configuration → Redirect URLs**: add where the app comes back: `https://ascend-one-amber.vercel.app/auth-callback`,
       `http://localhost:8081/auth-callback`, the previews' pattern (`https://ascend-*-<vercel-team>.vercel.app/auth-callback`),
