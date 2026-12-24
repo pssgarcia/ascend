@@ -42,6 +42,7 @@ jest.mock("../src/core/shareImage", () => ({
   sharePicture: async (picture: string, text?: string) => void Object.assign(mockShared, { picture, text }),
   savePicture: async (picture: string) => void Object.assign(mockShared, { picture, text: undefined }),
 }));
+jest.mock("../src/core/linkPicture", () => ({ makeLinkPicture: async () => "/9j/" }));
 jest.mock("@ascend/domain", () => {
   const actual = jest.requireActual("@ascend/domain");
   return { ...actual, defaultProfile: () => ({ ...actual.defaultProfile(), language: "en" }) };
@@ -174,7 +175,7 @@ describe("sharing sends the link", () => {
   it("with the picture, creating its page", async () => {
     await share("WhatsApp", A);
     const [[, args]] = published() as [[string, { p_token: string }]];
-    expect(args).toMatchObject({ p_workout_id: "w1", p_volume_kg: 855, p_records: [] });
+    expect(args).toMatchObject({ p_workout_id: "w1", p_volume_kg: 855, p_records: [], p_preview: "/9j/" });
     expect(mockShared).toMatchObject({ app: "WhatsApp", text: `See my workout on Ascend!\nhttps://ascendlift.app/t/${args.p_token}` });
     expect(await screen.findByText("Picture copied. Paste it in WhatsApp.")).toBeTruthy();
   });

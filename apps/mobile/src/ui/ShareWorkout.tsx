@@ -7,6 +7,7 @@ import Svg, { Defs, G, Image as SvgImage, LinearGradient, Path, Rect, Stop } fro
 import { errorMessage, useApp, useData } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
+import { makeLinkPicture } from "../core/linkPicture";
 import { copyText, makePicture, openShareApp, opensShareSheet, savePicture, shareApps, sharePicture, sharesText, type ShareApp, type SharePicture } from "../core/shareImage";
 import { publishWorkout, sharedWorkoutUrl } from "../core/sharedWorkout";
 import { t } from "../i18n";
@@ -78,7 +79,6 @@ export function ShareWorkout({ workout, visible, onClose }: { workout: Completed
 function ShareForm({ workout }: { workout: CompletedWorkout }) {
   const { profile, toast } = useApp();
   const { email, syncNow } = useCloud();
-  const [token] = useState(() => Crypto.randomUUID());
   const { entitlement } = useEntitlement();
   const pro = !!entitlement?.proAvailable && entitlement.features.fullPostWorkoutSummary;
   const { data: deck } = useData(async (rt) => {
@@ -93,7 +93,8 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
   const [index, setIndex] = useState(0);
   const [backdrop, setBackdrop] = useState<Backdrop>("dark");
   const [photo, setPhoto] = useState<string>();
-  const [picture, setPicture] = useState<SharePicture>();
+  const [made, setMade] = useState<{ picture: SharePicture; preview?: string; token: string }>();
+  const picture = made?.picture;
   const list = useRef<ScrollView>(null);
   const svg = useRef<Svg>(null);
 
@@ -107,10 +108,12 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
   useEffect(() => {
     if (!chosen) return;
     let on = true;
-    setPicture(undefined);
+    setMade(undefined);
     const timer = setTimeout(() => {
-      makePicture({ drawing: chosen, photo: background, svg }).then(
-        (made) => on && setPicture(made),
+      const source = { drawing: chosen, photo: background, svg };
+      // A chat remembers the picture of an address, so each picture gets a link of its own.
+      Promise.all([makePicture(source), makeLinkPicture(source).catch(() => undefined)]).then(
+        ([file, preview]) => on && setMade({ picture: file, preview, token: Crypto.randomUUID() }),
         () => {
           if (!on) return;
           toast(background ? t("This photo could not be used. Try another one.") : t("The picture could not be created."), "error");
@@ -142,12 +145,12 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
   };
   // Everything here must start right from the tap, so the link goes out while its page is being created.
   const publish = (): { link: string; ready: Promise<unknown> } | undefined => {
-    if (!email || (typeof navigator !== "undefined" && navigator.onLine === false)) return undefined;
-    const ready = publishWorkout(token, workout.id, deck!.facts).then(
+    if (!made || !email || (typeof navigator !== "undefined" && navigator.onLine === false)) return undefined;
+    const ready = publishWorkout(made.token, workout.id, deck!.facts, made.preview).then(
       () => void syncNow(),
       () => toast(t("The link could not be created. Share it again."), "error"),
     );
-    return { link: sharedWorkoutUrl(token), ready };
+    return { link: sharedWorkoutUrl(made.token), ready };
   };
   const message = (link = "https://ascendlift.app") => `${t("See my workout on Ascend!")}\n${link}`;
   const openApp = (app: ShareApp) => {
@@ -211,7 +214,7 @@ function ShareForm({ workout }: { workout: CompletedWorkout }) {
       <Row gap={space.xl} style={{ justifyContent: "center", alignItems: "flex-start", opacity: picture ? 1 : 0.5 }}>
         {opensShareSheet() ? <Action icon="share" label={t("Other apps")} disabled={!picture} onPress={more} /> : null}
         <Action icon="download" label={t("Download")} disabled={!picture} onPress={() => void run(() => savePicture(picture!))} />
-        {copyText ? <Action icon="copy" label={t("Copy text")} disabled={!deck} onPress={copy} /> : null}
+        {copyText ? <Action icon="copy" label={t("Copy text")} disabled={!picture} onPress={copy} /> : null}
       </Row>
     </View>
   );

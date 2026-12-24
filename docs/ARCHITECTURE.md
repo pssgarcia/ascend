@@ -333,8 +333,12 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   the file before the tap: Safari only opens the share sheet right from one.
 - Shared workout link (`pro.md` 2.6, D139): `src/core/sharedWorkout.ts` (publish, fetch, validate, and the link kept while
   someone creates an account; `AccountGate` brings them back), `/t/[token]` (`SharedWorkout.tsx`, outside the gate).
-  Database: `shared_workouts`, `share_workout()` and `shared_workout()`, the only read open to `anon` (0026). The landing
+  Database: `shared_workouts`, `share_workout()` and `shared_workout()`, a read open to `anon` (0026). The landing
   redirects `ascendlift.app/t/*` to the app (`apps/landing/vercel.json`).
+- Picture of that link (`pro.md` 2.6, D140): `src/core/linkPicture.ts` lays the chosen picture out at 1200×630 and
+  `share_workout()` stores the JPEG in the link's row (0027). Services that build previews run no JavaScript, so
+  `vercel.json` sends them, by user agent, from `/t/<token>` to `api/share.js` (`apps/api/src/sharePage.ts`), which
+  answers the Open Graph tags and the picture from `shared_workout_preview()` with the anon key. People get the app.
 - `proNotice.ts`: which end-of-trial or end-of-year notice is due; the card is in `Home.tsx`, the automatic opening in the
   tabs layout (`TrialPrompt`).
 - Tests: `apps/mobile/test/pro.test.tsx`, `plan.test.tsx`, `coach-gate.test.tsx`.

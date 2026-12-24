@@ -28,6 +28,9 @@ const CHECKS = {
     expectStatus("POST /api/summary with invalid JSON", await post("{"), 400);
     expectStatus("POST /api/summary without the settings", await post("{}"), 503);
   },
+  "api/share.js": async (mod) => {
+    expectStatus("GET /api/share without the settings", await mod.GET(new Request("http://smoke.local/api/share?token=x")), 200);
+  },
   "api/billing/checkout.js": async (mod) => {
     const unconfigured = await mod.POST(new Request("http://smoke.local/api/billing/checkout", { method: "POST", body: "{}" }));
     expectStatus("POST checkout without the billing settings", unconfigured, 503);

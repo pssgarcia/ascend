@@ -1,5 +1,5 @@
 // Bundles the Vercel functions into api/tutor.js (synchronous coach answer), api/tutor-generations.js (background
-// generation), api/summary.js (weekly summary) and api/billing/*.js (checkout, cancelling, gateway notifications, daily reconciliation).
+// generation), api/summary.js (weekly summary), api/share.js (link previews) and api/billing/*.js (checkout, cancelling, gateway notifications, daily reconciliation).
 // Vercel does not transpile or ship workspace packages whose exports point at raw .ts, so @ascend/* is inlined
 // here; real npm dependencies stay external and are traced from node_modules by Vercel.
 // The outputs are committed (Vercel detects functions from the source tree) and rebuilt by vercel.json's
@@ -15,6 +15,7 @@ export const BUNDLES = {
   tutor: { entry: "apps/api/src/vercel-tutor.ts", out: "api/tutor.js" },
   generations: { entry: "apps/api/src/vercel-tutor-generations.ts", out: "api/tutor-generations.js" },
   summary: { entry: "apps/api/src/vercel-summary.ts", out: "api/summary.js" },
+  share: { entry: "apps/api/src/vercel-share.ts", out: "api/share.js" },
   billingCheckout: { entry: "apps/api/src/vercel-billing-checkout.ts", out: "api/billing/checkout.js" },
   billingCancel: { entry: "apps/api/src/vercel-billing-cancel.ts", out: "api/billing/cancel.js" },
   billingWebhook: { entry: "apps/api/src/vercel-billing-webhook.ts", out: "api/billing/webhook.js" },
@@ -52,6 +53,9 @@ export const bundleVercelGenerations = ({ write = true } = {}) => bundle(BUNDLES
 /** The weekly summary function (api/summary.js). */
 export const bundleVercelSummary = ({ write = true } = {}) => bundle(BUNDLES.summary, write);
 
+/** What chats read to preview the link of a shared workout (api/share.js). */
+export const bundleVercelShare = ({ write = true } = {}) => bundle(BUNDLES.share, write);
+
 /** The billing functions (api/billing/*.js), as one path or text per BUNDLES key. */
 export const bundleVercelBilling = async ({ write = true } = {}) => ({
   billingCheckout: await bundle(BUNDLES.billingCheckout, write),
@@ -64,5 +68,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   console.log("wrote", await bundleVercelTutor());
   console.log("wrote", await bundleVercelGenerations());
   console.log("wrote", await bundleVercelSummary());
+  console.log("wrote", await bundleVercelShare());
   console.log("wrote", ...Object.values(await bundleVercelBilling()));
 }
