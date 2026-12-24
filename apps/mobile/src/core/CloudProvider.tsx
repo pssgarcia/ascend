@@ -1,11 +1,12 @@
 import { defaultProfile, normalizeDisplayName, type Storage, type UserProfile } from "@ascend/domain";
 import { emptySyncState, syncStorage, type SyncReport, type SyncState } from "@ascend/storage";
 import type { Session } from "@supabase/supabase-js";
+import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { t } from "../i18n";
-import { OAUTH_CALLBACK_PATH } from "../lib/oauthLink";
+import { googleSignInUrl, OAUTH_CALLBACK_PATH } from "../lib/oauthLink";
 import { passwordResetRedirect } from "../lib/recoveryLink";
 import { useApp } from "./AppProvider";
 import { cloudConfigured, supabase, supabaseRemote } from "./cloud";
@@ -65,6 +66,8 @@ interface CloudValue {
   signInWithGoogle(): Promise<void>;
   /** Signs in with the session a link brought: a password reset link (#126) or the return from Google (#128). */
   openSession(accessToken: string, refreshToken: string): Promise<void>;
+  /** Opens the session of the ID token Google sent back to this browser (#141). */
+  openGoogleSession(idToken: string): Promise<void>;
   setPassword(password: string): Promise<void>;
   /** True when every local change reached the account. */
   syncNow(): Promise<boolean>;
@@ -109,6 +112,7 @@ function loadState(userId: string): SyncState {
   }
 }
 
+const GOOGLE_NONCE_KEY = "google-nonce";
 const DELETIONS_KEY = "sync-deletions";
 function pendingDeletions(): string[] {
   try {
@@ -411,6 +415,13 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       },
       async signInWithGoogle() {
         const web = Platform.OS === "web";
+        // Google sends people back only to the production address; previews, localhost and the installed app go through Supabase.
+        if (web && globalThis.location?.origin === ASCEND_PUBLIC_BASE_URL) {
+          const nonce = Crypto.randomUUID();
+          kv.set(GOOGLE_NONCE_KEY, nonce);
+          globalThis.location.assign(googleSignInUrl(await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce)));
+          return;
+        }
         const redirectTo = web ? `${globalThis.location?.origin}/${OAUTH_CALLBACK_PATH}` : Linking.createURL(OAUTH_CALLBACK_PATH);
         const { data, error } = await supabase().auth.signInWithOAuth({
           provider: "google",
@@ -422,6 +433,13 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       },
       async openSession(accessToken, refreshToken) {
         const { error } = await supabase().auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (error) throw new Error(error.message);
+      },
+      async openGoogleSession(idToken) {
+        const nonce = kv.get(GOOGLE_NONCE_KEY);
+        kv.set(GOOGLE_NONCE_KEY, "");
+        if (!nonce) throw new Error(t("This sign-in did not start in this browser. Try again."));
+        const { error } = await supabase().auth.signInWithIdToken({ provider: "google", token: idToken, nonce });
         if (error) throw new Error(error.message);
       },
       async setPassword(password) {
@@ -463,6 +481,7 @@ const OFF: CloudValue = {
   requestPasswordReset: async () => {},
   signInWithGoogle: async () => {},
   openSession: async () => {},
+  openGoogleSession: async () => {},
   setPassword: async () => {},
   syncNow: async () => false,
   adoptDevice: async () => {},

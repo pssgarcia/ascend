@@ -17,7 +17,7 @@ import { friendly } from "./Login";
 export default function AuthCallback() {
   const router = useRouter();
   const { toast } = useApp();
-  const { ready, email, openSession } = useCloud();
+  const { ready, email, openSession, openGoogleSession } = useCloud();
   const url = Linking.useLinkingURL();
   const [error, setError] = useState<string>();
   const handled = useRef(false);
@@ -35,8 +35,9 @@ export default function AuthCallback() {
     };
     if (back.kind === "error") {
       setError(friendly(back.message));
-    } else if (back.kind === "session") {
-      openSession(back.accessToken, back.refreshToken).then(
+    } else if (back.kind === "session" || back.kind === "google") {
+      const opened = back.kind === "google" ? openGoogleSession(back.idToken) : openSession(back.accessToken, back.refreshToken);
+      opened.then(
         () => {
           toast(t("Signed in. Your workouts are being saved to the cloud."));
           home();
@@ -46,7 +47,7 @@ export default function AuthCallback() {
     } else {
       home();
     }
-  }, [ready, email, url, openSession, router, toast]);
+  }, [ready, email, url, openSession, openGoogleSession, router, toast]);
 
   return (
     <Screen>
