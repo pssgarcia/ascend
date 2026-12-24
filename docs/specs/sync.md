@@ -44,7 +44,7 @@ how sync is built is in `docs/ARCHITECTURE.md` ("Storage and sync").
   the app opens at its root, and someone already signed in who opens either address goes straight to the app. The
   address always names the form on screen: a gate that opens anywhere else moves to `/signup`, and switching between
   sign in and create account moves between `/login` and `/signup` (keeping `?from=`) without losing what was typed. An
-  account created with `?from=landing` keeps `landing` as its sign-up source in the account metadata (`landing.md`
+  account created with `?from=landing` or `?from=instagram` keeps that word as its sign-up source in the account metadata (`landing.md`
   L22); signing in records nothing, and sign-up with Google records no source. It never appears during a workout: with one in progress it waits until the workout is finished or discarded. It is
   checked again on every return to the app. Without a connection: a device with no data shows "connect to create your
   account"; a device that already has data stays usable and is gated on the next open with a connection; a signed-in
