@@ -289,8 +289,9 @@ The end-of-workout screen shows, **without AI**:
 **Pro (full), on top of basic:**
 - **Am I getting stronger?** How much the person grew in this routine over the last 12 weeks, as a percentage and a
   curve: for each loaded exercise of the workout, the best estimated 1RM so far against its first workout in the
-  window, averaged. It follows the best so far, so fewer reps right after a load step do not lower it. It needs 3
-  workouts of the routine, names the exercise that grew the most and says the number is an estimate. With no growth it
+  window, averaged. It follows the best so far, so fewer reps right after a load step do not lower it. Only the heaviest
+  load so far counts: a lighter one leaves the curve where it was, whatever the reps (same rule as `coach.md` AI24,
+  D142). It needs 3 workouts of the routine, names the exercise that grew the most and says the number is an estimate. With no growth it
   says so.
 - **What do I do next?** The next workout of the routine, exercise by exercise, as the engine sees it now: go up, go
   back (with the reason) or the reps to aim for (`progression.md` P1, P2, P9 to P11). Changes come first. It is

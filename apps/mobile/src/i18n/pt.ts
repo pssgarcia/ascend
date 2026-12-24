@@ -1340,7 +1340,7 @@ const pt: Record<string, string> = {
   "Your best marks in this routine have not moved in {n} week": "Suas melhores marcas nesta rotina não sobem há {n} semana",
   "Your best marks in this routine have not moved in {n} weeks": "Suas melhores marcas nesta rotina não sobem há {n} semanas",
   "Growing the most: {exercise}, {gain}": "Quem mais cresceu: {exercise}, {gain}",
-  "Average of the best estimated 1RM of each exercise, from the weights and reps you logged.": "Média do melhor 1RM estimado de cada exercício, calculado pelas cargas e reps que você registrou.",
+  "Average of the best estimated 1RM of each exercise, from the weights and reps you logged. A lighter load does not count.": "Média do melhor 1RM estimado de cada exercício, calculado pelas cargas e reps que você registrou. Carga menor não conta.",
   "Go up to {weight}": "Suba para {weight}",
   "Go back to {weight}": "Volte para {weight}",
   "You reached the top of the rep range in every set.": "Você chegou ao topo da faixa de reps em todas as séries.",

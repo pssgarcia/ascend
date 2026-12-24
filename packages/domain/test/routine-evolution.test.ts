@@ -22,6 +22,23 @@ describe("routineEvolution", () => {
     const [, before, now] = routineEvolution(all, all[2]!)!.points;
     expect(now!.value).toBe(before!.value);
   });
+  it("is not raised by a lighter load, whatever the reps (D142)", () => {
+    const lighter = [w(100, [[bench, 210, 6]]), w(107, [[bench, 210, 6]]), w(114, [[bench, 200, 10]])];
+    const e = routineEvolution(lighter, lighter[2]!)!;
+    expect(e.gain).toBe(0);
+    expect(e.top).toBeUndefined();
+  });
+  it("is not raised by a lighter set done after the heaviest one of the same workout", () => {
+    const all = [100, 107, 114].map((d) => w(d, [[bench, 100, 5]]));
+    all[2]!.exercises[0]!.sets.push({ type: "normal", weightKg: 90, reps: 12 });
+    expect(routineEvolution(all, all[2]!)!.gain).toBe(0);
+  });
+  it("goes up again with more reps once the load is back at its heaviest", () => {
+    const all = [w(100, [[bench, 100, 6]]), w(107, [[bench, 90, 12]]), w(114, [[bench, 100, 8]])];
+    const [, light, back] = routineEvolution(all, all[2]!)!.points;
+    expect(light!.value).toBe(0);
+    expect(back!.value).toBeGreaterThan(0);
+  });
   it("says nothing before 3 workouts, across routines, after 12 weeks or without loaded exercises", () => {
     const two = [w(100, [[bench, 60, 10]]), w(107, [[bench, 60, 12]])];
     const now = w(114, [[bench, 60, 12]]);

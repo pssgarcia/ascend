@@ -149,7 +149,7 @@ function Evolution({ evolution }: { evolution: RoutineEvolution }) {
         <TrendCurve values={points.map((p) => p.value)} />
       </Draw>
       {top ? <T v="small">{t("Growing the most: {exercise}, {gain}", { exercise: exerciseName(top.exerciseId, top.name), gain: percent(top.gain) })}</T> : null}
-      <T v="small" color={colors.muted}>{t("Average of the best estimated 1RM of each exercise, from the weights and reps you logged.")}</T>
+      <T v="small" color={colors.muted}>{t("Average of the best estimated 1RM of each exercise, from the weights and reps you logged. A lighter load does not count.")}</T>
     </Card>
   );
 }
