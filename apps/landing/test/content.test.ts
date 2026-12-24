@@ -37,6 +37,7 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
   it("details the Coach as coming soon, within Contract A (L10)", () => {
     expect(copy.coach.badge).toBe("Em breve");
     expect(copy.coach.rule).toBe("Quem decide a carga é o método, não a IA.");
+    expect(copy.coach.lead).toMatch(/^Um chat comum não conhece o seu histórico, a não ser que você conte\./);
     const coachText = JSON.stringify(copy.coach);
     expect(coachText).toMatch(/Você confirma./);
     expect(coachText).not.toMatch(/disponível|já pode|hoje mesmo|decide a sua carga|sugere (uma |a )?carga|assinantes/i);

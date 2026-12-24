@@ -106,7 +106,7 @@ export const benefits = {
 export const coach = {
   badge: "Em breve",
   title: "Coach de IA",
-  lead: "Um coach que conhece cada treino que você registrou. Ele explica o método do Ascend; não inventa carga.",
+  lead: "Um chat comum não conhece o seu histórico, a não ser que você conte. O Coach responde a partir dos treinos que você registrou e explica o método do Ascend; não inventa carga.",
   items: [
     {
       title: "Lê o seu histórico de verdade",
