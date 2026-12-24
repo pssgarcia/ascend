@@ -4,7 +4,7 @@ import { EMPTY_LEGACY_ANALYSIS, MAX_ITEMS, MAX_ITEMS_ON_REQUEST, type AnswerBody
 import { ITEM_KINDS, buildFacts, fillReferences, withoutReferences, type CoachFacts, type Fact } from "./facts";
 import type { GuardrailIssue } from "./guardrails";
 import { afterRedFlag, loadsRegionOf, mentionsPain, painNow, requiredWarning, saidByPerson, saysGoOn, saysStop } from "./safety";
-import { asksRecordedFact, fold, givesOrder, hasBareNumber, hasTypedLoad, internalWording, promisesAction, repeatsConclusion } from "./wording";
+import { asksRecordedFact, fold, givesOrder, hasBareNumber, hasTypedLoad, internalWording, isConcreteStep, promisesAction, repeatsConclusion } from "./wording";
 
 // Server-side checks of a parsed coach answer (Contract A), and the step that turns it into what the app shows: cited
 // facts become text, the list gets its order and size, and the warnings the person is owed are added. The model gets one
@@ -324,6 +324,10 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
     // Rewritten here, so there is no form left to repair.
     if (conclusion === pain.conclusion) soft.length = 0;
   }
+  if (nextStep && !isConcreteStep(nextStep)) {
+    nextStep = null;
+    flags.push("next_step_vague");
+  }
   if (nextStep && repeatsConclusion(nextStep, conclusion)) {
     nextStep = null;
     flags.push("next_step_repeated");
@@ -335,10 +339,12 @@ export function validateCoachOutput(raw: ModelAnswer, { ctx, request, history = 
   const warning = requiredWarning(said, ctx, { exerciseIds, muscleGroups: new Set(about.flatMap((f) => (f.muscleGroup ? [f.muscleGroup] : []))) });
   if (warning) flags.push(`warning_added:${warning.level}`);
 
+  // "70 → 72.5 kg" among comparisons of past workouts would read as one of them.
+  const compares = used.some((f) => f.kind === "trend");
   const answer: AnswerBody = {
     caution: warning?.text ?? null,
     conclusion: stripRepeatedQuestion(conclusion, followUp),
-    items: used.map((f) => ({ title: f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null })),
+    items: used.map((f) => ({ title: compares && f.kind === "next" ? `${f.title} · ${ctx.profile.language === "en" ? "next workout" : "próximo treino"}` : f.title, value: f.value, reason: f.why && capitalized(f.why), exerciseId: f.exerciseId ?? null, ...(f.period ? { period: f.period } : {}) })),
     nextStep,
   };
   if (!warning?.now) {

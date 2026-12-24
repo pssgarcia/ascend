@@ -1,15 +1,18 @@
+import { estimateOneRepMax } from "@ascend/domain";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { TrainingContext } from "../src";
 import { buildFacts, factsForModel, fillReferences, withoutReferences } from "../src/facts";
-import { BENCH, benchmarkPerson, evolutionPerson, setup, train, world } from "./fixtures";
+import { BENCH, HACK, benchmarkPerson, evolutionPerson, lighterLoadPerson, setup, train, world } from "./fixtures";
 
 // The numbers a coach answer may state, computed before the model is asked (coach.md AI6, issue #207).
 
 let benchmark: TrainingContext;
 let evolution: TrainingContext;
+let lighter: TrainingContext;
 beforeAll(async () => {
   benchmark = (await benchmarkPerson()).ctx;
   evolution = (await evolutionPerson()).ctx;
+  lighter = (await lighterLoadPerson()).ctx;
 });
 const value = (ctx: TrainingContext, id: string) => buildFacts(ctx).byId.get(id)?.value;
 
@@ -41,11 +44,31 @@ describe("coach facts", () => {
     expect(value(benchmark, "N2")).toBe("50 kg x 8, 8, 7 → 50 kg x 9, 9, 8");
   });
 
-  it("evolution is ranked by strength, not by load alone, and always reads before → after", () => {
+  it("evolution is ranked by strength and always reads before → after", () => {
     const trends = buildFacts(evolution).facts.filter((f) => f.kind === "trend");
-    expect(trends[0]).toMatchObject({ id: "T1", value: "72,5 kg x 5 → 70 kg x 10", why: "menos carga e 5 reps a mais" });
-    expect(trends[trends.length - 1]).toMatchObject({ title: expect.stringMatching(/^Puxada/), value: "101 kg x 8 → 103 kg x 8" });
+    expect(trends[0]).toMatchObject({ id: "T1", value: "40 kg x 10 → 42,5 kg x 10", why: "mais carga, mesmas reps", period: "De 08/01 a 13/02" });
+    expect(trends[4]).toMatchObject({ title: expect.stringMatching(/^Puxada/), value: "101 kg x 8 → 103 kg x 8" });
     for (const t of trends) expect(t.value).toContain(" → ");
+  });
+
+  it("less load with more reps is not evolution, and ranks after everything that is (AI24)", () => {
+    const row = (from: [number, number], to: [number, number], pt = true) => {
+      const ctx = structuredClone(lighter);
+      if (!pt) ctx.profile.language = "en";
+      const hack = ctx.exercises.find((e) => e.exerciseId === HACK)!;
+      const session = (s: (typeof hack.recent)[number], [weightKg, reps]: [number, number]) => ({ ...s, topSet: { weightKg, reps }, minWeightKg: weightKg, repsPerSet: [reps], e1rmKg: estimateOneRepMax(weightKg, reps) });
+      hack.recent = [session(hack.recent[0]!, from), session(hack.recent[hack.recent.length - 1]!, to)];
+      return buildFacts(ctx).facts.find((f) => f.kind === "trend" && f.exerciseId === HACK)!;
+    };
+    expect(row([210, 6], [200, 10])).toMatchObject({ why: "carga menor e 4 reps a mais", note: expect.stringMatching(/^lighter load/) });
+    // However good the estimate says it is.
+    expect(row([72.5, 5], [70, 20], false)).toMatchObject({ why: "lighter load and 15 reps more", period: "Jan 5 to Jan 26" });
+    expect(row([100, 8], [90, 8]).note).toMatch(/^went down/);
+    // One more rep, or more load, is progress (D49, D50).
+    expect(row([34, 7], [34, 8])).toMatchObject({ why: "1 rep a mais com a mesma carga", note: expect.stringMatching(/^got stronger/) });
+    expect(row([60, 10], [62.5, 6]).note).toMatch(/^got stronger/);
+    const trends = buildFacts(evolution).facts.filter((f) => f.kind === "trend");
+    expect(trends.map((f) => f.note!.startsWith("got stronger"))).toEqual([true, true, true, true, true, false, false]);
   });
 
   it("the same top set still counts what the other sets gained", () => {

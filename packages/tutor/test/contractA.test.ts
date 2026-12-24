@@ -226,7 +226,7 @@ describe("semantic validator: evidence ids", () => {
 
 describe("semantic validator: loads belong to the engine", () => {
   it("the list shows the load beside its exercise, written by the server", () => {
-    const { output, hard } = check(modelAnswer({ conclusion: "Suba o supino e mantenha o desenvolvimento.", nextStep: "Foram [[F1]].", items: ["N1", "N2"] }));
+    const { output, hard } = check(modelAnswer({ conclusion: "Suba o supino e mantenha o desenvolvimento.", items: ["N1", "N2"] }));
     expect(hard).toEqual([]);
     expect(output.answer).toEqual({
       caution: null,
@@ -235,7 +235,7 @@ describe("semantic validator: loads belong to the engine", () => {
         { title: expect.stringMatching(/^Supino reto/), value: "100 kg x 10 → 102,5 kg x 8", reason: expect.any(String), exerciseId: BENCH },
         { title: expect.stringMatching(/^Desenvolvimento/), value: "50 kg x 8, 8, 7 → 50 kg x 9, 9, 8", reason: expect.any(String), exerciseId: OHP },
       ],
-      nextStep: expect.stringMatching(/^Foram 2 treinos em 12 semanas/),
+      nextStep: null,
     });
   });
 
@@ -380,6 +380,38 @@ describe("semantic validator: the shape of the answer", () => {
     expect(check(modelAnswer({ conclusion: "Foram [[F1]].", ...advice }), "Quantos treinos eu fiz?", hurt).output.answer!.caution).toBeNull();
     expect(check(modelAnswer({ conclusion: "Foram [[F1]]; volte à frequência planejada." }), "Quantos treinos eu fiz?").soft.map((i) => i.code)).toEqual(["unasked_advice"]);
     for (const q of ["Quantos treinos devo fazer por semana?", "Como foi meu último treino?", "Quantos treinos eu fiz e como posso melhorar?", "Devo subir a carga no supino?"]) expect(check(modelAnswer({ conclusion: "Foi bom.", nextStep: "Treine pernas na sexta." }), q).output.answer!.nextStep, q).not.toBeNull();
+  });
+
+  it("a next step with nothing to go and do is left out", () => {
+    const step = (nextStep: string) => check(modelAnswer({ conclusion: "Foi bem.", nextStep })).output.answer!.nextStep;
+    for (const text of [
+      "O ganho maior veio nas pernas: siga comparando cada treino com o anterior para confirmar o avanço.",
+      "Siga registrando todas as séries, porque é isso que mostra a evolução.",
+      "Continue anotando carga e reps de cada série.",
+      "Mantenha o ritmo de treinos para essa evolução continuar.",
+      "Compare cada exercício com o treino anterior.",
+      "Volte a treinar com regularidade.",
+      "Keep logging every set.",
+    ]) expect(step(text), text).toBeNull();
+    for (const text of [
+      "No próximo treino, suba a carga no supino.",
+      "Volte às três sessões por semana.",
+      "Inclua agachamento livre no Push/Pull, no editor de rotinas.",
+      "Procure um fisioterapeuta para avaliar o ombro.",
+      "Siga assim e, no próximo treino, busque mais reps na remada.",
+      "Descanse três minutos entre as séries.",
+    ]) expect(step(text), text).toBe(text);
+  });
+
+  it("a comparison brings its dates, and what is not compared brings none", async () => {
+    const { ctx: c } = await evolutionPerson();
+    const { output } = check(modelAnswer({ conclusion: "Você ficou mais forte nas pernas.", items: ["T1", "T3"] }), "Quanto evoluí?", c);
+    expect(output.answer!.items.map((i) => i.period)).toEqual(["De 08/01 a 13/02", "De 05/01 a 10/02"]);
+    expect(output.message).toContain("Mais carga, mesmas reps. De 08/01 a 13/02");
+    expect(check(modelAnswer({ items: ["N1"] })).output.answer!.items[0]).not.toHaveProperty("period");
+    // A line of the next workout among them says so.
+    const next = buildFacts(c).facts.find((f) => f.kind === "next" && f.title.startsWith("Hack"))!;
+    expect(check(modelAnswer({ conclusion: "Você ficou mais forte nos braços.", items: ["T1", next.id] }), "Quanto evoluí?", c).output.answer!.items[1]!.title).toBe(`${next.title} · próximo treino`);
   });
 
   it("a next step that repeats the conclusion is left out", () => {

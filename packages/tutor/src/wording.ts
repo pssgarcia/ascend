@@ -82,6 +82,18 @@ export function repeatsConclusion(nextStep: string, conclusion: string): boolean
   const before = contentWords(conclusion);
   return words.length > 0 && words.filter((w) => before.has(w)).length / words.length >= 0.7;
 }
+const ACTION =
+  /\b(?:suba|aumente|mantenha|busque|mire|tente|inclua|incluir|adicione|acrescente|coloque|troque|substitua|procure|consulte|marque|pare|evite|suspenda|confirme|descanse|comece|faca|volte|retome|treine|use|deixe|divida|distribua|espalhe|coma|beba|durma|aqueca|reduza|diminua|ajuste|priorize|complete|feche|filme|raise|increase|keep|aim|add|include|swap|replace|see|stop|avoid|confirm|rest|start|do|go back|return|train|use|eat|sleep|reduce|lower|spread)\b/;
+/** Going on as before, or watching what happens, is nothing to do. */
+const NO_ACTION =
+  /\b(?:sig\w+|continu\w+|prossig\w+|keep going|registr\w+|anot\w+|compar\w+|acompanh\w+|monitor\w+|observ\w+|confira|track\w*|record\w*|watch\w*|log\w*|ritmo|constancia|consistencia|regularidade|foco|padrao|evolucao|progressao|progresso|pace|consistency|progress)\b/;
+
+/** Whether some part of a next step is something the person can go and do. A part that only says to carry on does not count. */
+export const isConcreteStep = (text: string): boolean =>
+  fold(text)
+    .split(/[.;:,!?]\s*|\s+(?:e|and|para|porque|que|so that|because)\s+/)
+    .some((part) => ACTION.test(part) && !NO_ACTION.test(part));
+
 /** Tells the person to do something. */
 export const givesOrder = (text: string): boolean => ordersIn(text).length > 0;
 

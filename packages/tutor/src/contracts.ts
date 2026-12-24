@@ -66,6 +66,8 @@ export const AnswerItemSchema = z.object({
   value: z.string(),
   reason: z.string().nullable(),
   exerciseId: z.string().nullable(),
+  /** The dates a comparison goes between, in the person's language ("De 02/12 a 22/12"); absent when nothing is compared. */
+  period: z.string().optional(),
 });
 export const AnswerBodySchema = z.object({
   caution: z.string().nullable(),

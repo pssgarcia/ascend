@@ -7,7 +7,7 @@ export function answerLines(a: AnswerBody): string[] {
   return [
     ...(a.caution ? [a.caution] : []),
     a.conclusion,
-    ...a.items.map((i) => `- ${i.title}: ${i.value}${i.reason ? `. ${i.reason}` : ""}`),
+    ...a.items.map((i) => `- ${i.title}: ${i.value}${i.reason ? `. ${i.reason}` : ""}${i.period ? `. ${i.period}` : ""}`),
     ...(a.nextStep ? [a.nextStep] : []),
   ];
 }

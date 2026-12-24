@@ -1,4 +1,4 @@
-import { estimateOneRepMax, nextRepGoal, type SimplifiedGroup } from "@ascend/domain";
+import { estimateOneRepMax, nextRepGoal, simplifiedGroup, type Muscle, type SimplifiedGroup } from "@ascend/domain";
 import type { EngineProgressionRow, ExerciseSummary, RoutineSummary, SessionSummary, TrainingContext } from "./contracts";
 import { sessionScore } from "./signals";
 
@@ -18,6 +18,8 @@ export interface Fact {
   forms: Record<string, string>;
   /** Why, in the person's terms; null when the data does not say. */
   why: string | null;
+  /** The dates a comparison goes between, as the person reads them. */
+  period?: string;
   /** Whether the plan raises the load ("next" facts). */
   raises?: boolean;
   exerciseId?: string;
@@ -116,6 +118,12 @@ function evolution(from: SessionSummary, to: SessionSummary): number | undefined
   return load[0] && load[1] && load[1] > load[0] ? Math.max(change, load[1] / load[0] - 1) : change;
 }
 
+/** Less load with more reps is not evolution: a lighter set is easier to repeat, and an estimate does not settle it (AI24). */
+function lighterForReps(from: SessionSummary, to: SessionSummary): boolean {
+  const [a, b] = [from.topSet, to.topSet];
+  return from.e1rmKg !== undefined && to.e1rmKg !== undefined && !!a?.weightKg && !!b?.weightKg && b.weightKg < a.weightKg && (b.reps ?? 0) > (a.reps ?? 0);
+}
+
 function comparisonWhy(w: Writer, pt: boolean, from: SessionSummary, to: SessionSummary): string | null {
   const reps = [from.topSet?.reps, to.topSet?.reps];
   if (reps[0] === undefined || reps[1] === undefined) return null;
@@ -128,6 +136,7 @@ function comparisonWhy(w: Writer, pt: boolean, from: SessionSummary, to: Session
     return loaded ? (pt ? `${gained} com a mesma carga` : `${gained} at the same load`) : gained;
   }
   const heavier = load > 0 ? (pt ? "mais carga" : "more load") : pt ? "menos carga" : "less load";
+  if (lighterForReps(from, to)) return pt ? `carga menor e ${gained}` : `lighter load and ${gained}`;
   return diff === 0 ? (pt ? `${heavier}, mesmas reps` : `${heavier}, same reps`) : pt ? `${heavier} e ${gained}` : `${heavier} and ${gained}`;
 }
 
@@ -264,7 +273,8 @@ export function buildFacts(ctx: TrainingContext): CoachFacts {
     let why = comparisonWhy(w, pt, from, to);
     const rest = a === b ? otherSets(w, pt, from, to) : undefined;
     if (rest) ({ from: a, to: b, why } = rest);
-    return a && b ? { value: `${a} → ${b}`, forms: { from: a, to: b }, why, title: ex.name, exerciseId: ex.exerciseId, evidenceIds: [ex.exerciseId, from.workoutId, to.workoutId] } : undefined;
+    const period = pt ? `De ${w.date(from.date)} a ${w.date(to.date)}` : `${w.date(from.date)} to ${w.date(to.date)}`;
+    return a && b ? { period, value: `${a} → ${b}`, forms: { from: a, to: b }, why, title: ex.name, exerciseId: ex.exerciseId, evidenceIds: [ex.exerciseId, from.workoutId, to.workoutId] } : undefined;
   };
   const trends = ctx.exercises.flatMap((ex) => {
     const scored = ex.recent.filter((s) => sessionScore(s) !== undefined);
@@ -272,12 +282,13 @@ export function buildFacts(ctx: TrainingContext): CoachFacts {
     const to = scored[scored.length - 1];
     if (!from || !to || from === to) return [];
     const c = compare(ex, from, to);
-    return c ? [{ c, change: evolution(from, to), period: `${w.date(from.date)}–${w.date(to.date)}` }] : [];
+    const lighter = lighterForReps(from, to);
+    return c ? [{ c, change: lighter ? 0 : evolution(from, to), lighter, muscle: GROUPS.find((g) => g.id === simplifiedGroup(ex.primaryMuscle as Muscle)) }] : [];
   });
   trends.sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity));
-  trends.forEach(({ c, change, period }, i) => {
-    const direction = change === undefined ? "not comparable with the others" : change > 0.001 ? "evolved" : change < -0.001 ? "went down" : "unchanged";
-    add("T", { kind: "trend", ...c, rank: i + 1, note: `${direction}, ${period}` });
+  trends.forEach(({ c, change, lighter, muscle }, i) => {
+    const direction = lighter ? "lighter load, more reps: NOT evolution, and not a loss either; never count it as progress" : change === undefined ? "not comparable with the others" : change > 0.001 ? "got stronger" : change < -0.001 ? "went down" : "unchanged";
+    add("T", { kind: "trend", ...c, rank: i + 1, note: `${direction}${muscle ? `; ${pt ? muscle.pt.toLowerCase() : muscle.en.toLowerCase()}` : ""}` });
   });
 
   const lastWorkout = ctx.recentWorkouts[ctx.recentWorkouts.length - 1];
@@ -307,7 +318,7 @@ export function buildFacts(ctx: TrainingContext): CoachFacts {
 export function factsForModel({ facts, priority }: CoachFacts): unknown {
   return {
     priority,
-    facts: facts.map((f) => ({ id: f.id, kind: f.kind, title: f.title, value: f.value, ...(Object.keys(f.forms).length ? { forms: f.forms } : {}), ...(f.why ? { why: f.why } : {}), ...(f.note ? { note: f.note } : {}) })),
+    facts: facts.map((f) => ({ id: f.id, kind: f.kind, title: f.title, value: f.value, ...(Object.keys(f.forms).length ? { forms: f.forms } : {}), ...(f.why ? { why: f.why } : {}), ...(f.period ? { period: f.period } : {}), ...(f.note ? { note: f.note } : {}) })),
   };
 }
 
