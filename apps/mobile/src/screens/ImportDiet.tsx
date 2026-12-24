@@ -14,11 +14,12 @@ import {
 } from "@ascend/domain";
 import { PDF_LIMITS, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { readPickedPdf } from "../core/pdfImport";
+import { useGoBack } from "../core/useGoBack";
 import { foodLine } from "../lib/diet";
 import { fmtNum, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
@@ -112,7 +113,7 @@ const emptyReview = (): Review => ({ name: "", targets: {}, meals: [], supplemen
  * changes into that protocol (D57).
  */
 export default function ImportDiet() {
-  const router = useRouter();
+  const goBack = useGoBack("/diet");
   const mode = useLocalSearchParams<{ mode?: string }>().mode;
   const manual = mode === "manual";
   const editing = mode === "edit";
@@ -162,7 +163,7 @@ export default function ImportDiet() {
       });
       if (!ok) return;
     }
-    router.back();
+    goBack();
   };
 
   const choose = async () => {
@@ -226,7 +227,7 @@ export default function ImportDiet() {
       }
       bump();
       toast(editing ? t("Changes saved.") : t("Diet saved."));
-      router.back();
+      goBack();
     } catch (e) {
       toast(errorMessage(e), "error");
     }

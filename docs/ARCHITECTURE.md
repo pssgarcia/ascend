@@ -362,6 +362,8 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   modal, singular), `coach`, `login`, `your-name`, `install-app` (modals), `profile`, `settings`, `plan`,
   `statistics`, `exercises`, `exercise/[id]`, `history/[id]`, `routine/[id]`, `routine-detail/[id]`, `import-plan`, `starter-plans`,
   `import-diet`, `feedback`, `credits`. From 900 px wide on the web, a side navigation replaces the tabs (D77).
+  Screens leave through `useGoBack` (`src/core/useGoBack.ts`), never a bare `router.back()`: after a web reload there
+  is no screen behind and it would do nothing (`tracker.md` N1).
 - **Providers** (`app/_layout.tsx`, outer to inner): `AppProvider` (runtime from `runtime.ts`, profile, theme,
   toast, exercise catalog in memory; remounts on language or theme change) → `CloudProvider` (Supabase session, device
   binding, background sync) → `EntitlementProvider` → `SessionProvider` (active workout, draft persistence, rest

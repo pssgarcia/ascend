@@ -1,9 +1,10 @@
 import { SET_TYPES, rangeAround, setLabels, withRepRanges, type ExerciseDefinition, type ExerciseKind, type Routine, type RoutineExercise, type SetTarget, type SetType } from "@ascend/domain";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { usePicker } from "../core/PickerProvider";
+import { useGoBack } from "../core/useGoBack";
 import { fmtDate, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { defName } from "../lib/names";
@@ -38,7 +39,7 @@ function parseReps(text: string): Pick<SetTarget, "reps" | "repRange"> | undefin
 
 export default function RoutineEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
+  const goBack = useGoBack("/train");
   const { rt, profile, toast, bump, exercises } = useApp();
   const pick = usePicker();
   const { confirm, dialog } = useConfirm();
@@ -115,7 +116,7 @@ export default function RoutineEditor() {
         toast(t('Saved "{name}" as version {version}', { name: r.name, version: r.version }));
       }
       bump();
-      router.back();
+      goBack();
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {
@@ -161,7 +162,7 @@ export default function RoutineEditor() {
   return (
     <Screen padded={false}>
       <View style={{ flexDirection: "row", alignItems: "center", minHeight: 60, paddingHorizontal: space.lg, gap: space.sm, backgroundColor: colors.header, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("Cancel")} hitSlop={10} style={{ minWidth: 72 }}>
+        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t("Cancel")} hitSlop={10} style={{ minWidth: 72 }}>
           <T color={colors.accent} style={{ fontSize: 17 }}>{t("Cancel")}</T>
         </Pressable>
         <T v="h3" numberOfLines={1} style={{ flex: 1, textAlign: "center", fontSize: 18, fontWeight: "500" }}>{isNew ? t("New routine") : t("Edit routine")}</T>

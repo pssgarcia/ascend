@@ -10,6 +10,7 @@ import { chatTitle, type ChatMessage, type CoachChat } from "../core/coachChats"
 import { questionForMessage, questionState, replyMetadata, retryReply, toHistory } from "../core/coachConversation";
 import { useCloud } from "../core/CloudProvider";
 import { useSession } from "../core/SessionProvider";
+import { useGoBack } from "../core/useGoBack";
 import { t, tn } from "../i18n";
 import { exerciseName } from "../lib/names";
 import { Icon } from "../ui/graphics";
@@ -80,6 +81,7 @@ export default function Coach() {
   const act = useAction();
   const { session, run } = useSession();
   const router = useRouter();
+  const goBack = useGoBack();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const cloud = useCloud();
@@ -362,7 +364,7 @@ export default function Coach() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <View style={styles.header}>
-        <IconButton icon={<Icon name="x" size={24} />} label={t("Close")} onPress={() => router.back()} />
+        <IconButton icon={<Icon name="x" size={24} />} label={t("Close")} onPress={goBack} />
         <T v="h3" style={{ flex: 1, textAlign: "center" }} numberOfLines={1}>{t("Coach")}</T>
         <Row gap={2}>
           <IconButton icon={<Icon name="help" size={22} />} label={t("How the coach works")} onPress={() => setSheet("help")} testID="coach-help" />

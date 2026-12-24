@@ -15,6 +15,7 @@ import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { RirInfo } from "../ui/RirInfo";
 import { useRoutineLimit } from "../core/useRoutineLimit";
 import { confirmDeleteRoutine } from "../core/deleteRoutine";
+import { useGoBack } from "../core/useGoBack";
 
 const DAY = 86_400_000;
 type Metric = "volume" | "reps" | "duration";
@@ -23,6 +24,7 @@ type Metric = "volume" | "reps" | "duration";
 export default function RoutineDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const goBack = useGoBack("/train");
   const { rt, profile } = useApp();
   const act = useAction();
   const { begin, confirm, dialog } = useStartWorkout();
@@ -57,7 +59,7 @@ export default function RoutineDetail() {
   if (!routine || !data.workouts || !data.defs) {
     return (
       <Screen padded={false}>
-        <NavHeader title={t("Routine")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
+        <NavHeader title={t("Routine")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />
         <EmptyState title={t("Routine not found")} />
       </Screen>
     );
@@ -70,7 +72,7 @@ export default function RoutineDetail() {
     <Screen padded={false}>
       <NavHeader
         title={t("Routine")}
-        onBack={() => router.back()}
+        onBack={goBack}
         backIcon={<Icon name="arrowLeft" size={26} />}
         right={<IconButton icon={<Icon name="more" size={24} strokeWidth={3} />} label={t("Options for {name}", { name: routine.name })} onPress={() => setMenu(true)} />}
       />
@@ -174,7 +176,7 @@ export default function RoutineDetail() {
             danger: true,
             onPress: async () => {
               if (await confirm({ title: t('Archive "{name}"?', { name: routine.name }), body: t("It disappears from the list. Past workouts are not affected."), confirmLabel: t("Archive"), danger: true })) {
-                if (await act(() => rt.app.routines.archive(routine.id))) router.back();
+                if (await act(() => rt.app.routines.archive(routine.id))) goBack();
               }
             },
           },
@@ -183,7 +185,7 @@ export default function RoutineDetail() {
             icon: <Icon name="trash" size={24} color={colors.danger} />,
             danger: true,
             onPress: async () => {
-              if (await confirmDeleteRoutine(routine, { rt, act, confirm })) router.back();
+              if (await confirmDeleteRoutine(routine, { rt, act, confirm })) goBack();
             },
           },
         ]}

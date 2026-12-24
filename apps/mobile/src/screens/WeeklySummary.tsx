@@ -8,6 +8,7 @@ import { useCloud } from "../core/CloudProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
 import { useStartTrial } from "../core/useBilling";
 import { useNewWeek, useWeek, type WeekView } from "../core/weeklySummary";
+import { useGoBack } from "../core/useGoBack";
 import { fmtDate, fmtNum, getLang, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
 import { formatDuration } from "../lib/format";
@@ -39,6 +40,7 @@ const dayMs = (date: string) => new Date(`${date}T12:00:00`).getTime();
 /** Opened from Home. Only while Pro exists for the person (D120). */
 export default function WeeklySummary() {
   const router = useRouter();
+  const goBack = useGoBack();
   const cloud = useCloud();
   const { entitlement: e, error } = useEntitlement();
   const { busy, start } = useStartTrial();
@@ -57,7 +59,7 @@ export default function WeeklySummary() {
     <WeekStories
       facts={facts}
       state={state.kind === "locked" ? { ...state, trialUsed: noTrial } : state}
-      onClose={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      onClose={goBack}
       onAsk={() => router.push({ pathname: "/coach", params: { ask: t("About my weekly summary (\"{focus}\"): where do I start?", { focus: state.kind === "ready" ? state.reading.focus : "" }) } })}
       onRetry={retry}
       onPro={() => {

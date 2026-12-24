@@ -14,6 +14,7 @@ import { ExerciseThumb } from "../ui/ExerciseThumb";
 import { DurationPicker } from "../ui/DurationPicker";
 import { ShareWorkout } from "../ui/ShareWorkout";
 import { useRoutineLimit } from "../core/useRoutineLimit";
+import { useGoBack } from "../core/useGoBack";
 
 /** Width of the set column: fits "SÉRIE" in the header and the set labels below it. */
 const SET_COL = 48;
@@ -21,6 +22,7 @@ const SET_COL = 48;
 export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const goBack = useGoBack();
   const { rt, profile, toast, rev, bump } = useApp();
   const act = useAction();
   const { confirm, dialog } = useConfirm();
@@ -58,7 +60,7 @@ export default function WorkoutDetail() {
   if (workout === null) {
     return (
       <Screen padded={false}>
-        <NavHeader title={t("Workout detail")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
+        <NavHeader title={t("Workout detail")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />
         <T color={colors.muted} style={{ padding: space.lg }}>{t("This workout no longer exists.")}</T>
       </Screen>
     );
@@ -109,7 +111,7 @@ export default function WorkoutDetail() {
     <Screen padded={false}>
       <NavHeader
         title={t("Workout detail")}
-        onBack={() => router.back()}
+        onBack={goBack}
         backIcon={<Icon name="arrowLeft" size={26} />}
         right={
           editing ? undefined : (
@@ -263,7 +265,7 @@ export default function WorkoutDetail() {
                 try {
                   await rt.app.history.remove(id, "deleted by user");
                   bump();
-                  router.back();
+                  goBack();
                 } catch (e) {
                   toast(errorMessage(e), "error");
                 }

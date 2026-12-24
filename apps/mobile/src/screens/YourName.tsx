@@ -1,9 +1,9 @@
 import { DISPLAY_NAME_MAX, normalizeDisplayName } from "@ascend/domain";
-import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useAction, useApp } from "../core/AppProvider";
 import { dismissNamePrompt } from "../core/CloudProvider";
+import { useGoBack } from "../core/useGoBack";
 import { t } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { Button, Screen, T, TextField } from "../ui/kit";
@@ -14,7 +14,7 @@ import { colors, space } from "../ui/theme";
  * Settings / Profile to change it. The name goes to the profile; CloudProvider copies it to the account.
  */
 export default function YourName() {
-  const router = useRouter();
+  const goBack = useGoBack();
   const { rt, profile, toast } = useApp();
   const act = useAction();
   const [name, setName] = useState(profile.displayName ?? "");
@@ -23,8 +23,7 @@ export default function YourName() {
 
   const close = () => {
     dismissNamePrompt();
-    if (router.canGoBack()) router.back();
-    else router.replace("/");
+    goBack();
   };
   const save = async () => {
     const saved = await act(() => rt.app.profile.save({ displayName: name }));

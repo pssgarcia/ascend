@@ -10,6 +10,12 @@ here is copied.
 Related specs: progression targets and hints in `progression.md`, diet in `diet.md`, imports and backup in
 `imports.md`, cloud sync in `sync.md`, the AI coach in `coach.md`, plans and limits in `pro.md`.
 
+## Navigation
+
+- N1 Back, and saving a screen that closes itself, always leave the screen. When there is no screen behind it (page
+  reloaded or address opened directly in the browser), the tab it belongs to opens: Workout for routines and the plan
+  import, Diet for the diet import, Home for the others.
+
 ## Catalog
 
 - C1 Exercise kinds: weight_reps, reps_only, bodyweight_reps, bodyweight_assisted_reps, duration, weight_duration,

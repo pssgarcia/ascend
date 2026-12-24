@@ -21,6 +21,7 @@ import { useData } from "../core/AppProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
 import { colors, space } from "../ui/theme";
 import { useRoutineLimit } from "../core/useRoutineLimit";
+import { useGoBack } from "../core/useGoBack";
 
 /** Name of each profile field in the import confirmation. */
 const profileFieldLabel = (field: keyof UserProfile): string => {
@@ -47,6 +48,7 @@ const profileFieldLabel = (field: keyof UserProfile): string => {
 
 export default function Settings() {
   const router = useRouter();
+  const goBack = useGoBack();
   const { rt, profile, settings, toast, bump, setTheme } = useApp();
   const themeChoice = settings.get().theme;
   const act = useAction();
@@ -198,7 +200,7 @@ export default function Settings() {
   const legal = LEGAL_PAGES;
   return (
     <Screen padded={false} style={{ backgroundColor: colors.groupBg }}>
-      <NavHeader title={t("Settings")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
+      <NavHeader title={t("Settings")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />
 
       <AccountSection />
       {cloud.userId && entitlement?.proAvailable ? (

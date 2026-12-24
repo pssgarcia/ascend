@@ -21,6 +21,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
 import { usePicker } from "../core/PickerProvider";
 import { useSession } from "../core/SessionProvider";
+import { useGoBack } from "../core/useGoBack";
 import { fmtNum, t, tn } from "../i18n";
 import { L } from "../i18n/labels";
 import { exerciseName } from "../lib/names";
@@ -37,6 +38,7 @@ import WorkoutSummary from "./WorkoutSummary";
 
 export default function ActiveWorkout() {
   const router = useRouter();
+  const goBack = useGoBack();
   const { profile, toast } = useApp();
   const pick = usePicker();
   const { session, ready, elapsedSeconds, restTimer, restRemaining, restExpired, run, discard, finish, addRest, subtractRest, skipRest, togglePause, paused, forgottenDue, forgottenNextSeconds, snoozeForgotten } = useSession();
@@ -204,7 +206,7 @@ export default function ActiveWorkout() {
       }
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 60, paddingHorizontal: space.md, backgroundColor: colors.header, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
-        <IconButton icon={<Icon name="chevronDown" size={28} />} label={t("Back to app")} onPress={() => router.back()} />
+        <IconButton icon={<Icon name="chevronDown" size={28} />} label={t("Back to app")} onPress={goBack} />
         <T v="h3" style={{ flex: 1, fontSize: 19, fontWeight: "500" }} numberOfLines={1}>{paused ? t("Paused") : t("Log workout")}</T>
         <IconButton icon={<Icon name={paused ? "play" : "pause"} size={24} color={paused ? colors.warn : colors.text} />} label={paused ? t("Resume timer") : t("Pause timer")} onPress={togglePause} />
         <Button label={busy ? t("Saving…") : t("Finish")} kind="primary" onPress={() => void doFinish()} disabled={busy} testID="finish" style={{ minHeight: 40 }} />
