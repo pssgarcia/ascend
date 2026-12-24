@@ -1158,14 +1158,38 @@ var PT_TO_EN = new Map(BASE2.map(([en, pt]) => [key(pt), en]));
 var Q_EN_TO_PT = new Map(QUALIFIERS.map(([en, pt]) => [key(en), pt]));
 var Q_PT_TO_EN = new Map(QUALIFIERS.map(([en, pt]) => [key(pt), en]));
 
-// packages/domain/src/planImport.ts
+// packages/domain/src/planScheme.ts
 var LETTER = "A-Za-z\xC0-\xD6\xD8-\xF6\xF8-\xFF";
-var HEADER = new RegExp(`^\\s*(treino|treinamento|rotina|ficha|dia|workout|day)\\s+([A-Za-z]|\\d{1,2})(?![${LETTER}\\d])\\s*[:.\\-\u2013\u2014]?\\s*(.*)$`, "i");
-var DAY_HEADER = new RegExp(
-  `^\\s*((?:segunda|ter[c\xE7]a|quarta|quinta|sexta)(?:[\\s-]*feira)?|s[a\xE1]bado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\\s*[:.\\-\u2013\u2014|]\\s*(.*))?\\s*$`,
+var SETS_WORD = "(?:s[\xE9e]ries?|sets?)";
+var REPS_WORD = `(?:repeti[c\xE7](?:[o\xF5]es|[a\xE3]o)|repetitions?|reps?)(?![${LETTER}])\\.?`;
+var HEAD_SOURCE = `(^|[^${LETTER}\\d])(?:(\\d{1,2})\\s*(?:[x\xD7]\\s*|${SETS_WORD}(?![${LETTER}])\\s*(?:[x\xD7:|\u2022\xB7,;/\\-\u2013\u2014]\\s*)?(?:(?:de|of|com|with)\\s+)?)(?:${REPS_WORD}\\s*[:=]\\s*)?|${SETS_WORD}\\s*[:=]\\s*(\\d{1,2})[\\s|\u2022\xB7,;/\\-\u2013\u2014]*${REPS_WORD}\\s*[:=]?\\s*)`;
+var TO = "(?:-|\u2013|\u2014|\\/|a|\xE0|ate|at\xE9|to)";
+var NOT_IN_WORD = `(?![${LETTER}\\d])`;
+var REP_LIST = new RegExp(`^\\(?\\s*(\\d{1,3}(?:\\s*([/,\\-\u2013+])\\s*\\d{1,3})(?:\\s*\\2\\s*\\d{1,3})+)\\s*\\)?(?:\\s*${REPS_WORD})?${NOT_IN_WORD}`, "i");
+var REP_PAIR = new RegExp(`^(\\d{1,3})\\s*\\/\\s*(\\d{1,3})(?:\\s*${REPS_WORD})?${NOT_IN_WORD}`, "i");
+var REP_RANGE = new RegExp(`^(\\()?\\s*(\\d{1,3})(?:\\s*${TO}\\s*(\\d{1,3}))?(?:\\s*${REPS_WORD})?(?:\\s*\\))?`, "i");
+var METHOD = new RegExp(`^(?:at[\xE9e]\\s+(?:a\\s+|o\\s+)?|to\\s+)?(cluster|falha|failure|m[a\xE1]x(?:imo|ima)?|amrap|drop[\\s-]?set|rest[\\s-]?pause)${NOT_IN_WORD}(?:\\s*${REPS_WORD})?`, "i");
+var TIME_UNIT = new RegExp(`^\\s*(s|segs?\\.?|segundos?|secs?|seconds?|min|mins|minutos?|minutes?|"|\u201D|''|\u2019\u2019|\xB4\xB4|\u2033)${NOT_IN_WORD}`, "i");
+var NOT_REPS = new RegExp(`^\\s*(?:(?:kg|kgs|lbs?|km|m)(?![${LETTER}])|%)`, "i");
+var SEC = `(?:s|segs?\\.?|segundos?|secs?|seconds?|"|\u201D|''|\u2019\u2019|\xB4\xB4|\u2033)`;
+var MIN = `(?:min|mins|minutos?|minutes?|m|'|\u2019|\xB4|\u2032)`;
+var REST_WORD = "(?:tempo\\s+de\\s+)?(?:descanso|descansar|intervalo|rest|pausa|int\\.|desc\\.)";
+var TIME_SOURCE = `(?:(\\d)\\s*(?:${MIN}|:)\\s*(?:e\\s*)?(\\d{2})(?:\\s*${SEC})?|(\\d{1,3})\\s*(${SEC}|${MIN})?(?:\\s*(?:-|\u2013|\u2014|\\/|a|e|\xE0|at\xE9|ate|to)\\s*(\\d{1,3})\\s*(${SEC}|${MIN})?)?)(?![${LETTER}\\d])`;
+var PURE_REST = new RegExp(`^[\\s\\-\u2013\u2014|,;:\u2022\xB7/@]*(${REST_WORD})?[\\s:]*(?:de\\s+)?${TIME_SOURCE}\\s*(?:de\\s+|of\\s+)?(descanso|intervalo|rest|pausa)?(?:\\s+entre\\s+(?:as\\s+)?s[\xE9e]ries)?[\\s.;]*$`, "i");
+var NAMED_REST = new RegExp(`(?:^|[^${LETTER}])${REST_WORD}[\\s:]+(?:de\\s+|entre\\s+(?:as\\s+)?(?:s[\xE9e]ries\\s*:?\\s*(?:de\\s+)?)?)?${TIME_SOURCE}`, "i");
+var HEADER = new RegExp(
+  `^\\s*(?:(treino|treinamento|rotina|ficha|dia|workout|day|s[\xE9e]rie(?=\\s+[A-Za-z]))\\s*[:\\-\u2013]?(?:\\s+|(?=\\d))([A-Za-z]|\\d{1,2})|(\\d{1,2})\\s*[\xBA\xAA\xB0]\\s*(dia|treino))(?![${LETTER}\\d])\\s*[:.\\-\u2013\u2014]?\\s*(.*)$`,
   "i"
 );
-var SPEC_SOURCE = `(^|[^${LETTER}\\d])(?:(\\d{1,2})\\s*[xX\xD7]\\s*(?:(\\d{1,3})(?:\\s*(?:-|\u2013|\u2014|a|\xE0|ate|at\xE9)\\s*(\\d{1,3}))?(?!\\s*(?:s|seg|segundos|min|kg|%)(?![${LETTER}]))|(cluster|falha|m[a\xE1]x(?:imo)?|amrap|drop[\\s-]?set|rest[\\s-]?pause))|(\\d{1,2})\\s*s[\xE9e]ries?\\s*(?:de\\s*)?(\\d{1,3})(?:\\s*(?:-|\u2013|a|at\xE9|ate)\\s*(\\d{1,3}))?)(?:\\s*(?:reps?|repeti[c\xE7][o\xF5]es|rep)(?![${LETTER}]))?(?![${LETTER}\\d])`;
+var WEEKDAY = "(?:(?:segunda|ter[c\xE7]a|quarta|quinta|sexta)(?:[\\s-]*feira)?|s[a\xE1]bado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+var DAY_HEADER = new RegExp(`^\\s*(${WEEKDAY}(?:\\s*(?:e|and|&|/|,)\\s*${WEEKDAY})*)(?![${LETTER}])\\s*(.*)$`, "i");
+var GROUP_WORDS = new Set(
+  "peito peitoral costas dorsal dorsais ombro ombros deltoide deltoides trapezio biceps triceps braco bracos antebraco antebracos perna pernas quadriceps posterior posteriores anterior coxa coxas gluteo gluteos panturrilha panturrilhas abdomen abdominal abdominais core lombar adutor adutores abdutor abdutores superior superiores inferior inferiores membros corpo inteiro todo completo push pull leg legs upper lower full body fullbody chest back shoulder shoulders arm arms glute glutes quad quads hamstrings calves abs".split(" ")
+);
+var GLUE_WORDS = new Set("e and de do da dos das com with dia day treino workout enfase foco em".split(" "));
+
+// packages/domain/src/planImport.ts
+var TRAILING_REMARK = new RegExp(`^\\s*(?:[-\u2013\u2014|,;:\u2022\xB7/@]|\\+\\s*\\d|\\d|[a-z\xE0-\xFF]|(?:com|cada|carga|descanso|intervalo|rest|rir|rpe|obs|int)(?![${LETTER}]))`);
 
 // packages/domain/src/progression.ts
 var LOAD_INCREMENT_KG = {
@@ -1883,7 +1907,7 @@ function deterministicProgression(ctx) {
 }
 
 // packages/tutor/src/semantic.ts
-var fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+var fold2 = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 function answerTexts(o) {
   const a = o.analysis;
   return [
@@ -1897,7 +1921,7 @@ function answerTexts(o) {
   ];
 }
 var sentences = (text2) => text2.split(/(?<=[.!?;\n])\s+/).filter(Boolean);
-var plain = (s) => fold(s).replace(/[^a-z0-9]+/g, " ").trim();
+var plain = (s) => fold2(s).replace(/[^a-z0-9]+/g, " ").trim();
 function stripRepeatedQuestion(message, followUp) {
   if (!followUp) return message;
   const q = plain(followUp.question);
@@ -1984,13 +2008,13 @@ function checkLoadConflicts(o, ctx, rows, hard) {
   const reported = /* @__PURE__ */ new Set();
   for (const text2 of answerTexts(o)) {
     for (const sentence of sentences(text2)) {
-      const folded = fold(sentence);
+      const folded = fold2(sentence);
       const values = kgMentions(sentence);
       if (values.length === 0) continue;
       for (const row of rows) {
         const name = names.get(row.exerciseId);
         const ref = row.toKg ?? row.fromKg;
-        if (!name || !ref || ref <= 0 || !folded.includes(fold(name))) continue;
+        if (!name || !ref || ref <= 0 || !folded.includes(fold2(name))) continue;
         const allowed = exerciseWeights(ctx, row.exerciseId, rows);
         for (const v of values) {
           if (has(allowed, v) || has(recorded, v) || Math.abs(v - ref) / ref > 0.25) continue;
@@ -2042,7 +2066,7 @@ var LAB_TERMS = [
 function checkInventedLabs(o, hard) {
   for (const text2 of answerTexts(o)) {
     for (const sentence of sentences(text2)) {
-      const folded = fold(sentence);
+      const folded = fold2(sentence);
       const term = LAB_TERMS.find((t) => folded.includes(t));
       if (term && /\d/.test(sentence) && !/\?\s*$/.test(sentence.trim())) {
         hard.push({ code: "invented_measurement", message: `A number is stated next to "${term}", but no lab values or body measurements were provided. Do not state values that are not in the training context; ask for them instead.` });
@@ -2076,9 +2100,9 @@ function softChecks(o, ctx, rows, flags) {
 var SWAP_INTENT = /\b(troc\w*|troqu\w*|substitu\w*|swap\w*|replac\w*|alternativ\w*|variac\w*|variation\w*|em vez|no lugar|instead|sem (equipamento|halter\w*|barra|maquina|polia|banco)|nao tenho|n[aã]o tenho|don'?t have|indispon\w*|unavailable|trocar)\b/i;
 var PAIN = /\b(dor|dores|doi|doendo|doeu|machuc\w*|les(a|o)\w*|injur\w*|pain\w*|hurt\w*|incomod\w*|desconforto|discomfort|tendin\w*)\b/i;
 function swapSolicited(request, ctx) {
-  const q = fold(request);
+  const q = fold2(request);
   if (SWAP_INTENT.test(q) || PAIN.test(q)) return true;
-  return ctx.profile.constraints.some((c) => PAIN.test(fold(c)) || /\b(equipament|equipment|sem acesso|no access)\b/i.test(fold(c)));
+  return ctx.profile.constraints.some((c) => PAIN.test(fold2(c)) || /\b(equipament|equipment|sem acesso|no access)\b/i.test(fold2(c)));
 }
 function definitionsFromContext(ctx) {
   const defs = /* @__PURE__ */ new Map();
