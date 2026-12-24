@@ -61,6 +61,25 @@ describe("Import training plan (PDF)", () => {
     expect(routines[1]!.exercises[0]!.exerciseId).toBe("lib:romanian-deadlift");
   });
 
+  it("leaves the review after saving when the page was reloaded and there is no screen behind it", async () => {
+    mockPdf.bytes = tinyPdf(["TREINO A", "CADEIRA EXTENSORA", "3X 6-10"]);
+    mockRouter.canGoBack.mockReturnValue(false);
+    try {
+      await renderScreen(<ImportPlan />);
+      await fireEvent.press(await screen.findByLabelText("Back"));
+      expect(mockRouter.replace).toHaveBeenCalledWith("/train");
+      mockRouter.replace.mockClear();
+
+      await fireEvent.press(await screen.findByTestId("plan-choose"));
+      await fireEvent.press(await screen.findByTestId("plan-save"));
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/train"));
+      expect(mockRouter.back).not.toHaveBeenCalled();
+      expect(await runtime().app.routines.list()).toHaveLength(1);
+    } finally {
+      mockRouter.canGoBack.mockReturnValue(true);
+    }
+  });
+
   it("adds an exercise the reader missed, from the library, and saves it in the routine", async () => {
     mockPdf.bytes = tinyPdf(["TREINO A", "CADEIRA EXTENSORA", "3X 6-10"]);
     await renderScreen(<ImportPlan />);

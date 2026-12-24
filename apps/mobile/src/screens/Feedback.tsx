@@ -1,9 +1,10 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
 import { FeedbackFailed, submitFeedback, type FeedbackKind } from "../core/feedback";
+import { useGoBack } from "../core/useGoBack";
 import { t } from "../i18n";
 import { isEmail } from "../lib/email";
 import { Icon } from "../ui/graphics";
@@ -14,7 +15,7 @@ const MAX = 4000;
 
 /** Suggestions, problems and criticism, sent to the owner (D70). Opened from Settings and Profile. */
 export default function Feedback() {
-  const router = useRouter();
+  const goBack = useGoBack();
   const { profile } = useApp();
   const cloud = useCloud();
   // Settings → Account opens this with the sync problem already written ("send report").
@@ -59,7 +60,7 @@ export default function Feedback() {
 
   return (
     <Screen padded={false}>
-      <NavHeader title={t("Send feedback")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />
+      <NavHeader title={t("Send feedback")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />
       {sent ? (
         <View style={{ padding: space.lg, gap: space.md, alignItems: "center", paddingTop: space.xxl }}>
           <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.successSoft, alignItems: "center", justifyContent: "center" }}>
@@ -69,7 +70,7 @@ export default function Feedback() {
           <T color={colors.muted} style={{ textAlign: "center" }}>
             {cloud.email || contact.trim() ? t("Every message is read. If we need more details, we will write to you.") : t("Every message is read.")}
           </T>
-          <Button label={t("Back")} kind="primary" onPress={() => router.back()} style={{ alignSelf: "stretch" }} />
+          <Button label={t("Back")} kind="primary" onPress={goBack} style={{ alignSelf: "stretch" }} />
         </View>
       ) : (
         <View style={{ padding: space.lg, gap: space.md }}>

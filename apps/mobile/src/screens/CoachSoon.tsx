@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import { useEntitlement } from "../core/EntitlementProvider";
 import { useStartTrial } from "../core/useBilling";
+import { useGoBack } from "../core/useGoBack";
 import { t } from "../i18n";
 import { Icon, type IconName } from "../ui/graphics";
 import { Button, IconButton, Row, Screen, T, TitleBar } from "../ui/kit";
@@ -22,6 +23,7 @@ const FEATURES: Array<{ icon: IconName; title: string; body: string }> = [
  */
 export default function CoachSoon({ offer = false }: { offer?: boolean }) {
   const router = useRouter();
+  const goBack = useGoBack();
   const { entitlement } = useEntitlement();
   const trial = useStartTrial();
   const pulse = useRef(new Animated.Value(0)).current;
@@ -38,7 +40,7 @@ export default function CoachSoon({ offer = false }: { offer?: boolean }) {
 
   return (
     <Screen>
-      <TitleBar title={t("Coach")} right={<IconButton icon={<Icon name="x" size={26} />} label={t("Close")} onPress={() => router.back()} />} />
+      <TitleBar title={t("Coach")} right={<IconButton icon={<Icon name="x" size={26} />} label={t("Close")} onPress={goBack} />} />
 
       <View style={{ alignItems: "center", gap: space.md, paddingTop: space.xl, paddingBottom: space.md }}>
         <View style={{ width: 120, height: 120, alignItems: "center", justifyContent: "center" }}>

@@ -2,7 +2,6 @@ import { inferPlanExercise, LIMITS, planNotes, rangeAround, type ExerciseDefinit
 import type { PlanDraft, PlanDraftExercise } from "@ascend/app";
 import { PDF_LIMITS, PdfError } from "@ascend/pdf";
 import * as DocumentPicker from "expo-document-picker";
-import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { errorMessage, useApp } from "../core/AppProvider";
@@ -18,6 +17,7 @@ import { Button, Card, Chip, NavHeader, Row, Screen, Sheet, Spinner, T, TextFiel
 import { RestPicker } from "../ui/RestPicker";
 import { colors, radius, space } from "../ui/theme";
 import { useRoutineLimit } from "../core/useRoutineLimit";
+import { useGoBack } from "../core/useGoBack";
 
 interface RoutineRow {
   name: string;
@@ -73,7 +73,7 @@ const repsLabel = (e: PlanDraftExercise) => {
 const EFFORT = () => t("first sets: 1-2 RIR, last set: to failure");
 
 export default function ImportPlan() {
-  const router = useRouter();
+  const goBack = useGoBack("/train");
   const { rt, profile, toast, bump } = useApp();
   const pick = usePicker();
   const limit = useRoutineLimit();
@@ -172,7 +172,7 @@ export default function ImportPlan() {
       bump();
       const names = [...res.created, ...res.replaced];
       toast(names.length > 0 ? t("Routines saved: {names}", { names: names.join(", ") }) : t("Nothing was changed."));
-      router.back();
+      goBack();
     } catch (e) {
       toast(errorMessage(e), "error");
     } finally {
@@ -180,7 +180,7 @@ export default function ImportPlan() {
     }
   };
 
-  const header = <NavHeader title={t("Import training plan")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />;
+  const header = <NavHeader title={t("Import training plan")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />;
 
   if (!review) {
     return (
