@@ -78,13 +78,14 @@ describe("search engine files (landing.md L24)", () => {
     expect(locs).toEqual(["https://example.com/", "https://example.com/privacidade", "https://example.com/termos", "https://example.com/suporte"]);
   });
 
-  it("structured data names the site and its logo, with no rating", () => {
+  it("structured data names the site, its logo and its Instagram, with no rating", () => {
     const data = structuredData(origin);
     expect(data["@graph"].map((n) => [n["@type"], n.name, n.url])).toEqual([
       ["WebSite", "Ascend", "https://example.com/"],
       ["Organization", "Ascend", "https://example.com/"],
     ]);
     expect(JSON.stringify(data)).toContain('"logo":"https://example.com/mark.svg"');
+    expect(JSON.stringify(data)).toContain('"sameAs":["https://www.instagram.com/ascendlift.app/"]');
     expect(JSON.stringify(data)).not.toMatch(/rating|review/i);
   });
 

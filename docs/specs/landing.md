@@ -151,7 +151,7 @@ Milestone: "Landing page" (#7).
   people search for what Ascend is: "app de treino" and "progressão de carga" in the title, "app de musculação" in the
   description, and the same terms in the page's own text where they read naturally, never as a list of keywords. A
   shared link keeps its own title and description, led by the promise (L6). `/` carries structured data with the site's
-  name, address and logo, and no rating or review count.
+  name, address, logo and Instagram (`@ascendlift.app`), and no rating or review count.
 - L25 Keyboard reaches every button, focus is visible, text and accent colours meet contrast in both themes, alt text
   describes what the screenshot shows.
 - L26 Right after the hero, "Para quem treina em busca de alta performance" says two things. "Feito por um atleta, para atletas": "O Ascend é feito por um atleta de fisiculturismo natural que registra
