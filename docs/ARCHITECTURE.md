@@ -425,7 +425,7 @@ not in `CLOUD_TABLES` and reach the device only through `my_entitlement()`.
   `@fontsource/manrope` (self-hosted, only the weights in use and only the Latin subset). The CSS is inlined in each
   page (`inlineStylesheets: "always"`), so nothing blocks the first paint. `vercel.json` turns on `cleanUrls`: the
   build names pages by file (`termos.html`) and the links, canonical URLs and sitemap use `/termos`.
-  `src/lib/seo.ts` builds the canonical URL, `robots.txt` and `sitemap.xml` from `SITE_ORIGIN`. The account buttons open `APP_ORIGIN`
+  `src/lib/seo.ts` builds the canonical URL, `robots.txt`, `sitemap.xml` and the home page's structured data from `SITE_ORIGIN`. The account buttons open `APP_ORIGIN`
   (`src/lib/links.ts`, the PWA's `*.vercel.app` host). `/privacidade`, `/termos` and `/suporte` are data in
   `src/content/legal.ts` rendered by one component (`LegalPage.astro`). Lint, `astro check` (typecheck) and vitest run
   with the root scripts. The PWA has no address on the domain (D137): `*.vercel.app` keeps serving it, without a

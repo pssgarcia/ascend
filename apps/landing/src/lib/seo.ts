@@ -16,3 +16,15 @@ export const sitemapXml = (origin: string = SITE_ORIGIN) =>
     "</urlset>",
     "",
   ].join("\n");
+
+/** The site's name and logo for search engines; never a rating (landing.md L24). */
+export const structuredData = (origin: string = SITE_ORIGIN) => {
+  const url = canonicalUrl("/", origin);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", name: "Ascend", url, inLanguage: "pt-BR" },
+      { "@type": "Organization", name: "Ascend", url, logo: canonicalUrl("/mark.svg", origin) },
+    ],
+  };
+};

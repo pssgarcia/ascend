@@ -4,10 +4,11 @@ import Header from "./Header.astro";
 import Phone from "./Phone.astro";
 import Section from "./Section.astro";
 import SignupCta from "./SignupCta.astro";
-import { athletes, benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport, type Shot } from "../content/landing";
+import { athletes, benefits, coach, diet, faq, finalBand, hero, howItWorks, pdfImport, search, share, type Shot } from "../content/landing";
 import Base from "../layouts/Base.astro";
 import mark from "@ascend/brand/mark.svg?raw";
 import { deleteAccountHref, mailtoHref, type Source } from "../lib/links";
+import { structuredData } from "../lib/seo";
 
 interface Props {
   from: Source;
@@ -25,11 +26,8 @@ const dietCaption: Record<string, string> = {
 };
 ---
 
-<Base
-  title="Ascend: saiba o que fazer no próximo treino"
-  path="/"
-  description="Feito por um atleta, para quem treina em busca de alta performance: a meta de cada série para superar o último treino. Grátis e funciona sem sinal."
->
+<Base title={search.title} description={search.description} share={share} path="/">
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData())} />
   <div class="rail" aria-hidden="true">
     <span><i class="rail-mark" set:html={mark} /></span>
   </div>

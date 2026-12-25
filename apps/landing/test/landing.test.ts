@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { palettes } from "@ascend/brand";
 import { coach } from "../src/content/landing";
 import { CONTACT_EMAIL, loginHref, mailtoHref, signupHref, SITE_ORIGIN } from "../src/lib/links";
-import { canonicalUrl, robotsTxt, sitemapXml } from "../src/lib/seo";
+import { canonicalUrl, robotsTxt, sitemapXml, structuredData } from "../src/lib/seo";
 import { themeCss } from "../src/lib/tokens";
 
 describe("landing tokens (landing.md L18)", () => {
@@ -76,6 +76,16 @@ describe("search engine files (landing.md L24)", () => {
   it("the sitemap lists every public page on the site's own address, without the 404", () => {
     const locs = [...sitemapXml(origin).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
     expect(locs).toEqual(["https://example.com/", "https://example.com/privacidade", "https://example.com/termos", "https://example.com/suporte"]);
+  });
+
+  it("structured data names the site and its logo, with no rating", () => {
+    const data = structuredData(origin);
+    expect(data["@graph"].map((n) => [n["@type"], n.name, n.url])).toEqual([
+      ["WebSite", "Ascend", "https://example.com/"],
+      ["Organization", "Ascend", "https://example.com/"],
+    ]);
+    expect(JSON.stringify(data)).toContain('"logo":"https://example.com/mark.svg"');
+    expect(JSON.stringify(data)).not.toMatch(/rating|review/i);
   });
 
   it("canonical URLs sit on the site's address", () => {
