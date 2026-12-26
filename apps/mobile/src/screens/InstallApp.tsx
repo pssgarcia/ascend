@@ -1,8 +1,8 @@
-import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { dismissInstallHint, installEnv, useInstallApp, type InstallPlatform } from "../core/installApp";
+import { useGoBack } from "../core/useGoBack";
 import { t } from "../i18n";
 import { AppIcon, Icon, type IconName } from "../ui/graphics";
 import { Button, Card, ListHeader, NavHeader, Screen, Segmented, T } from "../ui/kit";
@@ -40,13 +40,12 @@ function steps(platform: InstallPlatform, iosNotSafari: boolean): Step[] {
 
 /** Tutorial for adding the web app to the home screen, with the browser's own install button when it offers one. */
 export default function InstallApp() {
-  const router = useRouter();
   const { toast } = useApp();
   const install = useInstallApp();
   const [env] = useState(installEnv);
   const [platform, setPlatform] = useState<InstallPlatform>(env.platform);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const back = useGoBack();
   const installNow = async () => {
     if (await install.prompt()) {
       dismissInstallHint();

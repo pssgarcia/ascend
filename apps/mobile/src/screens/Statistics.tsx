@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
 import { useWide } from "../core/device";
+import { useGoBack } from "../core/useGoBack";
 import { fmtNum, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { formatDateShort, formatDuration } from "../lib/format";
@@ -19,6 +20,7 @@ type Range = "4" | "8" | "12";
 /** Statistics: totals, weekly consistency, muscle balance and main lifts. */
 export default function Statistics() {
   const router = useRouter();
+  const goBack = useGoBack();
   // Desktop: the side navigation already leads here and away, so no back button, and the title sits on the left as
   // on the other pages of the side navigation.
   const wide = useWide();
@@ -50,7 +52,7 @@ export default function Statistics() {
 
   return (
     <Screen padded={false}>
-      {wide ? null : <NavHeader title={t("Statistics")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} />}
+      {wide ? null : <NavHeader title={t("Statistics")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />}
       <View style={{ padding: space.lg, gap: space.md, paddingBottom: space.xxl }}>
       {wide ? <Header title={t("Statistics")} /> : null}
 

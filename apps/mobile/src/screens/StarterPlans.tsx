@@ -1,9 +1,9 @@
 import { STARTER_PLANS, starterRoutineInput, type StarterFocus, type StarterRoutine } from "@ascend/domain";
-import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useAction, useApp } from "../core/AppProvider";
 import { useRoutineLimit } from "../core/useRoutineLimit";
+import { useGoBack } from "../core/useGoBack";
 import { t, tn } from "../i18n";
 import { defName } from "../lib/names";
 import { ExerciseMotion } from "../ui/ExerciseMotion";
@@ -26,7 +26,6 @@ const routineName = (r: StarterRoutine) => `${t("Workout {letter}", { letter: r.
 
 /** Ready-made plans (tracker F3): choose the days per week, look at the exercises, get the routines. */
 export default function StarterPlans() {
-  const router = useRouter();
   const { rt, exercises, toast } = useApp();
   const act = useAction();
   const limit = useRoutineLimit();
@@ -35,7 +34,7 @@ export default function StarterPlans() {
   const [busy, setBusy] = useState(false);
   const plan = STARTER_PLANS.find((p) => String(p.daysPerWeek) === days)!;
   const byId = new Map(exercises.map((e) => [e.id, e]));
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const back = useGoBack();
 
   const save = async () => {
     setBusy(true);

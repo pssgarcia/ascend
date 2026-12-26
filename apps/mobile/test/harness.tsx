@@ -7,7 +7,7 @@ import { SessionProvider } from "../src/core/SessionProvider";
 import type { KvStore } from "../src/core/kvStore";
 import { createRuntime, type Runtime } from "../src/core/runtime";
 
-export const mockRouter = (require("expo-router") as { __router: { push: jest.Mock; replace: jest.Mock; back: jest.Mock; dismissTo: jest.Mock } }).__router;
+export const mockRouter = (require("expo-router") as { __router: { push: jest.Mock; replace: jest.Mock; back: jest.Mock; canGoBack: jest.Mock; dismissTo: jest.Mock } }).__router;
 export const mockParams = (require("expo-router") as { __params: { current: Record<string, string> } }).__params;
 
 // The chat store of a test device: in memory, but standing in for storage that survives a restart.

@@ -6,6 +6,7 @@ import { useEntitlement } from "../core/EntitlementProvider";
 import { type BillingInterval, type Entitlement, isPaid } from "../core/entitlement";
 import { LEGAL_PAGES } from "../core/legalPages";
 import { useCheckout, useStartTrial } from "../core/useBilling";
+import { useGoBack } from "../core/useGoBack";
 import { fmtDate, t, tn } from "../i18n";
 import { formatBrl } from "../lib/format";
 import { Icon } from "../ui/graphics";
@@ -17,6 +18,7 @@ const day = (ms: number) => fmtDate(ms, { day: "numeric", month: "long" });
 /** Ascend Pro: what it adds, the pricing card (D117) and the trial. Only while Pro exists for the person (D120). */
 export default function Pro() {
   const router = useRouter();
+  const goBack = useGoBack();
   const cloud = useCloud();
   const { entitlement: e, loading, error, refresh } = useEntitlement();
 
@@ -24,7 +26,7 @@ export default function Pro() {
     void refresh();
   }, [refresh]);
 
-  const back = <NavHeader title="Ascend Pro" onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} backIcon={<Icon name="arrowLeft" size={26} />} />;
+  const back = <NavHeader title="Ascend Pro" onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />;
 
   if ((cloud.ready && !cloud.userId) || (e && !e.proAvailable)) return <Redirect href="/" />;
   if (!e) {

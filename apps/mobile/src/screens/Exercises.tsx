@@ -5,6 +5,7 @@ import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { useApp } from "../core/AppProvider";
 import { useContentColumn, useWide } from "../core/device";
 import { CreateExercise } from "../core/PickerProvider";
+import { useGoBack } from "../core/useGoBack";
 import { t, tn } from "../i18n";
 import { L } from "../i18n/labels";
 import { defName } from "../lib/names";
@@ -18,6 +19,7 @@ import { colors, space } from "../ui/theme";
  */
 export default function Exercises() {
   const router = useRouter();
+  const goBack = useGoBack();
   const wide = useWide();
   const column = useContentColumn();
   const { exercises, bump } = useApp();
@@ -60,7 +62,7 @@ export default function Exercises() {
         left={
           // Desktop: the side navigation already leads here and away, so no back button (same on Statistics).
           wide ? undefined : (
-            <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("Back")} hitSlop={10} style={{ padding: 6 }}>
+            <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t("Back")} hitSlop={10} style={{ padding: 6 }}>
               <View style={{ transform: [{ rotate: "90deg" }] }}>
                 <Icon name="chevronDown" size={26} />
               </View>

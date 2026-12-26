@@ -6,6 +6,7 @@ import { cloudKv, useCloud } from "../core/CloudProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
 import { type Entitlement, isPaid } from "../core/entitlement";
 import { useCancelSubscription } from "../core/useBilling";
+import { useGoBack } from "../core/useGoBack";
 import { fmtDate, t, tn } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { Button, Card, EmptyState, ListHeader, ListRow, NavHeader, Screen, Spinner, T, useConfirm } from "../ui/kit";
@@ -72,6 +73,7 @@ function usePayment(e: Entitlement | undefined) {
 /** The signed-in person's plan, limits and usage, and everything to do about it: subscribe, cancel, ask for a refund. */
 export default function Plan() {
   const router = useRouter();
+  const goBack = useGoBack();
   const cloud = useCloud();
   const { entitlement: e, fetchedAt, loading, error, refresh } = useEntitlement();
   const payment = usePayment(e);
@@ -82,7 +84,7 @@ export default function Plan() {
     void refresh();
   }, [refresh]);
 
-  const back = <NavHeader title={t("Plan")} onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))} backIcon={<Icon name="arrowLeft" size={26} />} />;
+  const back = <NavHeader title={t("Plan")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} />;
 
   if (!cloud.userId) {
     return (

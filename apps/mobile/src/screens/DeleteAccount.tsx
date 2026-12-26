@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { errorMessage } from "../core/AppProvider";
 import { useCloud } from "../core/CloudProvider";
+import { useGoBack } from "../core/useGoBack";
 import { t } from "../i18n";
 import { Icon } from "../ui/graphics";
 import { Button, NavHeader, Screen, Spinner, T, TextField } from "../ui/kit";
@@ -21,7 +22,7 @@ export default function DeleteAccount() {
   const [error, setError] = useState<string>();
   const [deleted, setDeleted] = useState(false);
   const word = t("DELETE");
-  const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const close = useGoBack();
 
   const submit = async () => {
     setBusy(true);

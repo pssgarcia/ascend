@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { useApp, useData } from "../core/AppProvider";
 import { useEntitlement } from "../core/EntitlementProvider";
 import type { Runtime } from "../core/runtime";
+import { useGoBack } from "../core/useGoBack";
 import { fmtDate, fmtNum, t, tn } from "../i18n";
 import { formatDuration } from "../lib/format";
 import { weeklyTotals } from "../lib/weekly";
@@ -27,6 +28,7 @@ export const loadProfileData = (profile: UserProfile) => async (rt: Runtime) => 
 /** Profile: totals, weekly chart, shortcuts to statistics and the exercise library, and recent workouts. */
 export default function Profile() {
   const router = useRouter();
+  const goBack = useGoBack();
   const { profile } = useApp();
   const [metric, setMetric] = useState<Metric>("duration");
   const { data, loading } = useData(loadProfileData(profile), [], { cacheKey: PROFILE_DATA_KEY });
@@ -46,7 +48,7 @@ export default function Profile() {
 
   return (
     <Screen padded={false}>
-      <NavHeader title={t("Profile")} onBack={() => router.back()} backIcon={<Icon name="arrowLeft" size={26} />} right={<IconButton icon={<Icon name="gear" size={26} />} label={t("Settings")} onPress={() => router.push("/settings")} />} />
+      <NavHeader title={t("Profile")} onBack={goBack} backIcon={<Icon name="arrowLeft" size={26} />} right={<IconButton icon={<Icon name="gear" size={26} />} label={t("Settings")} onPress={() => router.push("/settings")} />} />
       <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg }}>
 
         <Pressable onPress={() => router.push("/your-name")} accessibilityRole="button" accessibilityLabel={profile.displayName ? t("Change your name") : t("Add your name")} testID="profile-name">

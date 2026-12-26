@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { useAction, useApp } from "../core/AppProvider";
+import { useGoBack } from "../core/useGoBack";
 import { fmtNum, t } from "../i18n";
 import { L } from "../i18n/labels";
 import { defName, workoutTitle } from "../lib/names";
@@ -190,9 +191,9 @@ export default function ExerciseDetail() {
 }
 
 function Back() {
-  const router = useRouter();
+  const goBack = useGoBack();
   return (
-    <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("Back")} hitSlop={10} style={{ padding: 6 }}>
+    <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t("Back")} hitSlop={10} style={{ padding: 6 }}>
       <Icon name="chevronDown" size={26} />
     </Pressable>
   );
