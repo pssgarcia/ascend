@@ -1,5 +1,7 @@
 import type { EquivalenceGroup, FoodEquivalence } from "./diet";
-import { sentenceCase } from "./planImport";
+import { BULLET, isAmount, mealHeader, SECTION_END } from "./dietGrammar";
+import { readDietPages } from "./dietLayout";
+import { sentenceCase } from "./planScheme";
 
 // Food equivalence tables from a diet PDF, read by position. As plain lines these tables come out scrambled
 // (columns interleave, a row of weights sits apart from the row of names), so this works on the positioned
@@ -163,6 +165,53 @@ function readGrid(segs: TextRun[], label: string): EquivalenceGroup | undefined 
   return items.length >= 2 ? { label, items } : undefined;
 }
 
+/** "Arroz branco - 100 g", "Tapioca: 2 colheres de sopa" -> amount, unit and food. */
+function foodThenAmount(text: string): FoodEquivalence | undefined {
+  const m = /^([^\d]{3,60}?)\s*(?:[-–—:=]|\()\s*(\d.*?)\)?$/.exec(text);
+  if (!m || !isAmount(m[2]!)) return undefined;
+  const amount = /^(\d+(?:[.,]\d+)?)\s*(.*)$/.exec(m[2]!)!;
+  return { amount: num(amount[1]!), unit: amount[2]?.toLowerCase() || "un", food: name(m[1]!) };
+}
+
+/**
+ * Exchange lists after the meals: a heading ("Carboidratos", "Grupo das frutas") and one food per line, also from a
+ * table with the columns "Alimento | Quantidade".
+ */
+function readLists(lines: readonly string[]): EquivalenceGroup[] {
+  const out: EquivalenceGroup[] = [];
+  let on = false;
+  let label = "";
+  let items: FoodEquivalence[] = [];
+  const close = () => {
+    if (items.length >= 2) out.push({ label: label || "Equivalências", items });
+    items = [];
+  };
+  for (const raw of lines) {
+    const line = raw.replace(BULLET, "").trim();
+    const f = fold(line);
+    if (/^(?:lista|tabela|grupos?|opcoes)?.{0,20}(?:equivalen|substitui)/.test(f) && line.length < 70 && !/\d/.test(line)) {
+      close();
+      on = true;
+      label = labelFromTitle(line) ?? "";
+      continue;
+    }
+    if (!on) continue;
+    if (mealHeader(line)?.rest === "" || SECTION_END.test(f)) {
+      close();
+      on = false;
+      continue;
+    }
+    const food = foodThenAmount(line) ?? (/^\d/.test(line) ? parseFoodAmount(line) : undefined);
+    if (food) items.push(food);
+    else if (line.length <= 40 && !/\d/.test(line)) {
+      close();
+      label = name(line.replace(/:$/, ""));
+    }
+  }
+  close();
+  return out;
+}
+
 export function parseEquivalenceTables(pages: readonly PositionedPage[]): EquivalenceGroup[] {
   const out: EquivalenceGroup[] = [];
   for (const page of pages) {
@@ -177,5 +226,5 @@ export function parseEquivalenceTables(pages: readonly PositionedPage[]): Equiva
     const grid = readGrid(segs, labelFromTitle(title) ?? "Equivalências");
     if (grid) out.push(grid);
   }
-  return out;
+  return out.length > 0 ? out : readLists(readDietPages(pages, () => false));
 }

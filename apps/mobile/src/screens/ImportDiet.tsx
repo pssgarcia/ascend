@@ -174,7 +174,7 @@ export default function ImportDiet() {
       if (res.canceled || !res.assets[0]) return;
       setBusy(true);
       const layout = await readPickedPdf(res.assets[0]);
-      const parsed = parseDietPlan(layout.map((p) => p.lines));
+      const parsed = parseDietPlan(layout);
       if (parsed.meals.length === 0) {
         setProblem(t('No meals found in this PDF. The reader looks for headings like "Refeição 1" or "Almoço" followed by the foods.'));
         return;

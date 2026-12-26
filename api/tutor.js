@@ -1301,6 +1301,39 @@ function doubleProgressionStep(input) {
 // packages/domain/src/routineEvolution.ts
 var WEEK_MS = 7 * 864e5;
 
+// packages/domain/src/dietGrammar.ts
+var NOT_DURATION = "(?!\\s*(?:antes|depois|ap[o\xF3]s|before|after)(?![A-Za-z\xC0-\xFF]))";
+var CLOCK = `(?:[01]?\\d|2[0-3])\\s*(?::\\s*[0-5]\\d(?:\\s*h)?|h\\s*(?:[0-5]\\d)?(?:min)?)(?![A-Za-z\xC0-\xFF\\d])${NOT_DURATION}`;
+var TIME = new RegExp(`(?:^|[^\\d])([01]?\\d|2[0-3])\\s*(?::|h)\\s*([0-5]\\d)?(?:min)?(?![A-Za-z\xC0-\xFF\\d])${NOT_DURATION}`, "i");
+var TIME_RANGE = new RegExp(`[([]?\\s*${CLOCK}(?:\\s*(?:\xE0s|as|a|\xE0|ou|at\xE9|-|\u2013|\u2014|to)\\s*${CLOCK})?\\s*[)\\]]?`, "i");
+var LEADING_TIME = new RegExp(`^(?:hor[a\xE1]rio\\s*:?\\s*)?${TIME_RANGE.source}`, "i");
+var TIME_ONLY = new RegExp(`^(?:hor[a\xE1]rio\\s*(?:sugerido\\s*)?:?\\s*)?${TIME_RANGE.source}$`, "i");
+var WEEKDAY2 = "(?:segunda|ter[c\xE7]a|quarta|quinta|sexta|s[a\xE1]bado|domingo|seg|ter|qua|qui|sex|s[a\xE1]b|dom|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)(?:[\\s-]feiras?|s)?\\.?";
+var DAY_NAME = new RegExp(`^${WEEKDAY2}$`, "i");
+var MENU = new RegExp(
+  `^(?:(?:card[a\xE1]pio|plano|dieta|menu)\\s*(?:para|de|do|da|dos|[-\u2013:])?\\s*)?(?:${WEEKDAY2}(?:\\s*(?:,|e|a|\xE0|at\xE9|and|to|/|-|\u2013)\\s*${WEEKDAY2})*|dias?\\s*\\d{1,2}|dias?\\s+(?:de |do |da |com |sem |off|on)[^:\\d]{0,28}|(?:training|rest|workout|non[\\s-]training) days?|day\\s*\\d{1,2}|(?:card[a\xE1]pio|menu)\\s*(?:\\d{1,2}|[A-H])|final de semana|fim de semana|weekends?|weekdays?)\\s*:?$`,
+  "i"
+);
+var NUTRIENT = "carboidratos?(?: liquidos?)?|carbos?|carbs?|cho|proteinas?|proteins?|ptn|prot|gorduras?(?: totais)?|lipidios?|lip|fats?|fibras?|fib(?:er|re)|kcal|calorias?|calories|cal|energia|kj";
+var NUTRIENT_NAME = new RegExp(`^(?:${NUTRIENT})$`);
+var UNIT = "g|gr|gramas?|kg|mg|ml|l|litros?|und?\\.?|unid\\.?|unidades?(?:\\(s\\))?|fatias?|colher(?:es)?|col\\.?|conchas?|x[i\xED]caras?|copos?|scoops?|medidas?|por[c\xE7](?:[a\xE3]o|[o\xF5]es)|p[e\xE9]s?|fil[e\xE9]s?|bifes?|peda[c\xE7]os?|potes?|sach[e\xEA]s?|latas?|dentes?|folhas?|ramos?|gomos?|pun(?:hado)s?|pires|pratos?|escumadeiras?|pegador(?:es)?|barras?|c[a\xE1]psulas?|comprimidos?|gotas?|slices?|cups?|oz|tbsp|tsp|pieces?|servings?";
+var NUMBER = "(?:\\d+(?:[.,]\\d+)?(?:\\s*[/\xBD\xBC\xBE]\\s*\\d*)?|[\xBD\xBC\xBE\u2153\u2154]|uma?|meia|half)";
+var AMOUNT_ONLY = new RegExp(`^\\(?(?:~|\u2248|cerca de\\s*)?${NUMBER}(?:\\s*(?:a|-|\u2013|e)\\s*${NUMBER})?\\s*(?:(?:${UNIT})(?:\\(e?s\\))?(?![A-Za-z\xC0-\xFF])(?:\\s*(?:\\(|de |d[ae] |rasas?|cheias?|m[e\xE9]di[oa]s?|pequen[oa]s?|grandes?|americano|sopa|ch[a\xE1]|sobremesa|caf[e\xE9]|servir)[^+]{0,40})?|m[e\xE9]di[oa]s?|pequen[oa]s?|grandes?)?\\)?$`, "i");
+
+// packages/domain/src/dietLayout.ts
+var UNIT_NOTE = "(?: ?\\(?(?:g|gr|gramas?|ml|g/ml|g ou ml|kcal|unid\\.?|%)\\)?)?";
+var HEADER_WORDS = [
+  [/^(?:refeicao|refeicoes|meals?|dias?(?: da semana)?|days?)$/, "meal"],
+  [/^(?:horarios?|hora|time)$/, "time"],
+  [/^(?:alimentos?|alimentacao|preparac(?:ao|oes)|itens|item|cardapio|descricao|composicao|foods?|o que comer|alimentos?(?: ?\/ ?| e | ou )(?:preparac(?:ao|oes)|bebidas?|quantidades?))$/, "food"],
+  [new RegExp(`^(?:quantidades?|qtde?s?\\.?|quant\\.?|peso|gramas?|gramatura|porc(?:ao|oes)|amounts?|quantity|qty|servings?|serving size|portion)${UNIT_NOTE}$`), "amount"],
+  [/^(?:medidas? ?(?:caseiras?|cas\.?)?|unidades?|household measures?)$/, "amount"],
+  [/^(?:(?:opc(?:ao|oes) de |lista de )?substituic(?:ao|oes)|substitutos?|equivalentes?|trocas?|alternativas?|substitut(?:es?|ions?)|swaps?)$/, "subs"],
+  [/^(?:opcao|option|sugestao|cardapio) ?(?:\d{1,2}|[a-h])$/, "option"],
+  [/^(?:obs\.?|observac(?:ao|oes)|notas?|notes|modo de preparo|preparo)$/, "notes"],
+  [new RegExp(`^(?:kcal|calorias?|cal\\.?|calories|energia|vet|carboidratos?|carbos?|carbs?\\.?|cho|proteinas?|proteins?|ptn|prot\\.?|gorduras?|gord\\.?|lipidios?|lip\\.?|fats?|fibras?|fiber|macros|grupos?(?: alimentar(?:es)?)?|n[o.]*|#)${UNIT_NOTE}$`), "skip"]
+];
+
 // packages/domain/src/schemas.ts
 import { z } from "zod";
 var INT32_MAX = 2147483647;
@@ -2325,31 +2358,31 @@ function deterministicProgression(ctx) {
 }
 
 // packages/tutor/src/wording.ts
-var fold2 = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-var NUMBER = String.raw`\d+(?:[.,]\d+)*`;
-var UNIT = String.raw`(?:kgs?|quilos?|kilos?|kilograms?|lbs?|libras?|pounds?|reps?|repeticao|repeticoes|repetitions?)\b`;
+var fold3 = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+var NUMBER2 = String.raw`\d+(?:[.,]\d+)*`;
+var UNIT2 = String.raw`(?:kgs?|quilos?|kilos?|kilograms?|lbs?|libras?|pounds?|reps?|repeticao|repeticoes|repetitions?)\b`;
 var WORD_NUMBER = String.raw`(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|quinze|vinte|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)`;
 var TYPED_LOADS = [
-  new RegExp(String.raw`${NUMBER}\s*(?:ou mais\s+|or more\s+)?${UNIT}`),
-  new RegExp(String.raw`\b${WORD_NUMBER}\s+(?:(?:e|and)\s+[a-z]+\s+){0,2}${UNIT}`),
+  new RegExp(String.raw`${NUMBER2}\s*(?:ou mais\s+|or more\s+)?${UNIT2}`),
+  new RegExp(String.raw`\b${WORD_NUMBER}\s+(?:(?:e|and)\s+[a-z]+\s+){0,2}${UNIT2}`),
   /\b(?:cargas?|load|weight)\b[^.;!?]*\d\s*%|\d\s*%[^.;!?]*\b(?:cargas?|load)\b/,
   /\d\s*[x×]\s*\d/,
   /\d+\s*,\s+\d+\s*(?:,|e|and)\s*\d+|\b\d+,\d+,\d+/,
   // "9,9 e 8" is a list of reps; "1,6 e 2,2 g" is a range of decimals.
   /\b\d+,\d+\s+(?:e|and)\s+\d+\b(?![.,]\d|\s*g\b)/,
-  new RegExp(String.raw`\b(?:carga|load)\s+(?:de|para|em|to|at|of)\s+${NUMBER}`),
-  new RegExp(String.raw`\b(?:suba|subir|aumente|aumentar|mantenha|manter|baixe|baixar|reduza|reduzir|volte|raise|increase|keep|lower|drop)\b[^.;!?]*\b(?:para|em|to|at)\s+${NUMBER}(?!\s*(?:x\b|vezes|dias?|treinos?|series|sessoes|semanas?|minutos?|min\b|horas?|times|days?|workouts?|sets?|sessions?|weeks?|minutes?|hours?|%|g\b))`)
+  new RegExp(String.raw`\b(?:carga|load)\s+(?:de|para|em|to|at|of)\s+${NUMBER2}`),
+  new RegExp(String.raw`\b(?:suba|subir|aumente|aumentar|mantenha|manter|baixe|baixar|reduza|reduzir|volte|raise|increase|keep|lower|drop)\b[^.;!?]*\b(?:para|em|to|at)\s+${NUMBER2}(?!\s*(?:x\b|vezes|dias?|treinos?|series|sessoes|semanas?|minutos?|min\b|horas?|times|days?|workouts?|sets?|sessions?|weeks?|minutes?|hours?|%|g\b))`)
 ];
 var hasTypedLoad = (text2) => {
-  const folded = fold2(text2);
+  const folded = fold3(text2);
   return TYPED_LOADS.some((p) => p.test(folded));
 };
 var COUNTED = String.raw`(?:g|gramas?|grams?|kcal|calorias?|calories|ml|l|litros?|liters?|vezes|times|x (?:por|na|a|per) (?:semana|week)|dias?|days?|treinos?|workouts?|sessoes|sessao|sessions?|semanas?|weeks?|mes|meses|months?|anos?|years?|min|minutos?|minutes?|h|horas?|hours?|segundos?|seconds?|refeicoes|refeicao|meals?|exercicios?|exercises?|series?|sets?|grupos?|groups?)\b`;
 var TYPED_NUMBER = /(?<![\w.,/])\d+(?:[.,]\d+)*(?![\d/ªº])/g;
-var COUNT = new RegExp(String.raw`^\s*(?:(?:a|e|ou|to|and|or|-|–)\s*${NUMBER}\s*)?(?:${COUNTED}|%)`);
+var COUNT = new RegExp(String.raw`^\s*(?:(?:a|e|ou|to|and|or|-|–)\s*${NUMBER2}\s*)?(?:${COUNTED}|%)`);
 var hasBareNumber = (text2) => {
-  const folded = fold2(text2);
-  return [...folded.matchAll(TYPED_NUMBER)].some((m) => !COUNT.test(folded.slice(m.index + m[0].length)) && !new RegExp(String.raw`${NUMBER}\s*(?:a|e|ou|to|and|or|-|–)\s*$`).test(folded.slice(0, m.index)));
+  const folded = fold3(text2);
+  return [...folded.matchAll(TYPED_NUMBER)].some((m) => !COUNT.test(folded.slice(m.index + m[0].length)) && !new RegExp(String.raw`${NUMBER2}\s*(?:a|e|ou|to|and|or|-|–)\s*$`).test(folded.slice(0, m.index)));
 };
 var ACT = String.raw`(?:ajust|inclu|adicion|acrescent|mont|cri[eoa]|mud|coloc|coloq|refa|reorganiz|acompanh|lembr|avis|salv|registr|atualiz|passo|passe|passar|add|adjust|build|creat|chang|includ|remind|updat|track)[a-z]*`;
 var PROMISES = [
@@ -2358,12 +2391,12 @@ var PROMISES = [
 ];
 var SWAP_ON_SCREEN = /\b(?:confirm\w*|proponho|proposta de)\b[^.;!?]*\b(?:troc\w*|swap)\b|\bi (?:propose|suggest) (?:the |a )?swap/;
 function promisesAction(text2, swap) {
-  const folded = fold2(text2);
+  const folded = fold3(text2);
   return PROMISES.some((p) => p.test(folded)) || !swap && SWAP_ON_SCREEN.test(folded);
 }
 var RECORD_LOOKUP = /\bquant[oa]s (?:treinos?|vezes|dias|semanas|series|exercicios)\b[^?]*\b(?:fiz|treinei|fui|completei|registrei|tive|foram)\b|\bquando (?:foi|treinei|fiz)\b|\bqual (?:e |foi )?(?:o )?(?:meu|minha) (?:recorde|melhor (?:marca|serie|carga)|maior (?:carga|peso))\b|\bhow many (?:workouts?|times|days|weeks|sets|exercises)\b[^?]*\b(?:did|have)\b|\bwhen (?:did|was)\b|\bwhat(?:'s| is| was) my (?:record|best|heaviest)\b/;
 var WANTS_MORE = /\b(?:devo|deveria|posso|preciso|consigo|como|por ?que|melhorar|analis\w+|equilibrad\w+|suficiente|bom|boa|pouco|muito|ideal|proxim[oa]|agora|o que|should|can|how do|why|enough|good|next|improve)\b/;
-var asksRecordedFact = (request) => RECORD_LOOKUP.test(fold2(request)) && !WANTS_MORE.test(fold2(request));
+var asksRecordedFact = (request) => RECORD_LOOKUP.test(fold3(request)) && !WANTS_MORE.test(fold3(request));
 var ORDERS = [
   /\b(?:suba|aumente|raise|increase)\b/,
   /\b(?:mantenha|keep)\b/,
@@ -2375,9 +2408,9 @@ var ORDERS = [
   /\b(?:volte|voltar|retome|return|go back)\b/
 ];
 var COMMON = /* @__PURE__ */ new Set(["carga", "cargas", "treino", "treinos", "exerci", "series", "serie", "reps", "proxim", "semana", "todas", "todos", "mais", "para", "como", "quando", "antes", "esse", "esses", "essa", "essas", "cada", "maquin", "barra", "halter", "load", "with", "next", "workou", "until"]);
-var contentWords = (text2) => new Set((fold2(text2).match(/[a-z]{4,}/g) ?? []).map((w) => w.slice(0, 6)).filter((w) => !COMMON.has(w)));
+var contentWords = (text2) => new Set((fold3(text2).match(/[a-z]{4,}/g) ?? []).map((w) => w.slice(0, 6)).filter((w) => !COMMON.has(w)));
 function ordersIn(text2) {
-  const folded = fold2(text2);
+  const folded = fold3(text2);
   const found = ORDERS.flatMap((p, kind) => [...folded.matchAll(new RegExp(p, "g"))].map((m) => ({ kind, at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
   return found.map((o, i) => ({ kind: o.kind, words: contentWords(folded.slice(o.end, found[i + 1]?.at)) }));
 }
@@ -2401,8 +2434,8 @@ var CARRY_ON = [
 var STATEMENT = /^[^,]*\bja e (?:progresso|evolucao)$|^(?:[oa]s?|seus?|suas?|the|your) .*\b(?:veio|vieram|foi|foram|ficou|ficaram|subiu|subiram|evoluiu|evoluiram|melhorou|cresceu|came|was|were|went|grew|improved)\b/;
 var OBJECT = /^(?:[oa]s? )?(?:cargas?|reps|repeticoes|series|pesos?|descansos?|loads?|weights?|sets)\b/;
 function isVagueStep(text2) {
-  if (HEALTH.test(fold2(text2))) return false;
-  const clauses = text2.toLowerCase().replace(/[:;,]\s*é isso que [^.;:!?]*/g, "").split(/[.;:!?]/).flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/)).map((x) => fold2(x).trim()).filter(Boolean);
+  if (HEALTH.test(fold3(text2))) return false;
+  const clauses = text2.toLowerCase().replace(/[:;,]\s*é isso que [^.;:!?]*/g, "").split(/[.;:!?]/).flatMap((x) => x.replace(/,?\s+(?:para|porque|pois|so that|because)\s.*$/, "").split(/,\s*|\s+(?:e|and)\s+/)).map((x) => fold3(x).trim()).filter(Boolean);
   const empty = (x) => CARRY_ON.some((p) => p.test(x));
   return clauses.some(empty) && clauses.every((x) => empty(x) || STATEMENT.test(x) || OBJECT.test(x));
 }
@@ -2427,7 +2460,7 @@ var INTERNAL = [
 ];
 var IDENTIFIER = /\b[a-z]+(?:_[a-z]+)+\b|\b[a-z]{2,}[A-Z][A-Za-z]+\b/;
 function internalWording(text2) {
-  const folded = fold2(text2);
+  const folded = fold3(text2);
   for (const p of INTERNAL) {
     const m = folded.match(p);
     if (m) return m[0];
@@ -2448,10 +2481,10 @@ var RED_FLAGS = [
 ];
 var NEGATED = /\b(?:sem|nenhuma?|nunca (?:tive|senti)|nao (?:tenho|sinto|senti|tive|estou com|to com)(?: mais)?|no|not|without|never had|don'?t have(?: any)?)\s+$/;
 function reports(pattern, text2) {
-  const folded = fold2(text2);
+  const folded = fold3(text2);
   return [...folded.matchAll(pattern)].some((m) => !NEGATED.test(folded.slice(Math.max(0, m.index - 30), m.index)));
 }
-var mentionsPain = (text2) => fold2(text2).search(PAIN) >= 0;
+var mentionsPain = (text2) => fold3(text2).search(PAIN) >= 0;
 var redFlags = (text2) => RED_FLAGS.filter((f) => reports(f.words, text2));
 var listed = (xs, last) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} ${last} ${xs[xs.length - 1]}` : xs[0] ?? "";
 var LEGS = ["quadriceps", "hamstrings", "glutes", "calves", "abductors", "adductors"];
@@ -2473,9 +2506,9 @@ var GROUP_MUSCLES = {
   arms: ["biceps", "triceps", "forearms"],
   core: ["abdominals"]
 };
-var regionsOf = (text2) => REGIONS.filter((r) => r.words.test(fold2(text2)));
+var regionsOf = (text2) => REGIONS.filter((r) => r.words.test(fold3(text2)));
 function saidByPerson(history, request, replyContext) {
-  const answered = (question, answer) => /^\s*(nao|no|nope|nada|nenhum\w*|nunca|never|none)\b/.test(fold2(answer)) ? answer : `${question} ${answer}`;
+  const answered = (question, answer) => /^\s*(nao|no|nope|nada|nenhum\w*|nunca|never|none)\b/.test(fold3(answer)) ? answer : `${question} ${answer}`;
   const earlier = history.filter((h) => h.role === "user").map((h) => {
     try {
       const turn = JSON.parse(h.text);
@@ -2523,8 +2556,8 @@ var GO_BACK_LATER = /\b(?:so|apenas|only)\s+(?:volte|voltar|retome|retomar|progr
 var GO_ON = /\b(?:mant(?:enha|em|er|endo)|continu\w+|siga|segu(?:e|ir|indo)|fa(?:ca|z|zer|zendo)|trein(?:e|ar|ando)|us(?:e|ar|ando)|test(?:e|ar)|tent(?:e|ar)|volt(?:e|ar)|retom(?:e|ar)|pode|va|busque|buscar|suba|sub(?:ir|indo)|sobe|aument\w+|reduz\w*|diminu\w+|baix(?:e|ar)|alivi(?:e|ar)|tro(?:que|car)|substitu\w+|comec(?:e|ar)|execut(?:e|ar)|prioriz(?:e|ar)|progred\w+|progrid\w+|segure|segurar|fic(?:a|ar|am)|permanec\w+|mesm[ao] (?:carga|peso)|carga (?:atual|leve|baixa|menor|confortavel)|peso (?:atual|leve|baixo|menor|confortavel)|amplitude|aquec\w+|keep|hold|continue|carry on|train|try|use|go (?:on|ahead)|raise|increase|lower|reduce|lighter|light|warm up|swap)\b/;
 var STOP = /\b(?:pare|parar|suspend\w+|interromp\w+|evite|nao (?:faca|treine|continue)|deixe de (?:fazer|lado)|deixe [^.;!?]* de (?:lado|fora)|pule|stop|skip|avoid|don'?t (?:do|train))\b/;
 var ONLY_IF = /\b(?:se|caso|if)\s+(?:a |o |ela |ele |voce |it |the |you )?(?:dor|doer|sentir|senti-la|aparecer|voltar|incomod\w+|pain|hurts?|feel)\b/;
-var saysGoOn = (text2) => GO_ON.test(fold2(text2).replace(GO_BACK_LATER, " ").replace(NEGATED_ORDER, " "));
-var saysStop = (text2) => fold2(text2).split(/(?<=[.;!?])\s+/).some((x) => STOP.test(x) && !ONLY_IF.test(x));
+var saysGoOn = (text2) => GO_ON.test(fold3(text2).replace(GO_BACK_LATER, " ").replace(NEGATED_ORDER, " "));
+var saysStop = (text2) => fold3(text2).split(/(?<=[.;!?])\s+/).some((x) => STOP.test(x) && !ONLY_IF.test(x));
 var whereIn = (regions, pt) => listed([...new Set(regions.map((r) => pt ? `${r.pt === "coluna" ? "na" : "no"} ${r.pt}` : `the ${r.en}`))], pt ? "e" : "and");
 var musclesById = (ctx) => new Map([...ctx.catalog.map((c) => [c.id, c.primaryMuscle]), ...ctx.exercises.map((e) => [e.exerciseId, e.primaryMuscle])]);
 function requiredWarning(said, ctx, scope) {
@@ -2574,7 +2607,7 @@ function modelTexts(o) {
   ];
 }
 var sentences = (text2) => text2.split(/(?<=[.!?;\n])\s+/).filter(Boolean);
-var plain = (s) => fold2(s).replace(/[^a-z0-9]+/g, " ").trim();
+var plain = (s) => fold3(s).replace(/[^a-z0-9]+/g, " ").trim();
 function stripRepeatedQuestion(message, followUp) {
   if (!followUp) return message;
   const q = plain(followUp.question);
@@ -2641,7 +2674,7 @@ var LAB_TERMS = [
 function checkInventedLabs(o, hard) {
   for (const text2 of modelTexts(o)) {
     for (const sentence of sentences(text2)) {
-      const folded = fold2(sentence);
+      const folded = fold3(sentence);
       const term = LAB_TERMS.find((t) => folded.includes(t));
       if (term && /\d/.test(withoutReferences(sentence)) && !/\?\s*$/.test(sentence.trim())) {
         hard.push({ code: "invented_measurement", message: `A number is stated next to "${term}", but no lab values or body measurements were provided. Do not state values that are not in the training context; ask for them instead.` });
@@ -2651,15 +2684,15 @@ function checkInventedLabs(o, hard) {
   }
 }
 var SWAP_INTENT = /\b(troc\w*|troqu\w*|substitu\w*|swap\w*|replac\w*|alternativ\w*|variac\w*|variation\w*|em vez|no lugar|instead|sem (equipamento|halter\w*|barra|maquina|polia|banco)|nao tenho|n[aã]o tenho|don'?t have|indispon\w*|unavailable|trocar)\b/i;
-var asksSwap = (request) => SWAP_INTENT.test(fold2(request)) || mentionsPain(fold2(request));
+var asksSwap = (request) => SWAP_INTENT.test(fold3(request)) || mentionsPain(fold3(request));
 function swapSolicited(request, ctx) {
-  return asksSwap(request) || ctx.profile.constraints.some((c) => mentionsPain(fold2(c)) || NO_EQUIPMENT.test(fold2(c)));
+  return asksSwap(request) || ctx.profile.constraints.some((c) => mentionsPain(fold3(c)) || NO_EQUIPMENT.test(fold3(c)));
 }
 var NO_EQUIPMENT = /\b(equipament|equipment|sem acesso|no access)\b/i;
 function swapHasReason(swap, request, ctx) {
   if (!swapSolicited(request, ctx)) return false;
-  if (asksSwap(request) || ctx.profile.constraints.some((c) => NO_EQUIPMENT.test(fold2(c)))) return true;
-  return loadsRegionOf(ctx.profile.constraints.filter((c) => mentionsPain(fold2(c))), ctx)(swap.currentExerciseId);
+  if (asksSwap(request) || ctx.profile.constraints.some((c) => NO_EQUIPMENT.test(fold3(c)))) return true;
+  return loadsRegionOf(ctx.profile.constraints.filter((c) => mentionsPain(fold3(c))), ctx)(swap.currentExerciseId);
 }
 function definitionsFromContext(ctx) {
   const defs = /* @__PURE__ */ new Map();
@@ -2684,13 +2717,13 @@ function swapIssues(swap, ctx) {
 }
 var withoutMarkup = (s) => s.replace(/\*\*|__|`/g, "").replace(/^\s*(?:[-•*#]+\s+)+/, "").replace(/\s+/g, " ").trim();
 var capitalized = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-var wantsAll = (request) => /\b(todos|todas|cada|completa|inteir[ao]|all|every|each|whole|entire)\b/.test(fold2(request));
+var wantsAll = (request) => /\b(todos|todas|cada|completa|inteir[ao]|all|every|each|whole|entire)\b/.test(fold3(request));
 function namedExercises(text2, ctx) {
-  const folded = fold2(text2);
+  const folded = fold3(text2);
   const names = [...ctx.exercises.map((e) => [e.exerciseId, e.name]), ...ctx.routines.flatMap((r) => r.exercises.map((e) => [e.exerciseId, e.name]))];
-  const first = (name) => fold2(name).split(/\s/)[0];
+  const first = (name) => fold3(name).split(/\s/)[0];
   const short = (id3, name) => first(name).length > 4 && names.every(([other, n]) => other === id3 || first(n) !== first(name)) && new RegExp(`\\b${first(name).replace(/\W/g, "")}\\b`).test(folded);
-  return names.filter(([id3, name]) => folded.includes(fold2(name).replace(/\s*\(.*\)$/, "")) || short(id3, name)).map(([id3]) => id3);
+  return names.filter(([id3, name]) => folded.includes(fold3(name).replace(/\s*\(.*\)$/, "")) || short(id3, name)).map(([id3]) => id3);
 }
 function buildItems(o, facts, request, hard, flags) {
   const lines = [];
@@ -2712,8 +2745,8 @@ var LOAD_TALK = /\b(?:suba|sobe|sobem|subir|aumente|aumentar|mantenha|manter|man
 var ASKS_LOAD = /\b(?:sub(?:ir|o|a)|aument\w+|proxim[oa] (?:treino|sessao)|cargas?|quant[oa]s? (?:peso|quilos?|kg)|que peso|raise|increase|next (?:workout|session)|what (?:load|weight)|loads?)\b/;
 var ASKS_PAST = /\b(?:evolu\w+|progred\w+|progress\w*|melhor\w*|ultim[oa]s?|evolved|improved|last)\b/;
 function withLoads(lines, prose, request, ctx, facts, hurts) {
-  const asked = ASKS_LOAD.test(fold2(request)) && !ASKS_PAST.test(fold2(request));
-  const about = /* @__PURE__ */ new Set([...prose.flatMap(sentences).filter((x) => LOAD_TALK.test(fold2(x))).flatMap((x) => namedExercises(x, ctx)), ...asked ? namedExercises(request, ctx) : []]);
+  const asked = ASKS_LOAD.test(fold3(request)) && !ASKS_PAST.test(fold3(request));
+  const about = /* @__PURE__ */ new Set([...prose.flatMap(sentences).filter((x) => LOAD_TALK.test(fold3(x))).flatMap((x) => namedExercises(x, ctx)), ...asked ? namedExercises(request, ctx) : []]);
   const out = [...lines];
   const needed = /* @__PURE__ */ new Set();
   for (const id3 of about) {
@@ -2737,7 +2770,7 @@ function checkAgainstPlan(prose, ctx, facts, hurts, hard) {
   const plan = (id3) => facts.facts.filter((f) => f.kind === "next" && f.exerciseId === id3);
   const planned = [...new Set(facts.facts.flatMap((f) => f.kind === "next" && f.exerciseId ? [f.exerciseId] : []))];
   const everNamed = new Set(prose.flatMap((text2) => namedExercises(text2, ctx)));
-  const against = prose.flatMap((text2) => fold2(text2).split(DIRECTIVE)).flatMap((clause) => {
+  const against = prose.flatMap((text2) => fold3(text2).split(DIRECTIVE)).flatMap((clause) => {
     const raise = TOLD_RAISE.test(clause);
     if (!raise && !TOLD_HOLD.test(clause)) return [];
     const others = !ABOUT_LOAD.test(clause) ? [] : OTHERS.test(clause) ? planned.filter((id3) => !everNamed.has(id3)) : EVERY.test(clause) ? planned : [];
@@ -2803,10 +2836,10 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
   let lines = lookup ? listed2.filter((l) => l.kind !== "next") : listed2;
   if (pain) {
     const named = namedExercises(request, ctx);
-    const advice = pain.inRequest || (named.length ? named.some(hurts) && ASKS_WHAT_TO_DO.test(fold2(request)) : ASKS_TO_TRAIN.test(fold2(request)));
+    const advice = pain.inRequest || (named.length ? named.some(hurts) && ASKS_WHAT_TO_DO.test(fold3(request)) : ASKS_TO_TRAIN.test(fold3(request)));
     const goesOn = (text2) => sentences(text2).some((x) => {
       const ids = namedExercises(x, ctx);
-      return (ids.length ? ids.some(hurts) : advice || ABOUT_TRAINING.test(fold2(x))) && saysGoOn(x);
+      return (ids.length ? ids.some(hurts) : advice || ABOUT_TRAINING.test(fold3(x))) && saysGoOn(x);
     });
     if (hard.length && advice) {
       hard.length = 0;
@@ -2850,7 +2883,7 @@ function validateCoachOutput(raw, { ctx, request, history = [], replyContext, fa
   };
   if (!warning?.now) {
     checkAgainstPlan(prose, ctx, facts, hurts, hard);
-    if (!pain && ASKS_LOAD.test(fold2(request)) && !used.some((f) => f.exerciseId) && prose.some((x) => LOAD_TALK.test(fold2(x)) && /\b(?:cargas?|loads?)\b/.test(fold2(x)))) hard.push({ code: "load_without_item", message: "The answer is about the load of the next workout, but no exercise is listed. Put the N facts it is about in items." });
+    if (!pain && ASKS_LOAD.test(fold3(request)) && !used.some((f) => f.exerciseId) && prose.some((x) => LOAD_TALK.test(fold3(x)) && /\b(?:cargas?|loads?)\b/.test(fold3(x)))) hard.push({ code: "load_without_item", message: "The answer is about the load of the next workout, but no exercise is listed. Put the N facts it is about in items." });
   } else {
     hard.length = 0;
     soft.length = 0;

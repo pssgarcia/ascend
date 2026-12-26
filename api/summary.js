@@ -1548,6 +1548,39 @@ function weekRecords(history, done, opts) {
   return [...kinds].flatMap(([id3, kind]) => celebratedPRTypes(kind).flatMap((type) => found.get(`${id3}|${type}`) ?? []).slice(0, 1));
 }
 
+// packages/domain/src/dietGrammar.ts
+var NOT_DURATION = "(?!\\s*(?:antes|depois|ap[o\xF3]s|before|after)(?![A-Za-z\xC0-\xFF]))";
+var CLOCK = `(?:[01]?\\d|2[0-3])\\s*(?::\\s*[0-5]\\d(?:\\s*h)?|h\\s*(?:[0-5]\\d)?(?:min)?)(?![A-Za-z\xC0-\xFF\\d])${NOT_DURATION}`;
+var TIME = new RegExp(`(?:^|[^\\d])([01]?\\d|2[0-3])\\s*(?::|h)\\s*([0-5]\\d)?(?:min)?(?![A-Za-z\xC0-\xFF\\d])${NOT_DURATION}`, "i");
+var TIME_RANGE = new RegExp(`[([]?\\s*${CLOCK}(?:\\s*(?:\xE0s|as|a|\xE0|ou|at\xE9|-|\u2013|\u2014|to)\\s*${CLOCK})?\\s*[)\\]]?`, "i");
+var LEADING_TIME = new RegExp(`^(?:hor[a\xE1]rio\\s*:?\\s*)?${TIME_RANGE.source}`, "i");
+var TIME_ONLY = new RegExp(`^(?:hor[a\xE1]rio\\s*(?:sugerido\\s*)?:?\\s*)?${TIME_RANGE.source}$`, "i");
+var WEEKDAY2 = "(?:segunda|ter[c\xE7]a|quarta|quinta|sexta|s[a\xE1]bado|domingo|seg|ter|qua|qui|sex|s[a\xE1]b|dom|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)(?:[\\s-]feiras?|s)?\\.?";
+var DAY_NAME = new RegExp(`^${WEEKDAY2}$`, "i");
+var MENU = new RegExp(
+  `^(?:(?:card[a\xE1]pio|plano|dieta|menu)\\s*(?:para|de|do|da|dos|[-\u2013:])?\\s*)?(?:${WEEKDAY2}(?:\\s*(?:,|e|a|\xE0|at\xE9|and|to|/|-|\u2013)\\s*${WEEKDAY2})*|dias?\\s*\\d{1,2}|dias?\\s+(?:de |do |da |com |sem |off|on)[^:\\d]{0,28}|(?:training|rest|workout|non[\\s-]training) days?|day\\s*\\d{1,2}|(?:card[a\xE1]pio|menu)\\s*(?:\\d{1,2}|[A-H])|final de semana|fim de semana|weekends?|weekdays?)\\s*:?$`,
+  "i"
+);
+var NUTRIENT = "carboidratos?(?: liquidos?)?|carbos?|carbs?|cho|proteinas?|proteins?|ptn|prot|gorduras?(?: totais)?|lipidios?|lip|fats?|fibras?|fib(?:er|re)|kcal|calorias?|calories|cal|energia|kj";
+var NUTRIENT_NAME = new RegExp(`^(?:${NUTRIENT})$`);
+var UNIT = "g|gr|gramas?|kg|mg|ml|l|litros?|und?\\.?|unid\\.?|unidades?(?:\\(s\\))?|fatias?|colher(?:es)?|col\\.?|conchas?|x[i\xED]caras?|copos?|scoops?|medidas?|por[c\xE7](?:[a\xE3]o|[o\xF5]es)|p[e\xE9]s?|fil[e\xE9]s?|bifes?|peda[c\xE7]os?|potes?|sach[e\xEA]s?|latas?|dentes?|folhas?|ramos?|gomos?|pun(?:hado)s?|pires|pratos?|escumadeiras?|pegador(?:es)?|barras?|c[a\xE1]psulas?|comprimidos?|gotas?|slices?|cups?|oz|tbsp|tsp|pieces?|servings?";
+var NUMBER = "(?:\\d+(?:[.,]\\d+)?(?:\\s*[/\xBD\xBC\xBE]\\s*\\d*)?|[\xBD\xBC\xBE\u2153\u2154]|uma?|meia|half)";
+var AMOUNT_ONLY = new RegExp(`^\\(?(?:~|\u2248|cerca de\\s*)?${NUMBER}(?:\\s*(?:a|-|\u2013|e)\\s*${NUMBER})?\\s*(?:(?:${UNIT})(?:\\(e?s\\))?(?![A-Za-z\xC0-\xFF])(?:\\s*(?:\\(|de |d[ae] |rasas?|cheias?|m[e\xE9]di[oa]s?|pequen[oa]s?|grandes?|americano|sopa|ch[a\xE1]|sobremesa|caf[e\xE9]|servir)[^+]{0,40})?|m[e\xE9]di[oa]s?|pequen[oa]s?|grandes?)?\\)?$`, "i");
+
+// packages/domain/src/dietLayout.ts
+var UNIT_NOTE = "(?: ?\\(?(?:g|gr|gramas?|ml|g/ml|g ou ml|kcal|unid\\.?|%)\\)?)?";
+var HEADER_WORDS = [
+  [/^(?:refeicao|refeicoes|meals?|dias?(?: da semana)?|days?)$/, "meal"],
+  [/^(?:horarios?|hora|time)$/, "time"],
+  [/^(?:alimentos?|alimentacao|preparac(?:ao|oes)|itens|item|cardapio|descricao|composicao|foods?|o que comer|alimentos?(?: ?\/ ?| e | ou )(?:preparac(?:ao|oes)|bebidas?|quantidades?))$/, "food"],
+  [new RegExp(`^(?:quantidades?|qtde?s?\\.?|quant\\.?|peso|gramas?|gramatura|porc(?:ao|oes)|amounts?|quantity|qty|servings?|serving size|portion)${UNIT_NOTE}$`), "amount"],
+  [/^(?:medidas? ?(?:caseiras?|cas\.?)?|unidades?|household measures?)$/, "amount"],
+  [/^(?:(?:opc(?:ao|oes) de |lista de )?substituic(?:ao|oes)|substitutos?|equivalentes?|trocas?|alternativas?|substitut(?:es?|ions?)|swaps?)$/, "subs"],
+  [/^(?:opcao|option|sugestao|cardapio) ?(?:\d{1,2}|[a-h])$/, "option"],
+  [/^(?:obs\.?|observac(?:ao|oes)|notas?|notes|modo de preparo|preparo)$/, "notes"],
+  [new RegExp(`^(?:kcal|calorias?|cal\\.?|calories|energia|vet|carboidratos?|carbos?|carbs?\\.?|cho|proteinas?|proteins?|ptn|prot\\.?|gorduras?|gord\\.?|lipidios?|lip\\.?|fats?|fibras?|fiber|macros|grupos?(?: alimentar(?:es)?)?|n[o.]*|#)${UNIT_NOTE}$`), "skip"]
+];
+
 // packages/domain/src/schemas.ts
 import { z } from "zod";
 var INT32_MAX = 2147483647;
@@ -2598,22 +2631,22 @@ function deterministicProgression(ctx) {
 }
 
 // packages/tutor/src/wording.ts
-var NUMBER = String.raw`\d+(?:[.,]\d+)*`;
-var UNIT = String.raw`(?:kgs?|quilos?|kilos?|kilograms?|lbs?|libras?|pounds?|reps?|repeticao|repeticoes|repetitions?)\b`;
+var NUMBER2 = String.raw`\d+(?:[.,]\d+)*`;
+var UNIT2 = String.raw`(?:kgs?|quilos?|kilos?|kilograms?|lbs?|libras?|pounds?|reps?|repeticao|repeticoes|repetitions?)\b`;
 var WORD_NUMBER = String.raw`(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|quinze|vinte|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)`;
 var TYPED_LOADS = [
-  new RegExp(String.raw`${NUMBER}\s*(?:ou mais\s+|or more\s+)?${UNIT}`),
-  new RegExp(String.raw`\b${WORD_NUMBER}\s+(?:(?:e|and)\s+[a-z]+\s+){0,2}${UNIT}`),
+  new RegExp(String.raw`${NUMBER2}\s*(?:ou mais\s+|or more\s+)?${UNIT2}`),
+  new RegExp(String.raw`\b${WORD_NUMBER}\s+(?:(?:e|and)\s+[a-z]+\s+){0,2}${UNIT2}`),
   /\b(?:cargas?|load|weight)\b[^.;!?]*\d\s*%|\d\s*%[^.;!?]*\b(?:cargas?|load)\b/,
   /\d\s*[x×]\s*\d/,
   /\d+\s*,\s+\d+\s*(?:,|e|and)\s*\d+|\b\d+,\d+,\d+/,
   // "9,9 e 8" is a list of reps; "1,6 e 2,2 g" is a range of decimals.
   /\b\d+,\d+\s+(?:e|and)\s+\d+\b(?![.,]\d|\s*g\b)/,
-  new RegExp(String.raw`\b(?:carga|load)\s+(?:de|para|em|to|at|of)\s+${NUMBER}`),
-  new RegExp(String.raw`\b(?:suba|subir|aumente|aumentar|mantenha|manter|baixe|baixar|reduza|reduzir|volte|raise|increase|keep|lower|drop)\b[^.;!?]*\b(?:para|em|to|at)\s+${NUMBER}(?!\s*(?:x\b|vezes|dias?|treinos?|series|sessoes|semanas?|minutos?|min\b|horas?|times|days?|workouts?|sets?|sessions?|weeks?|minutes?|hours?|%|g\b))`)
+  new RegExp(String.raw`\b(?:carga|load)\s+(?:de|para|em|to|at|of)\s+${NUMBER2}`),
+  new RegExp(String.raw`\b(?:suba|subir|aumente|aumentar|mantenha|manter|baixe|baixar|reduza|reduzir|volte|raise|increase|keep|lower|drop)\b[^.;!?]*\b(?:para|em|to|at)\s+${NUMBER2}(?!\s*(?:x\b|vezes|dias?|treinos?|series|sessoes|semanas?|minutos?|min\b|horas?|times|days?|workouts?|sets?|sessions?|weeks?|minutes?|hours?|%|g\b))`)
 ];
 var COUNTED = String.raw`(?:g|gramas?|grams?|kcal|calorias?|calories|ml|l|litros?|liters?|vezes|times|x (?:por|na|a|per) (?:semana|week)|dias?|days?|treinos?|workouts?|sessoes|sessao|sessions?|semanas?|weeks?|mes|meses|months?|anos?|years?|min|minutos?|minutes?|h|horas?|hours?|segundos?|seconds?|refeicoes|refeicao|meals?|exercicios?|exercises?|series?|sets?|grupos?|groups?)\b`;
-var COUNT = new RegExp(String.raw`^\s*(?:(?:a|e|ou|to|and|or|-|–)\s*${NUMBER}\s*)?(?:${COUNTED}|%)`);
+var COUNT = new RegExp(String.raw`^\s*(?:(?:a|e|ou|to|and|or|-|–)\s*${NUMBER2}\s*)?(?:${COUNTED}|%)`);
 var ACT = String.raw`(?:ajust|inclu|adicion|acrescent|mont|cri[eoa]|mud|coloc|coloq|refa|reorganiz|acompanh|lembr|avis|salv|registr|atualiz|passo|passe|passar|add|adjust|build|creat|chang|includ|remind|updat|track)[a-z]*`;
 var PROMISES = [
   new RegExp(String.raw`\b(?:quer(?:ia)?|gostaria|deseja|prefere|do you want|would you like|want)\b[^.;!?]{0,40}?\b${ACT}`),
