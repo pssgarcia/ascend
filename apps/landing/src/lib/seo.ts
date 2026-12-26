@@ -1,4 +1,4 @@
-import { PAGES, SITE_ORIGIN } from "./links";
+import { ASCEND_INSTAGRAM, PAGES, SITE_ORIGIN } from "./links";
 
 /** Pages listed in the sitemap: every public page except the 404 (landing.md L24). */
 export const SITEMAP_PATHS = ["/", PAGES.privacy, PAGES.terms, PAGES.support] as const;
@@ -16,3 +16,15 @@ export const sitemapXml = (origin: string = SITE_ORIGIN) =>
     "</urlset>",
     "",
   ].join("\n");
+
+/** The site's name, logo and Instagram for search engines; never a rating (landing.md L24). */
+export const structuredData = (origin: string = SITE_ORIGIN) => {
+  const url = canonicalUrl("/", origin);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", name: "Ascend", url, inLanguage: "pt-BR" },
+      { "@type": "Organization", name: "Ascend", url, logo: canonicalUrl("/mark.svg", origin), sameAs: [ASCEND_INSTAGRAM] },
+    ],
+  };
+};
