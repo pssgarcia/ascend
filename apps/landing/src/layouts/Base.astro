@@ -11,12 +11,14 @@ import { themeCss } from "../lib/tokens";
 interface Props {
   title: string;
   description: string;
+  /** What a shared link shows, when it differs from what search results show. */
+  share?: { title: string; description: string };
   /** The 404 page has no address of its own to point search engines at. */
   canonical?: boolean;
   /** The public address of the page, when it also answers on another one. */
   path?: string;
 }
-const { title, description, canonical = true, path = Astro.url.pathname } = Astro.props;
+const { title, description, share = { title, description }, canonical = true, path = Astro.url.pathname } = Astro.props;
 const url = canonicalUrl(path);
 const image = new URL("/og.png", SITE_ORIGIN).href;
 ---
@@ -32,8 +34,8 @@ const image = new URL("/og.png", SITE_ORIGIN).href;
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="Ascend" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
+    <meta property="og:title" content={share.title} />
+    <meta property="og:description" content={share.description} />
     <meta property="og:url" content={url} />
     <meta property="og:image" content={image} />
     <meta property="og:image:width" content="1200" />
@@ -46,6 +48,7 @@ const image = new URL("/og.png", SITE_ORIGIN).href;
     <style is:inline set:html={themeCss()}></style>
     <!-- Vercel Web Analytics, page views only (landing.md L21). Vercel serves the script, so only its builds load it. -->
     {process.env.VERCEL && <script is:inline defer src="/_vercel/insights/script.js" />}
+    <slot name="head" />
   </head>
   <body>
     <a class="skip" href="#conteudo">Pular para o conteúdo</a>

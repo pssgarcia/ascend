@@ -31,8 +31,8 @@ Milestone: "Landing page" (#7).
 
 - L6 The `h1` promises the next step in the workout: "Saiba exatamente o que fazer no próximo treino." (final wording
   in the content issue, same idea). The supporting line names the pain of training without a next step: "Caderno,
-  planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz, em cada série, a meta para
-  superar o último." The AI Coach is not the headline.
+  planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend é um app de musculação que diz, em cada
+  série, a meta para superar o último." The AI Coach is not the headline.
 - L7 The page states only facts already true in the app, and quotes the app's exact pt-BR strings when it names an
   on-screen hint:
   - every workout tries to beat the last one; one session is enough to earn a step (`progression.md`);
@@ -96,7 +96,7 @@ Milestone: "Landing page" (#7).
   showing a hint; diet (adherence, not prescription), right after the training sections because it is the
   second half of the tracker; AI Coach "Em breve" (L10), drawn as the step not built yet; FAQ; final band with the
   primary button; footer. The page reads as a climb: each block is a step up from the one before.
-- L13 FAQ covers at least: does it work without signal; who decides the next load; how much it costs (L9); can I bring
+- L13 FAQ covers at least: does it work without signal; how load progression works; who decides the next load; how much it costs (L9); can I bring
   my trainer's or nutritionist's PDF (and that a scanned one is not read); can I bring my workouts from another app; does the app write my diet; does it work on the computer (L7); is there an
   iPhone or Android app ("use it in the browser and add it to the home screen", no date for the stores); how do I
   delete my account. Each answer opens under its question, with the keyboard too, without JavaScript.
@@ -147,8 +147,11 @@ Milestone: "Landing page" (#7).
 - L23 On a mid-range phone: LCP under 2.5 s, INP under 200 ms, CLS under 0.1. Images sized, in WebP or AVIF; only the
   font weights in use.
 - L24 One `h1`, headings in order, `lang="pt-BR"`, unique title and description per page, canonical URL on the
-  domain, Open Graph image built from a real screenshot, `sitemap.xml` and `robots.txt`. Structured data, if any, has
-  no rating or review count.
+  domain, Open Graph image built from a real screenshot, `sitemap.xml` and `robots.txt`. `/` says in the words
+  people search for what Ascend is: "app de treino" and "progressão de carga" in the title, "app de musculação" in the
+  description, and the same terms in the page's own text where they read naturally, never as a list of keywords. A
+  shared link keeps its own title and description, led by the promise (L6). `/` carries structured data with the site's
+  name, address, logo and Instagram (`@ascendlift.app`), and no rating or review count.
 - L25 Keyboard reaches every button, focus is visible, text and accent colours meet contrast in both themes, alt text
   describes what the screenshot shows.
 - L26 Right after the hero, "Para quem treina em busca de alta performance" says two things. "Feito por um atleta, para atletas": "O Ascend é feito por um atleta de fisiculturismo natural que registra
