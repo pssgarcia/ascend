@@ -52,9 +52,23 @@ export const SHOT_ALT: Record<Shot, string> = {
   "dieta-cru-cozido": "Cru → cozido: o app calcula quanto pesar depois de pronto e quanto separar cru, conforme o preparo.",
 };
 
+/** What search results show (landing.md L24). */
+export const search = {
+  title: "Ascend: app de treino grátis com progressão de carga",
+  description:
+    "Feito por um atleta, para quem treina em busca de alta performance: app de musculação com a meta de cada série e a hora de subir a carga. Grátis.",
+};
+
+/** What a shared link shows (landing.md L24). */
+export const share = {
+  title: "Ascend: saiba o que fazer no próximo treino",
+  description:
+    "Feito por um atleta, para quem treina em busca de alta performance: a meta de cada série para superar o último treino. Grátis e funciona sem sinal.",
+};
+
 export const hero = {
   title: "Saiba exatamente o que fazer no próximo treino.",
-  lead: "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz, em cada série, a meta para superar o último.",
+  lead: "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend é um app de musculação que diz, em cada série, a meta para superar o último.",
   cta: "Criar conta grátis",
   /** The hero's staircase: each step is a rule the app applies, in its own words (L7). */
   steps: [
@@ -70,7 +84,7 @@ export const howItWorks = {
   steps: [
     {
       title: "Monte suas rotinas",
-      body: "Crie do zero, importe o PDF do seu treinador ou o CSV de treinos de outro app. Cada exercício guarda as séries e a faixa de repetições que você treina.",
+      body: "Crie a sua ficha de treino do zero, importe o PDF do seu treinador ou o CSV de treinos de outro app. Cada exercício guarda as séries e a faixa de repetições que você treina.",
       shots: ["rotinas"] as Shot[],
     },
     {
@@ -87,7 +101,7 @@ export const howItWorks = {
 };
 
 export const benefits = {
-  title: "Cada treino tenta superar o anterior",
+  title: "Progressão de carga: cada treino tenta superar o anterior",
   items: [
     {
       value: "1 treino",
@@ -200,8 +214,12 @@ export const faq: { title: string; items: { q: string; a: string; link?: string 
       a: "Sim. Criar a conta ou entrar precisa de conexão uma vez. Depois disso, os treinos funcionam sem sinal. Uma cópia vai para a nuvem depois, nunca no meio do treino.",
     },
     {
+      q: "Como funciona a progressão de carga no Ascend?",
+      a: "Cada exercício tem uma faixa de repetições, como 8 a 12. Enquanto você está abaixo do topo, a meta é fazer 1 rep a mais com a mesma carga. Quando bate o topo em todas as séries, o app sugere subir a carga, e a meta volta ao mínimo da faixa.",
+    },
+    {
       q: "Quem decide a próxima carga?",
-      a: "As regras de progressão do Ascend, a partir do seu último treino: bateu o topo da faixa em todas as séries, sobe a carga; abaixo do topo, a meta é 1 rep a mais. A decisão final é sua.",
+      a: "As regras de progressão do Ascend, a partir do seu último treino, e não uma IA. A decisão final é sua.",
     },
     { q: "Quanto custa?", a: "O rastreador é gratuito: treinos, rotinas, estatísticas, importação de PDF e dieta. Só precisa de um e-mail para criar a conta." },
     {

@@ -47,7 +47,7 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
   it("names the pain in the hero and says who Ascend is for and who makes it in the agreed words (L6, L26)", () => {
     expect(copy.athletes.items[0]?.title).toBe("Feito por um atleta, para atletas");
     expect(copy.hero.lead).toBe(
-      "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend diz, em cada série, a meta para superar o último.",
+      "Caderno, planilha ou app que só registra não dizem o que fazer no próximo treino. O Ascend é um app de musculação que diz, em cada série, a meta para superar o último.",
     );
     expect(copy.athletes.items[0]?.body).toBe(
       "O Ascend é feito por um atleta de fisiculturismo natural que registra cada treino nele. As capturas desta página vêm desses treinos.",
@@ -56,9 +56,17 @@ describe("landing copy (landing.md L7–L9, L13)", () => {
     expect(copy.athletes.items[1]?.title).toBe("Você não precisa competir para treinar assim");
   });
 
+  it("says in the words people search for what Ascend is (L24)", () => {
+    expect(copy.search.title).toBe("Ascend: app de treino grátis com progressão de carga");
+    expect(copy.search.title.length).toBeLessThanOrEqual(60);
+    expect(copy.search.description).toMatch(/^Feito por um atleta, para quem treina em busca de alta performance: app de musculação/);
+    expect(copy.search.description.length).toBeLessThanOrEqual(155);
+    expect(copy.benefits.title).toMatch(/^Progressão de carga:/);
+  });
+
   it("covers the FAQ topics of L13", () => {
     const qs = copy.faq.items.map((i) => i.q).join(" | ");
-    for (const topic of [/sem sinal/, /próxima carga/, /custa/, /PDF/, /dieta/, /computador/, /iPhone ou Android/, /excluo/]) expect(qs).toMatch(topic);
+    for (const topic of [/sem sinal/, /progressão de carga/, /próxima carga/, /custa/, /PDF/, /dieta/, /computador/, /iPhone ou Android/, /excluo/]) expect(qs).toMatch(topic);
   });
 
   it("has a light and a dark screenshot, with alt text, for every shot it uses", () => {
