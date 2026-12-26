@@ -389,6 +389,8 @@ body text, a hairline rule between items, at most 760px wide. Works without Java
   the other end (below it on a phone), the handle underlined and linked to Instagram.
 - **Instagram link** (maker section): the one icon in another brand's colours, Instagram's own gradient, 24px, with
   the handle in Progress Green beside it.
+- **Back to top** (home only): a 48px Card circle with a hairline border and a Progress Green arrow, 16px from the
+  bottom right, from one and a half screens down until the footer.
 - **Skip link:** "Pular para o conteúdo", the first focus stop, hidden above the viewport until focused, then a Card
   chip at the top left.
 

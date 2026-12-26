@@ -87,7 +87,8 @@ Milestone: "Landing page" (#7).
   reservados." and "Made by @pitringym", linked to the owner's Instagram; account deletion (`/delete-account` on the app host) is linked from the FAQ, not the footer; a footer link appears only once its page exists, never as a dead link (#154). An
   unknown address shows a pt-BR "page not found" with a link home and links to the main sections of `/`. Every page
   starts with a "Pular para o conteúdo" link for the keyboard. The header stays at the
-  top of the screen while the page scrolls, so its buttons are always in reach. No blog in the first version.
+  top of the screen while the page scrolls, so its buttons are always in reach. On `/`, a "Voltar ao topo" button stays at the bottom right
+  after the first screens, without JavaScript, and stops above the footer. No blog in the first version.
 - L12 Sections of `/`, in order: header; hero (promise, supporting line, primary button and a staircase
   of three steps that quote the app's own rules: "+1 rep" with "Meta de hoje: 1 rep a mais que no último treino.", a new
   load with "Hora de subir", and records); who it is for and who makes it (L26); how it works (three steps, each a real screenshot with the app's words);
